@@ -266,6 +266,7 @@ function Invoke-AlBootstrap {
     $stage = $null
     $code = 1
     $handedOver = $false
+    $stopReason = 'unknown error'
     $sumsHash = ''
     try {
         # 2. the release files
@@ -348,21 +349,41 @@ function Invoke-AlBootstrap {
         $handedOver = $true
         $code = Invoke-AlHandOver $python $handArgs
     } catch {
-        Write-AlLine ('stopped: ' + $_.Exception.Message)
+        $stopReason = ([string]$_.Exception.Message).TrimEnd('.', ' ')
         $code = 1
     }
     if ($stage) {
         try { Clear-AlStage $stage $tempRoot } catch { Write-AlLine 'the bootstrap folder was left in place' }
     }
-    if (-not $handedOver) { return 1 }
+    # UX-INSTALLER-NEXT-STEP (review 2026-11-28 P2-8): every end line names
+    # the next step; console output is not app text, so the real home shows
+    if (-not $handedOver) {
+        if ($Zip) {
+            $next = 'Nothing was installed. Download the release files again and run the same command.'
+        } else {
+            $next = 'Nothing was installed. Check your internet connection and paste the line again.'
+        }
+        Write-AlLine ('stopped: ' + $stopReason + '. ' + $next)
+        return 1
+    }
     if ($code -ne 0) {
-        Write-AlLine ('the installer stopped with code ' + $code + '; its report is <home>\logs\reports\last-install.json')
+        $report = Join-Path (Join-Path (Join-Path $homeDir 'logs') 'reports') 'last-install.json'
+        Write-AlLine ('the installer stopped with code ' + $code + '; its report is ' + $report)
+        if ($Zip) {
+            Write-AlLine 'Run the same command again to retry; it repairs in place.'
+        } else {
+            Write-AlLine 'Paste the line again to retry; it repairs in place.'
+        }
         return $code
     }
     # REL-INSTALL-SUMS-PRINT (research 0066 F6): a second hash source; the
     # release page body ends with the same value (release.yml)
     Write-AlLine ('SHA-256 of SHA256SUMS.txt: ' + $sumsHash + ' (the release page lists the same value)')
-    Write-AlLine 'done'
+    if ($NoStart) {
+        Write-AlLine 'AshLight is installed. Start it from the AshLight shortcut in the Start Menu.'
+    } else {
+        Write-AlLine 'AshLight is installed and opening now. Next time, start it from the AshLight shortcut in the Start Menu.'
+    }
     return 0
 }
 
