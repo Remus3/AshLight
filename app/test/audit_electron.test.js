@@ -56,5 +56,8 @@ test("main.js: exact-sender IPC, throttled restart, popups still denied", () => 
   const fn = MAIN.slice(MAIN.indexOf("function restartOverlay()"));
   assert.match(fn.slice(0, fn.indexOf("\n}\n")), /^function restartOverlay\(\) \{\s*if \(!restartGate\(\)\)/);
   assert.match(MAIN, /setWindowOpenHandler\(\(\) => \(\{ action: "deny" \}\)\)/);
-  assert.match(MAIN, /e\.sender !== win\.webContents/);
+  // AUDIT-IPC-GATE-FRAME: al:config and al:gate both check the sender frame;
+  // the looser webContents-only check is gone
+  assert.equal((MAIN.match(/Guards\.frameIsOverlayPage\(e\.senderFrame, win, OVERLAY_URL\)/g) || []).length, 2);
+  assert.doesNotMatch(MAIN, /e\.sender !== win\.webContents/);
 });
