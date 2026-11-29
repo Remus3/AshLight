@@ -74,6 +74,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import NAME, jsonfile, paths, ports
+from ..fsretry import replace_retry
 from . import home as homemod
 
 HEALTH_TIMEOUT_S = 15.0   # /api/health must answer version == <new> within this
@@ -313,7 +314,7 @@ def _fail(home, lay, result, run_dir, now):
             lay["temp"].mkdir(parents=True, exist_ok=True)
             if dest.exists():
                 _rmtree(dest)  # an older failed copy: replaceable from its zip
-            os.replace(src, dest)
+            replace_retry(src, dest)  # a scanner's handle (REL-REPLACE-RETRY)
             result.moved = True
         except OSError as exc:
             result.detail["move_error"] = exc.__class__.__name__
