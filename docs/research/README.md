@@ -290,3 +290,7 @@ its code (license notes: 0006).
   ([0063-suite-hold-20261122.md](0063-suite-hold-20261122.md))
 - 0067 Deep dive 2026-11-29 - offline run (web data off), no floor change, no
   new rows ([0067-deep-dive-20261129.md](0067-deep-dive-20261129.md))
+- 0068 Passive tree in-game look (TREE-INGAME-LOOK) - export orbit arcs,
+  Attribute flag, hidden links, class hub and ascendancy frame drawn within
+  the 10-path budget; positions were already right
+  ([0068-tree-ingame-look.md](0068-tree-ingame-look.md))

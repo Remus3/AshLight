@@ -41,7 +41,13 @@ export, decision 0009 fetch-only), checked 2026-11-27, 5,140,821 bytes:
 
 treedata.Node now keeps `x`, `y`, `links` (out and in, numeric ids only)
 and `mastery`; `group` / `orbit` are not kept (x / y already place the
-node; lines are drawn straight, not as orbit arcs).
+node on its orbit, research 0068). TREE-INGAME-LOOK (2026-11-29, decision
+0092 amendment): treedata also keeps the `edges` arc centres
+(`orbitX` / `orbitY`, TreeData.arcs), `isGenericAttribute`
+(Node.attribute) and `hideConnection` (Node.hide_links); links with a
+centre are drawn as orbit arcs, Attribute nodes as a dot with a hole,
+hidden links not at all, and the full view adds the class hub circle and
+a round ascendancy frame as context lines in the dim link path.
 
 ## 3. The model (server/al/theorycraft/progression.py)
 
@@ -56,7 +62,9 @@ node; lines are drawn straight, not as orbit arcs).
 ```
 
 - kind: s small, n notable, k keystone, j jewel socket, c class start,
-  a ascendancy start. state: h planned by this level, d take next,
+  a ascendancy start, t Attribute node. An edge row may carry an arc
+  centre: [i, j, state, x, y]. tree may carry hub [x, y, r]; asc carries
+  frame [x, y, r] (export units). state: h planned by this level, d take next,
   l planned later, o not in the plan.
 - Framing: the box is the planned nodes plus 600 export units (at least
   2,400 wide and tall), else the class start. The view takes the planned

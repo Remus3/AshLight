@@ -31,7 +31,12 @@ trees sit apart from the main tree), `group` / `orbit` / `orbitIndex`
 (not kept: x / y already place the node), `out` / `in` (linked node ids
 as strings, "root" for the pseudo node) and `isMastery`. The top level
 also has an `edges` list ({from, to}) and `groups`; the node lists give
-the same links, so only they are read.
+the same links, so they are read from the nodes. TREE-INGAME-LOOK
+(research 0068, 2026-11-29): an `edges` entry may also carry `orbit`,
+`orbitX` and `orbitY`, the centre of the arc the game draws that link
+along; those centres are kept as `TreeData.arcs`, and each node keeps
+`isGenericAttribute` (Node.attribute) and `hideConnection`
+(Node.hide_links).
 
 Id space (DATA-TREE-IDS, research 0015): a PoB2 build's Spec `nodes`
 attribute holds PoB2 tree node ids, and PoB2 sets each node's id from its
@@ -106,6 +111,11 @@ class Node:
     y: float = None
     links: tuple = ()
     mastery: bool = False
+    # TREE-INGAME-LOOK (decision 0092 amendment 2026-11-29): the export's
+    # `isGenericAttribute` (an Attribute node) and `hideConnection` (the
+    # game draws none of this node's links); not part of to_dict
+    attribute: bool = False
+    hide_links: bool = False
 
     @property
     def display_stats(self):
@@ -139,8 +149,12 @@ def _str(value):
 
 class TreeData:
     def __init__(self, nodes, classes, ascendancy_ids=None, class_map=None,
-                 asc_order=None, attr_hashes=None):
+                 asc_order=None, attr_hashes=None, arcs=None):
         self.nodes = nodes      # int id -> Node
+        # TREE-INGAME-LOOK: (low id, high id) -> (x, y), the centre of the
+        # orbit arc the export draws that link along (`edges` orbitX /
+        # orbitY); a link not listed is a straight line
+        self.arcs = dict(arcs or {})
         self.classes = classes  # tuple of class names, index order
         self._asc_ids = dict(ascendancy_ids or {})  # ascendancy name -> id
         self.class_map = dict(class_map or {})  # ascendancy name -> class name
@@ -219,6 +233,29 @@ def _links(raw, nid):
     return tuple(out)
 
 
+MAX_ARCS = 20000
+
+
+def _arcs(raw):
+    """{(low id, high id): (x, y)} from the export's top-level `edges`
+    list: a link with a finite `orbitX` / `orbitY` is drawn in the game as
+    an arc around that point (TREE-INGAME-LOOK, research 0068). A malformed
+    entry, a link to the pseudo node `root` or one without a centre is left
+    out (a straight line), never an error; the first entry of a pair wins."""
+    out = {}
+    for e in raw if isinstance(raw, list) else ():
+        if not isinstance(e, dict):
+            continue
+        a, b = _id(e.get("from")), _id(e.get("to"))
+        cx, cy = _coord(e.get("orbitX")), _coord(e.get("orbitY"))
+        if a is None or b is None or a == b or cx is None or cy is None:
+            continue
+        out.setdefault((min(a, b), max(a, b)), (cx, cy))
+        if len(out) >= MAX_ARCS:
+            break
+    return out
+
+
 def _ascendancy(raw, asc_names):
     """Ascendancy name from `ascendancyId` (the id itself when no class
     lists it), else the legacy `ascendancyName`, else None."""
@@ -281,12 +318,14 @@ def parse(doc):
                           asc_start=raw.get("isAscendancyStart") is True,
                           x=_coord(raw.get("x")), y=_coord(raw.get("y")),
                           links=_links(raw, nid),
-                          mastery=raw.get("isMastery") is True)
+                          mastery=raw.get("isMastery") is True,
+                          attribute=raw.get("isGenericAttribute") is True,
+                          hide_links=raw.get("hideConnection") is True)
     asc_ids = {}
     for aid, name in asc_names.items():
         asc_ids.setdefault(name, aid)
     return TreeData(nodes, tuple(classes), asc_ids, class_map, asc_order,
-                    _attr_hashes(doc.get("skillOverrides")))
+                    _attr_hashes(doc.get("skillOverrides")), _arcs(doc.get("edges")))
 
 
 # TC-TREE-URL: the export's generic attribute overrides (the choice an

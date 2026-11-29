@@ -55,6 +55,65 @@ def test_the_tree_export_keeps_positions_links_and_mastery(tree):
                                 "jewel_socket", "class_start"}
 
 
+def test_the_export_arcs_attributes_and_hidden_links_are_read(tree):
+    """TREE-INGAME-LOOK (research 0068): edges orbitX / orbitY give an arc
+    centre per link pair; isGenericAttribute and hideConnection are kept."""
+    assert tree.arcs[(1001, 1002)] == (0.0, 0.0)
+    assert all(a < b for a, b in tree.arcs)
+    attrs = [n for n in tree.nodes.values() if n.attribute]
+    assert attrs and all(not (n.notable or n.keystone or n.jewel_socket) for n in attrs)
+    assert tree.nodes[5011].hide_links is True and tree.nodes[5010].hide_links is False
+    # malformed, root and centre-less entries give no arc, never an error
+    t = treedata.parse({"nodes": {"1": {"skill": 1, "x": 0, "y": 0, "out": ["2"]},
+                                  "2": {"skill": 2, "x": 5, "y": 0, "in": ["1"]}},
+                        "edges": [{"from": "root", "to": 1, "orbitX": 0, "orbitY": 0},
+                                  {"from": 1, "to": 2, "orbit": 0},
+                                  {"from": 1, "to": 2, "orbitX": True, "orbitY": 0},
+                                  "junk", {"from": 2, "to": 2, "orbitX": 1, "orbitY": 1}]})
+    assert t.arcs == {}
+    assert treedata.parse({"nodes": {}, "edges": "junk"}).arcs == {}
+
+
+def test_the_view_sends_arcs_kinds_hub_and_frame(tree):
+    """The main view's ring links carry their arc centre, Attribute nodes
+    read "t", the hub circle runs through the class starts and the
+    ascendancy view has a round frame holding every node inside its box;
+    a hidden node's links are not sent."""
+    m = kmodel(tree, 29, stage=2)
+    v = m["tree"]
+    rows = v["n"]
+    arcs = [e for e in v["e"] if len(e) == 5]
+    assert arcs and all(e[3:] == [0, 0] for e in arcs)
+    for e in arcs:  # both ends sit on one ring around the centre
+        assert tree.nodes[rows[e[0]][0]].links and             abs((rows[e[0]][1] ** 2 + rows[e[0]][2] ** 2) ** 0.5 -
+                (rows[e[1]][1] ** 2 + rows[e[1]][2] ** 2) ** 0.5) < 2
+    assert "t" in {r[3] for r in rows}
+    for r in rows:
+        if r[3] == "t":
+            assert tree.nodes[r[0]].attribute
+    assert v["hub"] == [0, 0, 1300]
+    asc = m["asc"]
+    cx, cy, r = asc["frame"]
+    x0, y0, w, h = asc["box"]
+    assert x0 <= cx - r and y0 <= cy - r and x0 + w >= cx + r and y0 + h >= cy + r
+    for row in asc["n"]:
+        assert (row[1] - cx) ** 2 + (row[2] - cy) ** 2 < r * r
+    sent = {row[0]: i for i, row in enumerate(asc["n"])}
+    if 5011 in sent:
+        assert all(sent[5011] not in e[:2] for e in asc["e"])
+    assert "hub" not in asc and "frame" not in v
+
+
+def test_an_arc_centre_off_both_ends_is_a_straight_line():
+    a = treedata.Node(id=1, x=100.0, y=0.0)
+    b = treedata.Node(id=2, x=0.0, y=100.0)
+    assert progression._arc(a, b, (0.0, 0.0)) == [0, 0]
+    assert progression._arc(a, b, (0.0, 40.0)) is None   # the ends are not on one circle
+    assert progression._arc(a, b, None) is None
+    near = treedata.Node(id=3, x=0.4, y=0.0)
+    assert progression._arc(near, near, (0.0, 0.0)) is None  # under one unit
+
+
 def test_a_node_without_numbers_has_no_position():
     t = treedata.parse({"nodes": {"7": {"skill": 7, "x": "1", "y": True, "out": ["root", "8"]},
                                   "8": {"skill": 8, "x": 1.5, "y": -2}}})
@@ -74,8 +133,10 @@ def test_the_view_sends_export_positions_and_own_kinds(tree):
     assert 9999 not in rows  # a mastery is never drawn
     assert all(not tree.nodes[i].ascendancy for i in rows)
     # every edge joins two sent nodes, by index, with a state
-    for i, j, st in m["tree"]["e"]:
+    for e in m["tree"]["e"]:
+        i, j, st = e[:3]
         assert 0 <= i < len(rows) and 0 <= j < len(rows) and st in progression.STATES
+        assert len(e) in (3, 5)
     # names only for planned and notable nodes, at most two stat lines
     for k, v in m["tree"]["names"].items():
         assert 1 <= len(v) <= 1 + progression.MAX_STATS

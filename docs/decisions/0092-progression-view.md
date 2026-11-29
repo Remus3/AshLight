@@ -138,3 +138,38 @@ players miss the item card after a level-up in play, or the swap
 misfires; the element or push budgets of decision 0002 are breached;
 TC-SPEC-FOLLOW needs a different adapter shape; design 0001 allows
 motion; or the operator rules the view unwanted.
+
+## Amendment 2026-11-29 (TREE-INGAME-LOOK, research 0068)
+
+Operator ask (session 50): the tree drawing should match the in-game tree
+design more closely.
+
+Decision: point 3 changes from "straight lines for the export's links"
+to: a link the export's `edges` list gives an arc centre (`orbitX` /
+`orbitY`) is drawn as the shorter arc of that circle, when both ends sit
+on it within 2 percent (model edge row [i, j, state, x, y]); any other
+link stays straight. Attribute nodes (`isGenericAttribute`) get their own
+kind "t", a dot with a hole (fill-rule evenodd), so the difference is a
+shape. Links of a `hideConnection` node are not drawn, as in the game. The
+full view draws the class hub circle (the class starts' mean point and
+distance, model "hub") and a round ascendancy frame (model "frame", the
+ascendancy box made its square) as context lines inside the dim link path;
+the Play mini-tree draws neither. Point 10 is unchanged: still 10 paths a
+tree. Every value comes from the cached export; still no GGG image,
+sprite, icon or frame art.
+
+Alternatives: an eleventh path for the context circles (rejected, the
+dim link path already carries context); arcs computed from group and
+orbit in AshLight code (rejected, the export gives the centre); full
+orbit rings per group (rejected, not in the game's look and hundreds of
+subpaths); masteries as badges (rejected, they would read as points).
+
+Why: the export already holds the curved links, the hub and the
+Attribute flag that make the in-game tree recognisable; drawing them
+costs no element and guesses nothing.
+
+Reverses if: the export drops or reshapes `orbitX` / `orbitY`,
+`isGenericAttribute` or `hideConnection` (then the old straight look for
+that part); an arc is seen bending the wrong way against the game; the
+hole in an Attribute dot proves unreadable at the smallest size; or the
+hub or frame lines are read as part of the plan in play.
