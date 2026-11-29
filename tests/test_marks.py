@@ -70,7 +70,8 @@ with open(out_path, "w", encoding="utf-8") as fh:
     json.dump({"rc": int(rc), "rows": rec.rows}, fh)
 '''
 
-CALC_WHOLE = {"tests/test_math_e2e_live.py", "tests/test_math_perf.py"}
+CALC_WHOLE = {"tests/test_math_e2e_live.py", "tests/test_math_perf.py",
+              "tests/test_tc_rotation_live.py"}  # TC-ROT-LIVE
 CALC_TESTS = {
     "tests/test_fullstack.py": {"test_fullstack_calc_on_leg"},
     "tests/test_math_weapon_type.py": {"test_live_bow_build_cannot_use_a_wand"},
@@ -158,7 +159,7 @@ def _fuzz_bound_tests():
 
 def test_calc_files_list_is_the_live_calc_files():
     assert set(CALC_FILES) == CALC_WHOLE | set(CALC_TESTS)
-    assert len(CALC_FILES) == 10
+    assert len(CALC_FILES) == 11
     for rel in CALC_FILES:
         assert (ROOT / rel).is_file(), rel
 

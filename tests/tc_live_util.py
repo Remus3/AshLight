@@ -179,6 +179,7 @@ CALC_FILES = (
     "tests/test_math_weapon_type.py",
     "tests/test_tc_bridge.py",
     "tests/test_tc_pob_drift_guard.py",
+    "tests/test_tc_rotation_live.py",  # TC-ROT-LIVE (opt-in, AL_ROT_LIVE=1)
 )
 
 

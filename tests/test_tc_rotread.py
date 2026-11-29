@@ -92,10 +92,10 @@ def test_read_loads_copies_and_keeps_raw_keys_only():
     # groups 1, 2, 5 can be main (3 is support only, 4 disabled)
     assert [r["group"] for r in doc["skills"]] == [1, 2, 5]
     assert [r["name"] for r in doc["skills"]] == ["Strike", "Exposure Skill", "Bolt"]
-    # 3 packs + 3 boss + 1 setup ablation
-    assert doc["loads"] == 7 == len(calc.copies)
+    # 3 packs + 2 boss (damage groups only, TC-ROT-LIVE) + 1 setup ablation
+    assert doc["loads"] == 6 == len(calc.copies)
     for row in doc["skills"]:
-        for part in (row["packs"], row["boss"]):
+        for part in (row["packs"], row["boss"] or {}):
             assert set(part) <= set(rotread.RAW_KEYS)
             assert "FullDPS" not in part and "Life" not in part
     assert all(k == list(rotread.RAW_KEYS) for k in calc.keys)
@@ -105,6 +105,20 @@ def test_read_loads_copies_and_keeps_raw_keys_only():
     assert doc["setup"] == [{"group": 2, "name": "Exposure Skill", "top": 1,
                              "with": pytest.approx(1200.0), "without": pytest.approx(1000.0)}]
     assert doc["exposure"] == ["Fire"]
+
+
+def test_boss_load_only_for_damage_groups():
+    """TC-ROT-LIVE (decision 0100 amendment 2026-11-29): the boss order is by
+    PoB TotalDPS, so a group whose packs TotalDPS is 0 or missing gets no
+    boss load (its boss stays None); the reference build's 10 groups then
+    fit the 16-load cap."""
+    calc = FakeCalc()
+    doc = rotread.read(calc.load_read, build_xml(), {"boss": "Boss"}, gated=("Fire",))
+    by = {r["group"]: r for r in doc["skills"]}
+    assert by[2]["packs"]["TotalDPS"] == 0.0 and by[2]["boss"] is None
+    assert by[1]["boss"]["TotalDPS"] > 0 and by[5]["boss"]["TotalDPS"] > 0
+    boss_copies = [c for c in calc.copies if 'string="Boss"' in c]
+    assert len(boss_copies) == 2
 
 
 def test_copies_change_only_the_composed_parts():
@@ -190,13 +204,13 @@ def test_reader_caches_final_per_key():
     calc = FakeCalc()
     r = rotread.Reader(lambda: calc, gates=lambda: ["Fire"], pin=lambda: "abc")
     got = r.want(build_xml(), {"boss": "Boss"}, wait=True)
-    assert got["state"] == rotread.FINAL and got["result"]["loads"] == 7
+    assert got["state"] == rotread.FINAL and got["result"]["loads"] == 6
     again = r.want(build_xml(), {"boss": "Boss"}, wait=True)
-    assert again["result"] is got["result"] and len(calc.copies) == 7
+    assert again["result"] is got["result"] and len(calc.copies) == 6
     assert got["key"][1:] == (("Boss", ()), "abc")
     # a situation change is a new read
     r.want(build_xml(), {"boss": None}, wait=True)
-    assert len(calc.copies) == 7 + 4
+    assert len(calc.copies) == 6 + 4
 
 
 def test_reader_runs_on_a_daemon_worker():
