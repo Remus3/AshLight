@@ -1259,6 +1259,11 @@ of the HALT check.
   toolchain (also run by --rehearse) refuses unless build_python and
   build_zlib equal it. Reverses if: a stdlib deflate proves byte-stable
   across CPython and zlib versions.
+  Amended 2026-11-29 (REL-RELEASE-DRAFT-IDEMPOTENT, adjudicator ruling):
+  release.yml's draft step reuses an existing draft for the tag (gh release
+  view first), refuses a published one, and the upload passes --clobber;
+  trigger, scopes and pins unchanged. Reverses if: a re-run publishes a
+  half-built release.
 - Versioning and release trigger: SemVer 0.y.z, tag = v + VERSION; a
   release only from a REL-PREP milestone row or an explicit version
   request, published only on the operator's phrase `release X.Y.Z`
@@ -1553,6 +1558,14 @@ of the HALT check.
   client that dies before startCore is counted and rolled back at the third
   start. Reverses if: the heartbeat misfires on slow starts, or the outside
   runner costs a start past its budget.
+  Amended 2026-11-29 (REL-46-P2, research 0066 F8 / F13 / F3): a next_at
+  over 8 days ahead is due now; a due apply waits 1 h after staged_at unless
+  that is over 8 days ahead; a relaunch forwards --tray for a --client --tray
+  start; a switch whose relaunch did not start is rolled back at once before
+  run.ps1 (applyNow "rolled-back"); payload.extract's rename retries
+  PermissionError about 10 s. Reverses if: the post-relaunch rollback drops
+  a version that would have started, the 1 h floor delays an apply players
+  expect, or the retry hides a lasting lock.
 - Install checks (REL-UPDATE-CHECKS, F-077, DEP-11): in an installed copy,
   Checks shows an "Installed copy" row with the version, the previous
   version and the last update result (its age written in from "at"). It
