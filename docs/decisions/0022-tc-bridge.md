@@ -230,3 +230,42 @@ build XML and hotkey-read item text; nothing reaches the game).
   with BridgeUnavailable, no process and no job left).
 - Reverses if: PoB's headless load needs one of those UI classes, or
   Windows drops JobObjectBasicUIRestrictions.
+
+## Note 2026-11-29 (AUDIT-46-P3, audit 2026-11-28 P3-1: low-integrity spike)
+
+- Spike only; bridge.py is unchanged. Question: can the calc child run
+  at Low integrity without admin rights and still load PoB?
+- Method (scratch copy, nothing tracked touched): luajit.exe and its DLLs
+  copied to a scratch folder, the copy given a Low mandatory label with
+  System32 icacls /setintegritylevel low (a process inherits the lower of
+  the caller's integrity and its image's label), then (1) a Lua probe
+  from that copy opened a file for writing in a medium-integrity folder,
+  and (2) the real Bridge class (from_component, argv pointed at the
+  copy, the job object and UI limits as shipped) ran ping, load_build of
+  an empty build and outputs.
+- Outcome on the dev host, 2026-11-29: the write was refused ("Permission
+  denied", no file made) and a child Git whoami could not create its
+  named object (0xC0000022), so the child ran at Low; PoB's
+  HeadlessWrapper loaded from the pinned checkout (reads stay allowed at
+  Low), ping, load and outputs answered (Life 65 on the empty build) in
+  about 1.5 s, the same as the shipped start; the stderr log and the stdio
+  pipes, handed over as inherited handles, worked. No admin right and no
+  elevation was used.
+- Decision: a low-integrity calc child is feasible and is filed as its own
+  row (TC-CALC-LOW-IL), not adopted here. Two routes for that row: label
+  the sidecar luajit.exe Low at setup (an ACL label on AshLight's own
+  file; its SHA-256 and the exepin record are unchanged), or start the
+  child with a duplicated token lowered by SetTokenInformation
+  (TokenIntegrityLevel, S-1-16-4096) through CreateProcessAsUserW in
+  stdlib ctypes, keeping the suspended start into the job. The row keeps
+  a live test whose Lua write into a medium folder is refused.
+- Alternatives: adopt now (out of this package's scope: no bridge.py
+  change); a restricted token with deny-only groups (more moving parts
+  for the same write barrier); AppContainer (needs package or capability
+  plumbing past the stdlib budget). Rejected for this package.
+- Why: the bridge.lua lockdown and the job object already bound the
+  child; Low integrity adds an OS write barrier for the case the Lua
+  lockdown regresses, and the spike shows it costs no PoB function.
+- Reverses if: the TC-CALC-LOW-IL row finds PoB writes a file it needs
+  at Low (then a LocalLow temp folder), a supported install layout
+  refuses the label, or the live test shows a start-time cost.

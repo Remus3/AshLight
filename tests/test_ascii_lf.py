@@ -61,13 +61,56 @@ def test_bare_cr_and_ps1_are_checked():
     assert checked([Path("a.ps1")]) == [Path("a.ps1")]
 
 
-@pytest.mark.git  # plan 097: git ls-files (read-only); run it by name
-def test_tracked_text_is_ascii_lf():
-    files = [p for p in checked(_tracked()) if p.is_file() and "fleet_kit" not in p.parts]
+def _scan(files, root=None):
+    base = root or ROOT
     bad = []
     for p in files:
         data = p.read_bytes()
         if b"\0" in data:
             continue
-        bad.extend(_problems(p.relative_to(ROOT), data))
-    assert bad == []
+        bad.extend(_problems(p.relative_to(base).as_posix(), data))
+    return bad
+
+
+def _is_kit(p):
+    return "fleet_kit" in p.parts
+
+
+def kit_report(files, root=None):
+    """AUDIT-46-P3 P3-7: the ASCII / LF problems of the vendored kit files,
+    as report lines. Report only: the kit is byte-pinned and MAIN's to fix
+    (FLEET item 11), so this tree never fails or edits on a kit file; a
+    hit goes to MAIN as a defect line."""
+    kit = [p for p in checked(files) if p.is_file() and _is_kit(p)]
+    return [f"kit ASCII/LF (report only, for MAIN): {line}"
+            for line in _scan(kit, root)]
+
+
+def test_kit_report_names_a_kit_problem_without_failing(tmp_path):
+    kit = tmp_path / "ops" / "fleet_kit"
+    kit.mkdir(parents=True)
+    (kit / "ok.py").write_bytes(b"ok\n")
+    (kit / "bad.ps1").write_bytes(b"x\r\n")
+    (kit / "word.md").write_bytes(b"caf\xc3\xa9\n")
+    (kit / "blob.png").write_bytes(b"\r\x89")
+    (tmp_path / "own.py").write_bytes(b"x\r\n")  # not kit: not in the report
+    lines = kit_report(sorted(tmp_path.rglob("*")), root=tmp_path)
+    assert lines == [
+        "kit ASCII/LF (report only, for MAIN): ops/fleet_kit/bad.ps1: crlf",
+        "kit ASCII/LF (report only, for MAIN): ops/fleet_kit/word.md: non-ascii"]
+
+
+@pytest.mark.git  # plan 097: git ls-files (read-only); run it by name
+def test_tracked_text_is_ascii_lf():
+    files = [p for p in checked(_tracked()) if p.is_file() and not _is_kit(p)]
+    assert _scan(files) == []
+
+
+@pytest.mark.git  # plan 097: git ls-files (read-only); run it by name
+def test_kit_text_is_reported_not_failed(record_property):
+    """P3-7: kit files are read and any ASCII / LF hit is printed and
+    recorded for a MAIN defect line; the test never fails on one."""
+    lines = kit_report(_tracked())
+    for line in lines:
+        print(line)
+    record_property("kit_ascii_lf", len(lines))

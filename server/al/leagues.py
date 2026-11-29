@@ -83,12 +83,6 @@ def name_of(listed, league_id):
     return None
 
 
-def id_of(listed, value):
-    """The poe.ninja id of a cached league given by id or name, or None."""
-    entry = entry_of(listed, value)
-    return entry["id"] if entry is not None else None
-
-
 # DATA-LEAGUE-PICKER-API (research 0056 F10 / R10, unit F-141): a solo
 # league prices and links from its trade league. poe.ninja prices trade
 # leagues only, so a solo league name would find no book. PoE2's solo

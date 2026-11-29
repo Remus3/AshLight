@@ -53,13 +53,15 @@ def test_parse_list_without_a_league_raises_value_error(body):
 def test_name_and_id_lookups_resolve_either_form():
     assert leagues.name_of(LIST, "dawn") == "Dawn of Wraeclast"
     assert leagues.name_of(LIST, "Dawn of Wraeclast") is None  # ids only
-    assert leagues.id_of(LIST, "dawn") == "dawn"
-    assert leagues.id_of(LIST, "Dawn of Wraeclast") == "dawn"
-    assert leagues.id_of(LIST, " hc dawn of wraeclast ") == "hc-dawn"
-    assert leagues.id_of(LIST, "Unknown") is None
-    assert leagues.id_of(LIST, "") is None and leagues.id_of(LIST, None) is None
+    assert leagues.entry_of(LIST, "dawn")["id"] == "dawn"
+    assert leagues.entry_of(LIST, "Dawn of Wraeclast")["id"] == "dawn"
+    assert leagues.entry_of(LIST, " hc dawn of wraeclast ")["id"] == "hc-dawn"
+    assert leagues.entry_of(LIST, "Unknown") is None
+    assert leagues.entry_of(LIST, "") is None and leagues.entry_of(LIST, None) is None
+    # AUDIT-46-P3 P3-4: id_of had no caller and is gone
+    assert not hasattr(leagues, "id_of")
     # a hand-edited cache never raises
     for bad in (None, 3, "dawn", [None, {"id": 1, "name": "x"}, {"id": "a"}]):
-        assert leagues.id_of(bad, "dawn") is None
+        assert leagues.entry_of(bad, "dawn") is None
         assert leagues.name_of(bad, "dawn") is None
         assert list(leagues.entries(bad)) == []

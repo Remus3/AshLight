@@ -79,13 +79,14 @@ def test_a_registered_get_route_needs_no_dispatch_edit(srv, monkeypatch):
     monkeypatch.setitem(al_http.GET_ROUTES, "/api/zzq-route", zzq_route)
     status, ctype, data = req(srv, "GET", "/api/zzq-route", auth())
     assert (status, ctype, json.loads(data)) == (200, JSON, {"zzq": True})
-    assert req(srv, "HEAD", "/api/zzq-route", auth())[0] == 200  # HEAD runs the GET table
-    assert calls == [("GET", "/api/zzq-route"), ("HEAD", "/api/zzq-route")]
+    # AUDIT-46-P3 P3-8: HEAD on an /api/ route is 405 and runs no route work
+    assert req(srv, "HEAD", "/api/zzq-route", auth())[0] == 405
+    assert calls == [("GET", "/api/zzq-route")]
     # the registered route sits behind the same guard as every other
     assert req(srv, "GET", "/api/zzq-route")[0] == 401
     assert req(srv, "GET", "/api/zzq-route", {**auth(), "Sec-Fetch-Site": "cross-site"})[0] == 403
     assert req(srv, "GET", "/api/zzq-route", auth(), host="evil.example")[0] == 400
-    assert len(calls) == 2
+    assert len(calls) == 1
     # a GET entry is not a POST route
     assert req(srv, "POST", "/api/zzq-route", json_body(auth()), b"{}")[0] == 404
     # POST and PUT register the same way
@@ -94,7 +95,7 @@ def test_a_registered_get_route_needs_no_dispatch_edit(srv, monkeypatch):
     assert req(srv, "POST", "/api/zzq-route", json_body(auth()), b"{}")[0] == 200
     assert req(srv, "PUT", "/api/zzq-route", json_body(auth()), b"{}")[0] == 200
     assert req(srv, "PUT", "/api/zzq-route", json_body(), b"{}")[0] == 401
-    assert calls[2:] == [("POST", "/api/zzq-route"), ("PUT", "/api/zzq-route")]
+    assert calls[1:] == [("POST", "/api/zzq-route"), ("PUT", "/api/zzq-route")]
     # no dispatch function names the new route
     assert "zzq" not in HTTP_PY.read_text(encoding="ascii")
 

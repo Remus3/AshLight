@@ -374,12 +374,6 @@ BOOT_NAME = "boot.py"       # the payload-root shim (spike ruling: boot.py, not 
 ELECTRON_EXE = "electron.exe"
 
 
-def runtime_pins_file():
-    """The TRACKED hash pins of the private runtimes (config/runtime_pins.json,
-    written by REL-RUNTIME-PINS); read by the installer, never at runtime."""
-    return repo_root() / "config" / "runtime_pins.json"
-
-
 def _marker_runtime(key, environ=None):
     """<home>/runtime/<marker[key]> in an install, else None: also None when
     the marker names no usable folder (one plain folder name, never a path

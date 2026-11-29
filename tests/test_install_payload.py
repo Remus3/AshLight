@@ -628,3 +628,145 @@ def test_read_release_reads_a_capped_json_object(tmp_path):
     path.write_bytes(b"{" + b" " * payload.MAX_RELEASE_BYTES)
     with pytest.raises(payload.PayloadError):
         payload.read_release(path)
+
+
+# --- AUDIT-46-P3 P3-2: one overall deadline per installer_stream call -------
+
+class _DripResp(_Resp):
+    """One byte per read, as a server dripping a byte per socket timeout."""
+
+    def read(self, n):
+        return self._buf.read(1)
+
+
+class _DripOpener(_Opener):
+    def open(self, req, timeout=None):
+        self.requests.append(req)
+        return _DripResp(self.routes[req.full_url])
+
+
+class _FakeClock:
+    def __init__(self, step):
+        self.now = 1000.0
+        self.step = step
+
+    def __call__(self):
+        self.now += self.step
+        return self.now
+
+
+def test_stream_deadline_has_a_floor_and_scales_with_the_size():
+    assert payload.stream_deadline_s(10) == payload.MIN_DEADLINE_S
+    big = 1000 * payload.MIN_RATE_BPS
+    assert payload.stream_deadline_s(big) == pytest.approx(1000.0)
+    assert payload.stream_deadline_s("bad") == payload.MIN_DEADLINE_S
+
+
+def test_a_dripping_body_is_cut_off_at_the_overall_deadline():
+    opener = _DripOpener({PY_URL: b"x" * 5000})
+    clock = _FakeClock(step=1.0)  # one second per clock read
+    got = []
+    with pytest.raises(webfetch.FetchError, match="deadline"):
+        for block in payload.installer_stream(PY_URL, 10000, opener=opener,
+                                              clock=clock):
+            got.append(block)
+    # cut off long before the body ended, well under the byte cap
+    assert 0 < len(got) < 5000
+    assert issubclass(webfetch.FetchError, payload.NETWORK_ERRORS)
+
+
+def test_a_body_within_the_deadline_streams_whole():
+    opener = _DripOpener({PY_URL: b"y" * 50})
+    clock = _FakeClock(step=0.001)
+    body = b"".join(payload.installer_stream(PY_URL, 100, opener=opener,
+                                             clock=clock))
+    assert body == b"y" * 50
+
+
+# --- AUDIT-46-P3 P3-5: safe_path and _plan_members directly ------------------
+
+@pytest.mark.parametrize("path", [
+    "", "..", "a/../b", "./a", "a//b", "/abs", "a/", "a\\b", "C:x", "C" + ":/x",
+    "CON", "con.txt", "NUL.txt", "aux", "COM1.log", "lpt9", "dot.",
+    "dir./x", ".hidden", "-dash", "a b", "a/b?", "a*b", "x" * 201,
+    None, 5, b"bytes",
+])
+def test_safe_path_refuses_each_unsafe_shape(path):
+    assert payload.safe_path(path) is False
+
+
+@pytest.mark.parametrize("path", [
+    "README.md", "server/al/core.py", "app/node-x/a_b+c.js", "_x",
+    "CONSOLE.txt", "COM10", "a/b/c/d.e.f", "x" * 200,
+])
+def test_safe_path_accepts_plain_relative_paths(path):
+    assert payload.safe_path(path) is True
+
+
+def _plan_zip(members, version=VER, manifest=None):
+    """An in-memory zip: name -> bytes goes under AshLight-<version>/ and is
+    listed in MANIFEST.json; '!name' -> bytes is written as given and not
+    listed; name -> (ZipInfo, bytes) is written as its ZipInfo."""
+    top = "%s-%s/" % (NAME, version)
+    buf = io.BytesIO()
+    listed = {}
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, body in members.items():
+            if isinstance(body, tuple):
+                zf.writestr(body[0], body[1])
+            elif name.startswith("!"):
+                zf.writestr(name[1:], body)
+            else:
+                zf.writestr(top + name, body)
+                listed[name] = {"sha256": hashlib.sha256(body).hexdigest(),
+                                "size": len(body)}
+        doc = manifest if manifest is not None else {"version": version,
+                                                     "files": listed}
+        zf.writestr(top + payload.MANIFEST_NAME, json.dumps(doc))
+    buf.seek(0)
+    return zipfile.ZipFile(buf)
+
+
+def test_plan_members_lists_every_plain_member():
+    with _plan_zip({"BUILD": b"{}", "a.txt": b"a\n", "sub/b.txt": b"bb\n"}) as zf:
+        plan = payload._plan_members(zf, VER)
+    assert [(rel, size) for _info, rel, _sha, size in plan] == [
+        ("BUILD", 2), ("a.txt", 2), ("sub/b.txt", 3),
+        (payload.MANIFEST_NAME, None)]
+
+
+@pytest.mark.parametrize("extra", [
+    {"README.md": b"1\n", "readme.md": b"2\n"},     # duplicate by case only
+    {"!other/evil.txt": b"x\n"},                     # outside the top folder
+    {"!AshLight-9.9.9/evil.txt": b"x\n"},            # another version's top
+    {"!AshLight-1.2.3": b"x\n"},                     # the top as a file
+    {"!AshLight-1.2.3/sub/": b""},                   # a directory member
+    {"!AshLight-1.2.3/NUL.txt": b"x\n"},             # a reserved name
+])
+def test_plan_members_refuses_unsafe_or_duplicate_members(extra):
+    with _plan_zip(dict({"a.txt": b"a\n"}, **extra)) as zf:
+        with pytest.raises(pinfetch.UnsafeArchive):
+            payload._plan_members(zf, VER)
+
+
+@pytest.mark.parametrize("mode", [0o120777, 0o040755, 0o010644])
+def test_plan_members_refuses_a_link_directory_or_fifo_mode(mode):
+    info = zipfile.ZipInfo("%s-%s/odd" % (NAME, VER))
+    info.external_attr = mode << 16
+    with _plan_zip({"a.txt": b"a\n", "odd": (info, b"x")}) as zf:
+        with pytest.raises(pinfetch.UnsafeArchive, match="not a plain file"):
+            payload._plan_members(zf, VER)
+
+
+def test_plan_members_refuses_a_manifest_that_does_not_match():
+    bad = {"version": "0.0.1", "files": {
+        "a.txt": {"sha256": "0" * 64, "size": 99},
+        "gone.txt": {"sha256": "0" * 64, "size": 1},
+        "../x": {"sha256": "0" * 64, "size": 1}}}
+    with _plan_zip({"a.txt": b"a\n"}, manifest=bad) as zf:
+        with pytest.raises(payload.ManifestError) as exc:
+            payload._plan_members(zf, VER)
+    text = "; ".join(exc.value.problems)
+    for want in ("version is not", "size differs: a.txt", "missing: gone.txt",
+                 "unsafe path"):
+        assert want in text

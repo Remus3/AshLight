@@ -390,6 +390,13 @@ class Handler(BaseHTTPRequestHandler):
         if extra is None:
             return
         fn = route_for(GET_ROUTES, path)
+        if self.command == "HEAD" and self._needs_token(path) \
+                and fn not in HEAD_TOKEN_OK:
+            # AUDIT-46-P3 P3-8: HEAD on /events or an /api/ route is 405
+            # after _guard (Host, Origin, token still checked), so no route
+            # work runs and no stream slot is taken; static assets and
+            # HEAD_TOKEN_OK keep HEAD
+            return self._send(405, "use GET\n", extra={**extra, "Allow": "GET"})
         if fn is not None:
             return fn(self, path, query, extra)
         return self._plug("GET", path, query, extra)
@@ -551,9 +558,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(200, self._theme_doc(), extra)
 
     def _get_events(self, path, query, extra):
-        if self.command == "HEAD":
-            # AUDIT-HTTP-HARDEN S1: HEAD never opens the endless stream.
-            return self._send(405, "use GET\n", extra={**extra, "Allow": "GET"})
+        # AUDIT-HTTP-HARDEN S1: HEAD never opens the endless stream; do_GET
+        # answers it 405 before this route runs (AUDIT-46-P3 P3-8)
         return self._sse(extra, query)
 
     # -- POST routes
@@ -1364,7 +1370,7 @@ def route_for(table, path):
 
 # TEST-HTTP-ROUTES (F-193): the built-in routes, one table per verb. Each
 # function is called as fn(handler, path, query, extra) after _guard; HEAD
-# runs the GET table. A path no table holds falls through to plug.route
+# runs the GET table (a token path only through HEAD_TOKEN_OK, P3-8). A path no table holds falls through to plug.route
 # (GET / POST / PUT, decision 0056); a PUT path neither holds is 405.
 # tests/test_security_surface.py reads these keys and pins them.
 GET_ROUTES = {
@@ -1389,6 +1395,10 @@ GET_ROUTES = {
     "/api/theme": Handler._get_theme,  # PLAY-TD-04B-THEME-CHOICE
     "/events": Handler._get_events,
 }
+
+# AUDIT-46-P3 P3-8: the token routes a HEAD may run (a cheap liveness
+# read with no side effect); HEAD on any other /api/ path or /events is 405.
+HEAD_TOKEN_OK = frozenset([Handler._get_health])
 
 POST_ROUTES = {
     "/api/consent": Handler._consent,
