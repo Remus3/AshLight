@@ -1020,7 +1020,7 @@ class Tick(InboxMixin, MergeMixin, ReviewMixin, WorkMixin):
         self.recover_lane_dirty()
         rows, work, skipped = self.work_list()
         self.rearm(rows)
-        self.dispatch(work)
+        self.dispatch(al_lane.tick_clean(self, work))  # LOOP-LANE-WT-CLEAN (0098)
         recs = self.items.all()
         in_flight = [r for r in recs.values() if r.get("state") in ("dispatched", "ran", "committed")]
         open_work = [w for w in work if dispatchable(recs.get(w["id"]), self.open_ids)]
