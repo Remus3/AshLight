@@ -288,3 +288,5 @@ its code (license notes: 0006).
 - 0063 Suite hold check 2026-11-22 (GATE-HOLD) - gated median 139.0 s over the
   125 s bound; interim 145 s bound, five speed-up packages
   ([0063-suite-hold-20261122.md](0063-suite-hold-20261122.md))
+- 0067 Deep dive 2026-11-29 - offline run (web data off), no floor change, no
+  new rows ([0067-deep-dive-20261129.md](0067-deep-dive-20261129.md))
