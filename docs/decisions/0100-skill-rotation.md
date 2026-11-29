@@ -156,3 +156,42 @@ situation, PoB pin). Not wired into the core yet: TC-ROT-SITUATION attaches
 want() to the build, level-band and situation changes and cancel() to the
 press. Reverses if: a real build needs the ablation under the boss inputs,
 setup skills beyond 4 matter in play, or TC-ROT-LIVE breaches the caps.
+
+## Amendment 2026-11-29 (TC-ROT-LIVE measured)
+
+tests/test_tc_rotation_live.py (opt-in AL_ROT_LIVE=1, plus the calc
+component and the PoB GUI reference; skips otherwise) runs one read() of
+the reference build (pobb.in Nqt6FK5lIc6F, level 90) through the real
+calcwire load_read over the session's warm bridge, under the worst
+situation (enemyIsBoss Boss, Fire / Cold / Lightning resists 30, every
+gated exposure: Fire, Cold, Lightning), and checks the daemon Reader caches
+it as final with no load on a repeat. The build has 10 main-capable groups,
+3 with packs TotalDPS above 0, and 2 setup groups.
+
+Measured as landed (TC-ROT-READ order): 22 loads for a final read, so the
+16-load cap made every boss read of the reference build partial; uncapped
+it took 8.73 s (loads 0.26 to 0.63 s, every third about 0.6 s, the bridge's
+GC ceiling), and the first capped run stopped on time at 15 loads, 8.87 s.
+A capped, partial read is never cached nor retried, so the build would
+never get a boss rotation. Fix (this package, TDD in
+tests/test_tc_rotread.py): the boss load runs only for a group whose packs
+TotalDPS is above 0; a 0-DPS group keeps boss None. Item 5(b) orders the
+boss line by TotalDPS, and the live read showed each of the 7 zero-DPS
+groups reading 0 under Boss too. Measured after the fix: 15 loads, final,
+5.84 / 6.05 / 6.25 / 6.96 s over four runs (0.39 to 0.46 s a load),
+inside 16 loads and 8 s with 1.0 to 2.2 s spare; a packs-only read (no boss) is 12 loads,
+4.95 s. The caps (16 loads, 8 s) are unchanged.
+
+Alternatives: raise the caps to 24 loads / 12 s (a read keeps the calc busy
+twice as long and a press waits up to one load behind it; the boss loads it
+pays for answer 0 for a 0-DPS group); drop the boss pass (item 5(b) needs
+it); read the boss pass only for the top packs group (a boss can reorder
+damage skills: the gains differ per skill, x1.30 to x1.37 on the
+reference build). The test carries
+the calc mark (tc_live_util.CALC_FILES) but no timing mark: it runs only by
+hand on an idle host with the variable set, never in the gated suite, so
+the suite_run timing streams are unchanged. Reverses if: a build with more
+than about 12 damage groups or 4 setups breaches the caps live (then a
+damage-group cap or a larger time cap), a 0-DPS group gains boss TotalDPS
+in a real build (a boss-only damage skill), or the per-load time grows past
+about 0.5 s on the reference build (then 15 loads no longer fit 8 s).

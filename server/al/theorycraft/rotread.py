@@ -8,8 +8,11 @@ bridge.lua unchanged) and keeps only raw PoB outputs (RAW_KEYS, item 3):
 
 1. packs: every skill group that can be main (enabled, with an enabled
    gem that is not a support) as PoB's main group under enemyIsBoss None;
-2. boss: the same groups under the situation's boss value (Boss, or
-   Pinnacle only when the caller says the area is one), when it has one;
+2. boss: the groups whose packs TotalDPS is above 0 under the situation's
+   boss value (Boss, or Pinnacle only when the caller says the area is
+   one), when it has one; a 0-DPS group keeps boss None (TC-ROT-LIVE,
+   decision 0100 amendment 2026-11-29: the boss order is by TotalDPS, and
+   the reference build's 10 groups need 22 loads otherwise);
 3. setup: up to MAX_SETUP groups with a PoB Duration or Cooldown output,
    lowest own TotalDPS first, each read once more with its group disabled
    and the top packs damage group as main (item 4). The enabled side is
@@ -174,6 +177,8 @@ def read(load_read, xml, situation, gated=(), cancelled=None, clock=time.monoton
                 doc["skills"].append(rows[g])
         if skey[0] is not None:
             for row in doc["skills"]:
+                if not row["packs"].get("TotalDPS", 0) > 0:
+                    continue  # boss order is by TotalDPS: no load for a 0-DPS group
                 got = one(row["group"], None, skey[0])
                 if got is not None:
                     row["boss"] = got[1]
