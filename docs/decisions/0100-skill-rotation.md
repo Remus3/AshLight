@@ -195,3 +195,32 @@ than about 12 damage groups or 4 setups breaches the caps live (then a
 damage-group cap or a larger time cap), a 0-DPS group gains boss TotalDPS
 in a real build (a boss-only damage skill), or the per-load time grows past
 about 0.5 s on the reference build (then 15 loads no longer fit 8 s).
+
+## Amendment 2026-11-29 (TC-ROT-MODEL landed)
+
+server/al/theorycraft/rotation.py order(read, tags) turns one rotread
+read (or a Reader answer) into {state, why, keep, boss, packs, tags}.
+Keep up: a setup row clears the band when delta.pct(without, with) is
+above delta.SIDEGRADE_PCT (exactly 1 percent does not clear; a without of
+0 or a non-number is never guessed); N is the setup skill's own PoB
+Duration, else Cooldown, above 0; larger gain first, ties by name; the
+gain is used only to decide and sort, never stored. Boss: highest
+TotalDPS under the read's boss inputs, ties by name, value Boss or
+Pinnacle as the read carried it. Packs: pack_names() of the cached gems
+snapshot (released entries whose tags, ids or shown words, hold area /
+aoe, chaining / chain / chains or projectile / projectiles; matched by
+gemadvice.norm on PoB's main_skill name), skills with a TotalDPS above 0,
+by TotalDPS then name; no snapshot gives no pack order and tags False.
+pack_index(path) hot reloads the snapshot as gemadvice.index does. Words:
+server/al/text/rotation.py rows(model, boss=True): at most 3 rows of 52
+characters, keep-up rows then "Pack skills:" then "Boss skill:" (design
+review: "Boss:" would clash with the campaign hint's boss element), pack
+and boss rows keep their place and keep-up rows fill the rest, a partial
+read labelled first, long names clipped with "...", seconds written with
+at most 2 decimals and no trailing zeros; the calc-off sentence of item 9.
+Choices: the boss row is dropped by the caller's boss=False (the situation
+of item 6 is TC-ROT-SITUATION's); a setup skill may also show in the pack
+row when tagged (item 5 orders by tag, not by role). Reverses if: real
+snapshot tag ids differ from these words, PoB's main_skill names stop
+matching gem names, or the 3-row priority hides a keep-up line players
+need in play.
