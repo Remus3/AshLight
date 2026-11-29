@@ -254,3 +254,41 @@ kit changes item 16c to forbid ungated file-named runs.
   figures. It also reverses if a later kit change forbids concurrent
   serial streams, or if a soak median exceeds 145 s (bisect, do not
   move the number).
+
+## Note 2026-11-29 (SUITE-WALL-SOAK, adjudicator)
+
+- Runs: python tools/suite_run.py through the suite gate on main
+  d854e0dc, 16 CPUs, 12 workers, no loop lane running and no other
+  suite in the gate. Run 1: wall 193.5 s, parallel 126.5 s (6464
+  passed, 8 skipped, 12 teardown errors), timing-calc 65.6 s,
+  timing-rest 26.4 s. Run 2: wall 194.4 s, green, parallel 124.8 s,
+  timing-calc 68.3 s, timing-rest 26.6 s. A third run was stopped at
+  its start. No timing test was red; the B1 real loop body passed in
+  both (its share is printed only on a failure under -q).
+- Not quiet: the game ran beside both runs, about 4.4 cores busy in a
+  10 s sample during run 2 and the box at 100 percent CPU, against the
+  idle box of the TEST-SERIAL-PHASE-CUT soak (phase 1 about 85 s,
+  timing-calc about 35 s). Both phases grew by about that load, as in
+  session 48 (145.5, 142 and 145 s, also not quiet). These are not a
+  valid soak and decide nothing.
+- Run 1's 12 errors were all fleet_test_guard reports of
+  ops/loop/control/loop.lock/pid deleted at one moment on every
+  worker: the scheduled loop tick ending mid-run, not a test fault.
+  A whole suite that spans a tick's end can red this way.
+- Decision: no reversal. SPLIT_TIMING stays True and the bound stays
+  a 120 s gated median with a soak median under 125 s. Turning the
+  split off makes phase 2 serial (about 35 + 23 s in place of the
+  longer of the two), so it cannot shorten the wall under any load.
+- Quiet, for a soak, now also needs the game idle or closed: the
+  operator's word or Client.txt idle (decision 0029), never a process
+  look. A soak runs only while the operator is away or the game is
+  idle, since 12 workers beside the game cost its frame rate.
+- Alternatives: reverse on the literal median (rejected: the trigger
+  means a quiet soak); keep running soaks until one is under 125 s
+  (rejected: it costs the operator's game frame rate and the game
+  closing cannot be seen without a process look).
+- Reverses if: a soak that meets this quiet rule (no lane, empty
+  gate, game idle or closed) gives a 3-run median over 125 s, or a
+  timing test reds under the split with only that change applied;
+  then SPLIT_TIMING False, the 145 s interim bound back, a 0060
+  amendment and the CLAUDE.md Settled edit.
