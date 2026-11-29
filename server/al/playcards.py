@@ -40,6 +40,7 @@ from . import mapstats
 from . import playview as pv
 from . import runs
 from . import zoneguide
+from .text import setup as setup_words
 
 # -- caps (plan 03 section 3.4) ------------------------------------------------
 CAP_TITLE = 38
@@ -70,12 +71,14 @@ SETUP_ASK = "AshLight follows your game through its log file."
 SETUP_NO_PATH = "Client.txt not found yet. Start the game once."
 SETUP_BUTTON = "Allow reading Client.txt"  # the floor's opt-in words, unchanged
 SETUP_PROMISE = "Read only. Play in Windowed Fullscreen."
-SETUP_STEPS = (
-    ("build", "Your build", "loaded", "not set, optional"),
-    ("prices", "Prices", "on", "off, optional"),
-    ("overlay", "Overlay", "on", "off, optional"),
-)
-SETUP_NOT_SEEN = "not running, optional"  # overlay check neither on nor off
+# UX-SETUP-STEP-PLACES (P1-3): a step row that is not done names its place
+# (server/al/text/setup.py, copy sheet docs/design/copy/setup.md)
+SETUP_STEPS = setup_words.STEPS
+SETUP_BUILD_KEY = setup_words.BUILD_KEY
+SETUP_BUILD_PASTE = setup_words.BUILD_PASTE
+SETUP_PRICES_PLACE = setup_words.PRICES_PLACE
+SETUP_PRICES_INSTALLED = setup_words.PRICES_INSTALLED
+SETUP_OVERLAY_PLACE = setup_words.OVERLAY_PLACE
 IDLE_TITLE = "Last session"
 TOWN_TITLE = "In town"
 HIDEOUT_TITLE = "In your hideout"
@@ -214,14 +217,31 @@ def setup_block(snap):
     else:
         rows.append(_row(SETUP_NO_PATH, kind="path", full=SETUP_NO_PATH))
     rows.append(_row(SETUP_BUTTON, kind="button", action="consent"))
-    overlay_off = _dict(checks.get("overlay")).get("status") == "off"
-    for key, label, yes, no in SETUP_STEPS:
+    installed = "install" in checks
+    for key, label, yes in SETUP_STEPS:
         kit = "done" if done[key] else "pending"
-        if key == "overlay" and not done[key] and not overlay_off:
-            no = SETUP_NOT_SEEN
-        rows.append(_row(f"{label}: {yes if done[key] else no}", kind="step", state=kit,
-                         glyph=pv._glyph(kit), step=key))
+        if key == "prices" and installed:
+            kit, text = "idle", SETUP_PRICES_INSTALLED
+        elif done[key]:
+            text = f"{label}: {yes}"
+        else:
+            text = _setup_place(key, snap)
+        rows.append(_row(text, kind="step", state=kit, glyph=pv._glyph(kit), step=key))
     return _block("setup", SETUP_TITLE, rows, SETUP_PROMISE)
+
+
+def _setup_place(key, snap):
+    """The row of a step not done yet: the step and its place."""
+    if key == "prices":
+        return SETUP_PRICES_PLACE
+    if key == "overlay":
+        return SETUP_OVERLAY_PLACE
+    hk = _dict(_dict(snap.get("hotkeys")).get("eval")).get("key")
+    if isinstance(hk, str) and hk.strip() and hk.isascii():
+        line = SETUP_BUILD_KEY.format(key=hk.strip())
+        if len(line) <= CAP_ROW:
+            return line
+    return SETUP_BUILD_PASTE
 
 
 # -- C: idle ---------------------------------------------------------------------
