@@ -755,3 +755,98 @@ def test_archive_digests_refuse_an_unsafe_or_duplicate_member(world):
             zf.writestr(f"{top}/a.lua", "2")
     with pytest.raises(tc_pin.UnsafeArchive):
         tc_pin.archive_digests(io.BytesIO(buf.getvalue()), top)
+
+
+# --- TC-CALC-LOW-IL: setup labels luajit.exe Low integrity -------------------
+
+def _fake_icacls(labels):
+    """An icacls runner and a label reader over `labels` (path -> RID)."""
+    calls = []
+
+    def run(argv):
+        calls.append(list(argv))
+        labels[str(argv[1])] = 0x1000
+
+        class R:
+            returncode = 0
+        return R()
+
+    def read(path):
+        return labels.get(str(path))
+    return run, read, calls
+
+
+def test_setup_labels_luajit_low_and_rerun_is_a_noop(world, capsys):
+    doc, env = world["doc"], world["env"]
+    lay = tc_pin.layout(doc, env)
+    run, read, calls = _fake_icacls({})
+    assert tc_pin.run_setup(doc, environ=env, fetch=world["fetch"], which=_which_cl,
+                            run=_fake_build(lay), label_run=run, label_read=read) == "ready"
+    exe = lay["luajit_exe"]
+    assert len(calls) == 1
+    argv = calls[0]
+    assert Path(argv[0]).is_absolute() and Path(argv[0]).name.lower() == "icacls.exe"
+    assert Path(argv[0]).parent.name.lower() == "system32"
+    assert argv[1:] == [str(exe), "/setintegritylevel", "Low"]
+    assert "labelled luajit.exe Low integrity" in capsys.readouterr().out
+    assert tc_pin.exepin.verified(exe)  # the label never touches the record
+
+    def no_net(url, max_bytes):
+        raise AssertionError("re-run must not fetch")
+
+    assert tc_pin.run_setup(doc, environ=env, fetch=no_net, which=_which_cl,
+                            run=_fake_build(lay), label_run=run, label_read=read) == "noop"
+    assert len(calls) == 1  # already Low: icacls not run again
+    assert "already labelled Low integrity (no-op)" in capsys.readouterr().out
+
+
+def test_noop_install_from_before_the_label_gets_it(world):
+    doc, env = world["doc"], world["env"]
+    lay = tc_pin.layout(doc, env)
+    labels = {}
+    run, read, calls = _fake_icacls(labels)
+    tc_pin.run_setup(doc, environ=env, fetch=world["fetch"], which=_which_cl,
+                     run=_fake_build(lay), label_run=run, label_read=read)
+    labels.clear()  # an install made before TC-CALC-LOW-IL: no label
+    assert tc_pin.run_setup(doc, environ=env, fetch=world["fetch"], which=_which_cl,
+                            label_run=run, label_read=read) == "noop"
+    assert len(calls) == 2 and labels[str(lay["luajit_exe"])] == 0x1000
+
+
+def test_source_only_labels_nothing(world):
+    doc, env = world["doc"], world["env"]
+    run, read, calls = _fake_icacls({})
+    assert tc_pin.run_setup(doc, environ=env, fetch=world["fetch"], which=_no_compiler,
+                            label_run=run, label_read=read) == "source-only"
+    assert calls == []
+
+
+def test_a_label_that_fails_fails_setup(world, monkeypatch):
+    doc, env = world["doc"], world["env"]
+    lay = tc_pin.layout(doc, env)
+
+    def refused(argv):
+        class R:
+            returncode = 5
+        return R()
+
+    with pytest.raises(OSError, match="exit 5"):
+        tc_pin.run_setup(doc, environ=env, fetch=world["fetch"], which=_which_cl,
+                         run=_fake_build(lay), label_run=refused,
+                         label_read=lambda p: None)
+
+    def no_readback(argv):  # icacls says yes, the label does not read Low
+        class R:
+            returncode = 0
+        return R()
+
+    with pytest.raises(OSError, match="read back"):
+        tc_pin.ensure_low_label(lay["luajit_exe"], run=no_readback, read=lambda p: 0x2000)
+    # main() maps the OSError to a failed run (exit 1)
+    monkeypatch.setattr(tc_pin, "load_pins", lambda path=None: doc)
+
+    def failing(d):
+        raise OSError("icacls could not label luajit.exe Low (exit 5)")
+
+    monkeypatch.setattr(tc_pin, "run_setup", failing)
+    assert tc_pin.main(["setup", "--opt-in"], config_writer=lambda p, c: None) == tc_pin.RC_FAIL

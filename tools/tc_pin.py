@@ -44,6 +44,13 @@ What it does, all under the AL sidecar (server/al/paths.py):
   keeping every other key (never seeding defaults). A refusal, a failure or
   a 'source-only' result leaves the file exactly as it was. One run of the
   switch is the whole opt-in; no second edit of the config.
+- TC-CALC-LOW-IL (decision 0022 amendment 2026-11-29): once luajit.exe is
+  built and verified ('ready', or a no-op run) it is labelled Low integrity
+  with System32 icacls /setintegritylevel Low by absolute path, so the calc
+  child runs at Low (an OS write barrier under the bridge.lua lockdown). A
+  run whose exe already reads Low changes nothing and says so; the label
+  leaves the exe's bytes, size and mtime (and so exepin's record) as they
+  were. A label that cannot be set fails the run (exit 1).
 
 Nothing from an archive is imported or executed by this module, except the
 LuaJIT build script of the hash-verified source on the user's opt-in.
@@ -73,6 +80,7 @@ from server.al import acl, exepin, jsonfile, paths, webfetch  # noqa: E402
 from server.al.pinfetch import (  # noqa: E402,F401
     HashMismatch, UnsafeArchive, _NoRedirect, check_members, file_matches)
 from server.al import pinfetch  # noqa: E402
+from server.al.theorycraft import bridge as calc_bridge  # noqa: E402
 
 COMPONENTS = ("pob2", "luajit")
 ALLOWED_HOSTS = ("github.com", "codeload.github.com")
@@ -626,6 +634,22 @@ def ensure_luajit(lay, which=None, run=subprocess.run, environ=None, toolchain=N
     return "ready"
 
 
+def ensure_low_label(exe, run=None, read=None):
+    """TC-CALC-LOW-IL: label the verified luajit.exe Low integrity (System32
+    icacls by absolute path, bridge.label_low). Returns "labelled",
+    "already" (nothing changed) or "skipped" (not Windows). `run(argv)` and
+    `read(path)` are the icacls runner and label reader seams. Raises
+    OSError when the label cannot be set or does not read back Low."""
+    result = calc_bridge.label_low(exe, run=run, read=read)
+    if result == "already":
+        log("luajit: luajit.exe already labelled Low integrity (no-op)")
+    elif result == "labelled":
+        log("luajit: labelled luajit.exe Low integrity (icacls /setintegritylevel Low)")
+    else:
+        log("luajit: Low integrity label skipped (Windows only)")
+    return result
+
+
 # --- stamp and orchestration ------------------------------------------
 
 def read_stamp(path):
@@ -737,13 +761,16 @@ def turn_on(status, config_path=None, write=None):
 
 
 def run_setup(doc, environ=None, fetch=None, which=None, run=subprocess.run,
-              toolchain_fetch=None):
+              toolchain_fetch=None, label_run=None, label_read=None):
     """Fetch, verify, extract and (when possible) build. Returns the status
-    'noop', 'ready' or 'source-only'."""
+    'noop', 'ready' or 'source-only'. TC-CALC-LOW-IL: a verified luajit.exe
+    is labelled Low (ensure_low_label; `label_run` / `label_read` are its
+    seams)."""
     lay = layout(doc, environ)
     if is_noop(doc, lay):
         log("tc calc component up to date (no-op)")
         remove_toolchain(lay)  # a toolchain an earlier version kept
+        ensure_low_label(lay["luajit_exe"], label_run, label_read)
         return "noop"
     for name, archive, parent, tree in (
             ("pob2", "pob2_archive", "pob2_cache", "pob2_checkout"),
@@ -770,6 +797,7 @@ def run_setup(doc, environ=None, fetch=None, which=None, run=subprocess.run,
     write_stamp(doc, lay, status)
     if status == "ready" and exepin.verified(lay["luajit_exe"]):
         remove_toolchain(lay)
+        ensure_low_label(lay["luajit_exe"], label_run, label_read)
     log(f"tc calc component: {status} (PoB-PoE2 {doc['pob2']['tag']}, "
         f"LuaJIT {doc['luajit']['version']})")
     return status
