@@ -38,6 +38,16 @@ A refusal changes nothing. A failed push deletes the local tag again.
                CHANGELOG.md is current (tools/rel_notes.py)
     tag        refs/tags/vX.Y.Z exists neither locally nor on origin
     origin     origin's refs/heads/main (one ls-remote read) is HEAD
+    ci_dry     a release-dry.yml run (gh run list --workflow release-dry.yml
+               --commit <stage commit>) completed with success, its head SHA
+               the stage commit and its title 'release-dry <version> sums
+               <sums_sha256>'; the newest such run decides, a red or running
+               one refuses. With none, publish (never --rehearse) starts one
+               (gh workflow run release-dry.yml --ref main -f version=...
+               -f sums_sha256=...) while origin/main is the stage commit, and
+               refuses; a read-only CI run changes nothing in the repository,
+               its tags or releases (REL-CI-DRY-GATE, research 0066 G6,
+               decision 0099)
     committer  HEAD's committer is an operator identity (local git config
                fleet.operatorIdent, the kit identity rule)
     immutable  the repository's immutable-releases setting reads enabled
@@ -61,7 +71,8 @@ delete is refused; every other ref passes untouched.
 
 git, gh, the push, the clock, the environment and the lane locks are
 injected (tests). Floor: no game access of any kind and no upload; the only
-network use is git's read of origin and gh's settings read. Stdlib only.
+network use is git's read of origin, gh's settings and run list reads and
+the one release-dry.yml dispatch of the ci_dry gate. Stdlib only.
 """
 import argparse
 import datetime
@@ -94,6 +105,9 @@ IDENT_KEY = "fleet.operatorIdent"
 GIT_TIMEOUT_S = 60
 CREATE_NO_WINDOW = 0x08000000
 ZERO_SHA = "0" * 40
+DRY_WORKFLOW = "release-dry.yml"
+DRY_LIST_LIMIT = 20
+DRY_FIELDS = "databaseId,status,conclusion,headSha,displayTitle,event"
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _PY_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 _ZLIB_VERSION = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$")
@@ -510,6 +524,86 @@ def ctx_gh(ctx, *args):
     return got
 
 
+def dry_title(version, sums):
+    """The run-name of release-dry.yml for one stage (its `run-name:` line
+    with the two inputs filled in; tests/test_workflows.py holds them equal)."""
+    return "release-dry %s sums %s" % (version, sums)
+
+
+def _first_line(text):
+    lines = [ln.strip() for ln in str(text or "").splitlines() if ln.strip()]
+    return lines[0][:160] if lines else ""
+
+
+def _dispatch_dry(ctx, version, sums, why):
+    """Start one release-dry.yml run on main for the stage, then refuse."""
+    rc, _out, err = ctx_gh(ctx, "workflow", "run", DRY_WORKFLOW,
+                           "--ref", "main", "--repo", ctx["repository"],
+                           "-f", "version=" + version,
+                           "-f", "sums_sha256=" + sums)
+    if rc != 0:
+        raise Refuse("%s; could not start the dry run (gh exit %s: %s)"
+                     % (why, rc, _first_line(err) or "no detail"))
+    raise Refuse("%s; dry run started; publish again when it is green" % why)
+
+
+def gate_ci_dry(ctx):
+    """REL-CI-DRY-GATE (research 0066 G6, decision 0099): a green
+    release-dry.yml run on the stage commit, titled with the stage version
+    and sums, before any tag exists. With no such run, publish (never
+    --rehearse) starts one and refuses."""
+    rep = ctx.get("stage")
+    if not isinstance(rep, dict):
+        raise Refuse("no stage report to match a dry run against")
+    if not ctx["repository"]:
+        raise Refuse("no repository address in %s" % PUBLIC_REPO_REL)
+    commit, version, sums = rep["commit"], rep["version"], rep["sums_sha256"]
+    rc, out, err = ctx_gh(ctx, "run", "list", "--workflow", DRY_WORKFLOW,
+                          "--commit", commit, "--repo", ctx["repository"],
+                          "--limit", str(DRY_LIST_LIMIT),
+                          "--json", DRY_FIELDS)
+    if rc != 0:
+        raise Refuse("gh run list failed (exit %s: %s)"
+                     % (rc, _first_line(err) or "no detail"))
+    try:
+        runs = json.loads(out)
+    except ValueError:
+        runs = None
+    if not isinstance(runs, list) or not all(isinstance(r, dict)
+                                             for r in runs):
+        raise Refuse("the gh run list answer is unreadable")
+    title = dry_title(version, sums)
+    at_commit = [r for r in runs if r.get("headSha") == commit]
+    matching = [r for r in at_commit if r.get("displayTitle") == title]
+    if matching:
+        # gh lists newest first; the newest run of this stage decides
+        run = matching[0]
+        rid = run.get("databaseId")
+        status, conclusion = run.get("status"), run.get("conclusion")
+        if status != "completed":
+            raise Refuse("dry run %s is %s; publish again when it is green"
+                         % (rid, status))
+        if conclusion != "success":
+            raise Refuse("dry run %s concluded %s on the stage commit"
+                         % (rid, conclusion or "with no result"))
+        return "run %s green at %s" % (rid, commit[:12])
+    if at_commit:
+        why = "the dry runs of %s are for another version or sums" \
+            % commit[:12]
+    elif runs:
+        why = "the dry runs listed are for another commit"
+    else:
+        why = "no dry run for %s" % commit[:12]
+    if ctx.get("rehearse"):
+        raise Refuse("%s; publish starts one" % why)
+    head = _head(ctx)
+    adv = _ls_remote(ctx) if ctx.get("remote") else None
+    if not adv or adv.get("refs/heads/main") != commit or head != commit:
+        raise Refuse("%s; origin/main is not the stage commit, so none is "
+                     "started (push main first)" % why)
+    _dispatch_dry(ctx, version, sums, why)
+
+
 GATES = [
     ("phrase", gate_phrase),
     ("headless", gate_headless),
@@ -520,6 +614,7 @@ GATES = [
     ("notes", gate_notes),
     ("tag", gate_tag),
     ("origin", gate_origin),
+    ("ci_dry", gate_ci_dry),
     ("committer", gate_committer),
     ("immutable", gate_immutable),
 ]
@@ -595,6 +690,7 @@ def _write_atomic(path, data):
 def run(ctx, rehearse=False):
     """{rows, refusals, tagged, pushed, remote_line} after the gates and,
     when every gate passed and this is not a rehearsal, the tag and push."""
+    ctx["rehearse"] = bool(rehearse)   # the ci_dry gate never dispatches then
     rows = gates(ctx)
     refusals = [(n, d) for n, s, d in rows if s != "pass"]
     url = ctx.get("remote")

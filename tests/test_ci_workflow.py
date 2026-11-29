@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WF_DIR = ROOT / ".github" / "workflows"
 CI = WF_DIR / "ci.yml"
 GUARD = WF_DIR / "fleet-identity-guard.yml"
+DRY = WF_DIR / "release-dry.yml"   # REL-CI-DRY-GATE: read-only as well
 KIT_GUARD = ROOT / "ops" / "fleet_kit" / "fleet_identity_guard.yml"
 REQS = ROOT / "requirements-dev.txt"
 ATTRS = ROOT / ".gitattributes"
@@ -30,7 +31,7 @@ def _text(path):
 
 
 def _workflows():
-    return [CI, GUARD]
+    return [CI, GUARD, DRY]
 
 
 def _jobs(text):

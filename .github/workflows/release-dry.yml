@@ -1,0 +1,94 @@
+name: release-dry
+
+# REL-CI-DRY-GATE (research 0066 G6, decision 0099): a read-only rehearsal
+# of release.yml's checks on the stage commit, started by
+# tools/release.py publish (gate ci_dry) before any tag exists, so a red CI
+# run never strands a pushed tag. It runs the tests, rebuilds the release of
+# the input version from the dispatched commit, re-makes the SBOM and fails
+# unless the rebuilt SHA256SUMS.txt hashes to the input sums_sha256. It
+# makes no release, draft, attestation or upload, holds contents: read only,
+# and never commits or pushes; web data stays off. release.yml is unchanged.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "the stage version X.Y.Z or X.Y.Z-rc.N"
+        required: true
+        type: string
+      sums_sha256:
+        description: "SHA-256 of the stage's SHA256SUMS.txt"
+        required: true
+        type: string
+
+run-name: release-dry ${{ inputs.version }} sums ${{ inputs.sums_sha256 }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-dry-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  release-dry:
+    name: release-dry
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      # decision 0080: timing budgets skip, test waits widen (CI only)
+      AL_CI: "1"
+      AL_DRY_VERSION: ${{ inputs.version }}
+      AL_DRY_SUMS: ${{ inputs.sums_sha256 }}
+    steps:
+      - name: checkout with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11.9"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22.12.0"
+      - name: input shape and folders
+        shell: pwsh
+        run: |
+          if ($env:AL_DRY_VERSION -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.(0|[1-9][0-9]*))?$') {
+            throw "not a release version: $env:AL_DRY_VERSION"
+          }
+          if ($env:AL_DRY_SUMS -cnotmatch '^[0-9a-f]{64}$') { throw "sums_sha256 is not 64 lowercase hex" }
+          Add-Content $env:GITHUB_ENV "AL_SIDECAR_ROOT=$env:RUNNER_TEMP\al-sidecar"
+          Add-Content $env:GITHUB_ENV "AL_REL_OUT=$env:RUNNER_TEMP\release"
+      - name: dev requirements (hash pinned)
+        run: python -m pip install --require-hashes -r requirements-dev.txt
+      - name: python tests
+        run: python -m pytest -q
+      - name: node modules (no scripts, no Electron binary)
+        run: npm ci --prefix app --ignore-scripts
+      - name: node tests
+        run: npm test --prefix app
+      - name: rebuild the release from the dispatched commit
+        shell: pwsh
+        run: |
+          git status --porcelain
+          python tools/release.py build --ref "$env:GITHUB_SHA" --out "$env:AL_REL_OUT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = Join-Path $env:AL_REL_OUT "AshLight-$env:AL_DRY_VERSION-app.zip"
+          if (-not (Test-Path $zip)) { throw "the build is not version $env:AL_DRY_VERSION" }
+      - name: compare SHA256SUMS.txt with the input sums_sha256
+        shell: pwsh
+        run: |
+          $got = (Get-FileHash -Algorithm SHA256 (Join-Path $env:AL_REL_OUT 'SHA256SUMS.txt')).Hash.ToLowerInvariant()
+          if ($got -ne $env:AL_DRY_SUMS) { throw "sums-sha256 mismatch: input $env:AL_DRY_SUMS, rebuild $got" }
+          Write-Output "sums-sha256 match: $got"
+      - name: SBOM re-made by tools/sbom.py and compared
+        shell: pwsh
+        run: |
+          $check = Join-Path $env:RUNNER_TEMP 'sbom-check.json'
+          python tools/sbom.py --commit "$env:GITHUB_SHA" --out $check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $built = Join-Path $env:AL_REL_OUT "AshLight-$env:AL_DRY_VERSION.sbom.json"
+          if ((Get-FileHash $check).Hash -ne (Get-FileHash $built).Hash) { throw "the SBOM differs from the built one" }
