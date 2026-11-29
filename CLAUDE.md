@@ -2102,3 +2102,9 @@ of the HALT check.
   disagree with the in-PoB view, the cap breaches R7 live, the recast
   numbers mislead in play, the operator wants an overlay line, or GGG's
   tool policy changes.
+  Amended 2026-11-29 (TC-ROT-XML landed): theorycraft/rotxml.py
+  compose() makes item 1's copy by text edits only (main group, one
+  active-set group enabled="false", allow-listed Config Input lines),
+  re-parsed and compared so any other change gives None, never a guess.
+  Reverses if: PoB renames those inputs or moves config or skill sets out
+  of these elements.
