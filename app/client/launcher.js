@@ -27,7 +27,19 @@
    the start before anything else; after run.ps1 the installer's hidden,
    detached 'confirm --wait' (startConfirm) polls this home's /api/health
    for the marker version. A missing Python or a failing installer never
-   blocks the start. A checkout changes nothing. */
+   blocks the start. A checkout changes nothing.
+   REL-CONFIRM-CLIENT (research 0066 F11b / G5, decisions 0005 and 0065
+   amendments 2026-11-29): a switch leaves the shortcuts on the version
+   that ran it until the new one confirms, so a start of a pending version
+   is a start of the previous (proven) client. handOver() relaunches from
+   the marker whenever the marker names another version than this
+   client's own folder, after apply-staged counted the start; the child
+   gets AL_UPDATE_COUNTED=<version> and does not count that start again.
+   app/parts/45-client-alive.js runs the same step at the parts' ready
+   hook (handOverAtReady) when startCore was not needed (a core already
+   answers), and then writes the client heartbeat data/client.alive. A
+   new client that dies before its startCore is therefore counted, and
+   the third start rolls back and goes on in the previous client. */
 
 const childProcess = require("child_process");
 const path = require("path");
@@ -188,13 +200,49 @@ function applyStaged(home, exec, env, ifDue) {
   return { code: code, line: lines.length ? lines[lines.length - 1] : "" };
 }
 
+/* REL-CONFIRM-CLIENT: the version folder this client runs from (the
+   payload root <home>/app/<version>), or null in a checkout or any other
+   layout. */
+function ownVersion(home, env, fsMod) {
+  const h = typeof home === "string" ? resolvedHome(home, env, fsMod) : Home.asHome(home, env);
+  if (h.mode !== "installed" || !h.home) { return null; }
+  const rel = path.relative(path.join(h.home, Home.APP_FOLDER), h.root);
+  return rel && !rel.startsWith("..") && !path.isAbsolute(rel) && plainName(rel) ? rel : null;
+}
+
+/* The child environment variable that tells a relaunched client its start
+   was already counted by the client that started it. */
+const COUNTED_ENV = "AL_UPDATE_COUNTED";
+const startState = new WeakMap(); // env object -> {counted, applied}
+
+function stateOf(env) {
+  const key = env || process.env;
+  let st = startState.get(key);
+  if (!st) {
+    const v = key[COUNTED_ENV];
+    st = { counted: typeof v === "string" ? v : "", applied: false, skipNext: false };
+    try { delete key[COUNTED_ENV]; } catch (e) { /* a frozen env keeps it */ }
+    startState.set(key, st);
+  }
+  return st;
+}
+
+/* True when this process was relaunched with its start already counted
+   (AL_UPDATE_COUNTED names this client's own version). Read once per
+   process (per env object) and removed from it, so no child inherits it. */
+function startCounted(home, env) {
+  const own = ownVersion(home, env);
+  return !!own && stateOf(env).counted === own;
+}
+
 /* Start the client again from the marker's version:
    <home>/runtime/<electron>/electron.exe "<home>/app/<version>/app" --client,
    detached and hidden, as the Start Menu shortcut does
    (server/al/install/shell.py). Returns the child pid, or 0 when the marker
    names no usable version / runtime or the start failed (the caller then
-   goes on in this process). */
-function relaunch(home, spawn, env, fsMod) {
+   goes on in this process). counted: the child gets AL_UPDATE_COUNTED
+   naming the marker's version (its start is already counted). */
+function relaunch(home, spawn, env, fsMod, counted) {
   const f = fsMod || require("fs");
   const h = Home.asHome(home, env);
   if (h.mode !== "installed" || !h.home) { return 0; }
@@ -206,15 +254,68 @@ function relaunch(home, spawn, env, fsMod) {
   const appDir = path.join(h.home, Home.APP_FOLDER, version, "app");
   if (!isFile(f, exe)) { return 0; }
   const run = spawn || childProcess.spawn;
+  const childEnv = Home.childEnv(env);
+  delete childEnv[COUNTED_ENV];
+  if (counted === true) { childEnv[COUNTED_ENV] = version; }
   try {
     const child = run(exe, [appDir, "--client"], {
-      cwd: appDir, env: Home.childEnv(env), detached: true, windowsHide: true, stdio: "ignore"
+      cwd: appDir, env: childEnv, detached: true, windowsHide: true, stdio: "ignore"
     });
     if (child && typeof child.on === "function") { child.on("error", () => {}); }
     if (child && typeof child.unref === "function") { child.unref(); }
     return (child && child.pid) || 0;
   } catch (e) {
     return 0;
+  }
+}
+
+/* REL-CONFIRM-CLIENT: after apply-staged (res, null when it was not run),
+   relaunch from the marker when it names another version than this
+   client's own (a switch, a counted start of a pending version, or a
+   rollback that this client did not run from), or, when the own version is
+   not known, on exit 10 as before. The child's start counts as counted
+   while the marker is pending and apply-staged answered 0 or 10. Returns
+   true when a relaunch started (the caller then exits). */
+function handOver(home, spawn, env, fsMod, res) {
+  const f = fsMod || require("fs");
+  const h = Home.asHome(home, env);
+  if (h.mode !== "installed" || !h.home) { return false; }
+  const marker = readMarker(h.home, f);
+  const want = plainName(marker.version);
+  const own = ownVersion(h, env);
+  const code = res ? res.code : null;
+  const differs = own ? (!!want && want !== own) : code === EXIT_SWITCHED;
+  if (!differs) { return false; }
+  const counted = marker.pending_confirm === true && (code === 0 || code === EXIT_SWITCHED);
+  return relaunch(h, spawn, env, f, counted) > 0;
+}
+
+/* The parts' ready hook (app/parts/45-client-alive.js): when startCore
+   has not run its update step in this process, a client whose own
+   version is not the marker's runs apply-staged --if-due (unless its
+   start was already counted) and hands over. Returns true when this
+   process should exit (o.exit, when given, was called). Never throws. */
+function handOverAtReady(home, opts) {
+  const o = opts || {};
+  try {
+    const env = o.env;
+    const f = o.fs || require("fs");
+    const h = resolvedHome(home, env, f);
+    if (h.mode !== "installed" || !h.home) { return false; }
+    const st = stateOf(env);
+    if (st.applied) { return false; }
+    const own = ownVersion(h, env);
+    const want = plainName(readMarker(h.home, f).version);
+    if (!own || !want || want === own) { return false; }
+    st.applied = true;
+    st.skipNext = true; // startCore must not count this start again
+    const res = startCounted(h, env) ? null : applyStaged(h, o.exec, env);
+    if (res && res.line && typeof o.log === "function") { o.log("update: " + res.line); }
+    if (!handOver(h, o.spawn, env, f, res)) { return false; }
+    (typeof o.exit === "function" ? o.exit : exitNow)();
+    return true;
+  } catch (e) {
+    return false;
   }
 }
 
@@ -269,9 +370,13 @@ function startCore(home, port, spawn, env, opts) {
   const say = typeof o.log === "function" ? o.log
     : (m) => { try { process.stderr.write("AshLight: " + m + "\n"); } catch (e) { /* none */ } };
   if (h.mode === "installed") {
-    const res = applyStaged(h, o.exec, env);
+    const st = stateOf(env);
+    const skip = st.skipNext || (!st.applied && startCounted(h, env));
+    st.skipNext = false;
+    st.applied = true;
+    const res = skip ? null : applyStaged(h, o.exec, env);
     if (res && res.line) { say("update: " + res.line); }
-    if (res && res.code === EXIT_SWITCHED && relaunch(h, run, env, o.fs)) {
+    if (handOver(h, run, env, o.fs, res)) {
       (typeof o.exit === "function" ? o.exit : exitNow)();
       return 0;
     }
@@ -399,7 +504,7 @@ function applyNow(home, port, opts) {
     }
     const res = applyStaged(h, o.exec, env, false);
     if (res && res.line) { say("update: " + res.line); }
-    if (res && res.code === EXIT_SWITCHED && relaunch(h, o.spawn, env, f)) {
+    if (res && res.code === EXIT_SWITCHED && handOver(h, o.spawn, env, f, res)) {
       (typeof o.exit === "function" ? o.exit : exitNow)();
       return "switched";
     }
@@ -519,5 +624,6 @@ function readGiveUp(runtimeDir, fsMod) {
 module.exports = { resolveSidecar, startCore, stopAll, psArgs, psExe, whichAbs, setAutostart,
                    readAutostart, AUTOSTART_FILE, setupCalc, CALC_SETUP_PS1,
                    applyStaged, relaunch, startConfirm, EXIT_SWITCHED,
+                   ownVersion, handOver, handOverAtReady, startCounted, COUNTED_ENV,
                    applyNow, takeApplyRequest, APPLY_REQUEST_FILE,
                    readGiveUp, KEEPALIVE_FILE, KEEPALIVE_REASONS };

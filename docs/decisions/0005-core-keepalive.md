@@ -109,3 +109,37 @@ a second core when none is seen). Reverses if: a core and its supervisor
 restart each other in a loop in play, the adopted grace hides a core that
 never starts, or the 5 minute cap leaves a machine without a supervisor too
 long.
+
+## Amendment 2026-11-29 (REL-CONFIRM-CLIENT, research 0066 F11b / G5)
+
+Decision: the keepalive supervisor is not the runner that counts the
+starts of a pending update, and it gains no update duty. The outside
+runner is the proven previous version's own client: a switch leaves the
+shortcuts, the uninstall entry and the logon task on the version that ran
+it until the new version confirms, so every start of a pending version
+runs the previous client's launcher, which runs `apply-staged --if-due`
+(counting the start) and hands over to the marker's version
+(app/client/launcher.js handOver; app/parts/45-client-alive.js does the
+same step at the parts' ready hook when a core already answers). The
+confirm needs the core's health answer and the client heartbeat
+<home>/data/client.alive (decision 0065 amendment 2026-11-29).
+server/al/keepalive.py is unchanged.
+
+Alternatives: the supervisor running `apply-staged --if-due` (rejected:
+run.ps1 starts it only from the client's startCore, so a client that dies
+before startCore never has a supervisor, and a supervisor of the old
+version is not running at a switch, since apply-staged refuses while one
+runs); a stable launcher stub in <home> as the shortcut target (rejected
+for now: a new file kind in the home plus changes to shell.py and
+install.ps1, which other packages hold this wave, for the same effect the
+previous client already gives).
+
+Why: the rollback must not live inside the version it rolls back
+(research 0066 F11). The previous client is proven (it confirmed, or it
+is the first install), is kept until the next confirm, and already runs
+the update step at every start; the supervisor cannot see a start that
+never reached startCore.
+
+Reverses if: the heartbeat misfires on slow starts, the hand-over costs a
+start past its budget, or the shell entries must name the new version
+before its confirm (then a stable home stub).
