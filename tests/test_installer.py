@@ -77,8 +77,9 @@ EL_ZIP = _runtime_zip({"electron.exe": b"stand-in electron\n", "LICENSE": b"MIT\
 PY_URL = "https://www.python.org/ftp/python/3.14.10/python-3.14.10-embed-amd64.zip"
 EL_URL = ("https://github.com/electron/electron/releases/download/v45.3.3/"
           "electron-v45.3.3-win32-x64.zip")
-PY_RT = "python-3.14.10"
-EL_RT = "electron-45.3.3"
+# REL-RUNTIME-FOLDER-HASH: <name>-<ver>-<sha8 of the pinned zip>
+PY_RT = "python-3.14.10-" + hashlib.sha256(PY_ZIP).hexdigest()[:8]
+EL_RT = "electron-45.3.3-" + hashlib.sha256(EL_ZIP).hexdigest()[:8]
 
 
 def _pin(url, data, version, licence):
