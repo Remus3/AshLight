@@ -105,3 +105,27 @@ breaches R7 on the live bridge; the "recast every" numbers mislead players
 in play; the operator wants an overlay line; GGG's tool policy changes; or
 a verified Client.txt boss-encounter line appears (then the boss line can
 follow the fight, research 0068 Q1).
+
+## Amendment 2026-11-29 (TC-ROT-XML landed)
+
+server/al/theorycraft/rotxml.py compose(xml, main, disable, inputs) makes
+item 1's copy by text edits only: `<Build mainSocketGroup>` set or added,
+one `<Skill>` of the active skill set (activeSkillSet, else the first set,
+else the flat list; model._active_set) set `enabled="false"`, and Input
+lines of the active config set (activeConfigSet, else the first ConfigSet,
+else the flat Config) replaced in place or appended at its end; a missing
+or self-closed Config or ConfigSet is opened. Input names are only
+INPUT_NAMES (enemyIsBoss with None / Boss / Pinnacle, enemy<Fire|Cold|
+Lightning|Chaos>Resist an int from -200 to 200, conditionEnemy<Fire|Cold|
+Lightning>Exposure a bool), written as PoB saves them (string / number /
+boolean); which exposures are flag-gated stays the caller's job (item 4).
+The copy is re-parsed and compared element by element with the build plus
+exactly those edits (whitespace-only text ignored); any mismatch, an
+out-of-range group, a doubled or non-empty Input line of the asked name, or
+disabling the main group gives None, never a guess. Choices: text edits
+over an ElementTree rewrite (keeps every other byte, as decision 0089);
+refusing a main-group ablation (PoB would report a disabled main skill,
+not a delta). A text-only test checks the pinned PoB ConfigOptions.lua
+declares every input and boss value. Reverses if: PoB renames those
+inputs, moves config sets or skill sets out of these elements, or a real
+export carries a layout the check refuses in normal use.
