@@ -1,8 +1,11 @@
 AL NEXT SESSION
 ---------------
-SESSION: 48   (FLEET item 13 counter; /done writes n+1)
+SESSION: 49   (FLEET item 13 counter; /done writes n+1)
 
-WAVE POINTER: wave 65 done; plan session 19 complete (REL-46-P2 bb8c3ba1 merge 17a8f022, new rows REL-UPDATE-E2E-RC, REL-REPLACE-RETRY, REL-RUNTIME-FOLDER-HASH, REL-CLOCK-SKEW, REL-CI-RUNTIME-LEG, REL-CI-DRY-GATE; W65-CLOSE session 48), no next wave planned (only the wave 99 deferred bucket in packages.json). Earlier: wave 64 done (REL-CONFIRM-CLIENT merge 865b6f2f, AUDIT-46-P3 merge dd6960d6, new row TC-CALC-LOW-IL)
+WAVE POINTER: wave 65 done; plan session 19 complete (REL-46-P2 bb8c3ba1 merge 17a8f022, new rows REL-UPDATE-E2E-RC, REL-REPLACE-RETRY, REL-RUNTIME-FOLDER-HASH, REL-CLOCK-SKEW, REL-CI-RUNTIME-LEG, REL-CI-DRY-GATE; W65-CLOSE session 48, close 53c45f8e), no next wave planned (only the wave 99 deferred bucket in packages.json). Earlier: wave 64 done (REL-CONFIRM-CLIENT merge 865b6f2f, verifier CONFIRMED; AUDIT-46-P3 merge dd6960d6; close f79c9530; new row TC-CALC-LOW-IL BLOCKED: session); wave 63 done (REL-UPDATE-WITHDRAW, AUDIT-CALC-UILIMITS, REL-BUILD-TOOLCHAIN-GATE, LOOP-LANE-WT-CLEAN; close 7520ca9d; decision 0098 new; plan W63-PLAN 76fda8f2, plan session 19).
+NOTE (session 48, 2026-11-29, all pushed to origin main): W63-PLAN 76fda8f2; waves 63, 64, 65 merged and closed (7520ca9d, f79c9530, 53c45f8e). RES-MAP-RECHECK: still gated, next re-check 2026-12-06. LIVE-VERDICTS-CHECK: no new worked verdicts, the four *-FIX rows stay refused. Adjudicator rulings 2026-11-29 (REL-46-P2): F10 draft reuse in release.yml allowed (scopes, trigger and pins unchanged); G1 the CI runtime leg ALLOWED as a contents: read job; G6 must be a separate release-dry.yml, not release.yml. Next free decision number: 0099.
+NOTE (session 48): W63-CLOSE merges ran under the gitlock owner label ...w63close instead of the agent claim id (gitlock does no owner check on merges); no harm, recorded.
+NOTE (session 48 /done): inbox re-triaged: the same three MAIN notes only (kit v33 ORDER already adopted 154595f7; two TERMINAL INFORMATION notes skipped), nothing new, nothing answered. roadmap_fold: 7 new rows added (REL-CI-DRY-GATE, REL-CI-RUNTIME-LEG, REL-CLOCK-SKEW, REL-REPLACE-RETRY, REL-RUNTIME-FOLDER-HASH, REL-UPDATE-E2E-RC, TC-CALC-LOW-IL) and 7 done rows pruned (AUDIT-46-P3, AUDIT-CALC-UILIMITS, LOOP-LANE-WT-CLEAN, REL-46-P2, REL-BUILD-TOOLCHAIN-GATE, REL-CONFIRM-CLIENT, REL-UPDATE-WITHDRAW), ba1ac631. reap --apply: 0 removed, 3 kept (lane-0, lane-1, lane-2, fleet_lanes lane worktrees). Loop at /done (loop.json 2026-11-29 08:18): REL-CI-RUNTIME-LEG dispatched to lane build, REL-CLOCK-SKEW to lane data, REL-REPLACE-RETRY to lane review (lanes 1 and 2 finished 08:21-08:22, lane 0 running); idle dive DD-20261129 on main 64403669.
 NOTE (session 47, 2026-11-28, interactive, all pushed to origin main): operator typed "release 0.2.0-rc.1": stage passed, tag v0.2.0-rc.1 (tag object 905491dd, commit 962437ec) pushed, but CI release run 46173705271 failed at the SHA256SUMS vs tag sums-sha256 compare (local CPython 3.14.4 zlib-ng vs CI 3.11.9); no GitHub release for rc.1, the tag stays (never deleted or moved). Fix d88cd4c1 (REL-BUILD-PYTHON-PIN, decision 0064 amendment 2026-11-28): the release build refuses or re-runs itself on any Python other than release.yml's 3.11.9; publish and the pre-push tag check refuse a stage built on the wrong Python. Bump to 0.2.0-rc.2 in 94b2c7dc. Operator typed "release 0.2.0-rc.2": PUBLISHED: tag object f52f07e6 on 94b2c7dc, CI release run 46181489178 success incl. attestation, release published (not draft), prerelease, immutable, 6 assets, digests equal to the stage (progress ops/loop/control/progress/release-0.2.0-rc.2.json done). Session 46 lines (P1 release rows filed at a8dba019, dive request queued, lane quirk row LOOP-LANE-WT-CLEAN): archive block "SESSION 47 /done" of AL-2026-11-28.txt. Next free decision number: 0098.
 NOTE (session 47 /done): inbox: no new notes (the three MAIN notes already recorded). roadmap_fold: 14 done rows flipped and pruned (AUDIT-DOWNLOAD-NAMES, AUDIT-GITIGNORE-TMP, REL-46-P3, REL-CONFIRM-PATIENCE, REL-SELFTEST-CLIENT, UX-46-P3 and eight UX-* rows), 27c2fdf0. reap --apply: 0 removed, 3 kept (lane-0, lane-1, lane-2, fleet_lanes lane worktrees). LIVE-VERDICTS-CHECK: not run this session (carried). Hint: REL-BUILD-TOOLCHAIN-GATE overlaps d88cd4c1 (build_python pinned and checked at publish); what is left is the zlib runtime record and config/release_toolchain.json, or close it as covered by REL-BUILD-PYTHON-PIN.
 NOTE (session 44 lines, moved session 46): the session 44 NOTE, process ruling NOTE, /done NOTE and Do NOT redo: archive block "SESSION 46 /done" of AL-2026-11-28.txt.
@@ -19,11 +22,18 @@ WAVE-16 FOLLOW-UPS: design findings OPEN (reviews.log): RUN-LEDGER-WIRE LW-1..LW
 WAVE-15 FOLLOW-UPS: tools/docs_fresh.py EXPECTED_STALE (36 entries) can be emptied. OPEN design findings: PLAY-TD-22B TF-1 (news inside the 10 s grace not retried), RUN-METRICS-SITES RL-1..RL-3 (log record consent copy vague, no polite announcement, Client.txt stop also stops it unstated), TEST-STATE-TEXT-4 TST4-1 (design 0001 names state.py as text home). Decisions 0050/0069 want a note that the watcher's GitHub-metadata read of GGG's tree-export repo passes watch_gate though webfetch refuses GGG repos for dives. LOOP-WATCH-SETTLED's hand-off edit (drop the REG_OPEN start check) waits until SHAPE_ALL_PAGES is on, HALT is absent and a dry-run tick files TC-OAUTH-REG-OPEN. TC-WORN-KEY wear key is bound in app/main.js, not the hotkeys registry, with no snapshot / Settings UI.
 Closed records: docs/handoff-archive/AL-2026-11-19.txt to AL-2026-11-24.txt, one block per session headed "SESSION <n> /done", each listing what it moved: 11-17 indexed in "SESSION 18 /done" (AL-2026-11-21.txt); 19-21 in AL-2026-11-22.txt (19: session 18-19 lines, PUB-HOOK-RELEASE-CHECK ruling, WATCH gate-hold history, BUDGETLOG; 20: waves 26-28; 21: waves 31-33, GATE-HOLD-C, plan-07 drift); 22-23 in AL-2026-11-23.txt (22: waves 34-37 plan; 23: waves 38-45 merges, plan, operator requests, session 22 status); 24-28 in AL-2026-11-24.txt; 29 in AL-2026-11-26.txt (29: sessions 25-28 NOTEs, session 28 Do NOT redo); 24-28 detail (24-25: sessions 23-24 NOTE, reap, findings, Do NOT redo, SESSION-21 ROWS; 26: session 25 lines, the session 26 full NOTE, the session 23 NOTE with w42-int; 27: session 26 records; 28: session 27 full NOTE, reap, Do NOT redo, status, the session 28 full NOTE).
 
-Next action: RELEASE 0.2.0 PATH (session 47: v0.2.0-rc.2 is published). First
-work the session-blocked P1 release rows filed at a8dba019
-(REL-BUILD-TOOLCHAIN-GATE (see the session 47 /done hint), REL-UPDATE-WITHDRAW,
-REL-CONFIRM-CLIENT, REL-46-P2; then AUDIT-CALC-UILIMITS, AUDIT-46-P3) before
-0.2.0. Operator acts, in order: (1) cutover.ps1 (bullet OPERATOR ACT
+Next action: plan wave 66 in docs/plan/packages.json from the new unblocked
+rows REL-REPLACE-RETRY, REL-RUNTIME-FOLDER-HASH, REL-CLOCK-SKEW,
+REL-CI-RUNTIME-LEG (G1 ruling: a contents: read job) and TC-CALC-LOW-IL
+(BLOCKED: session), then get the decision for REL-CI-DRY-GATE (BLOCKED:
+decision; G6 ruling: a separate release-dry.yml, never release.yml). First
+read the loop's item records: at session 48 /done the loop had dispatched
+REL-CI-RUNTIME-LEG, REL-CLOCK-SKEW and REL-REPLACE-RETRY to lanes, and the
+loop's item record wins (decision 0055); plan only rows the loop has not
+merged or holds. REL-UPDATE-E2E-RC is an operator act.
+Then the whole-suite soak (bullet SUITE-WALL-SOAK).
+RELEASE 0.2.0 PATH (session 47: v0.2.0-rc.2 is published; the P1 release
+rows of a8dba019 were all merged in waves 63-65, session 48). Operator acts, in order: (1) cutover.ps1 (bullet OPERATOR ACT
 REL-CUTOVER-LIVE); (2) manual update of the home to rc.2, because the rc.0
 cutover zip cannot self-update to 0.2.0: `python -m server.al.install update
 --zip <AshLight-0.2.0-rc.2-app.zip> --runtime-dir <AL sidecar>\Cache\electron
@@ -49,7 +59,7 @@ LIVE-FILTER-MERGE-FIX, TC-BUILDFILE-LIVE-FIX; LIVE-VERDICTS-CHECK, carried
 from session 45: none new then; not run session 46; session 48 run
 2026-11-29: none new). Otherwise leave the
 loop to work the open rows.
-If a session row unblocks, plan wave 63 in
+If a session row unblocks, plan the next wave (66) in
 docs/plan/packages.json from it (PLAN / W<n> / CLOSE as sessions 25-28: one
 package agent per package, at most 2 at once, design-reviewer for web/ or
 text/ changes, one integrator per merge batch; `python tools/plan_check.py
@@ -84,8 +94,10 @@ and 5 (step 4, OA-2). If a line is lost or edited, the Q-23 default holds:
 stay local, nothing is pushed.
 
 Carried forward (not acted on yet):
-- RELEASE 0.2.0 PATH (session 46, rc.2 published session 47): steps and operator acts in Next action; the P1 session rows first; the home update to rc.2 closes REL-RC-LIVE.
-- LOOP-LANE-WT-CLEAN (session 46, row filed, BLOCKED: session): add tools/al_lane.py clean so merged findings files in lane worktrees stop blocking lane runs.
+- WAVE 66 (session 48): plan from REL-REPLACE-RETRY, REL-RUNTIME-FOLDER-HASH, REL-CLOCK-SKEW, REL-CI-RUNTIME-LEG, TC-CALC-LOW-IL (minus what the loop already merged), then the decision for REL-CI-DRY-GATE (G6: separate release-dry.yml). Steps in Next action.
+- SUITE-WALL-SOAK (session 48): the gated whole suite ran 145.5 s, 142 s and 145 s wall this session (parallel phase about 90-93 s; /done run parallel 96.4 s, timing-calc 52.8 s, timing-rest 25.1 s) against the decision 0060 bound (120 s median, soak median under 125 s). Run a quiet 3-run gated soak (no lanes running); if the median exceeds 125 s apply the settled reversal (SPLIT_TIMING False in tools/suite_run.py, the 145 s interim bound back) and record it as a decision 0060 amendment and a CLAUDE.md Settled edit; else record the soak figures.
+- RELEASE 0.2.0 PATH (session 46, rc.2 published session 47): steps and operator acts in Next action; the P1 session rows are done (session 48); the home update to rc.2 closes REL-RC-LIVE.
+- REL-UPDATE-E2E-RC (session 48 row, operator act): the end-to-end update proof on a real rc; stays with the operator acts.
 - LIVE-VERDICTS-CHECK (session 45): each session reads Checks > Tried in game via tools/live_verdicts.py; session 45 found no new verdicts; session 48 (2026-11-29): no new worked verdicts, the four *-FIX rows stay refused with no note; the four *-FIX rows stay BLOCKED on operator act (m).
 - GEM POPOVER GAPS (session 43): quality lines, attack speed multipliers, level and attribute requirements, granted skills, icons (no permitted source yet; decision 0083).
 - KINDLER GEM LEVEL (session 43, ruled): Kindler gem buttons send no level by adjudicator ruling (the templates author no gem levels); revisit only if templates gain gem levels.
@@ -211,15 +223,16 @@ Carried forward (not acted on yet):
 Context: CLAUDE.md (Settled list), docs/plan/07-execution-plan.md, 08-orchestration.md, 09-operator-acts.md, docs/plan/packages.json (plan of record; tools/plan_check.py check / wave <n> / rows), ROADMAP.md (open rows; done rows pruned into docs/roadmap/archive/2026-11.md; docs/roadmap/new|done row files folded by /done), docs/decisions/README.md, docs/design/reviews.log, ops/loop/control/HALT, ops/runtime/ggg_docs/.
 Operator orders (sessions 5 and 6), live state notes: archive block "SESSION 20 /done" of AL-2026-11-22.txt (probe /api/health before touching the app; a wave agent never starts or stops the app, core, overlay or loop).
 
-Acceptance: the operator ask is out (or answered); any unblocked row is planned as wave 63 in packages.json (plan_check check green, waves --write applied) and closed as 08 section 7 says (open-row command prints "none open" or only DEFERRED / BLOCKED ids, status empty on main, leak sweep clean, last batch suite and npm test green, WAVE POINTER moved), every package merged or re-deferred with a reason.
+Acceptance: the operator ask is out (or answered); the unblocked rows not taken by the loop are planned as wave 66 in packages.json, REL-CI-DRY-GATE has its decision, and the SUITE-WALL-SOAK figures are recorded (plan_check check green, waves --write applied) and closed as 08 section 7 says (open-row command prints "none open" or only DEFERRED / BLOCKED ids, status empty on main, leak sweep clean, last batch suite and npm test green, WAVE POINTER moved), every package merged or re-deferred with a reason.
 
+Do NOT redo (session 48, pushed): W63-PLAN 76fda8f2; waves 63, 64, 65 merged and closed (7520ca9d, f79c9530, 53c45f8e: REL-UPDATE-WITHDRAW, AUDIT-CALC-UILIMITS, REL-BUILD-TOOLCHAIN-GATE, LOOP-LANE-WT-CLEAN, REL-CONFIRM-CLIENT, AUDIT-46-P3, REL-46-P2); decision 0098; RES-MAP-RECHECK and LIVE-VERDICTS-CHECK for 2026-11-29; roadmap fold ba1ac631.
 Do NOT redo (session 47, pushed): release 0.2.0-rc.2 published (tag f52f07e6 on 94b2c7dc, CI 46181489178, 6 assets, immutable prerelease); REL-BUILD-PYTHON-PIN d88cd4c1; rc.2 bump 94b2c7dc; roadmap fold 27c2fdf0. Never delete or move tag v0.2.0-rc.1 (failed CI compare, no release); never re-publish rc.2.
 
 
 Do NOT redo (sessions 6 to 34): docs/handoff-archive/ (closed blocks per session; 29 to 34 in block "SESSION 37 /done" of AL-2026-11-27.txt).
 
-In flight: lane driver (operator order: keep headless lanes running until stopped), pythonw pid 23540 (alive, read back session 47 /done by tasklist), script <AL sidecar>\Scratch\lane_driver\lane_driver.py, log <AL sidecar>\Logs\lane_driver.log, progress ops/loop/control/progress/lane-driver.json; ticks every 60 s busy / 15 min idle; stops on ops/runtime/STOP_DRIVER, HALT, a cap hit or a route refusal; read back session 47 /done: tick 140 idle, 0 dispatched, runs 59/120 (rows AUDIT-IPC-GATE-FRAME, UX-INSTALLER-NEXT-STEP at adjudicate). Lanes 0-2 kept by reap. Dive request queued (ops/runtime/watch/dive_request.json). HALT absent, REG_OPEN absent.
+In flight: lane driver (operator order: keep headless lanes running until stopped), pythonw pid 23540 (alive, read back session 47 /done by tasklist), script <AL sidecar>\Scratch\lane_driver\lane_driver.py, log <AL sidecar>\Logs\lane_driver.log, progress ops/loop/control/progress/lane-driver.json; ticks every 60 s busy / 15 min idle; stops on ops/runtime/STOP_DRIVER, HALT, a cap hit or a route refusal; read back session 48 /done (tasklist pid 23540 alive; lane-driver.json 2026-11-29 08:22): tick 217 idle, runs 40/120 (rows AUDIT-IPC-GATE-FRAME, UX-INSTALLER-NEXT-STEP, UX-SETUP-STEP-PLACES at adjudicate). Lane runs at /done: lane-0 build REL-CI-RUNTIME-LEG running (progress ops/loop/control/progress/lane-0.json, eta about 12 min from 08:21); lane-1 data REL-CLOCK-SKEW and lane-2 review REL-REPLACE-RETRY finished 08:21-08:22 (outcome in the loop's item records). Not killed. Lanes 0-2 kept by reap. Dive request waits (a dive ran today, DD-20261129). HALT absent, REG_OPEN absent.
 
-Status (session 47 /done, 2026-11-28, fresh): gated whole suite green (parallel 6304 passed 8 skipped, timing-calc 10 passed, timing-rest 12 passed, rc 0); npm 917/917; leak sweep ARMED needles=44, no HALT. Session commits d88cd4c1, 94b2c7dc, 27c2fdf0 and this hand-off on origin/main. Board skipped (opt-out).
+Status (session 48 /done, 2026-11-29, fresh): gated whole suite green (parallel 6420 passed 8 skipped in 96.4 s, timing-calc 10 passed, timing-rest 12 passed, rc 0); npm 934/934; leak sweep ARMED needles=44, no HALT. Session commits through 53c45f8e, the fold ba1ac631 and this hand-off on origin/main. Board skipped (opt-out).
 
 Start with: read this file, then CLAUDE.md, ROADMAP.md, git log -10.
