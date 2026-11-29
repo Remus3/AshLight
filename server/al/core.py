@@ -63,6 +63,7 @@ from .theorycraft import basetypes
 from .theorycraft import calcwire, health, pobout, skillsplit
 from .theorycraft import item as item_mod
 from .theorycraft import live as tc_live
+from .theorycraft import pobconfig  # TC-ROT-GATES (decision 0100)
 from .theorycraft import pobtext
 from .theorycraft import press as tc_press
 from .theorycraft import shareurl
@@ -295,6 +296,10 @@ class Core:
         self.augments = pobtext.Augments()
         self.last_eval.augments = lambda: (self.augments.get()
                                            if self.tc_calc_enabled() else None)
+        # TC-ROT-GATES (decision 0100 item 4): PoB's flag-gated enemy
+        # exposure options from the pinned ConfigOptions.lua, read as text
+        # once per pin on first use; the rotation read ticks only these
+        self.exposure_gates = pobconfig.ExposureGates()
         # TC-CARD-PARTS: the card parts' ctx gets the config and the area
         self.last_eval.ctx_extra = {"config": self._config, "area_id": lambda: self.state.area_id}
         # MATH-NEXT-LOOK: the build view ranks "look for next" stats with the
