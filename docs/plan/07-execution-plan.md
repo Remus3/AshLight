@@ -2562,6 +2562,26 @@ the P1 gates and the confirm change.
 
 - REL-46-P2 [session, L 90m, build] Research 0066 P2 release hardening, before 0.2.1. Files: server/al/install/update.py, server/al/install/switch.py, server/al/install/payload.py, server/al/updates.py, app/client/launcher.js (+6 more). Deps: REL-BUILD-TOOLCHAIN-GATE, REL-CONFIRM-CLIENT, AUDIT-46-P3.
 
+### Wave 66: low-integrity calc child
+
+TC-CALC-LOW-IL runs the calc child at Low integrity under the job object and
+the Lua lockdown (AUDIT-46-P3 spike P3-1); the other research 0066 rows stay
+loop work.
+
+- Session 20; width 1 worktree + 0 main-checkout, 0 loop rows released.
+- Hotspots: server/al/theorycraft/bridge.py (TC-CALC-LOW-IL);
+  tests/test_tc_bridge.py (TC-CALC-LOW-IL).
+- Integrator: ROADMAP.md rows of all 1 packages; CLAUDE.md: TC-CALC-LOW-IL.
+- Gate: per package: its named tests as a file-named run; main-checkout acts
+  one at a time in merge order; per merge batch of 4 on the integration
+  worktree: merge, then the integrator's edits for the batch as one commit,
+  then python ops/fleet_kit/fleet_suite_gate.py run --owner <id> -- python
+  tools/suite_run.py and npm test --prefix app, green, then main moves; then
+  python tools/plan_check.py check; the wave closes when every session row
+  is flipped and main is clean.
+
+- TC-CALC-LOW-IL [session, M 60m, build] Run the calc child at low integrity. Files: server/al/theorycraft/bridge.py, tools/tc_pin.py, tests/test_tc_bridge.py, tests/test_tc_pin.py, docs/decisions/0022-tc-bridge.md. Deps: none.
+
 <!-- plan_check waves end -->
 
 ## Hotspot schedule

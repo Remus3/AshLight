@@ -87,3 +87,14 @@ one rehearsal, so the operator's one phrase is the only act left.
 The operator rules that milestones may publish themselves; GitHub drops
 the immutable-releases setting (then the dated operator record is the
 only confirmation); or the remote is removed (Q1).
+
+## Amendment 2026-11-29 (REL-CI-DRY-GATE, research 0066 G6; decision 0099)
+
+Decision: publish gains the gate ci_dry: a green release-dry.yml run on
+the stage commit, matched by version and sums in its title, is required
+before the tag is made. With no run, publish (not --rehearse) starts one
+through gh workflow run and refuses; starting a read-only CI run changes
+nothing in the repository, tags or releases, so item 3 holds. Full
+record: decision 0099.
+
+Reverses if: decision 0099 reverses.

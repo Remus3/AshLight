@@ -1,0 +1,82 @@
+# 0099 - Release dry run gate (REL-CI-DRY-GATE)
+
+Date: 2026-11-29. Row: REL-CI-DRY-GATE (research 0066 G6, F10).
+Amends decisions 0064 (release artifact) and 0073 (versioning and
+release trigger). Adjudicator ruling 2026-11-29 (REL-46-P2, G6): the dry
+gate is a separate workflow, never a change to release.yml.
+
+## Context
+
+Decision 0073 item 3 says a refusal changes nothing, and that holds up
+to the tag push. After the push nothing gates the CI run of
+.github/workflows/release.yml: a red run (tests, rebuild, sums compare,
+SBOM) leaves a public, immutable tag with no release, and the version is
+burnt (research 0066 G6; v0.2.0-rc.1 was lost this way, session 47).
+Research 0066 proposed a dry_run input on release.yml. That workflow
+holds contents, id-token and attestations write; a dispatch path into it
+would run write-scoped steps from a non-tag ref, so the ruling refused
+it.
+
+## Decision
+
+1. A new workflow `.github/workflows/release-dry.yml`. Trigger:
+   `workflow_dispatch` only, with two required inputs, `version` (the
+   stage's SemVer) and `sums_sha256` (the SHA-256 of the stage's
+   SHA256SUMS.txt, the value publish puts in the tag message). Its
+   `run-name` carries both, so a run can be matched to one stage by its
+   title.
+2. Permissions: exactly `contents: read` at the workflow level and no
+   job-level widening; no secret; `persist-credentials: false`; every
+   action pinned by full commit SHA; web data never on; no GGG or
+   poe.ninja host. The toolchain is release.yml's (the Python of
+   config/release_toolchain.json, the same Node and the hash-pinned dev
+   requirements).
+3. Steps: the test suite as release.yml runs it, `tools/release.py
+   build` of the input version from the dispatched commit, the SBOM, and
+   a compare: the run fails unless the rebuilt SHA256SUMS.txt hashes to
+   `sums_sha256`. It makes no release, no draft, no attestation, no
+   upload and no gh write, and it never commits, pushes or opens a pull
+   request.
+4. release.yml is unchanged: trigger (push of a v* tag), its three write
+   scopes, its steps and pins.
+5. `tools/rel_publish.py` gains a gate `ci_dry` (run by publish and by
+   --rehearse, after the stage and origin gates). It reads `gh run list
+   --workflow release-dry.yml` for the stage commit and passes only on a
+   completed run with conclusion success whose head SHA is the stage
+   commit and whose title names the stage version and sums. A red or
+   foreign run refuses with its reason. With no run for the commit,
+   publish (never --rehearse) starts one with `gh workflow run
+   release-dry.yml --ref main` and both inputs, then refuses ("dry run
+   started; publish again when it is green"). Starting a read-only CI run
+   changes nothing in the repository, its tags or its releases, so 0073
+   item 3 holds.
+6. The row is loop work: a lane builds the workflow, the gate and the
+   tests with an injected gh; only the real publish, in an interactive
+   session after the operator's phrase, calls gh.
+
+## Alternatives
+
+- A `dry_run` input on release.yml (research 0066's fix). Refused by the
+  ruling: it adds a dispatch trigger to the only write-scoped workflow
+  and makes the scope rule depend on an input.
+- Run the dry build locally only (release.py stage already builds).
+  Rejected: the stage runs on the dev host; the failures that burnt rc.1
+  were CI-only (toolchain, runner image), which only a CI run shows.
+- Let the gate only read and print the dispatch command. Rejected:
+  minimal interaction; the operator would type a gh command per release.
+- Dispatch on the tag after pushing it. Rejected: the tag is then
+  already public, which is the failure this gate prevents.
+
+## Why
+
+A burnt version costs a release number and a public tag that can never
+be deleted. A read-only rehearsal of the same CI on the exact stage
+commit, matched by version and sums, closes the gap between "tag pushed"
+and "CI published" with no new write scope anywhere.
+
+## Reverses if
+
+GitHub drops workflow_dispatch inputs or run-name, the dry run and the
+tag run diverge in practice (a green dry run followed by a red tag run on
+the same commit), a dispatched run needs a write scope, or the operator
+rules publish must not start CI runs (then the gate only reads).

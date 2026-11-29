@@ -3,11 +3,15 @@
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0098
+package uses the number in its new_files entry. 0077 to 0099
 are taken. Numbers are reserved in the plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
 
+- 0099: REL-CI-DRY-GATE: a separate read-only release-dry.yml
+  (workflow_dispatch, contents: read) rebuilds the stage commit; publish's
+  ci_dry gate needs its green run, release.yml unchanged (amends 0064,
+  0073).
 - 0098: LOOP-LANE-WT-CLEAN: al_lane.py clean Recycle Bins a lane
   worktree's untracked files identical to main's committed copy, keeps and
   names the rest; the tick runs it before a lane dispatch.

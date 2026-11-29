@@ -227,3 +227,15 @@ lost to a transient GitHub error.
 
 Reverses if: a re-run is shown to publish a half-built release, or gh
 changes the view / --clobber behaviour.
+
+## Amendment 2026-11-29 (REL-CI-DRY-GATE, research 0066 G6; decision 0099)
+
+Decision: a second, read-only workflow .github/workflows/release-dry.yml
+(workflow_dispatch with inputs version and sums_sha256, contents: read
+only, no secret, persist-credentials false, actions pinned by full SHA)
+runs the tests, the release build and the SBOM on the stage commit and
+fails unless the rebuilt SHA256SUMS.txt matches sums_sha256. It makes no
+release, attestation or upload. release.yml, its v* trigger and its three
+write scopes are unchanged. Full record: decision 0099.
+
+Reverses if: decision 0099 reverses.

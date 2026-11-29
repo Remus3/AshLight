@@ -365,7 +365,7 @@ checkout runs on the dev port.
 - Server side: `.github/workflows/fleet-identity-guard.yml` is a byte
   copy of `ops/fleet_kit/fleet_identity_guard.yml`; the checks
   `fleet-identity-guard` and `test` are required on main. Workflows pin
-  every action by full commit SHA, use a read-only token (no `contents`, `pull-requests` or `actions` write) and no secret, never turn web data on and never call a GGG or poe.ninja host; two exceptions: `watch.yml` also holds `issues: write` for the CI issue protocol (decision 0076), and `release.yml` holds exactly `contents: write`, `id-token: write` and `attestations: write`, runs only on a push of a v* tag, uses persist-credentials false, opens no pull request and commits and pushes nothing (decisions 0064 and 0073, adjudicator ruling 2026-11-21).
+  every action by full commit SHA, use a read-only token (no `contents`, `pull-requests` or `actions` write) and no secret, never turn web data on and never call a GGG or poe.ninja host (`release-dry.yml` holds exactly `contents: read`, decision 0099); two exceptions: `watch.yml` also holds `issues: write` for the CI issue protocol (decision 0076), and `release.yml` holds exactly `contents: write`, `id-token: write` and `attestations: write`, runs only on a push of a v* tag, uses persist-credentials false, opens no pull request and commits and pushes nothing (decisions 0064 and 0073, adjudicator ruling 2026-11-21).
 - No absolute machine path, account id, email or sibling tree name in any
   tracked file outside `ops/fleet_kit/`; per-host values live in
   gitignored `config/local.json`. One exception (ruling Q-24,
@@ -1264,6 +1264,13 @@ of the HALT check.
   view first), refuses a published one, and the upload passes --clobber;
   trigger, scopes and pins unchanged. Reverses if: a re-run publishes a
   half-built release.
+  Amended 2026-11-29 (REL-CI-DRY-GATE, decision 0099, ruling G6): a
+  separate release-dry.yml (workflow_dispatch, inputs version and
+  sums_sha256, contents: read only, no secret, SHA pins) rebuilds the stage
+  commit and fails on a sums mismatch; publish's ci_dry gate needs its
+  green run (starts one if missing, then refuses); release.yml unchanged.
+  Reverses if: a green dry run is followed by a red tag run on one commit,
+  or the dry run needs a write scope.
 - Versioning and release trigger: SemVer 0.y.z, tag = v + VERSION; a
   release only from a REL-PREP milestone row or an explicit version
   request, published only on the operator's phrase `release X.Y.Z`
