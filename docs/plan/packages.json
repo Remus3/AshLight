@@ -1004,6 +1004,21 @@
    "milestones": [
     "release settings read back, Dependabot rows flow, and both flakes have a named cause"
    ]
+  },
+  {
+   "n": 19,
+   "title": "Session 19: waves 63 to 65",
+   "waves": [
+    63,
+    64,
+    65
+   ],
+   "est_wall_min": 360,
+   "session_packages": 7,
+   "milestones": [
+    "the P1 release gates and the update confirm are on main before 0.2.0",
+    "every audit P3 and research 0066 P2 item is fixed or has its own row"
+   ]
   }
  ],
  "reserved_decisions": [
@@ -1161,6 +1176,11 @@
    "number": "0076",
    "slug": "ci-issue-protocol",
    "package": "AUTO-19"
+  },
+  {
+   "number": "0098",
+   "slug": "lane-worktree-clean",
+   "package": "LOOP-LANE-WT-CLEAN"
   }
  ],
  "waves": [
@@ -2103,6 +2123,37 @@
     "AUTO-20",
     "TEST-A11Y-NEWEST-DEVTOOLS",
     "TEST-PLAYFIT-LOAD-FLAKE"
+   ],
+   "gate": "per package: its named tests as a file-named run; main-checkout acts one at a time in merge order; per merge batch of 4 on the integration worktree: merge, then the integrator's edits for the batch as one commit, then python ops/fleet_kit/fleet_suite_gate.py run --owner <id> -- python tools/suite_run.py and npm test --prefix app, green, then main moves; then python tools/plan_check.py check; the wave closes when every session row is flipped and main is clean"
+  },
+  {
+   "n": 63,
+   "title": "Wave 63: release P1 gates, calc UI limits and lane clean",
+   "goal": "Before 0.2.0: REL-BUILD-TOOLCHAIN-GATE stops a CI rebuild mismatch at publish and REL-UPDATE-WITHDRAW drops a pulled release; AUDIT-CALC-UILIMITS closes audit P2-1; LOOP-LANE-WT-CLEAN lets the tick tidy lane worktrees.",
+   "merge_order": [
+    "REL-BUILD-TOOLCHAIN-GATE",
+    "REL-UPDATE-WITHDRAW",
+    "AUDIT-CALC-UILIMITS",
+    "LOOP-LANE-WT-CLEAN"
+   ],
+   "gate": "per package: its named tests as a file-named run; main-checkout acts one at a time in merge order; per merge batch of 4 on the integration worktree: merge, then the integrator's edits for the batch as one commit, then python ops/fleet_kit/fleet_suite_gate.py run --owner <id> -- python tools/suite_run.py and npm test --prefix app, green, then main moves; then python tools/plan_check.py check; the wave closes when every session row is flipped and main is clean"
+  },
+  {
+   "n": 64,
+   "title": "Wave 64: update confirm by client heartbeat and audit P3s",
+   "goal": "REL-CONFIRM-CLIENT makes an early-crash client roll back (after REL-UPDATE-WITHDRAW, same switch.py and test); AUDIT-46-P3 fixes or splits the audit P3s (after AUDIT-CALC-UILIMITS, same bridge test and decision 0022).",
+   "merge_order": [
+    "REL-CONFIRM-CLIENT",
+    "AUDIT-46-P3"
+   ],
+   "gate": "per package: its named tests as a file-named run; main-checkout acts one at a time in merge order; per merge batch of 4 on the integration worktree: merge, then the integrator's edits for the batch as one commit, then python ops/fleet_kit/fleet_suite_gate.py run --owner <id> -- python tools/suite_run.py and npm test --prefix app, green, then main moves; then python tools/plan_check.py check; the wave closes when every session row is flipped and main is clean"
+  },
+  {
+   "n": 65,
+   "title": "Wave 65: research 0066 P2 release hardening",
+   "goal": "REL-46-P2 works the eight P2 items of research 0066 before 0.2.1, on top of the P1 gates and the confirm change.",
+   "merge_order": [
+    "REL-46-P2"
    ],
    "gate": "per package: its named tests as a file-named run; main-checkout acts one at a time in merge order; per merge batch of 4 on the integration worktree: merge, then the integrator's edits for the batch as one commit, then python ops/fleet_kit/fleet_suite_gate.py run --owner <id> -- python tools/suite_run.py and npm test --prefix app, green, then main moves; then python tools/plan_check.py check; the wave closes when every session row is flipped and main is clean"
   },
@@ -24884,6 +24935,351 @@
    "operator_act": "",
    "notes": "Session 32 flake row (filed with the public flip, 2e801d3). Test-side only: tests/test_play_fit.py and its static-page harness app/test/cdp/play_fit.mjs; never widen a cap, a budget or a timeout, no rerun plugin (decision 0080), no web/ change. Name the cause in the commit message.",
    "wave": 62,
+   "owner": "session"
+  },
+  {
+   "id": "REL-BUILD-TOOLCHAIN-GATE",
+   "title": "Publish gate on the build toolchain (Python and zlib) pinned to release.yml",
+   "goal": "release.py stage records sys.version and zlib.ZLIB_RUNTIME_VERSION in stage.json; a new publish gate (also run by --rehearse) refuses unless both equal tracked config/release_toolchain.json, which a test pins to release.yml's python-version, so a CI rebuild mismatch never burns a pushed tag (research 0066 G2, P1 before 0.2.0).",
+   "units": [],
+   "files": [
+    "tools/rel_stage.py",
+    "tools/rel_publish.py",
+    "docs/decisions/0064-release-artifact.md"
+   ],
+   "new_files": [
+    "config/release_toolchain.json",
+    "tests/test_release_publish.py"
+   ],
+   "integrator_edits": [
+    {
+     "file": "ROADMAP.md",
+     "change": "Flip this package's row when it merges (PLAN W63 retagged it BLOCKED: session wave <n>)."
+    },
+    {
+     "file": "CLAUDE.md",
+     "change": "Amend the 0064 Settled entry (REL-BUILD-PYTHON-PIN amendment): stage.json records the build Python and zlib runtime versions and publish refuses unless they equal config/release_toolchain.json, pinned by test to release.yml python-version. Reverses if: a stdlib deflate proves byte-stable across CPython and zlib versions."
+    }
+   ],
+   "tests": [
+    "tests/test_release_publish.py (new)",
+    "tests/test_release_gates.py (existing, must stay green)",
+    "tests/test_release_stage.py (existing, must stay green)"
+   ],
+   "accept": "python -m pytest -q tests/test_release_publish.py passes with a toolchain mismatch refused by publish and by --rehearse.",
+   "zero_click": "The gate runs inside publish and rehearse; no extra act.",
+   "size": "M",
+   "est_min": 50,
+   "deps": [],
+   "serial_group": "",
+   "agent": "general-purpose",
+   "isolation": "worktree",
+   "lane": "build",
+   "design_review": false,
+   "blocked": null,
+   "operator_act": "",
+   "notes": "REL-BUILD-PYTHON-PIN (d88cd4c1) already records build_python in stage.json and refuses another CPython at publish: extend that, do not duplicate it; what is left is the zlib.ZLIB_RUNTIME_VERSION record, tracked config/release_toolchain.json as the one pin and its test against release.yml. If nothing is left after reading d88cd4c1, close the row as covered. Decision 0064 amendment (no new number). The gate is named in the refusal list like the other gates; a refusal changes nothing (decision 0073). release.yml itself is not edited; the pin test reads it. Do not touch tests/test_workflows.py (REL-46-P2, wave 65). Loop-held files stay untouched: app/main.js and the guards tests (AUDIT-IPC-GATE-FRAME), install.ps1 and tests/test_install_ps1.py (UX-INSTALLER-NEXT-STEP), playcards and tests/test_playcards.py (UX-SETUP-STEP-PLACES).",
+   "wave": 63,
+   "owner": "session"
+  },
+  {
+   "id": "REL-UPDATE-WITHDRAW",
+   "title": "Drop a staged version that the cached releases/latest answer no longer names",
+   "goal": "apply-staged drops a staged version that a newer cached releases/latest answer no longer names (report line 'the release was withdrawn'), and the runbook pulls a bad release by marking it pre-release (research 0066 F7 / G4, P1 before 0.2.0).",
+   "units": [],
+   "files": [
+    "server/al/install/switch.py",
+    "server/al/install/apply_staged.py",
+    "tests/test_update_switch.py",
+    "docs/ops/1.0-launch-runbook.md",
+    "docs/decisions/0065-update-policy.md"
+   ],
+   "new_files": [],
+   "integrator_edits": [
+    {
+     "file": "ROADMAP.md",
+     "change": "Flip this package's row when it merges (PLAN W63 retagged it BLOCKED: session wave <n>)."
+    },
+    {
+     "file": "CLAUDE.md",
+     "change": "Amend the Updates (0065) Settled entry: a staged version the newer cached releases/latest answer no longer names is dropped at apply-staged ('the release was withdrawn'); a bad release is pulled by marking it pre-release. Reverses if: GitHub's latest endpoint starts naming pre-releases, or a withdrawn-then-restored release is lost in practice."
+    }
+   ],
+   "tests": [
+    "tests/test_update_switch.py (cases added)"
+   ],
+   "accept": "python -m pytest -q tests/test_update_switch.py passes with staged 0.2.1, cache naming 0.2.0, apply NOT_DUE and the staged file removed.",
+   "zero_click": "The daily releases read and the launcher's apply-staged do it; the operator only marks a bad release pre-release.",
+   "size": "M",
+   "est_min": 45,
+   "deps": [],
+   "serial_group": "",
+   "agent": "general-purpose",
+   "isolation": "worktree",
+   "lane": "build",
+   "design_review": false,
+   "blocked": null,
+   "operator_act": "",
+   "notes": "Decision 0065 amendment (no new number). Read the cached answer through the existing reader of server/al/updates.py without editing that file; no new request (one releases read per 24 h stays). REL-CONFIRM-CLIENT (wave 64) edits the same switch.py and test file after this lands. Loop-held files stay untouched: app/main.js and the guards tests (AUDIT-IPC-GATE-FRAME), install.ps1 and tests/test_install_ps1.py (UX-INSTALLER-NEXT-STEP), playcards and tests/test_playcards.py (UX-SETUP-STEP-PLACES).",
+   "wave": 63,
+   "owner": "session"
+  },
+  {
+   "id": "AUDIT-CALC-UILIMITS",
+   "title": "UI restrictions on the calc job object",
+   "goal": "Give the calc job object JOBOBJECT_BASIC_UI_RESTRICTIONS (clipboard read / write, handles, global atoms, desktop, display settings, system parameters, exit windows); a failed set refuses the start (BridgeUnavailable); Job.limits() and the bridge tests assert the mask (audit 2026-11-28 P2-1).",
+   "units": [],
+   "files": [
+    "server/al/theorycraft/bridge.py",
+    "tests/test_tc_bridge.py",
+    "docs/decisions/0022-tc-bridge.md"
+   ],
+   "new_files": [],
+   "integrator_edits": [
+    {
+     "file": "ROADMAP.md",
+     "change": "Flip this package's row when it merges (PLAN W63 retagged it BLOCKED: session wave <n>)."
+    },
+    {
+     "file": "CLAUDE.md",
+     "change": "Amend the TC-CALC-CONFINE-PROC Settled entry: the job object also sets JOBOBJECT_BASIC_UI_RESTRICTIONS (clipboard read and write, handles, global atoms, desktop, display settings, system parameters, exit windows); a failed set refuses the start. Reverses if: PoB's headless load needs one of those UI classes."
+    }
+   ],
+   "tests": [
+    "tests/test_tc_bridge.py (mask asserted)"
+   ],
+   "accept": "python -m pytest -q tests/test_tc_bridge.py passes with the UI restriction mask asserted.",
+   "zero_click": "Set at every bridge start; nothing for the player.",
+   "size": "S",
+   "est_min": 30,
+   "deps": [],
+   "serial_group": "",
+   "agent": "general-purpose",
+   "isolation": "worktree",
+   "lane": "build",
+   "design_review": false,
+   "blocked": null,
+   "operator_act": "",
+   "notes": "Decision 0022 amendment (no new number). stdlib ctypes only. AUDIT-46-P3 (wave 64) edits test_tc_bridge.py and 0022 after this lands. Loop-held files stay untouched: app/main.js and the guards tests (AUDIT-IPC-GATE-FRAME), install.ps1 and tests/test_install_ps1.py (UX-INSTALLER-NEXT-STEP), playcards and tests/test_playcards.py (UX-SETUP-STEP-PLACES).",
+   "wave": 63,
+   "owner": "session"
+  },
+  {
+   "id": "LOOP-LANE-WT-CLEAN",
+   "title": "al_lane.py clean: tidy a lane worktree before dispatch",
+   "goal": "The kit refuses a lane worktree with untracked files (session 46 removed three merged findings files by hand). Add tools/al_lane.py clean: byte-compare each untracked file with main's copy, send identical ones to the Recycle Bin (FLEET item 9), keep and name the rest, read back an empty git status; the tick runs clean before a lane dispatch.",
+   "units": [],
+   "files": [
+    "tools/al_lane.py",
+    "tools/al_loop.py"
+   ],
+   "new_files": [
+    "tests/test_al_lane_clean.py",
+    "docs/decisions/0098-lane-worktree-clean.md"
+   ],
+   "integrator_edits": [
+    {
+     "file": "ROADMAP.md",
+     "change": "Flip this package's row when it merges (PLAN W63 retagged it BLOCKED: session wave <n>)."
+    },
+    {
+     "file": "CLAUDE.md",
+     "change": "New decision 0098 lane-worktree-clean, Settled bullet: tools/al_lane.py clean byte-compares each untracked file of a lane worktree with main's copy, Recycle Bins the identical ones, keeps and names the rest, reads back git status; the tick runs it before a lane dispatch and never deletes a differing file. Reverses if: the kit gains its own clean, or a kept file blocks lanes in practice."
+    },
+    {
+     "file": "docs/decisions/README.md",
+     "change": "Index line for 0098 lane-worktree-clean."
+    }
+   ],
+   "tests": [
+    "tests/test_al_lane_clean.py (new; scratch worktree, identical removed, different kept)",
+    "tests/test_al_lane.py (existing, must stay green)",
+    "tests/test_al_loop.py (existing, must stay green)"
+   ],
+   "accept": "python -m pytest -q tests/test_al_lane_clean.py passes over a scratch worktree with the identical file removed and the different one kept and named.",
+   "zero_click": "The tick runs clean before every lane dispatch.",
+   "size": "M",
+   "est_min": 50,
+   "deps": [],
+   "serial_group": "",
+   "agent": "general-purpose",
+   "isolation": "worktree",
+   "lane": "build",
+   "design_review": false,
+   "blocked": null,
+   "operator_act": "",
+   "notes": "Decision 0098 (reserved here). Recycle Bin through the shell API or a kit helper, never a direct unlink; the test never touches live control files (fleet_test_guard). Does not edit ops/fleet_kit. Loop-held files stay untouched: app/main.js and the guards tests (AUDIT-IPC-GATE-FRAME), install.ps1 and tests/test_install_ps1.py (UX-INSTALLER-NEXT-STEP), playcards and tests/test_playcards.py (UX-SETUP-STEP-PLACES).",
+   "wave": 63,
+   "owner": "session"
+  },
+  {
+   "id": "REL-CONFIRM-CLIENT",
+   "title": "Confirm an update only on a core answer plus a client heartbeat",
+   "goal": "Confirm needs the core health answer and a client heartbeat (data/client.alive written after the parts load); apply-staged --if-due runs from outside the new client (the supervisor or a stable home stub) so a client that dies before startCore is counted and rolled back (research 0066 F11b / G5, P1 before 0.2.0).",
+   "units": [],
+   "files": [
+    "server/al/install/switch.py",
+    "server/al/install/apply_staged.py",
+    "server/al/keepalive.py",
+    "app/client/launcher.js",
+    "tests/test_update_switch.py",
+    "tests/test_keepalive.py",
+    "app/test/launcher.test.js",
+    "docs/decisions/0005-core-keepalive.md",
+    "docs/decisions/0065-update-policy.md"
+   ],
+   "new_files": [
+    "app/parts/45-client-alive.js"
+   ],
+   "integrator_edits": [
+    {
+     "file": "ROADMAP.md",
+     "change": "Flip this package's row when it merges (PLAN W63 retagged it BLOCKED: session wave <n>)."
+    },
+    {
+     "file": "CLAUDE.md",
+     "change": "Amend the keepalive (0005) and Updates (0065) Settled entries: confirm needs the core health answer and data/client.alive from the client's parts; apply-staged --if-due runs outside the new client so an early-crash client is rolled back on the next start. Reverses if: the heartbeat misfires on slow starts, or the outside runner costs a start past its budget."
+    }
+   ],
+   "tests": [
+    "tests/test_update_switch.py (early-crash case)",
+    "tests/test_keepalive.py",
+    "npm test --prefix app"
+   ],
+   "accept": "python -m pytest -q tests/test_update_switch.py passes with an early-crash client rolled back on the next start.",
+   "zero_click": "The next start rolls back by itself.",
+   "size": "L",
+   "est_min": 85,
+   "deps": [
+    "REL-UPDATE-WITHDRAW"
+   ],
+   "serial_group": "",
+   "agent": "general-purpose",
+   "isolation": "worktree",
+   "lane": "build",
+   "design_review": false,
+   "blocked": null,
+   "operator_act": "",
+   "notes": "Amends decisions 0005 and 0065 (no new number). The heartbeat is a new parts file (decision 0053), never an app/main.js edit; build the client.alive path in switch.py, not paths.py (AUDIT-46-P3 holds paths.py in this wave). Loop-held files stay untouched: app/main.js and the guards tests (AUDIT-IPC-GATE-FRAME), install.ps1 and tests/test_install_ps1.py (UX-INSTALLER-NEXT-STEP), playcards and tests/test_playcards.py (UX-SETUP-STEP-PLACES).",
+   "wave": 64,
+   "owner": "session"
+  },
+  {
+   "id": "AUDIT-46-P3",
+   "title": "Audit 2026-11-28 P3 items",
+   "goal": "Fix or split the P3s of docs/reviews/audit/2026-11-28.md: installer_stream overall deadline (P3-2), low-integrity luajit token spike recorded in decision 0022 (P3-1), dormant OAuth modules note in decision 0048 (P3-3), wire or delete four test-only functions (P3-4), payload safe_path / _plan_members tests (P3-5), egress originOf / LOG_CAP tests (P3-6), kit ASCII / LF report-only check (P3-7), HEAD answered 405 on /events and /api/ (P3-8).",
+   "units": [],
+   "files": [
+    "server/al/install/payload.py",
+    "tests/test_install_payload.py",
+    "server/al/http.py",
+    "app/test/egress.test.js",
+    "tests/test_ascii_lf.py",
+    "docs/decisions/0048-ggg-oauth-client.md",
+    "docs/decisions/0022-tc-bridge.md",
+    "server/al/leagues.py",
+    "tests/test_leagues.py",
+    "server/al/paths.py",
+    "tests/test_runtime_layout.py",
+    "server/al/prio.py",
+    "tests/test_tc_bridge.py",
+    "server/al/statuswords.py",
+    "tests/test_status_words.py"
+   ],
+   "new_files": [
+    "tests/test_http_head.py"
+   ],
+   "integrator_edits": [
+    {
+     "file": "ROADMAP.md",
+     "change": "Flip this package's row when it merges (PLAN W63 retagged it BLOCKED: session wave <n>)."
+    },
+    {
+     "file": "CLAUDE.md",
+     "change": "Amend the TC-CALC-CONFINE-PROC entry with the P3-1 spike outcome and the 0048 entry with the dormant-module note. Any P3 not fixed is filed as its own ROADMAP row from the package result."
+    }
+   ],
+   "tests": [
+    "tests/test_install_payload.py",
+    "tests/test_http_head.py (new)",
+    "tests/test_ascii_lf.py",
+    "tests/test_leagues.py",
+    "tests/test_runtime_layout.py",
+    "tests/test_tc_bridge.py",
+    "tests/test_status_words.py",
+    "npm test --prefix app"
+   ],
+   "accept": "Each of P3-1 to P3-8 is fixed with its test or returned as its own row, and the named test files pass.",
+   "zero_click": "See the audit; every fix runs by itself, nothing for the player.",
+   "size": "L",
+   "est_min": 90,
+   "deps": [
+    "AUDIT-CALC-UILIMITS"
+   ],
+   "serial_group": "",
+   "agent": "general-purpose",
+   "isolation": "worktree",
+   "lane": "build",
+   "design_review": false,
+   "blocked": null,
+   "operator_act": "",
+   "notes": "Amends decisions 0022 and 0048 (no new number). P3-1 is a spike only: no bridge.py change (adopting a low-integrity token is its own row); no research note (ledger rule), the outcome goes in 0022. P3-7 stays report-only; any note to MAIN is returned for the integrator. REL-CONFIRM-CLIENT holds switch.py, keepalive.py and launcher.js in this wave. Loop-held files stay untouched: app/main.js and the guards tests (AUDIT-IPC-GATE-FRAME), install.ps1 and tests/test_install_ps1.py (UX-INSTALLER-NEXT-STEP), playcards and tests/test_playcards.py (UX-SETUP-STEP-PLACES).",
+   "wave": 64,
+   "owner": "session"
+  },
+  {
+   "id": "REL-46-P2",
+   "title": "Research 0066 P2 release hardening, before 0.2.1",
+   "goal": "Work the research 0066 P2 items: REL-UPDATE-E2E-RC (F15), REL-REPLACE-RETRY (F3), REL-RUNTIME-FOLDER-HASH (F14), REL-CLOCK-SKEW (F8), REL-APPLYNOW-EDGES (F13), REL-CI-RUNTIME-LEG (G1), REL-CI-DRY-GATE (G6), REL-RELEASE-DRAFT-IDEMPOTENT (F10); fix what fits with its test, return the rest as own rows.",
+   "units": [],
+   "files": [
+    "server/al/install/update.py",
+    "server/al/install/switch.py",
+    "server/al/install/payload.py",
+    "server/al/updates.py",
+    "app/client/launcher.js",
+    "tools/rel_publish.py",
+    "tests/test_update_switch.py",
+    "tests/test_release_gates.py",
+    "tests/test_workflows.py",
+    "app/test/launcher.test.js",
+    "docs/ops/1.0-launch-runbook.md"
+   ],
+   "new_files": [],
+   "integrator_edits": [
+    {
+     "file": "ROADMAP.md",
+     "change": "Flip this package's row when it merges (PLAN W63 retagged it BLOCKED: session wave <n>)."
+    },
+    {
+     "file": "CLAUDE.md",
+     "change": "Amend the 0064 / 0065 / 0073 Settled entries for what lands; a workflow permission change (CI dry gate, runtime leg) needs an adjudicator ruling recorded first. File one ROADMAP row per item not fixed, from the package result."
+    }
+   ],
+   "tests": [
+    "tests/test_update_switch.py",
+    "tests/test_release_gates.py",
+    "tests/test_workflows.py",
+    "npm test --prefix app"
+   ],
+   "accept": "Each of the eight items is fixed with its test or filed as its own row, and the named test files pass.",
+   "zero_click": "See research 0066 section 3; each fix runs inside the update or release path.",
+   "size": "L",
+   "est_min": 90,
+   "deps": [
+    "REL-BUILD-TOOLCHAIN-GATE",
+    "REL-CONFIRM-CLIENT",
+    "AUDIT-46-P3"
+   ],
+   "serial_group": "",
+   "agent": "general-purpose",
+   "isolation": "worktree",
+   "lane": "build",
+   "design_review": false,
+   "blocked": null,
+   "operator_act": "",
+   "notes": "Amendments only (no new number). .github/workflows edits (ci.yml, release.yml) only after an adjudicator ruling on permissions (CLAUDE.md Public-repo hygiene), actions pinned by SHA; otherwise REL-CI-RUNTIME-LEG and REL-CI-DRY-GATE are filed as rows. Never app/main.js; --tray forwarding goes through launcher.js. Loop-held files stay untouched: app/main.js and the guards tests (AUDIT-IPC-GATE-FRAME), install.ps1 and tests/test_install_ps1.py (UX-INSTALLER-NEXT-STEP), playcards and tests/test_playcards.py (UX-SETUP-STEP-PLACES).",
+   "wave": 65,
    "owner": "session"
   }
  ],

@@ -35,7 +35,7 @@ zip and confirm a plain main push after the tag started no release run);
 (3) web data on and acknowledged in the installed copy; (4) phrase `release
 0.2.0` for the auto-update proof (DEP-18; the updater skips pre-releases;
 re-stage 0.2.0 at HEAD on CPython 3.11.9 first).
-Also: on or after 2026-11-29 the RES-MAP-CONTENT-LINES ledger span
+Also: on or after 2026-12-06 the RES-MAP-CONTENT-LINES ledger span
 re-check (bullet below; writer idle by design, no play since 2026-11-22). Then DUE 2026-11-30 22:03 local
 (CI-WATCH-ELECTRON-45-5-0 ruling, decision 0070): on or after that time a
 session checks the Electron 45.5.0 release age with gh api, bumps
@@ -46,7 +46,8 @@ missing; no watch_ci baseline move, there is none for electron). Also check
 the operator retry notes for act (m) in Checks > Tried in game via
 tools/live_verdicts.py (rows LIVE-SEARCHSTR-FIX, LIVE-FILTER-FIX,
 LIVE-FILTER-MERGE-FIX, TC-BUILDFILE-LIVE-FIX; LIVE-VERDICTS-CHECK, carried
-from session 45: none new then; not run session 46). Otherwise leave the
+from session 45: none new then; not run session 46; session 48 run
+2026-11-29: none new). Otherwise leave the
 loop to work the open rows.
 If a session row unblocks, plan wave 63 in
 docs/plan/packages.json from it (PLAN / W<n> / CLOSE as sessions 25-28: one
@@ -85,12 +86,12 @@ stay local, nothing is pushed.
 Carried forward (not acted on yet):
 - RELEASE 0.2.0 PATH (session 46, rc.2 published session 47): steps and operator acts in Next action; the P1 session rows first; the home update to rc.2 closes REL-RC-LIVE.
 - LOOP-LANE-WT-CLEAN (session 46, row filed, BLOCKED: session): add tools/al_lane.py clean so merged findings files in lane worktrees stop blocking lane runs.
-- LIVE-VERDICTS-CHECK (session 45): each session reads Checks > Tried in game via tools/live_verdicts.py; session 45 found no new verdicts; the four *-FIX rows stay BLOCKED on operator act (m).
+- LIVE-VERDICTS-CHECK (session 45): each session reads Checks > Tried in game via tools/live_verdicts.py; session 45 found no new verdicts; session 48 (2026-11-29): no new worked verdicts, the four *-FIX rows stay refused with no note; the four *-FIX rows stay BLOCKED on operator act (m).
 - GEM POPOVER GAPS (session 43): quality lines, attack speed multipliers, level and attribute requirements, granted skills, icons (no permitted source yet; decision 0083).
 - KINDLER GEM LEVEL (session 43, ruled): Kindler gem buttons send no level by adjudicator ruling (the templates author no gem levels); revisit only if templates gain gem levels.
 - CI-WATCH-ELECTRON-45-5-0 (session 41 ruling, row open and BLOCKED: session): due 2026-11-30 22:03 local, steps in Next action. Reverses if the operator or 0070 waives the wait or the release date shows the wait already elapsed.
 - OPERATOR ACTS (session 40, batched into the one ask): OA-4: upload assets/brand/social-preview.png in GitHub Settings > Social preview (checked 1280x640, 62 KB); send docs/ops/price-alt-ask-draft.md to poe2scout (DATA-PRICE-ALT-ASK); paste a real uncut gem item text so the synthetic fixtures of decision 0094 can be checked.
-- RES-MAP-CONTENT-LINES (session 40): re-check the ledger span on or after 2026-11-29. Session 45 (LEDGER-WRITER): the ledger stopped 2026-11-22 22:05 only because the game was not played since (consent on, writer idle by design); after the next play, logshapes.json mtime should track Client.txt within about a minute.
+- RES-MAP-CONTENT-LINES (session 40): re-check the ledger span on or after 2026-12-06 (session 48 re-checked 2026-11-29: logshapes.json still 2026-11-22 22:05, no play, still gated; date moved on the row). Session 45 (LEDGER-WRITER): the ledger stopped 2026-11-22 22:05 only because the game was not played since (consent on, writer idle by design); after the next play, logshapes.json mtime should track Client.txt within about a minute.
 - LEDGER-WRITER leftover (session 45, small, optional): the ledger plug being attached in the running core was not confirmed (core alive only); confirm via /api/debug or the Checks "Game log" notes after the next play.
 - CI BADGE (session 40, optional): the CI badge was left out because test_readme only allows assets/brand and docs/shots images; optionally rule on allowing the GitHub-served ci badge.
 - DEMO SHOTS (session 40, optional): the dashboard README shots show the "log quiet" banner (old demo log); optionally give the demo fixture fresh-timed lines.

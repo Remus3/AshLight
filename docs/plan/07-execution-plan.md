@@ -2495,6 +2495,73 @@ TEST-PLAYFIT-LOAD-FLAKE fix the two flakes seen at the flip.
 - TEST-A11Y-NEWEST-DEVTOOLS [session, S 40m, build] Fix the missing DevTools endpoint of the a11y harness on ci test-newest. Files: app/test/cdp/a11y.mjs. Deps: none.
 - TEST-PLAYFIT-LOAD-FLAKE [session, M 60m, build] Fix the play-fit harness under parallel suite load. Files: tests/test_play_fit.py, app/test/cdp/play_fit.mjs. Deps: none.
 
+### Wave 63: release P1 gates, calc UI limits and lane clean
+
+Before 0.2.0: REL-BUILD-TOOLCHAIN-GATE stops a CI rebuild mismatch at
+publish and REL-UPDATE-WITHDRAW drops a pulled release; AUDIT-CALC-UILIMITS
+closes audit P2-1; LOOP-LANE-WT-CLEAN lets the tick tidy lane worktrees.
+
+- Session 19; width 4 worktree + 0 main-checkout, 0 loop rows released.
+- Hotspots: server/al/theorycraft/bridge.py (AUDIT-CALC-UILIMITS);
+  tests/test_tc_bridge.py (AUDIT-CALC-UILIMITS).
+- Integrator: ROADMAP.md rows of all 4 packages; CLAUDE.md:
+  REL-BUILD-TOOLCHAIN-GATE, REL-UPDATE-WITHDRAW, AUDIT-CALC-UILIMITS,
+  LOOP-LANE-WT-CLEAN; docs/decisions/README.md: LOOP-LANE-WT-CLEAN.
+- Gate: per package: its named tests as a file-named run; main-checkout acts
+  one at a time in merge order; per merge batch of 4 on the integration
+  worktree: merge, then the integrator's edits for the batch as one commit,
+  then python ops/fleet_kit/fleet_suite_gate.py run --owner <id> -- python
+  tools/suite_run.py and npm test --prefix app, green, then main moves; then
+  python tools/plan_check.py check; the wave closes when every session row
+  is flipped and main is clean.
+
+- REL-BUILD-TOOLCHAIN-GATE [session, M 50m, build] Publish gate on the build toolchain (Python and zlib) pinned to release.yml. Files: tools/rel_stage.py, tools/rel_publish.py, docs/decisions/0064-release-artifact.md, config/release_toolchain.json, tests/test_release_publish.py. Deps: none.
+- REL-UPDATE-WITHDRAW [session, M 45m, build] Drop a staged version that the cached releases/latest answer no longer names. Files: server/al/install/switch.py, server/al/install/apply_staged.py, tests/test_update_switch.py, docs/ops/1.0-launch-runbook.md, docs/decisions/0065-update-policy.md. Deps: none.
+- AUDIT-CALC-UILIMITS [session, S 30m, build] UI restrictions on the calc job object. Files: server/al/theorycraft/bridge.py, tests/test_tc_bridge.py, docs/decisions/0022-tc-bridge.md. Deps: none.
+- LOOP-LANE-WT-CLEAN [session, M 50m, build] al_lane.py clean: tidy a lane worktree before dispatch. Files: tools/al_lane.py, tools/al_loop.py, tests/test_al_lane_clean.py, docs/decisions/0098-lane-worktree-clean.md. Deps: none.
+
+### Wave 64: update confirm by client heartbeat and audit P3s
+
+REL-CONFIRM-CLIENT makes an early-crash client roll back (after
+REL-UPDATE-WITHDRAW, same switch.py and test); AUDIT-46-P3 fixes or splits
+the audit P3s (after AUDIT-CALC-UILIMITS, same bridge test and decision
+0022).
+
+- Session 19; width 2 worktree + 0 main-checkout, 0 loop rows released.
+- Hotspots: server/al/http.py (AUDIT-46-P3); server/al/keepalive.py
+  (REL-CONFIRM-CLIENT); tests/test_keepalive.py (REL-CONFIRM-CLIENT);
+  tests/test_tc_bridge.py (AUDIT-46-P3).
+- Integrator: ROADMAP.md rows of all 2 packages; CLAUDE.md:
+  REL-CONFIRM-CLIENT, AUDIT-46-P3.
+- Gate: per package: its named tests as a file-named run; main-checkout acts
+  one at a time in merge order; per merge batch of 4 on the integration
+  worktree: merge, then the integrator's edits for the batch as one commit,
+  then python ops/fleet_kit/fleet_suite_gate.py run --owner <id> -- python
+  tools/suite_run.py and npm test --prefix app, green, then main moves; then
+  python tools/plan_check.py check; the wave closes when every session row
+  is flipped and main is clean.
+
+- REL-CONFIRM-CLIENT [session, L 85m, build] Confirm an update only on a core answer plus a client heartbeat. Files: server/al/install/switch.py, server/al/install/apply_staged.py, server/al/keepalive.py, app/client/launcher.js, tests/test_update_switch.py (+5 more). Deps: REL-UPDATE-WITHDRAW.
+- AUDIT-46-P3 [session, L 90m, build] Audit 2026-11-28 P3 items. Files: server/al/install/payload.py, tests/test_install_payload.py, server/al/http.py, app/test/egress.test.js, tests/test_ascii_lf.py (+11 more). Deps: AUDIT-CALC-UILIMITS.
+
+### Wave 65: research 0066 P2 release hardening
+
+REL-46-P2 works the eight P2 items of research 0066 before 0.2.1, on top of
+the P1 gates and the confirm change.
+
+- Session 19; width 1 worktree + 0 main-checkout, 0 loop rows released.
+- Hotspots: none.
+- Integrator: ROADMAP.md rows of all 1 packages; CLAUDE.md: REL-46-P2.
+- Gate: per package: its named tests as a file-named run; main-checkout acts
+  one at a time in merge order; per merge batch of 4 on the integration
+  worktree: merge, then the integrator's edits for the batch as one commit,
+  then python ops/fleet_kit/fleet_suite_gate.py run --owner <id> -- python
+  tools/suite_run.py and npm test --prefix app, green, then main moves; then
+  python tools/plan_check.py check; the wave closes when every session row
+  is flipped and main is clean.
+
+- REL-46-P2 [session, L 90m, build] Research 0066 P2 release hardening, before 0.2.1. Files: server/al/install/update.py, server/al/install/switch.py, server/al/install/payload.py, server/al/updates.py, app/client/launcher.js (+6 more). Deps: REL-BUILD-TOOLCHAIN-GATE, REL-CONFIRM-CLIENT, AUDIT-46-P3.
+
 <!-- plan_check waves end -->
 
 ## Hotspot schedule
