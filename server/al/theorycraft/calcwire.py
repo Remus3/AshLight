@@ -127,8 +127,23 @@ def make_calc(get_bridge):
                 state["xml"], state["dirty"] = xml, False
             return support_fit(b)
 
+    def load_read(xml, keys):
+        """TC-ROT-READ (decision 0100 item 1): load one composed copy of a
+        build and answer (PoB outputs of the named keys, main_skill state).
+        The copy is not the build any later calc asks for, so the next calc
+        reloads its own XML."""
+        if not isinstance(xml, str) or not xml.strip():
+            raise OutputError("no build XML")
+        b = get_bridge()
+        with lock:
+            state["dirty"] = True
+            b.load_build(xml)
+            out = dict(b.outputs(keys=list(keys)))
+            return out, b.main_skill()
+
     calc.raw = raw
     calc.fit = fit
+    calc.load_read = load_read
     return calc
 
 
@@ -285,6 +300,8 @@ class Provider:
         tracked.raw = held(calc.raw)
         if callable(getattr(calc, "fit", None)):  # KINDLER-SUPPORT-FIT
             tracked.fit = held(calc.fit)
+        if callable(getattr(calc, "load_read", None)):  # TC-ROT-READ
+            tracked.load_read = held(calc.load_read)
         return tracked
 
     def running(self):
