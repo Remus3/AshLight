@@ -65,7 +65,13 @@ process.stdin.on("end", () => {
   const p = T.paths(v, full, 500, 400, m["new"]);
   const count = (d) => (d.match(/M/g) || []).length;
   const byState = {};
-  v.n.forEach((r) => { byState[r[4]] = (byState[r[4]] || 0) + 1; });
+  // an Attribute node ("t") is two subpaths, the dot and its hole, while
+  // the hole stays open at its drawn size (T.holed)
+  const k0 = T.mapper(full, 500, 400).k;
+  v.n.forEach((r) => {
+    const two = T.holed(r[3], r[4], T.radius(r[3], k0));
+    byState[r[4]] = (byState[r[4]] || 0) + (two ? 2 : 1);
+  });
   const map = T.mapper(full, 500, 400);
   const due = v.n.findIndex((r) => r[4] === "d");
   const at = map(v.n[due][1], v.n[due][2]);
@@ -74,6 +80,8 @@ process.stdin.on("end", () => {
     nodes: { o: count(p.nodes.o), l: count(p.nodes.l), h: count(p.nodes.h), d: count(p.nodes.d) },
     byState: byState, fresh: count(p.fresh), rings: count(p.rings),
     edges: Object.keys(p.edges).reduce((a, k) => a + count(p.edges[k]), 0),
+    arcs: Object.keys(p.edges).reduce((a, k) => a + (p.edges[k].match(/A/g) || []).length, 0),
+    context: count(p.context), miniContext: T.paths(v, mini, 500, 400, [], true).context,
     hit: T.hit(v, full, 500, 400, at[0] + 1, at[1]), due: due,
     miss: T.hit(v, full, 500, 400, -50, -50),
     label: T.label(v, due), empty: T.paths(null, null, 1, 1).nodes.h,
@@ -92,6 +100,10 @@ def test_the_renderer_draws_each_state_in_one_path(model):
     assert out["fresh"] == len(model["new"])
     assert out["rings"] == sum(1 for r in model["tree"]["n"] if r[3] in "ca")
     assert out["edges"] == len(model["tree"]["e"])
+    # TREE-INGAME-LOOK: every edge row with an arc centre is an arc; the
+    # hub circle is context in the full view only
+    assert out["arcs"] == sum(1 for e in model["tree"]["e"] if len(e) == 5) > 0
+    assert out["context"] == 1 and out["miniContext"] == ""
     # the mini frame sits on the due nodes: a smaller box than the whole
     assert out["mini"][2] * out["mini"][3] < out["full"][2] * out["full"][3]
     assert out["hit"] == out["due"] and out["miss"] == -1
@@ -99,6 +111,80 @@ def test_the_renderer_draws_each_state_in_one_path(model):
     assert out["empty"] == ""
     assert out["small"] == 2 and out["big"] == 12 and out["miniSmall"] == 4
     assert out["through"] is True
+
+
+LOOK_JS = r"""
+const T = require("./web/panels/tree.js");
+const svgs = [];
+function fakeDoc() {
+  return { createElementNS: (ns, name) => {
+    const n = { name: name, attrs: {}, kids: [],
+                setAttribute(k, v) { this.attrs[k] = String(v); },
+                getAttribute(k) { return this.attrs[k] === undefined ? null : this.attrs[k]; },
+                appendChild(c) { this.kids.push(c); return c; } };
+    return n;
+  } };
+}
+let data = "";
+process.stdin.on("data", (c) => { data += c; });
+process.stdin.on("end", () => {
+  const m = JSON.parse(data);
+  const doc = fakeDoc();
+  const svg = doc.createElementNS(T.NS, "svg");
+  T.render(doc, svg, m.tree, { width: 600, height: 400, fresh: m["new"] });
+  const asvg = doc.createElementNS(T.NS, "svg");
+  T.render(doc, asvg, m.asc, { width: 200, height: 200 });
+  const dim = svg.kids.find((k) => k.attrs["class"] === "tv-edge tv-edge-o");
+  // a quarter arc of radius 100 around (0, 0), both ways round
+  const cw = T.link([100, 0], [0, 100], [0, 0]);
+  const ccw = T.link([0, 100], [100, 0], [0, 0]);
+  const off = T.link([100, 0], [0, 100], [0, 40]);
+  const hole = T.paths({ box: [0, 0, 100, 100], n: [[1, 50, 50, "t", "h"]], e: [] },
+                       [0, 0, 100, 100], 100, 100, [1]);
+  process.stdout.write(JSON.stringify({
+    kids: svg.kids.length, akids: asvg.kids.length,
+    dimArcs: (dim.attrs.d.match(/a/g) || []).length,
+    ascDim: asvg.kids.find((k) => k.attrs["class"] === "tv-edge tv-edge-o").attrs.d,
+    cw: cw.d, cwMid: cw.mid, ccw: ccw.d, off: off.d,
+    hole: hole.nodes.h, holeFresh: hole.fresh,
+    word: T.label({ n: [[1, 0, 0, "t", "o"]] }, 0),
+    holes: ["o", "l", "h", "d"].map((st) => [T.holed("t", st, 2.5), T.holed("t", st, 6),
+                                             T.holed("t", st, 4.5, true), T.holed("s", st, 6)]),
+    badCtx: T.context([1, 2], T.mapper([0, 0, 10, 10], 10, 10), 10, 10) +
+      T.context([1, 2, -5], T.mapper([0, 0, 10, 10], 10, 10), 10, 10)
+  }));
+});
+"""
+
+
+def test_the_in_game_look_stays_within_ten_paths(model):
+    """TREE-INGAME-LOOK (decision 0092 amendment 2026-11-29): links along
+    the export's orbit arcs, Attribute nodes with a hole (shape, not
+    colour: design 0001 C4), the class hub and the ascendancy frame drawn
+    in the dim link path, and still 10 paths a tree (decision 0002)."""
+    out = run(LOOK_JS, model)
+    assert out["kids"] == 10 and out["akids"] == 10
+    # the hub circle (two half arcs) rides in the dim link path
+    assert out["dimArcs"] >= 2
+    assert out["ascDim"].count("a") >= 2  # the ascendancy's round frame
+    # the shorter arc, bending the way round the centre says
+    assert out["cw"] == "M100 0A100 100 0 0 1 0 100"
+    assert out["ccw"] == "M0 100A100 100 0 0 0 100 0"
+    assert abs(out["cwMid"][0] - 70.7) < 0.1 and abs(out["cwMid"][1] - 70.7) < 0.1
+    # ends not on one circle around the centre: a straight line
+    assert out["off"] == "M100 0L0 100"
+    # the hole is a second circle in the same subpath set; the new ring is one
+    assert out["hole"].count("M") == 2 and out["holeFresh"].count("M") == 1
+    assert out["word"] == "Attribute (not in the plan)"
+    # design review TV1: the hole is drawn only while it stays open inside
+    # the state's stroke (full floor 2.5 px: only the strokeless dim dot;
+    # full cap 6 px and mini floor 4.5 px: every state, the 3 px mini due
+    # ring just at the 0.75 px open floor; never on a small passive)
+    assert out["holes"] == [[True, True, True, False], [False, True, True, False],
+                            [False, True, True, False], [False, True, True, False]]
+    assert out["badCtx"] == ""
+    css = CSS.read_text(encoding="ascii")
+    assert re.search(r"\.tv-node \{[^}]*fill-rule: evenodd", css)
 
 
 DECIDE_JS = r"""

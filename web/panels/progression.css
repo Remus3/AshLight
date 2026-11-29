@@ -28,7 +28,8 @@
 .tv-edge-l { stroke: var(--fk-text-muted); stroke-dasharray: 2 3; }
 .tv-edge-h { stroke: var(--fk-accent); stroke-width: 2.5; }
 .tv-edge-d { stroke: var(--fk-status-warn); stroke-width: 2; stroke-dasharray: 4 3; }
-.tv-node { stroke-width: 1.5; }
+/* fill-rule evenodd: an Attribute node's inner circle is a hole (its shape, not its colour) */
+.tv-node { stroke-width: 1.5; fill-rule: evenodd; }
 .tv-node-o { fill: var(--al-control-edge); stroke: none; }
 .tv-node-l { fill: var(--fk-surface); stroke: var(--fk-text-muted); }
 .tv-node-h { fill: var(--fk-accent); stroke: var(--fk-text); }

@@ -89,7 +89,8 @@ Shown in place of the ascendancy drawing when there is nothing to draw
   yet.`; a node reads `<name> (<state>): <first stat>`, the state one of
   `planned by this level`, `take next`, `planned later`, `not in the
   plan`; a nameless node reads its kind: `Passive`, `Notable passive`,
-  `Keystone`, `Jewel socket`, `Class start`, `Ascendancy start`.
+  `Keystone`, `Jewel socket`, `Class start`, `Ascendancy start`,
+  `Attribute`.
 - Legend: `Filled: planned by this level. Dashed ring: take next. Thin
   ring: later. Dot: not in the plan. Grey lines: context. Outer ring: new
   since the last change.` (14 px, muted)
