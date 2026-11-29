@@ -3,11 +3,14 @@
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0100
+package uses the number in its new_files entry. 0077 to 0101
 are taken. Numbers are reserved in the plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
 
+- 0101: REL-CI-RUNTIME-LEG: ci.yml test-runtime runs the ungated tests
+  under the pinned embeddable CPython, fetched from www.python.org only
+  and hash-checked before unpacking; read-only token, not required yet.
 - 0100: SKILL-ROTATION: rotation advice from composed PoB XML copies
   through the existing bridge (at most 16 loads, 8 s, off the press);
   keep-up by PoB's flag-gated ablation and the 0024 band, boss and pack

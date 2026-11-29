@@ -163,7 +163,7 @@ def test_test_newest_runs_the_same_install_steps_as_test():
 
 def test_test_newest_is_the_only_floating_job():
     jobs = _jobs(_text(CI))
-    assert set(jobs) == {"test", "test-newest"}
+    assert set(jobs) == {"test", "test-newest", "test-runtime"}
     for jid, block in jobs.items():
         if jid == "test-newest":
             continue
@@ -195,6 +195,11 @@ def test_python_is_the_setup_python_exe_not_a_venv_launcher():
     for jid, block in _jobs(text).items():
         assert "actions/setup-python@" in block, jid
         runs = _runs(block)
+        if jid == "test-runtime":
+            # decision 0101: pytest runs under the pinned embeddable CPython
+            # through tools/ci_runtime_leg.py, never a venv
+            assert any("tools/ci_runtime_leg.py run" in r for r in runs), jid
+            continue
         assert "python -m pytest -q" in runs, jid
 
 

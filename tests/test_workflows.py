@@ -10,6 +10,11 @@ tools/sbom.py, the attestation, a draft release with the notes file as
 body, the asset upload and the publish (--prerelease for an -rc. tag); no
 step merges, commits, pushes or turns web data on; Python is one exact
 version. The live half (a real -rc. tag) is REL-RC-LIVE.
+
+REL-CI-RUNTIME-LEG (research 0066 G1): ci.yml's test-runtime job runs the
+ungated subset under the pinned embeddable CPython; its only fetch host is
+www.python.org, the token stays read-only, no secret, credentials not kept,
+actions pinned, no GGG or poe.ninja host.
 """
 
 import re
@@ -190,6 +195,95 @@ def test_tag_shape_matches_rel_version():
         assert rx.match(ok), ok
     for bad in ("v01.0.0", "v1.0", "v1.0.0-beta", "1.0.0", "v1.0.0-rc.01"):
         assert not rx.match(bad), bad
+
+
+def _job(text, name):
+    """The lines of one job under `jobs:` (4-space indented and deeper, up to
+    the next 2-space job key), joined."""
+    lines = text.split("\n")
+    start = lines.index(f"  {name}:")
+    out = [lines[start]]
+    for line in lines[start + 1:]:
+        if line.startswith("  ") and not line.startswith("   ") and line.strip():
+            break
+        if line and not line.startswith(" "):
+            break
+        out.append(line)
+    return "\n".join(out)
+
+
+RUNTIME_JOB = "test-runtime"
+URL_HOST_RX = re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://([^/\s'\"`)]+)")
+
+
+def test_runtime_leg_job_exists_with_ci_shape():
+    # REL-CI-RUNTIME-LEG (research 0066 G1, adjudicator ruling 2026-11-29)
+    job = _job(_text(CI), RUNTIME_JOB)
+    assert f"    name: {RUNTIME_JOB}" in job
+    assert "runs-on: windows-" in job
+    assert re.search(r'(?m)^\s+AL_CI:\s*"1"\s*$', job)
+    assert "AL_SIDECAR_ROOT" in job
+
+
+def test_runtime_leg_permissions_read_only_and_no_secret():
+    text = _text(CI)
+    assert _top_block(text, "permissions") == ["  contents: read"]
+    job = _job(text, RUNTIME_JOB)
+    assert "permissions:" not in job
+    low = job.lower()
+    for bad in ("secrets.", "write", "github_token", "git push", "git commit",
+                "gh pr", "gh release", "web_data", "web-data"):
+        assert bad not in low, bad
+
+
+def test_runtime_leg_actions_pinned_and_no_credentials():
+    job = _job(_text(CI), RUNTIME_JOB)
+    uses = USES_RX.findall(job)
+    assert uses
+    for ref, rest in uses:
+        assert PINNED_RX.match(ref), ref
+        assert COMMENT_RX.match(rest), (ref, rest)
+    co = [s for s in job.split("\n      - ") if "actions/checkout@" in s]
+    assert len(co) == 1
+    assert re.search(r"(?m)^\s*persist-credentials:\s*false\s*$", co[0])
+    ci = _pins(_text(CI))
+    for action, sha in _pins(job).items():
+        assert ci[action] == sha, action
+
+
+def test_runtime_leg_only_fetch_host_is_www_python_org():
+    import json
+    import sys
+    sys.path.insert(0, str(ROOT / "tools"))
+    import ci_runtime_leg
+    job = _job(_text(CI), RUNTIME_JOB)
+    hosts = {h.lower() for h in URL_HOST_RX.findall(job)}
+    assert hosts <= {"www.python.org"}, hosts
+    low = job.lower()
+    for fetcher in ("invoke-webrequest", "iwr ", "curl", "wget",
+                    "start-bitstransfer", "webclient", "urlretrieve"):
+        assert fetcher not in low, fetcher
+    assert "python tools/ci_runtime_leg.py fetch" in job
+    assert ci_runtime_leg.FETCH_HOSTS == ("www.python.org",)
+    pin = json.loads((ROOT / "config" / "runtime_pins.json").read_text("ascii"))
+    url = pin["runtimes"]["python"]["url"]
+    assert url.startswith("https://www.python.org/"), url
+
+
+def test_runtime_leg_runs_the_ungated_subset_under_the_embed():
+    job = _job(_text(CI), RUNTIME_JOB)
+    run = [s for s in job.split("\n      - ") if "ci_runtime_leg.py run" in s]
+    assert len(run) == 1
+    assert "python.exe" in run[0]
+    # the dev requirements go into a target folder by hash, never a fetch
+    # of the runtime through pip
+    assert "--require-hashes" in job and "--target" in job
+
+
+def test_runtime_leg_no_ggg_or_ninja_host():
+    job = _job(_text(CI), RUNTIME_JOB).lower()
+    for bad in ("pathofexile", "poe.ninja", "poe2db", "poewiki", "grindinggear"):
+        assert bad not in job, bad
 
 
 def test_a_rerun_reuses_the_draft_and_never_a_published_release():
