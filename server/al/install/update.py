@@ -323,21 +323,27 @@ def runtime_folders(home, pins, marker, runtime_dir=None, network=False,
     True (the release path, DEP-17) fetches it in this process through
     payload.place_runtime (the pinned publisher hosts, the installer
     User-Agent, checked against the new pin; fetch / opener are for
-    tests). Returns (folders, placed)."""
+    tests). Folder names carry the pin's sha8 (REL-RUNTIME-FOLDER-HASH), so
+    a re-pin keeping the version gets a new folder; the active and previous
+    versions' folders are never replaced (switch.runtimes_in_use). Returns
+    (folders, placed)."""
     lay = homemod.layout(home)
     folders, placed = {}, []
+    protect = switchmod.runtimes_in_use(home, marker)
     for name in pinfetch.RUNTIME_NAMES:
         pin = pins[name]
-        folder = payload.runtime_folder(name, pin)
+        folder = payload.runtime_folder_in(name, pin, lay["runtime"])
         folders[name] = folder
         if folder == marker[name] and (lay["runtime"] / folder).is_dir():
             continue
         if pinfetch.runtime_ready(name, pin, lay["runtime"] / folder):
             continue
         if runtime_dir is not None:
-            payload.place_runtime(name, pin, home, source_dir=runtime_dir)
+            payload.place_runtime(name, pin, home, source_dir=runtime_dir,
+                                  protect=protect, folder=folder)
         elif network:
-            payload.place_runtime(name, pin, home, fetch=fetch, opener=opener)
+            payload.place_runtime(name, pin, home, fetch=fetch, opener=opener,
+                                  protect=protect, folder=folder)
         else:
             raise UpdateFailed("runtimes", f"the {name} pin changed; pass "
                                            "--runtime-dir with its publisher zip")
@@ -357,11 +363,13 @@ def _already_staged(home, version, hashes):
 
 
 def _default_selftest(idle, clicked, spawn, poll_s, max_wait_s, sleep, clock):
-    def run(home, version, electron=None):
+    def run(home, version, electron=None, python=None):
         return selftestmod.run(home, version, idle=idle, clicked=clicked,
                                spawn=spawn, poll_s=poll_s, max_wait_s=max_wait_s,
-                               sleep=sleep, clock=clock, electron=electron)
+                               sleep=sleep, clock=clock, electron=electron,
+                               python=python)
     run.takes_electron = True  # REL-SELFTEST-CLIENT: the new Electron is checked too
+    run.takes_python = True  # REL-RUNTIME-FOLDER-HASH: and the new pin's Python
     return run
 
 
@@ -521,7 +529,9 @@ def _stage_verified(home, version, data, sums_b, release_b, pins, marker,
         return
 
     check_space(home, len(data), [pins[n]["size"] for n in pinfetch.RUNTIME_NAMES
-                                  if payload.runtime_folder(n, pins[n]) != marker[n]])
+                                  if payload.runtime_folder_in(
+                                      n, pins[n], homemod.layout(home)["runtime"])
+                                  != marker[n]])
     folders, placed = runtimes()
     steps["runtimes"] = "placed" if placed else "current"
 
@@ -529,8 +539,11 @@ def _stage_verified(home, version, data, sums_b, release_b, pins, marker,
     steps["extract"] = install.lay_out(home, version, data)
     say(f"update: extract {steps['extract']}")
 
-    electron = homemod.layout(home)["runtime"] / folders["electron"] / paths.ELECTRON_EXE
-    res = selftestmod.call(selftest, home, version, electron)
+    runtime = homemod.layout(home)["runtime"]
+    electron = runtime / folders["electron"] / paths.ELECTRON_EXE
+    # the new code runs on the NEW pin's interpreter (research 0066 F14)
+    python = runtime / folders["python"] / selftestmod.PYTHON_EXE
+    res = selftestmod.call(selftest, home, version, electron, python=python)
     folded = install._fold_selftest(res)
     report["selftest"] = folded
     steps["selftest"] = folded["status"]

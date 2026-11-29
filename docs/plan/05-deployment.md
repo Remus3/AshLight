@@ -72,7 +72,9 @@ research 0053 and the rulings. Nothing below relies on a not-adopted item.
 4. Runtimes (Q-20, F-047; gated on spike F-038): a private embeddable
    CPython 3.14.x and the unmodified Electron zip, each hash-pinned,
    fetched at install time from their publishers into
-   `<home>\runtime\<name>-<ver>\`. Never bundled in any AshLight artifact
+   `<home>\runtime\<name>-<ver>-<sha8>\` (REL-RUNTIME-FOLDER-HASH; an
+   older `<name>-<ver>\` folder holding the same pin is still accepted).
+   Never bundled in any AshLight artifact
    and never fetched by the running core. The checkout keeps `npm ci` and
    the system Python. No Electron fuse is flipped on the unmodified exe
    (research gap "fuses" resolved; guards come from F-110). Pins at plan
@@ -171,8 +173,12 @@ tests).
   `ops\fleet_kit\tokens.css`, licence files, `README.md`, `CHANGELOG.md`,
   `MANIFEST.json` (sha256 and size per file), `BUILD` (version, 12-hex
   commit, created; read by F-027) and `boot.py`.
-- `<home>\runtime\python-<ver>\` and `<home>\runtime\electron-<ver>\`:
-  one folder per pin, so a pin move also builds beside.
+- `<home>\runtime\python-<ver>-<sha8>\` and
+  `<home>\runtime\electron-<ver>-<sha8>\` (sha8: the first 8 hex of the
+  pinned zip SHA-256): one folder per pin, so a pin move, even one that
+  keeps the version, also builds beside; a folder the active or previous
+  version uses is never replaced, and the update self-test runs the new
+  code on the new pin's python.exe (research 0066 F14).
 - `<home>\data\`: today's `ops\runtime` plus `local.json` (today's
   `config\local.json`): consent, settings, run history, builds, price
   watch, visits, the per-start token and pid files. Private ACL per

@@ -53,6 +53,7 @@ from .. import NAME, jsonfile, paths
 from . import firstrun, payload, repair, shell
 from . import home as homemod
 from . import selftest as selftestmod
+from . import switch as switchmod
 
 REPORT_NAME = "last-install.json"
 REPORT_SCHEMA = 1
@@ -252,11 +253,13 @@ def _fold_selftest(res):
     return out
 
 
-def _default_selftest(home, version, electron=None):
-    return selftestmod.run(home, version, clicked=True, electron=electron)
+def _default_selftest(home, version, electron=None, python=None):
+    return selftestmod.run(home, version, clicked=True, electron=electron,
+                           python=python)
 
 
 _default_selftest.takes_electron = True  # REL-SELFTEST-CLIENT
+_default_selftest.takes_python = True  # REL-RUNTIME-FOLDER-HASH
 
 
 # --- the run --------------------------------------------------------------------------------
@@ -298,7 +301,8 @@ def run(zip, home, runtime_dir=None, start=True, sums=None, release=None,
 
         stage = "runtimes"
         folders = payload.place_runtimes(pins, home, source_dir=runtime_dir,
-                                         opener=opener)
+                                         opener=opener,
+                                         protect=switchmod.runtimes_in_use(home))
         steps["runtimes"] = "placed"
         say("install: runtimes placed")
 
@@ -311,9 +315,10 @@ def run(zip, home, runtime_dir=None, start=True, sums=None, release=None,
         if before is not None and before["version"] == version:
             steps["selftest"] = "skipped"
         else:
-            electron = (homemod.layout(home)["runtime"] / folders["electron"]
-                        / paths.ELECTRON_EXE)
-            res = selftestmod.call(selftest, home, version, electron)
+            runtime = homemod.layout(home)["runtime"]
+            electron = runtime / folders["electron"] / paths.ELECTRON_EXE
+            python = runtime / folders["python"] / selftestmod.PYTHON_EXE
+            res = selftestmod.call(selftest, home, version, electron, python=python)
             folded = _fold_selftest(res)
             report["selftest"] = folded
             steps["selftest"] = folded["status"]
