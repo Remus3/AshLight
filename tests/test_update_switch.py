@@ -613,3 +613,110 @@ def test_default_idle_reads_only_a_boolean_game_idle(monkeypatch, tmp_path):
     # with no heartbeat in the home there is no core to ask: unknown
     monkeypatch.setattr(switch, "_core_doc", real)
     assert switch.default_idle(tmp_path) is None
+
+
+# --- REL-UPDATE-WITHDRAW (research 0066 F7 / G4, decision 0065 amendment) ------------
+
+def _cache(home, tag, prerelease=False, repo=None, mtime=None):
+    """The answer the core's daily check keeps in an installed copy,
+    written in server/al/updates.py's state file shape."""
+    from server.al import updates
+    path = home / "cache" / "updates" / "update_check.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc = {"checked_at": time.time(), "next_at": time.time() + 86400, "etag": None,
+           "latest": {"tag": tag, "prerelease": prerelease,
+                      "published_at": "2026-11-19T12:00:00Z", "html_url": None,
+                      "assets": []},
+           "error": None, "repo": updates.load_repo() if repo is None else repo}
+    path.write_text(json.dumps(doc) + "\n", encoding="ascii")
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+    return path
+
+
+@pytest.fixture
+def home02(tmp_path):
+    """Version 0.2.0 active, 0.2.1 laid out and staged (the ACCEPT case)."""
+    h = tmp_path / "AshLight"
+    homemod.make_layout(h, private=lambda p: None)
+    _payload(h, "0.2.0")
+    _payload(h, "0.2.1")
+    _runtime(h, PY_OLD, PY_NEW, EL)
+    homemod.write_marker(h, homemod.new_marker("0.2.0", PY_OLD, EL, now=WHEN))
+    return h
+
+
+def test_a_staged_release_the_newer_cached_answer_no_longer_names_is_dropped(home02):
+    _stage(home02, "0.2.1", WHEN + timedelta(hours=3))
+    _cache(home02, "v0.2.0")
+    shell = FakeShell()
+    before = (home02 / "install.json").read_bytes()
+    code, res = switch.apply(home02, runner=shell, running=_idle, now=WHEN, if_due=True)
+    assert (code, res["status"]) == (switch.EXIT_OK, switch.NOT_DUE), res
+    assert res["reason"] == "the release was withdrawn" == switch.WITHDRAWN
+    assert res["version"] == "0.2.1"
+    assert not (home02 / "staged" / "0.2.1.json").exists()
+    assert (home02 / "install.json").read_bytes() == before and shell.calls == 0
+    assert _lines(home02)[-1].endswith("0.2.1 was not applied: the release was withdrawn")
+    assert _report(home02)["switch"]["status"] == switch.NOT_DUE
+    # no skip row: a restored release stages again
+    assert not switch.skip_path(home02).exists()
+    # the next start has nothing staged
+    code, res = switch.apply(home02, runner=shell, running=_idle, now=WHEN)
+    assert res["status"] == switch.NOTHING
+
+
+def test_a_withdrawn_release_is_dropped_even_when_due_or_on_update_now(home02):
+    for if_due in (True, False):
+        _stage(home02, "0.2.1", WHEN - timedelta(minutes=1))
+        _cache(home02, "v0.2.0")
+        code, res = switch.apply(home02, runner=FakeShell(), running=_idle, now=WHEN,
+                                 if_due=if_due)
+        assert (code, res["reason"]) == (switch.EXIT_OK, switch.WITHDRAWN), res
+        assert homemod.read_marker(home02)["version"] == "0.2.0"
+        assert not (home02 / "staged" / "0.2.1.json").exists()
+
+
+def test_a_cached_answer_not_younger_than_the_staged_file_decides_nothing(home02):
+    _stage(home02, "0.2.1", WHEN + timedelta(hours=3))
+    staged_at = (WHEN - timedelta(hours=1)).timestamp()
+    _cache(home02, "v0.2.0", mtime=staged_at - 60)
+    code, res = switch.apply(home02, runner=FakeShell(), running=_idle, now=WHEN)
+    assert res["status"] == switch.NOT_DUE and res["reason"] == ""
+    assert (home02 / "staged" / "0.2.1.json").exists()
+
+
+@pytest.mark.parametrize("tag,kw", [
+    ("v0.2.1", {}),                      # still the latest
+    ("v0.2.2", {}),                      # a newer release: 0.2.1 is not pulled
+    ("v0.2.0", {"prerelease": True}),    # a pre-release answer decides nothing
+    ("v0.2.0-rc.1", {}),
+    ("v0.2.0", {"repo": "someone/else"}),
+    ("not-a-tag", {}),
+])
+def test_only_an_older_stable_answer_of_this_repository_withdraws(home02, tag, kw):
+    _stage(home02, "0.2.1", WHEN + timedelta(hours=3))
+    _cache(home02, tag, **kw)
+    code, res = switch.apply(home02, runner=FakeShell(), running=_idle, now=WHEN)
+    assert res["status"] == switch.NOT_DUE and res["reason"] == "", (tag, kw, res)
+    assert (home02 / "staged" / "0.2.1.json").exists()
+
+
+def test_no_cached_answer_or_a_staged_pre_release_is_never_withdrawn(home02):
+    _stage(home02, "0.2.1", WHEN + timedelta(hours=3))
+    assert switch.withdrawn(home02, switch.read_staged(home02, "0.2.1")) is False
+    _payload(home02, "0.2.1-rc.1")
+    _stage(home02, "0.2.1-rc.1", WHEN + timedelta(hours=3))
+    _cache(home02, "v0.2.0")
+    assert switch.withdrawn(home02, switch.read_staged(home02, "0.2.1-rc.1")) is False
+    assert switch.withdrawn(home02, switch.read_staged(home02, "0.2.1")) is True
+
+
+def test_the_withdraw_check_reads_the_cache_and_sends_nothing(home02):
+    # the autouse fixture fails any socket connect or child process; the
+    # check goes through install/update.py's reader and names no request
+    text = (PKG / "switch.py").read_text(encoding="ascii")
+    body = text.split("def withdrawn(", 1)[1].split("\ndef ", 1)[0]
+    assert "read_cached_release" in body and "cache_path" in body
+    for word in ("urlopen", "webfetch", "tick(", "http"):
+        assert word not in body, word

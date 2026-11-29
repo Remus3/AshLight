@@ -3,7 +3,9 @@ launcher's step before every client start (docs/plan/05-deployment.md
 "How an update swaps versions" step 4). The logic is switch.apply; this
 module is the command line only.
 
-Exit codes: 0 start as usual (nothing staged, not due, or a start of a
+Exit codes: 0 start as usual (nothing staged, not due, a staged version
+dropped because the cached releases/latest answer no longer names it
+("the release was withdrawn", REL-UPDATE-WITHDRAW), or a start of a
 version still waiting for its confirm counted), 10 the marker moved
 (switched, or rolled back at the third start without a confirm):
 relaunch from the marker, 3 a core of this home runs (nothing switched),
