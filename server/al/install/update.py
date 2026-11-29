@@ -30,7 +30,8 @@ network, in this fixed order:
 5. self-test: selftest.run of the new version (its children hidden at
    below-normal priority, gated like step 1).
 6. stage: <home>/staged/<version>.json = {version, from, published_at,
-   apply_after = published_at + 24 h, hashes, python, electron,
+   apply_after = published_at + 24 h (on the release path minus the
+   server's clock offset, REL-CLOCK-SKEW), hashes, python, electron,
    staged_at}, written and read back; a staged document of an older
    version is superseded (removed: it is re-made from its zip).
 
@@ -214,9 +215,15 @@ def _now(now):
     return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
 
 
-def apply_after(published_at):
-    """published_at + 24 h as a stamp (the hold of decision 0065)."""
-    return homemod.now_text(parse_time(published_at) + HOLD)
+def apply_after(published_at, clock_offset=None):
+    """published_at + 24 h as a stamp (the hold of decision 0065).
+    REL-CLOCK-SKEW (research 0066 F8): with the server's clock offset
+    (GitHub's HTTP Date minus local now, updates.clean_offset) the stamp is
+    put on the local clock, published_at + 24 h - offset, so a PC clock a
+    day fast or a month slow still holds 24 h; None or an absurd offset
+    keeps published_at + 24 h."""
+    offset = updates.clean_offset(clock_offset) or 0.0
+    return homemod.now_text(parse_time(published_at) + HOLD - timedelta(seconds=offset))
 
 
 # --- the staged document -----------------------------------------------------------
@@ -492,10 +499,12 @@ def clean_orphans(home, marker, version):
 
 
 def _stage_verified(home, version, data, sums_b, release_b, pins, marker,
-                    published_at, selftest, report, now, say, runtimes):
+                    published_at, selftest, report, now, say, runtimes,
+                    clock_offset=None):
     """Steps 3 to 6 from bytes that passed every check. runtimes() ->
     (folders, placed): the local half places from --runtime-dir, the
-    release path fetches."""
+    release path fetches. clock_offset: the server's clock offset of the
+    release path's cached answer (apply_after)."""
     steps = report["steps"]
     hashes = {"zip": _sha(data), "sums": _sha(sums_b), "release": _sha(release_b)}
     steps["verify"] = "ok"
@@ -540,7 +549,7 @@ def _stage_verified(home, version, data, sums_b, release_b, pins, marker,
     staged = {"schema": STAGED_SCHEMA, "name": NAME, "version": version,
               "from": marker["version"],
               "published_at": homemod.now_text(published),
-              "apply_after": apply_after(published),
+              "apply_after": apply_after(published, clock_offset),
               "hashes": hashes, "size": len(data),
               "python": folders["python"], "electron": folders["electron"],
               "staged_at": homemod.now_text(when)}
@@ -579,6 +588,17 @@ def read_cached_release(path):
         return None, ""
     latest = doc.get("latest")
     return (latest if isinstance(latest, dict) else None), updates.clean_repo(doc.get("repo"))
+
+
+def read_cached_offset(path):
+    """REL-CLOCK-SKEW: the server's clock offset (seconds) the core's daily
+    check kept in an update_check.json beside its answer, or None when the
+    file is missing or unreadable or holds none or an absurd one."""
+    doc = jsonfile.read_json(path, max_bytes=updates.STATE_MAX_BYTES, kind=dict,
+                             default=None)
+    if not isinstance(doc, dict):
+        return None
+    return updates.clean_offset(doc.get("clock_offset"))
 
 
 def release_fetch(opener=None, version=None):
@@ -751,14 +771,16 @@ def _release_work(home, rel, marker, fetch, opener, runtime_fetch, selftest,
                                            f"{exc.__class__.__name__}") from None
     _stage_verified(home, version, got[zip_name], got[install.SUMS_NAME],
                     got[install.RELEASE_NAME], pins, marker, published_at,
-                    selftest, report, now, say, runtimes)
+                    selftest, report, now, say, runtimes,
+                    clock_offset=rel.get("clock_offset"))
 
 
 def stage_from_release(home, release_doc, repo="", fetch=None, opener=None,
                        runtime_fetch=None, idle=None, clicked=False, allowed=None,
                        selftest=None, spawn=None, priority=None,
                        poll_s=selftestmod.POLL_S, max_wait_s=selftestmod.MAX_WAIT_S,
-                       sleep=time.sleep, clock=time.monotonic, now=None, out=None):
+                       sleep=time.sleep, clock=time.monotonic, now=None, out=None,
+                       clock_offset=None):
     """Download, verify and stage the release of the cached releases/latest
     answer `release_doc` (server/al/updates.py's trimmed shape) in `home`.
     Returns (exit code, report dict).
@@ -770,7 +792,9 @@ def stage_from_release(home, release_doc, repo="", fetch=None, opener=None,
     request opener of both default fetches), runtime_fetch, selftest, spawn
     and priority are injection points; their defaults are the real ones.
     Exit 0 also when there is nothing to stage (status 'current' or
-    'skipped'); nothing is requested then."""
+    'skipped'); nothing is requested then. clock_offset: the server's
+    clock offset kept with the answer (read_cached_offset; REL-CLOCK-SKEW),
+    used only for apply_after; None keeps published_at + 24 h."""
     say = (lambda line: out.write(line + "\n")) if out is not None else (lambda line: None)
     try:
         home = homemod.check_home(home)
@@ -795,6 +819,7 @@ def stage_from_release(home, release_doc, repo="", fetch=None, opener=None,
                                            "is not acknowledged; nothing was requested")
         steps["web_data"] = "on"
         rel = check_release(release_doc, repo)
+        rel["clock_offset"] = updates.clean_offset(clock_offset)
         version = rel["version"]
         report.update(version=version, digest=rel["digest"], digests=rel["digests"])
         if rel["prerelease"]:
@@ -923,9 +948,11 @@ def main(argv=None, environ=None, out=None, opener=None, idle=None):
             homemod.check_home(home)
         except paths.HomeRefused:
             release_doc, repo = None, ""   # refused below; nothing read there
+            offset = None
         else:
             cache = Path(args.release_cache) if args.release_cache else cache_path(home)
             release_doc, repo = read_cached_release(cache)
+            offset = read_cached_offset(cache)
         if args.auto:
             gate = {"clicked": False,
                     "idle": idle or (lambda: switchmod.default_idle(home))}
@@ -933,7 +960,7 @@ def main(argv=None, environ=None, out=None, opener=None, idle=None):
             gate = {"clicked": True}
         code, _report = stage_from_release(home, release_doc, repo=repo,
                                            opener=opener, out=out or sys.stdout,
-                                           **gate)
+                                           clock_offset=offset, **gate)
         return code
     if args.release_cache is not None:
         print("update: --release-cache needs --yes", file=sys.stderr)
