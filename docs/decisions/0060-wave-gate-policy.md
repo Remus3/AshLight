@@ -292,3 +292,41 @@ kit changes item 16c to forbid ungated file-named runs.
   timing test reds under the split with only that change applied;
   then SPLIT_TIMING False, the 145 s interim bound back, a 0060
   amendment and the CLAUDE.md Settled edit.
+
+## Amendment 2026-11-29 (SUITE-WALL-SOAK ruling, adjudicator)
+
+- Decision: the quiet 3-run gated soak on main eda583dc (no lane
+  running, suite gate empty before run 1, Client.txt last written 33
+  to 41 min before, game idle) measured 148.9, 144.2 and 146.0 s wall,
+  median 146.0 s, all green (6549 passed, 8 skipped, no reds; no red in
+  test_colour_never_alone or test_play_cards). This breaches the 125 s
+  soak bound. SPLIT_TIMING stays True. No budget or bound moves, and
+  the 145 s interim bound is not restored. The growth is bisected under
+  row SUITE-CALC-TIMING-CUT.
+- Measurements: parallel phase 95.7, 91.3 and 93.1 s; timing-calc
+  52.4, 52.1 and 52.1 s; timing-rest 23.7, 24.7 and 23.8 s. Wall is
+  parallel plus max(timing-calc, timing-rest) plus about 1 s, since the
+  phase 2 streams run side by side. The TEST-SERIAL-PHASE-CUT soak had
+  parallel about 85 s and timing-calc about 35 s.
+- Alternatives: (a) SPLIT_TIMING False per the literal reversal text,
+  which makes phase 2 serial (about 52 + 24 s) and the wall about
+  170 s; (c) raise the bound to about 150 s; (d) leave the Settled
+  entry stale. All rejected.
+- Why: the split saves about 24 s per run. The growth is in the calc
+  timing phase (+17 s; e.g. test_math_e2e_live
+  test_augment_stage_within_press_budget 17.0 s, test_fullstack
+  test_fullstack_calc_on_leg 11.3 s) and in phase 1 (+8 s), not in the
+  split. The reversal clause was written for a split-caused regression.
+  Reverting lengthens the wall and cures nothing; moving the number is
+  barred (the bisect rule of the withdrawn interim bound).
+- Reverses if: a timing test reds under the split with only that change
+  applied (then SPLIT_TIMING False); a later quiet soak shows the split
+  costs more than it saves (serial total at or below the concurrent
+  wall, or a measured split-caused flake); the kit forbids concurrent
+  serial streams; or SUITE-CALC-TIMING-CUT brings the 3-run median back
+  under 125 s (then this breach note closes).
+- Read back: the three runs' wall times and suite_run phase lines in
+  the sidecar Logs suite-wall-soak run logs, and fleet_suite_gate.py
+  status before each run (empty before run 1; from run 2 another
+  AshLight suite_run sat queued "waiting tree-busy" and did not run
+  beside the soak).
