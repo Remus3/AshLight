@@ -12,6 +12,17 @@
   shortcuts, the uninstall entry, uninstall.ps1 and the logon task action
   (shell.rewrite) and asks the launcher to relaunch from the marker.
   With nothing staged it reads one folder listing and the marker.
+  A staged version that the cached releases/latest answer no longer
+  names is dropped first, whether due or not (withdrawn, below).
+- withdrawn(home, doc) (REL-UPDATE-WITHDRAW, research 0066 F7 / G4,
+  decision 0065 amendment 2026-11-29): True when the answer the core's
+  daily check cached in <home>/cache/updates/update_check.json (read
+  through install/update.py's reader of server/al/updates.py's state
+  file) was written after the staged file and names a release older than
+  the staged version: the release was pulled (marked pre-release, so
+  GitHub's latest answer falls back). apply drops the staged file,
+  answers NOT_DUE ("the release was withdrawn") and records no skip, so a
+  restored release stages again. No request: only the cached answer.
 - bump_attempt(home): start_attempts + 1 while pending_confirm, written
   and read back.
 - rollback(home): the marker goes back to `previous` (its runtimes too),
@@ -74,6 +85,8 @@ EXIT_FAIL = 1
 EXIT_USAGE = 2
 EXIT_BUSY = 3        # a core of this home runs: nothing switched
 EXIT_SWITCHED = 10   # the marker moved: relaunch from the marker
+
+WITHDRAWN = "the release was withdrawn"   # REL-UPDATE-WITHDRAW reason
 
 NOTHING, NOT_DUE, STARTED, SWITCHED, ROLLED_BACK = (
     "nothing staged", "not due", "start counted", "switched", "rolled back")
@@ -381,6 +394,43 @@ def _pick(home, marker, skip):
     return read_staged(home, best) if best is not None else None
 
 
+def withdrawn(home, doc):
+    """True when the cached releases/latest answer, written after `doc` was
+    staged, names an older release than doc["version"]: the release was
+    pulled (REL-UPDATE-WITHDRAW). Unknown stays False: no cached answer, an
+    answer for another repository, a pre-release or unreadable tag, a
+    staged pre-release (only ever staged by hand from a zip, for the rc
+    round; GitHub's latest never names one), a staged file with no
+    staged_at, or an answer not younger than it. The
+    answer's age is the cache file's mtime: the core rewrites the file
+    after every daily read attempt. No request is made."""
+    from .. import updates        # late: the no-op path never needs them
+    from . import update as updatemod
+    staged_at = _parse_time(doc.get("staged_at"))
+    if staged_at is None or homemod.channel_of(doc["version"]) != "stable":
+        return False
+    path = updatemod.cache_path(home)
+    try:
+        written = datetime.fromtimestamp(os.stat(path).st_mtime, timezone.utc)
+    except (OSError, ValueError, OverflowError):
+        return False
+    if written <= staged_at:
+        return False
+    latest, repo = updatemod.read_cached_release(path)
+    if not isinstance(latest, dict) or latest.get("prerelease") is True:
+        return False
+    want = updates.load_repo()
+    if want and repo != want:
+        return False
+    tag = latest.get("tag")
+    if not isinstance(tag, str) or not tag.startswith("v") or not homemod.is_version(tag[1:]):
+        return False
+    parsed = updates.parse_version(tag)
+    if parsed is None or parsed[3]:
+        return False
+    return homemod.version_key(tag[1:]) < homemod.version_key(doc["version"])
+
+
 def _check_staged(home, doc):
     """Problems that stop a switch to the staged version ([] when none)."""
     from . import payload  # late: the no-op path never needs it
@@ -438,6 +488,13 @@ def apply(home, now=None, if_due=True, runner=None, effect_root=None, running=No
             return EXIT_OK, result
         version = doc["version"]
         result["version"] = version
+        if withdrawn(home, doc):
+            drop_staged(home, version)
+            result["status"], result["reason"] = NOT_DUE, WITHDRAWN
+            _try_line(home, f"{version} was not applied: {WITHDRAWN}", "apply",
+                      NOT_DUE, version, result["from"], now)
+            say(f"apply-staged: {version} dropped: {WITHDRAWN}")
+            return EXIT_OK, result
         due = _parse_time(doc.get("apply_after"))
         if if_due and (due is None or _now(now) < due):
             result["status"] = NOT_DUE

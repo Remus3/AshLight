@@ -122,3 +122,41 @@ the player's consent to update now, so the hold adds nothing.
 Reverses if: the stop then apply cuts a press or a calc in play, the
 30 s watch delay proves too slow, or the operator wants the click to wait
 for the next start again.
+
+## Amendment 2026-11-29 (REL-UPDATE-WITHDRAW, research 0066 F7 / G4)
+
+Decision: a pulled release is not applied. Before the hold is checked,
+`installer apply-staged` (switch.withdrawn) reads the answer the core's
+daily check cached in <home>/cache/updates/update_check.json, through
+install/update.py's existing reader (cache_path, read_cached_release).
+When that file was written after the staged file's staged_at and its
+release is an older stable version of this repository than the staged
+one, the staged file is removed, the run answers "not due" with the
+reason "the release was withdrawn" and the report gains one line. No
+skip row is written, so a release restored to latest stages again. A
+missing or unreadable answer, another repository, a pre-release answer,
+a staged pre-release (only staged by hand, for the rc round) or an
+answer older than the staged file decide nothing. It holds for Update
+now too. No request is added: the one releases read per 24 h stays.
+The release runbook pulls a bad release by marking it pre-release on
+GitHub, so releases/latest falls back to the release before it
+(docs/ops/1.0-launch-runbook.md, "Pull a bad AshLight release").
+
+Alternatives: deleting the release or its tag (rejected: immutable
+releases and the guarded push forbid deletes, and a deleted tag breaks
+the attestation trail); a separate revocation file read at apply time
+(rejected: a second request and a new channel to trust, where the
+cached answer already says it); writing a skip row for the withdrawn
+version (rejected: a release restored after a false alarm would then
+never be offered again); a fresh API read inside apply-staged (rejected:
+the installer never asks the API itself, and the launcher step must
+stay cheap and offline).
+
+Why: the hold, the hash checks and the rollback bound the risk only if a
+withdrawn release is not applied (G4); the daily read already refreshes
+the answer and the launcher already runs apply-staged, so the pull needs
+no new request and no player click.
+
+Reverses if: GitHub's latest endpoint starts naming pre-releases, the
+pre-release flag cannot be set on an immutable release, or a
+withdrawn-then-restored release is lost in practice.
