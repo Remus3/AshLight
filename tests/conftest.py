@@ -36,6 +36,13 @@ LOOP_TICK_STATE = (
     "ops/loop/control/push_worker.json",
     "ops/loop/control/push_last.json",
     "ops/loop/control/ledger_rotate.json",
+    # TEST-GUARD-LOOP-LOCK: the tick's lock (loop_base LOCK_REL, and the
+    # merge lock MERGE_LOCK_REL) is a directory holding a pid file; the kit's
+    # "*.lock" glob matches only a file, so loop.lock/pid read as deleted.
+    "ops/loop/control/loop.lock",
+    "ops/loop/control/loop.lock/*",
+    "ops/loop/control/merge.lock",
+    "ops/loop/control/merge.lock/*",
 )
 
 fleet_test_guard.install(globals(), root=ROOT, env_roots={},
