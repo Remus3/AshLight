@@ -154,22 +154,12 @@ Carried forward (not acted on yet):
   still CLOSED. Then O1 / TC-IMPORT and TC-IMPORT-UI (parked; groundwork
   w15-w17 merged): live import via the ggg_api provider stub; TC-CURX also
   waits on registration (no package; F-206).
-- KIT DEFECT for MAIN (rows AUTO-25 w2 drafts, LOOP-KIT-REPORT-SEND parked
-  on OA-21; NOT yet reported; session 52 set loop.dest_inboxes MAIN in
-  config/local.json (the AL-2 answer reached MAIN), so lift
-  LOOP-KIT-REPORT-SEND's BLOCKED tag and send one note under the 12/day cap): (1) fleet_suite_gate.py ~line 672 `_rec(a)` returned None with
-  agents queued (AttributeError on .get; retry worked); (2) (ruling R3,
-  2026-11-18) kit fleet_identity pre-push reads no tag object or tagger and
-  matches only three trailer keys and names (tools/push_guard.py covers it
-  locally); (3) PowerShell `cd <backslash path>; git add -N` made the claims
-  hook record a nonexistent path (harmless); (4) (wave 18) suite gate
-  tree-busy waiters lose FIFO order, a fresh same-tree suite took each freed
-  slot while four earlier tickets waited 20-31 min (report first); (5) the
-  loop's own suite_run (al-loop.main) held the second slot, two whole suites
-  in one tree (item 16c); (6) reap --apply deletes the branch of a deferred
-  package whose commits are on main by patch though its merge was reverted
-  (w24 RUN-EXPLAIN-ROWS, RUN-REPORT-FIELDS). Outbox empty (read back
-  2026-11-21). A gate traceback seen in a wave is one more line here.
+- KIT DEFECT for MAIN: SENT 2026-11-29 as REPORT note
+  2026-11-29-1752-from-AL-REPORT-to-MAIN-kit-v33-defects.md (draft items 1-6
+  re-read on kit v33, plus FIFO loss, loop suite in slot 2, reap --apply
+  branch delete); read back: delivery.jsonl reached true 1/1, MAIN copy
+  sha256 e661d586... equal to the outbox copy; LOOP-KIT-REPORT-SEND closed.
+  A new gate traceback goes in a fresh note, not here.
 - LIVE rows (all BLOCKED, need the operator or the live game): LIVE-1
   unseen lines (RUN-LEDGER-CORE w5, -WIRE w16, -REPORT w18,
   RUN-LIVE1-FIXTURES parked); TEST-LIVE-CLICKS, one operator login while
