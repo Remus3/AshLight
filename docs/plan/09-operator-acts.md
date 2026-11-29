@@ -594,7 +594,9 @@ written yes.
 - Steps: repository Settings, General, Social preview, upload.
 - Unblocks: GP-11 (its optional half).
 - Default: GitHub's generated text card (no art, floor-safe).
-- When: after the first push.
+- When: done 2026-11-29 (operator upload; read back by gh api graphql:
+  usesCustomOpenGraphImage true, openGraphImageUrl on
+  repository-images.githubusercontent.com).
 
 ### OA-14 Windows Sandbox for the first public release
 

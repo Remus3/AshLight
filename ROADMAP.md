@@ -524,7 +524,7 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
 MAIN W48 recommendations (note 2026-11-29-1415, six items), lane run 2026-11-29.
 
 - AL-1: DONE. server/al/verdicts.py rejects a new refused verdict with no note (REASON_NEEDED; old rows still load); web/verdicts.js names example reasons and blocks the post; tests/test_live_verdicts.py test_refused_verdict_needs_a_reason, app/test/verdicts.test.js.
-- AL-2: BLOCKED (lanes may not edit AL-NEXT-SESSION.txt, decision 0077); docs/ops/orchestrator-lessons.md holds the moved text and names the lines the session cuts to one pointer line, then wc -c reads under 24576.
+- AL-2: DONE (session 52). docs/ops/orchestrator-lessons.md holds the moved text (lane); the session cut the hand-off lines to one pointer line and archived two acted notes; wc -c AL-NEXT-SESSION.txt reads under 24576.
 - AL-4: DONE. tests/test_security_surface.py derives the token-rule counts from the served routes; only the token-free, proof, query and refused-verb counts stay pinned (no other test pins a route or Checks row count).
 - AL-5: DONE (tool and rule); tools/wave_stats.py merges prints package and sync counts, docs/plan/08 section 7 puts them in the WAVE POINTER line; the first wave line showing both is the next wave close.
 - AL-6: DONE (tool and rule); tools/wave_stats.py tokens sums output and cache tokens of sub-agent transcripts, 08 section 7 appends it to the wave record; the first record naming a total is the next wave close.

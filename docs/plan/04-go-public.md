@@ -1385,7 +1385,8 @@ the flip.
 - OA-4 Optional: upload `assets/brand/social-preview.png` as the social
   preview in the repository's settings page. Why no agent: no write
   command is known for it. Default without it: GitHub's generated text
-  card, which carries no art and is floor-safe.
+  card, which carries no art and is floor-safe. DONE 2026-11-29: read
+  back usesCustomOpenGraphImage true (gh api graphql).
 - OA-5 Optional override: a named copyright holder (default "The AshLight
   authors") and another owner or name for the repository (default: the
   signed-in account and `AshLight`), each before GP-09.
