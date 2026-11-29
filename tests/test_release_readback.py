@@ -52,7 +52,8 @@ def _stage(out):
     (out / "stage.json").write_text(json.dumps({
         "version": VERSION, "commit": HEAD, "verdict": "PASS",
         "sums_sha256": sums_sha, "created": "2026-11-21T10:00:00Z",
-        "build_python": rp.rb.pinned_python()}),
+        "build_python": rp.rb.pinned_python(),
+        "build_zlib": rp.load_toolchain()["zlib_runtime"]}),
         encoding="ascii")
     return digests
 

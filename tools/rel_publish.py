@@ -25,9 +25,14 @@ A refusal changes nothing. A failed push deletes the local tag again.
                config/public_repo.json (the one address source); with none
                the gate refuses with 'no remote'
     stage      <out>/stage.json exists, verdict PASS, the asked version, HEAD
-               as its commit, created at most 24 h ago, a sums_sha256,
-               build_python equal to release.yml's CPython pin (decision
-               0064 amendment 2026-11-28)
+               as its commit, created at most 24 h ago, a sums_sha256
+    toolchain  tracked config/release_toolchain.json is the one build
+               toolchain pin: its python equals release.yml's python-version
+               and the stage report's build_python and build_zlib (the build
+               interpreter's zlib.ZLIB_RUNTIME_VERSION) equal its python and
+               zlib_runtime, so CI's rebuild makes the same deflate bytes and
+               a pushed tag is never burned (decision 0064 amendments
+               2026-11-28 and 2026-11-29, research 0066 G2)
     tree       the tree is clean (tracked changes and untracked files)
     notes      docs/releases/<version>.md exists without its STUB mark and
                CHANGELOG.md is current (tools/rel_notes.py)
@@ -73,6 +78,7 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 
 CONFIG_REL = "config/release.json"
+TOOLCHAIN_REL = "config/release_toolchain.json"
 PUBLIC_REPO_REL = "config/public_repo.json"
 KIT_REL = "ops/fleet_kit"
 GITLOCK_REL = KIT_REL + "/fleet_gitlock.py"
@@ -89,6 +95,8 @@ GIT_TIMEOUT_S = 60
 CREATE_NO_WINDOW = 0x08000000
 ZERO_SHA = "0" * 40
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_PY_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+_ZLIB_VERSION = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _REPO_IN_URL = re.compile(r"github\.com[:/]+([^/\s]+/[^/\s]+?)(?:\.git)?/?$", re.I)
 
@@ -319,15 +327,63 @@ def check_stage(rep, version, commit, now=None, pin=None):
 
 
 def gate_stage(ctx):
-    try:
-        pin = rb.pinned_python()
-    except rb.BuildError as exc:
-        raise Refuse(str(exc))
+    # the build Python and zlib are the toolchain gate's (one refusal each)
     rep = check_stage(load_stage(ctx["out"]), ctx["version"], _head(ctx),
-                      ctx["now"](), pin=pin)
+                      ctx["now"]())
     ctx["stage"] = rep
     return "PASS %s at %s, created %s" % (rep["version"], rep["commit"][:12],
                                          rep["created"])
+
+
+def load_toolchain(root=ROOT):
+    """{"python": "X.Y.Z", "zlib_runtime": "..."} from the tracked
+    config/release_toolchain.json of this checkout (read from the tools'
+    own root, as rel_build.pinned_python reads release.yml); Refuse when it
+    is missing or malformed."""
+    doc = _read_json(Path(root) / TOOLCHAIN_REL)
+    if not isinstance(doc, dict):
+        raise Refuse("no readable %s (the build toolchain pin)" % TOOLCHAIN_REL)
+    python, zlib_rt = doc.get("python"), doc.get("zlib_runtime")
+    if not isinstance(python, str) or not _PY_VERSION.match(python):
+        raise Refuse("%s python must be one exact X.Y.Z" % TOOLCHAIN_REL)
+    if not isinstance(zlib_rt, str) or not _ZLIB_VERSION.match(zlib_rt):
+        raise Refuse("%s zlib_runtime must be a zlib version" % TOOLCHAIN_REL)
+    return {"python": python, "zlib_runtime": zlib_rt}
+
+
+def check_toolchain(rep, toolchain, workflow_python):
+    """Refuse unless the toolchain pin equals release.yml's python-version
+    and the stage report's build interpreter and zlib equal the pin."""
+    if toolchain["python"] != workflow_python:
+        raise Refuse("%s pins Python %s, release.yml's python-version is %s; "
+                     "make them equal" % (TOOLCHAIN_REL, toolchain["python"],
+                                          workflow_python))
+    if not isinstance(rep, dict):
+        raise Refuse("no stage report to check the build toolchain of")
+    if rep.get("build_python") != toolchain["python"]:
+        raise Refuse("the stage builds ran on Python %s, %s pins %s (CI's "
+                     "rebuild would not match the sums); re-run the stage "
+                     "on Python %s" % (rep.get("build_python"), TOOLCHAIN_REL,
+                                       toolchain["python"],
+                                       toolchain["python"]))
+    if rep.get("build_zlib") != toolchain["zlib_runtime"]:
+        raise Refuse("the stage builds ran on zlib %s, %s pins %s (CI's "
+                     "rebuild would not match the sums); re-run the stage "
+                     "on the pinned Python" % (rep.get("build_zlib"),
+                                               TOOLCHAIN_REL,
+                                               toolchain["zlib_runtime"]))
+    return "Python %s, zlib %s" % (toolchain["python"],
+                                    toolchain["zlib_runtime"])
+
+
+def gate_toolchain(ctx):
+    try:
+        workflow_python = rb.pinned_python()
+    except rb.BuildError as exc:
+        raise Refuse(str(exc))
+    toolchain = ctx["toolchain"] if ctx.get("toolchain") is not None \
+        else load_toolchain()
+    return check_toolchain(load_stage(ctx["out"]), toolchain, workflow_python)
 
 
 def gate_tree(ctx):
@@ -459,6 +515,7 @@ GATES = [
     ("headless", gate_headless),
     ("remote", gate_remote),
     ("stage", gate_stage),
+    ("toolchain", gate_toolchain),
     ("tree", gate_tree),
     ("notes", gate_notes),
     ("tag", gate_tag),
@@ -480,7 +537,8 @@ def _changelog_current(root):
 
 def make_ctx(version, go, root=ROOT, out=None, git=None, gh=None, push=None,
              now=None, env=None, lane_locks=None, owner=None,
-             changelog_current=None, read_back=None, sleep=None):
+             changelog_current=None, read_back=None, sleep=None,
+             toolchain=None):
     root = Path(root)
     config = read_config(root)
     return {
@@ -497,6 +555,7 @@ def make_ctx(version, go, root=ROOT, out=None, git=None, gh=None, push=None,
         "read_back": read_back or rr.read_back,
         "sleep": sleep or time.sleep,
         "remote": None, "head": None, "stage": None,
+        "toolchain": toolchain,
     }
 
 
