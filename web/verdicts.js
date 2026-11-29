@@ -32,7 +32,7 @@
   var PATH = "/api/verdicts";
   var INTRO = "Some things only you can check in the game. After you try one, " +
     "press Worked or Refused. Nothing is sent anywhere.";
-  var NOTE_LABEL = "Note for this check, optional";
+  var NOTE_LABEL = "Note for this check (needed if you press Refused)";
   var WORKED = "Worked";
   var REFUSED = "Refused";
   var STATUS = { open: "not tried yet", worked: "worked", refused: "refused" };
@@ -41,6 +41,15 @@
   var SAVE_FAILED = "That didn't save. Try again.";
   var LOAD_FAILED = "Couldn't load the in-game checks. Reload the page to try again.";
   var MAX_NOTE = 200;
+  // AL-1 (W48): a refusal needs a reason; the core refuses one without
+  // (server/al/verdicts.py REASONS, published as doc.reasons)
+  var REASONS = ["did not import", "wrong text", "game error"];
+  function reasonNeeded(reasons) {
+    var r = reasons && reasons.length ? reasons : REASONS;
+    var q = r.map(function (x) { return "\"" + x + "\""; });
+    var words = q.length > 1 ? q.slice(0, -1).join(", ") + " or " + q[q.length - 1] : q[0];
+    return "Say why it was refused in the note, for example " + words + ".";
+  }
   var NOTE_BAD = "The note can use plain letters, digits and punctuation, up to " +
     MAX_NOTE + " characters.";
   // design 0001 section 6: kit state glyph and word, never colour alone
@@ -70,8 +79,10 @@
                   open: status !== "worked" });
     });
     var open = rows.filter(function (r) { return r.open; }).length;
+    var reasons = doc && Array.isArray(doc.reasons) ?
+      doc.reasons.filter(function (x) { return typeof x === "string" && x; }) : [];
     return { rows: rows, open: open, allDone: rows.length > 0 && open === 0,
-             maxNote: maxNote };
+             maxNote: maxNote, reasons: reasons.length ? reasons : REASONS.slice() };
   }
 
   /* The trimmed note, or null when the core would refuse it (printable
@@ -142,6 +153,10 @@
     note.setAttribute("rows", "1");
     note.setAttribute("maxlength", String(maxNote));
     note.setAttribute("autocomplete", "off");
+    // AL-1 review F3: typing clears a refused mark
+    note.addEventListener("input", function () {
+      if (note.getAttribute("aria-invalid") === "true") { note.setAttribute("aria-invalid", "false"); }
+    });
     wrap.appendChild(label);
     wrap.appendChild(note);
     return { wrap: wrap, note: note };
@@ -224,8 +239,9 @@
     var m = model(state.data);
     var field = state.notes[id] || null;
     var note = cleanNote(field ? field.value : "", m.maxNote);
-    if (note === null) {
-      n.said.textContent = NOTE_BAD;
+    var missing = note !== null && result === "refused" && !note;
+    if (note === null || missing) {
+      n.said.textContent = missing ? reasonNeeded(m.reasons) : NOTE_BAD;
       if (field) { // W-4
         field.setAttribute("aria-invalid", "true");
         field.setAttribute("aria-describedby", "verdicts-said");
@@ -285,5 +301,6 @@
            PATH: PATH, INTRO: INTRO, NOTE_LABEL: NOTE_LABEL, WORKED: WORKED,
            REFUSED: REFUSED, STATUS: STATUS, ALL_DONE: ALL_DONE, SAVED: SAVED,
            SAVE_FAILED: SAVE_FAILED, LOAD_FAILED: LOAD_FAILED, NOTE_BAD: NOTE_BAD,
+           REASONS: REASONS, reasonNeeded: reasonNeeded,
            _state: state };
 }));

@@ -101,7 +101,8 @@ test("verdicts: model lists the open checks, one click posts a verdict", async (
     ["TC-BUILDFILE-LIVE", false, "worked"], ["LIVE-SEARCHSTR", true, "not tried yet"],
     ["LIVE-FILTER", true, "refused"]]);
   assert.equal(m2.rows[2].note, "import said bad line");
-  assert.deepEqual(V.model(null), { rows: [], open: 0, allDone: false, maxNote: 200 });
+  assert.deepEqual(V.model(null), { rows: [], open: 0, allDone: false, maxNote: 200,
+                                    reasons: ["did not import", "wrong text", "game error"] });
 
   // the card: one GET at wire, a heading in the markup, two named buttons per open row
   const d = fakeDoc();
@@ -139,10 +140,24 @@ test("verdicts: model lists the open checks, one click posts a verdict", async (
   assert.equal(byId(d, "verdicts-said").textContent, V.SAVED.worked);
   assert.equal(d.activeElement, byId(d, "verdicts-said"), "focus never drops to the body");
 
-  // Refused without a note posts no note; the row stays open with its word
-  buttons(d).find((b) => b.getAttribute("data-check") === "LIVE-FILTER" &&
-    b.getAttribute("data-result") === "refused").listeners.click();
-  assert.deepEqual(api.calls[2][2], { check: "LIVE-FILTER", result: "refused" });
+  // AL-1: Refused without a note is said and never sent; the note field
+  // takes the focus and points at the said line
+  const lfRefused = () => buttons(d).find((b) => b.getAttribute("data-check") === "LIVE-FILTER" &&
+    b.getAttribute("data-result") === "refused");
+  lfRefused().listeners.click();
+  assert.equal(api.calls.length, 2, "a refusal with no reason is not posted");
+  assert.equal(byId(d, "verdicts-said").textContent, V.reasonNeeded(V.REASONS));
+  assert.equal(byId(d, "verdicts-said").textContent,
+    "Say why it was refused in the note, for example \"did not import\", \"wrong text\" or \"game error\".");
+  assert.equal(byId(d, "verdicts-note-LIVE-FILTER").getAttribute("aria-invalid"), "true");
+  // typing clears the mark (review F3)
+  byId(d, "verdicts-note-LIVE-FILTER").listeners.input();
+  assert.equal(byId(d, "verdicts-note-LIVE-FILTER").getAttribute("aria-invalid"), "false");
+  assert.equal(d.activeElement, byId(d, "verdicts-note-LIVE-FILTER"));
+  // with a reason it posts; the row stays open with its word
+  byId(d, "verdicts-note-LIVE-FILTER").value = "wrong text";
+  lfRefused().listeners.click();
+  assert.deepEqual(api.calls[2][2], { check: "LIVE-FILTER", result: "refused", note: "wrong text" });
   await tickle();
   const lf = rowsOf(d).find((li) => li.getAttribute("data-check") === "LIVE-FILTER");
   assert.ok(find(lf, (n) => n.textContent === "refused").length);
@@ -197,6 +212,7 @@ test("verdicts V-1: a Refused click is read out: focus moves to the said line", 
   const d = fakeDoc();
   await V.wire(d, fakeApi({}));
   const refused = btn(d, "LIVE-FILTER", "refused");
+  byId(d, "verdicts-note-LIVE-FILTER").value = "did not import";
   refused.focus();
   refused.listeners.click();
   await tickle();
@@ -217,6 +233,7 @@ test("verdicts V-1: a Refused click is read out: focus moves to the said line", 
   // focus the player moved elsewhere during the post is left alone
   const d3 = fakeDoc();
   await V.wire(d3, fakeApi({}));
+  byId(d3, "verdicts-note-OVL-FPS").value = "game error";
   btn(d3, "OVL-FPS", "refused").focus();
   btn(d3, "OVL-FPS", "refused").listeners.click();
   const elsewhere = byId(d3, "verdicts-note-LIVE-FILTER");
@@ -258,7 +275,7 @@ test("verdicts V-3: each open check has its own note field, sent only with that 
     const label = find(d.mount, (x) => x.tagName === "LABEL" && x.getAttribute("for") === n.id);
     assert.equal(label.length, 1);
     assert.equal(label[0].textContent, V.NOTE_LABEL);
-    assert.equal(label[0].textContent, "Note for this check, optional");
+    assert.equal(label[0].textContent, "Note for this check (needed if you press Refused)");
     const li = rowsOf(d).find((r) => r.getAttribute("data-check") === id);
     assert.ok(find(li, (x) => x === n).length, "the field sits in its own check's row");
     assert.equal(n.getAttribute("maxlength"), "200");

@@ -57,7 +57,7 @@ ROUTES = {
     ("GET", "/favicon.ico"): (NONE, None),
     # token-proof GET (1): the client proves the core before it sends the token
     ("GET", "/api/hello"): (PROOF, None),
-    # token GET (20)
+    # token GET (count derived in the route table test)
     ("GET", "/api/health"): (HEADER, None),
     ("GET", "/api/version"): (HEADER, None),
     ("GET", "/api/state"): (HEADER, None),
@@ -88,7 +88,7 @@ ROUTES = {
     # PROGRESSION-VIEW: the plug route (server/al/plug/progression.py, decision 0092)
     ("GET", "/api/progression"): (HEADER, None),
     ("GET", "/events"): (QUERY, None),
-    # token POST (21)
+    # token POST (count derived in the route table test)
     ("POST", "/api/consent"): (HEADER, 4096),
     ("POST", "/api/overlay-layout"): (HEADER, 4096),
     ("POST", "/api/trade-dismiss"): (HEADER, 4096),
@@ -111,7 +111,7 @@ ROUTES = {
     ("POST", "/api/update-now"): (HEADER, 4096),  # REL-UPDATE-TRIGGER: an empty body
     ("POST", "/api/theme"): (HEADER, 4096),  # PLAY-TD-04B-THEME-CHOICE
     ("POST", "/api/player-note"): (HEADER, 4096),  # PLAY-F-186A: text/plain
-    # token PUT (2)
+    # token PUT (count derived in the route table test)
     ("PUT", "/api/weights"): (HEADER, 64 * 1024),
     ("PUT", "/api/ui/layout"): (HEADER, 4096),  # UI-CARD-COLLAPSE plug route
     # refused verbs
@@ -355,14 +355,24 @@ def test_route_table_matches_http_py():
     missing, extra = compare(ROUTES, found)
     assert not extra, f"route(s) in http.py without a table row: {sorted(extra)}"
     assert not missing, f"table row(s) http.py no longer serves: {sorted(missing)}"
+    # AL-4 (W48): the token-rule counts are derived from the served routes,
+    # never a literal, so two packages that each add a token route merge
+    # with no edit here. Only the security invariants stay pinned: the
+    # token-free, proof, query and refused-verb sets do not grow unseen.
     counts = {}
     for (method, _), (rule, _) in ROUTES.items():
         counts[(method, rule)] = counts.get((method, rule), 0) + 1
-    assert counts == {("GET", NONE): 5, ("GET", PROOF): 1, ("GET", HEADER): 21,
-                      ("GET", QUERY): 1,
-                      ("POST", HEADER): 22, ("PUT", HEADER): 2,
-                      ("DELETE", REFUSED): 1, ("PATCH", REFUSED): 1,
-                      ("OPTIONS", REFUSED): 1}
+    served = {}
+    for method, _ in found:
+        served[method] = served.get(method, 0) + 1
+    pinned = {("GET", NONE): 5, ("GET", PROOF): 1, ("GET", QUERY): 1,
+              ("DELETE", REFUSED): 1, ("PATCH", REFUSED): 1, ("OPTIONS", REFUSED): 1}
+    derived = dict(pinned)
+    for method, n in served.items():
+        rest = n - sum(v for (m, _), v in pinned.items() if m == method)
+        if rest:
+            derived[(method, HEADER)] = rest
+    assert counts == derived
     # the token rule in the source is the one the table assumes
     assert [al_http.Handler._needs_token(probe_path(p)) for (m, p), (rule, _)
             in ROUTES.items() if rule in (NONE, PROOF, HEADER, QUERY)] == \

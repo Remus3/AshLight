@@ -11,8 +11,12 @@ anywhere else, and nothing is read from the game.
 
 - Check ids are a fixed list (CHECKS); any other id is refused.
 - A result is "worked" or "refused".
-- A note is optional, printable ASCII (0x20 to 0x7e) of at most MAX_NOTE
-  characters after trimming; anything else is refused, never cut.
+- A note is printable ASCII (0x20 to 0x7e) of at most MAX_NOTE
+  characters after trimming; anything else is refused, never cut. It is
+  optional for "worked" and required for a new "refused" verdict (AL-1,
+  W48: a refusal with no reason tells nobody what to fix; the card names
+  REASONS as example words to type). Rows already in the file keep loading
+  with an empty note.
 - The file keeps the newest MAX_ROWS rows; the newest row of a check is
   its verdict. Written through jsonfile (atomic, durable, one .bak).
 
@@ -43,6 +47,9 @@ CHECKS = (
 CHECK_IDS = tuple(c for c, _ in CHECKS)
 LABELS = dict(CHECKS)
 RESULTS = ("worked", "refused")
+# AL-1: example reasons the card names for a refusal; any reason may be typed.
+REASONS = ("did not import", "wrong text", "game error")
+REASON_NEEDED = "say why it was refused in the note"
 
 
 class VerdictError(ValueError):
@@ -63,14 +70,18 @@ def clean_note(note):
     return note
 
 
-def make_row(check, result, note=None, now=None):
-    """A clean verdict row, or VerdictError."""
+def make_row(check, result, note=None, now=None, need_reason=True):
+    """A clean verdict row, or VerdictError. A refused verdict needs a
+    note unless need_reason is False (rows read back from the file)."""
     if not isinstance(check, str) or check not in LABELS:
         raise VerdictError("unknown check id")
     if result not in RESULTS:
         raise VerdictError("result must be worked or refused")
     at = int(time.time() if now is None else now)
-    return {"check": check, "result": result, "note": clean_note(note), "at": at}
+    note = clean_note(note)
+    if need_reason and result == "refused" and not note:
+        raise VerdictError(REASON_NEEDED)
+    return {"check": check, "result": result, "note": note, "at": at}
 
 
 def _clean_row(raw):
@@ -81,7 +92,8 @@ def _clean_row(raw):
     if isinstance(at, bool) or not isinstance(at, int) or at < 0:
         return None
     try:
-        return make_row(raw.get("check"), raw.get("result"), raw.get("note"), now=at)
+        return make_row(raw.get("check"), raw.get("result"), raw.get("note"), now=at,
+                        need_reason=False)
     except VerdictError:
         return None
 
@@ -113,6 +125,7 @@ def view(rows):
             "checks": [{"id": cid, "label": label, "verdict": last.get(cid)}
                        for cid, label in CHECKS],
             "results": list(RESULTS),
+            "reasons": list(REASONS),
             "max_note": MAX_NOTE,
             "rows": list(reversed(rows))}
 
