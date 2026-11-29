@@ -100,6 +100,49 @@ test("the filter cancels refused requests and logs each origin once, never a pat
                             "egress: request cancelled to https://poe.ninja"]);
 });
 
+// AUDIT-46-P3 P3-6: originOf is the token-leak guard of the refusal log,
+// and the log stops at LOG_CAP distinct origins.
+test("originOf keeps only scheme and host, never a path, query or fragment", () => {
+  const cases = [
+    ["http://127.0.0.1:1/events?token=x", "http://127.0.0.1:1"],
+    ["http://127.0.0.1:8961/api/state?token=secret#token=y", "http://127.0.0.1:8961"],
+    // user info built from parts (the leak sweep reads a mail shape)
+    ["https://user:pw" + "@" + "evil.example:444/a/b?c=d", "https://evil.example:444"],
+    ["data:text/plain,token=x", "data:"],
+    ["not a url", "(bad url)"]
+  ];
+  for (const [u, want] of cases) {
+    const got = Egress.originOf(u);
+    assert.equal(got, want, u);
+    assert.ok(!/token|secret|pw|user/.test(got), u);
+  }
+});
+
+test("a refused URL with a token in its query logs only scheme plus host", () => {
+  const logged = [];
+  const f = Egress.makeFilter(Object.assign({ log: (m) => logged.push(m) }, OPTS));
+  f({ url: "http://127.0.0.1:1/events?token=x" }, () => {});
+  assert.deepEqual(logged, ["egress: request cancelled to http://127.0.0.1:1"]);
+  assert.ok(!logged.join("").includes("token"));
+});
+
+test("the refusal log stops at LOG_CAP distinct origins", () => {
+  assert.equal(Egress.LOG_CAP, 64);
+  const logged = [];
+  const f = Egress.makeFilter(Object.assign({ log: (m) => logged.push(m) }, OPTS));
+  const cancels = [];
+  for (let i = 0; i < 70; i += 1) {
+    f({ url: "https://h" + i + ".example/x" }, (r) => cancels.push(r.cancel));
+  }
+  // a repeat of a logged origin adds nothing
+  f({ url: "https://h0.example/y" }, (r) => cancels.push(r.cancel));
+  assert.equal(logged.length, Egress.LOG_CAP);
+  assert.equal(cancels.length, 71);
+  assert.ok(cancels.every((c) => c === true));
+  assert.equal(logged[0], "egress: request cancelled to https://h0.example");
+  assert.equal(logged[63], "egress: request cancelled to https://h63.example");
+});
+
 function fakeSession() {
   const s = { listeners: [], webRequest: { onBeforeRequest(fn) { s.listeners.push(fn); } } };
   return s;

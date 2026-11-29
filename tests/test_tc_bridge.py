@@ -314,7 +314,7 @@ def test_started_luajit_has_below_normal_priority(tmp_path, monkeypatch):
         assert flags and flags[0] == prio.below_normal(flags[0])
         if os.name == "nt":
             assert flags[0] & prio.BELOW_NORMAL
-            assert prio.priority_class(b._proc.pid) == prio.BELOW_NORMAL
+            assert prio._priority_class(b._proc.pid) == prio.BELOW_NORMAL
     finally:
         b.close()
 

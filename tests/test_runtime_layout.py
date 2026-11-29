@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from server.al import keepalive as ka
-from server.al import paths, procs
+from server.al import paths, pinfetch, procs
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOT = ROOT / "boot.py"
@@ -127,7 +127,10 @@ def test_runtimes_in_a_checkout(clean_env):
 
 
 def test_runtime_pins_file_is_tracked_config():
-    assert paths.runtime_pins_file() == ROOT / "config" / "runtime_pins.json"
+    # AUDIT-46-P3 P3-4: paths.runtime_pins_file had no caller and is gone;
+    # pinfetch names the tracked file (config_dir defaults to <repo>/config)
+    assert not hasattr(paths, "runtime_pins_file")
+    assert (ROOT / "config" / pinfetch.RUNTIME_PINS_FILE).is_file()
 
 
 def test_a_refused_home_refuses_the_runtimes(tmp_path, clean_env):

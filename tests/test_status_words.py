@@ -70,13 +70,13 @@ def test_js_copies_equal_the_json_source():
     for rel in statuswords.JS_COPIES:
         text = (ROOT / rel).read_text(encoding="ascii")
         assert text.count(statuswords.BEGIN) == 1 and text.count(statuswords.END) == 1, rel
-        assert statuswords.js_copy(text) == want, rel
+        assert statuswords._js_copy(text) == want, rel
         # the block is pasted as the module prints it
         assert statuswords.js_block() in text, rel
 
 
 def test_js_copy_reader_refuses_a_file_without_markers():
-    assert statuswords.js_copy("var x = 1;") is None
+    assert statuswords._js_copy("var x = 1;") is None
 
 
 def test_checks_detail_is_the_tables_for_every_state_with_a_row():

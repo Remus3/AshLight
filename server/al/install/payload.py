@@ -38,6 +38,7 @@ import os
 import re
 import shutil
 import stat
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -58,6 +59,11 @@ MAX_SUMS_BYTES = 64 * 1024
 MAX_RELEASE_BYTES = 256 * 1024
 MAX_PATH_CHARS = 200
 CHUNK = 1024 * 1024
+# AUDIT-46-P3 P3-2: one overall deadline per installer_stream call, so a
+# server dripping a byte per socket timeout cannot hold a staged update
+# open for ever: max(MIN_DEADLINE_S, max_bytes / MIN_RATE_BPS) seconds
+MIN_DEADLINE_S = 120.0
+MIN_RATE_BPS = 256 * 1024
 # REL-DOWNLOAD-RESUME (research 0066 F1): the errors of a broken or refused
 # connection (install/update.py reports them at stage 'download', and the
 # core retries such a run after 1 h, then 4 h); a refused address is not one
@@ -99,17 +105,25 @@ def user_agent(version=None):
 
 def installer_stream(url, max_bytes, version=None, opener=None,
                      hosts=INSTALL_HOSTS, max_redirects=pinfetch.MAX_REDIRECTS,
-                     timeout=pinfetch.TIMEOUT_S):
+                     timeout=pinfetch.TIMEOUT_S, clock=time.monotonic):
     """Yield the body of url in chunks. Every hop (redirects followed by
     hand, at most max_redirects) is checked against hosts before it is
     requested; the body is cut off past max_bytes (pinfetch.HashMismatch).
+    The whole call has one monotonic deadline (stream_deadline_s); past it
+    webfetch.FetchError is raised, as webfetch.read_body does (P3-2).
     Headers: the installer User-Agent and Accept, nothing else (no
-    cookie). `opener` is for tests only."""
+    cookie). `opener` and `clock` are for tests only."""
     if not hosts:
         raise webfetch.UrlNotAllowed("no host allow-list given")
+    deadline = clock() + stream_deadline_s(max_bytes)
+
+    def check_deadline():
+        if clock() > deadline:
+            raise webfetch.FetchError("download took longer than its deadline")
     headers = {"User-Agent": user_agent(version), "Accept": "*/*"}
     opener = opener or urllib.request.build_opener(pinfetch._NoRedirect())
     for _ in range(max_redirects + 1):
+        check_deadline()
         webfetch.check_url(url, hosts)
         req = urllib.request.Request(url, headers=headers, method="GET")
         try:
@@ -124,15 +138,27 @@ def installer_stream(url, max_bytes, version=None, opener=None,
         with resp:
             got = 0
             while True:
+                check_deadline()
                 block = resp.read(CHUNK)
                 if not block:
                     return
+                check_deadline()
                 got += len(block)
                 if got > max_bytes:
                     raise pinfetch.HashMismatch(
                         f"download larger than the pinned {max_bytes} bytes")
                 yield block
     raise webfetch.FetchError("too many redirects")
+
+
+def stream_deadline_s(max_bytes):
+    """Seconds one installer_stream call may take: at least MIN_DEADLINE_S,
+    else max_bytes at MIN_RATE_BPS (P3-2)."""
+    try:
+        size = max(0, int(max_bytes))
+    except (TypeError, ValueError):
+        size = 0
+    return max(MIN_DEADLINE_S, size / float(MIN_RATE_BPS))
 
 
 def installer_fetch(version=None, opener=None):

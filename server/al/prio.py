@@ -30,8 +30,8 @@ def below_normal(flags=0):
     return int(flags) | (BELOW_NORMAL if os.name == "nt" else 0)
 
 
-def priority_class(pid):
-    """The priority class of AshLight's own child `pid` (Windows), else
+def _priority_class(pid):
+    """Test seam (AUDIT-46-P3 P3-4): the priority class of AshLight's own child `pid` (Windows), else
     None. A query-only handle; nothing in the process is read."""
     if os.name != "nt":
         return None

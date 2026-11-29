@@ -76,8 +76,8 @@ def copy_doc():
     return {k: v for k, v in table().items() if k != "_README"}
 
 
-def js_copy(text):
-    """The table copy parsed from a JS file's text, or None without
+def _js_copy(text):
+    """Test seam (AUDIT-46-P3 P3-4): the table copy parsed from a JS file's text, or None without
     markers. The copy is `var STATUS_WORDS = <json>;` between them."""
     if BEGIN not in text or END not in text:
         return None

@@ -83,3 +83,18 @@ the loopback ports, or the operator drops live import.
 
 Dated lines for the send and GGG's answers to questions 1 to 3 go here
 (row TC-OAUTH-REG).
+
+## Note 2026-11-29 (AUDIT-46-P3, audit 2026-11-28 P3-3: dormant modules)
+
+server/al/gggapi.py, server/al/oauthlisten.py and server/al/ratelimit.py
+are the prepared client of this decision and stay dormant until GGG opens
+registration (the REG_OPEN flag of decision 0044) and the client is
+registered (row TC-OAUTH-REG). No running code imports them yet: gggapi
+is imported only by its tests, and oauthlisten and ratelimit only by
+gggapi. They are exempt from dead-code sweeps; an audit names them as
+dormant, not dead. Alternatives: delete them and rebuild at REG_OPEN (the
+tested work would be redone); wire them now (no permitted endpoint
+before registration). Why: the decision prepares the client so the
+import lands soon after GGG answers. Reverses if: the operator drops live
+import (then the three modules and their tests go), or REG_OPEN wires
+them into the core (then the exemption ends).
