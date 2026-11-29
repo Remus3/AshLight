@@ -331,6 +331,8 @@ checkout runs on the dev port.
   block as DEMO_BLOCK).
 - Bind 127.0.0.1 only; every API / SSE call needs the per-start token; keep
   the Host / Origin checks and the CSP. LAN access stays off.
+  HEAD on /events and /api/ routes answers 405 (Allow: GET) after the guard,
+  except /api/health (AUDIT-46-P3 P3-8).
 - Setup / build / run: `scripts/setup.ps1`, `scripts/build.ps1`,
   `scripts/run.ps1` (idempotent; a re-run of a finished step is a no-op).
 
@@ -489,7 +491,17 @@ of the HALT check.
   clock (0005 amendment 2026-11-18); run.ps1 hands the supervisor the core
   pid, the core restarts a missing supervisor and the client restarts a
   missing core, each with its own cap; stop.request wins; no new watchdog
-  process (0005 amendment 2026-11-18). Reverses if: the supervisor proves
+  process (0005 amendment 2026-11-18).
+  Amended 2026-11-29 (REL-CONFIRM-CLIENT, research 0066 F11b / G5): the
+  supervisor gets no update duty (run.ps1 starts it only from the client's
+  startCore, so it cannot see a client that dies earlier); apply-staged
+  --if-due runs outside the new client in the proven previous client, which
+  stays the shortcut target until the confirm, counts each start and hands
+  over to the marker's version (launcher handOver,
+  app/parts/45-client-alive.js at ready); an early-crash client is rolled back
+  on the next start. Reverses if: the heartbeat misfires on slow starts, or
+  the outside runner costs a start past its budget.
+  Reverses if: the supervisor proves
   unreliable, logon survival is wanted, or the stale heartbeat kill
   false-fires on slow machines.
 - OVL-FPS never uses PresentMon or ETW Present tracing of the game, not even
@@ -994,6 +1006,8 @@ of the HALT check.
   (decision 0048, amends 0004 item 4). Reverses if: GGG requires
   account:profile for consent or the User-Agent, refuses the loopback
   ports, or the operator drops live import.
+  gggapi, oauthlisten and ratelimit stay dormant until registration opens and
+  are exempt from dead-code sweeps.
 - Loop and wave contract: BLOCKED in a row means not for the loop, with a
   reason the checklist echoes (session wave <n>, session, operator act,
   gate); a hand-off bullet is loop work only with LOOP:; a session claims
@@ -1121,6 +1135,8 @@ of the HALT check.
   a failed set refuses the start (BridgeUnavailable); Job.limits() reads it
   back. Reverses if: PoB's headless load needs one of those classes, or
   Windows drops the info class.
+  Low-integrity spike 2026-11-29 feasible (no admin, PoB loads); adoption is
+  TC-CALC-LOW-IL.
   TC-CALC-CONFINE-LUA: after the
   HeadlessWrapper load bridge.lua removes os.execute, io.popen,
   os.tmpname, package.loadlib and the ffi require route, empties
@@ -1524,6 +1540,19 @@ of the HALT check.
   GitHub's latest endpoint starts naming pre-releases, GitHub refuses the
   pre-release flag on an immutable release, or a withdrawn-then-restored
   release is lost in practice.
+  Amended 2026-11-29 (REL-CONFIRM-CLIENT, research 0066 F11b / G5): confirm
+  needs the core health answer and data/client.alive ({schema, version, pid,
+  at}, written by app/parts/45-client-alive.js after the parts load, never
+  app/main.js; path in switch.client_alive_path) naming the active version; a
+  switch rewrites and reads back the shell entries for the running version,
+  writes start_attempts 1 and drops client.alive; the entries move to the new
+  version only at confirm (a failed move leaves them on previous, which is
+  kept); the launcher relaunches whenever the marker names another version
+  than its own folder, marking the child AL_UPDATE_COUNTED so a start is
+  counted once; apply-staged --if-due thus runs outside the new client, and a
+  client that dies before startCore is counted and rolled back at the third
+  start. Reverses if: the heartbeat misfires on slow starts, or the outside
+  runner costs a start past its budget.
 - Install checks (REL-UPDATE-CHECKS, F-077, DEP-11): in an installed copy,
   Checks shows an "Installed copy" row with the version, the previous
   version and the last update result (its age written in from "at"). It
