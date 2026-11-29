@@ -2,6 +2,7 @@
 """AL laned headless driver (operator standing order 10, fleet kit v8).
 
     al_lane.py status
+    al_lane.py clean [--dry-run]
     al_lane.py run <lane> --prompt-file F [--writes-code] [--timeout S] [--dry-run]
                [--item "ID: task" ...] [--checklist-file F.json]
 
@@ -24,8 +25,12 @@ fleet_lanes.sidecar_dir("AL", ...); no sidecar = the parent's TEMP is kept.
 
 Lanes never commit. After a code run the main session commits in the printed
 worktree (detached HEAD) and merges that commit into main with --no-ff. A lane
-worktree left dirty is refused by the kit on the next claim (never cleaned), so
-commit or hand-resolve it first. Gitignored config the gates need
+worktree left dirty is refused by the kit on the next claim. LOOP-LANE-WT-CLEAN
+(decision 0098): `clean` byte-compares each untracked file of an idle lane
+worktree of this repo with main's committed copy at the same path, sends the
+identical ones to the Recycle Bin (FLEET item 9) and keeps and names the rest,
+then reads back git status; the loop tick runs it before a lane dispatch. A
+file that differs is never removed, so anything else still needs a hand. Gitignored config the gates need
 (config/leak_needles.json, config/local.json) is copied into the worktree when
 missing. The prompt file is read, never echoed to chat.
 """
@@ -37,6 +42,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -400,6 +406,174 @@ def run_lane(lane, prompt, writes_code=False, timeout=3600, dry_run=False, root=
                 ([] if ok else _rows_now(checklist, 0)) if checklist is not None else None)
 
 
+# ------------------------------------------------ LOOP-LANE-WT-CLEAN (0098)
+
+CLEAN_REF = "main"  # main's committed copy, never the main checkout's working file
+CLEAN_MAX_BYTES = 64 * 1024 * 1024  # a bigger untracked file is kept, never read whole
+CLEAN_SHOW = 20  # status lines and kept names reported per worktree
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def _norm(p):
+    return os.path.normcase(os.path.abspath(str(p)))
+
+
+def _gitb(args, cwd, timeout=120):
+    """git with bytes out; no inherited GIT_* variable (as al_loop._git_run)."""
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    return subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, env=env,
+                          timeout=timeout, creationflags=_NO_WINDOW, check=False)
+
+
+def _text(b):
+    return (b or b"").decode("utf-8", "replace")
+
+
+def untracked(wt, git=_gitb):
+    """Untracked, not ignored files of wt (repo-relative, '/'), sorted. The
+    gitignored seeds (SEED_CONFIG, SEED_FRESH) are ignored, so never listed."""
+    r = git(["ls-files", "--others", "--exclude-standard", "-z"], wt)
+    if r.returncode != 0:
+        raise RuntimeError(f"git ls-files: {_text(r.stderr).strip()[:200]}")
+    return sorted(x for x in _text(r.stdout).split("\0") if x)
+
+
+def _keep_reason(wt, rel, ref, git):
+    """None when wt/rel holds exactly the bytes of <ref>:<rel>, else why kept."""
+    p = Path(wt) / rel
+    if p.is_symlink() or not p.is_file():
+        return "not a plain file"
+    try:
+        if p.stat().st_size > CLEAN_MAX_BYTES:
+            return "too large to compare"
+        mine = p.read_bytes()
+    except OSError:
+        return "unreadable"
+    r = git(["cat-file", "blob", f"{ref}:{rel}"], wt)
+    if r.returncode != 0:
+        return f"not on {ref}"
+    return None if r.stdout == mine else f"differs from {ref}"
+
+
+def clean_worktree(wt, ref=CLEAN_REF, git=_gitb, recycle_fn=None, dry_run=False):
+    """Tidy one lane worktree. Each untracked file whose bytes equal <ref>'s
+    committed copy at the same path goes to the Recycle Bin (recycle_fn; the
+    default is lane_samples.recycle, FLEET item 9, never a direct unlink); the
+    rest are kept and named. Then git status is read back. Returns
+    {worktree, removed, kept: [{path, why}], clean, status}. dry_run removes
+    nothing and lists what would go under removed."""
+    if recycle_fn is None and not dry_run:
+        import lane_samples  # call time only: see the note at the module imports
+        recycle_fn = lane_samples.recycle
+    out = {"worktree": str(wt), "removed": [], "kept": [], "clean": False, "status": []}
+    for rel in untracked(wt, git):
+        why = _keep_reason(wt, rel, ref, git)
+        if why is None and not dry_run:
+            p = Path(wt) / rel
+            try:
+                gone = bool(recycle_fn(p)) and not p.exists()
+            except Exception:  # noqa: BLE001 - a failed recycle keeps the file
+                gone = False
+            why = None if gone else "recycle failed"
+        if why is None:
+            out["removed"].append(rel)
+        else:
+            out["kept"].append({"path": rel, "why": why})
+    r = git(["status", "--porcelain"], wt)
+    lines = [ln for ln in _text(r.stdout).splitlines() if ln.strip()]
+    out["status"] = lines[:CLEAN_SHOW]
+    out["clean"] = r.returncode == 0 and not lines
+    return out
+
+
+def clean_lanes(main, cap, rows, wt_of, skip=(), ref=CLEAN_REF, git=_gitb,
+                recycle_fn=None, dry_run=False, owner_of=None):
+    """clean_worktree on every lane index below cap whose lock row is not
+    RUNNING, whose worktree exists, is not in skip (an item's unmerged work)
+    and is a linked worktree of THIS repo (its .git file names main's git dir,
+    read without a git process; anything else is never touched)."""
+    owner_of = owner_of or (lambda wt: lanes().main_tree(wt))
+    running = {r.get("index") for r in rows or () if r.get("state") == "RUNNING"}
+    skipped = {_norm(s) for s in skip or ()}
+    results = []
+    for i in range(int(cap)):
+        if i in running:
+            continue
+        wt = Path(wt_of(i))
+        if _norm(wt) in skipped or not (wt / ".git").is_file():
+            continue
+        try:
+            if _norm(owner_of(wt)) != _norm(main):
+                continue
+        except Exception:  # noqa: BLE001 - an unreadable .git file: not ours to touch
+            continue
+        results.append(clean_worktree(wt, ref, git, recycle_fn, dry_run))
+    return results
+
+
+def clean_line(res, dry_run=False):
+    """One ASCII line for a clean result: counts, kept names, status."""
+    name = Path(res["worktree"]).name
+    verb = "would remove" if dry_run else "removed"
+    kept = "; ".join(f"{k['path']} ({k['why']})" for k in res["kept"][:CLEAN_SHOW])
+    more = len(res["kept"]) - CLEAN_SHOW
+    if more > 0:
+        kept += f"; +{more} more"
+    state = "clean" if res["clean"] else f"dirty ({len(res['status'])} status lines)"
+    line = f"{name}: {verb} {len(res['removed'])}, kept {len(res['kept'])}, {state}"
+    return line + (f"; kept: {kept}" if kept else "")
+
+
+def tick_clean(tick, work):
+    """The loop tick's hook (al_loop.Tick.tick, right before its dispatch):
+    clean_lanes once a tick on the idle lane worktrees, then hands `work` back
+    unchanged. Skips trees holding an item's unmerged work (held_worktrees)
+    and waits while a dispatched worker has not claimed its lane yet. The
+    seam is tick.d.lane_clean(skip, dry) when the deps carry one (tests),
+    else the deps' own lane state, worktree path and main tree. Fail safe:
+    any error is one tick log line and dispatch goes on (the kit still
+    refuses a tree that stays dirty)."""
+    if getattr(tick, "lanes_cleaned", False):
+        return work
+    tick.lanes_cleaned = True
+    try:
+        d = tick.d
+        recs = tick.items.all()
+        rows = list(d.lane_state())
+        running = {r.get("lane") for r in rows if r.get("state") == "RUNNING"}
+        if any(r.get("state") == "dispatched" and r.get("lane") not in running
+               for r in recs.values()):
+            tick.step("lane clean: waits, a dispatched lane is not claimed yet")
+            return work
+        skip = tick.held_worktrees(recs)
+        fn = getattr(d, "lane_clean", None)
+        if fn is not None:
+            results = fn(skip, dry=tick.dry)
+        else:
+            results = clean_lanes(d.main_tree, d.lane_cap(), rows, d.lane_worktree,
+                                  skip=skip, dry_run=tick.dry)
+    except Exception as exc:  # noqa: BLE001 - never blocks dispatch
+        tick.step(f"lane clean failed: {type(exc).__name__}: {exc}")
+        return work
+    for res in results:
+        if res["removed"] or res["kept"] or not res["clean"]:
+            tick.step("lane clean: " + clean_line(res, tick.dry))
+            for k in res["kept"][:5]:
+                tick.step(f"lane clean: {Path(res['worktree']).name} kept "
+                          f"{k['path']} ({k['why']})")
+    return work
+
+
+def clean(root=ROOT, dry_run=False, recycle_fn=None):
+    """The CLI form: every idle lane worktree of this repo's main tree."""
+    fl = lanes()
+    main = fl.main_tree(root)
+    cap = lane_cap()
+    return clean_lanes(main, cap, fl.repo_lane_state(root, cap),
+                       lambda i: fl.worktree_path(main, CODE, i),
+                       recycle_fn=recycle_fn, dry_run=dry_run)
+
+
 def status(root=ROOT):
     rows = []
     for row in lanes().repo_lane_state(root, lane_cap()):
@@ -414,6 +588,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="AL laned headless driver")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
+    c = sub.add_parser("clean", help="tidy idle lane worktrees (decision 0098)")
+    c.add_argument("--dry-run", action="store_true")
     r = sub.add_parser("run")
     r.add_argument("lane")
     r.add_argument("--prompt-file", required=True)
@@ -427,6 +603,13 @@ def main(argv=None):
     if a.cmd == "status":
         print("\n".join(status()))
         return 0
+    if a.cmd == "clean":
+        results = clean(dry_run=a.dry_run)
+        for res in results:
+            print(clean_line(res, a.dry_run))
+        if not results:
+            print("no idle lane worktree")
+        return 0 if all(r["clean"] for r in results) else 1
     try:
         rows = parse_items(a.item)
         if a.checklist_file:
