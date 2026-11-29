@@ -227,6 +227,8 @@ def test_child_cannot_start_a_second_process(tmp_path):
         assert limits["active_processes"] == 1
         assert limits["process_memory"] == bridge.JOB_MEMORY_LIMIT > 384 << 20
         assert limits["flags"] & 0x2000  # kill on job close
+        # AUDIT-CALC-UILIMITS: every basic UI restriction class is set
+        assert limits["ui"] == bridge.JOB_UI_RESTRICTIONS == 0xFF
         got = b.request("spawn")
         assert got["rc"] != 0 or got["error"]  # refused or killed at birth
         assert not (tmp_path / "grandchild.txt").exists()
@@ -250,6 +252,28 @@ def test_confinement_failure_refuses_the_start(tmp_path, monkeypatch):
     with pytest.raises(bridge.BridgeUnavailable, match="confine"):
         b.request("env")
     assert BadJob.closed and not b.running() and b._job is None
+
+
+def test_ui_restriction_mask_covers_each_class():
+    # JOB_OBJECT_UILIMIT_* of winnt.h: handles, read / write clipboard,
+    # system parameters, display settings, global atoms, desktop, exit windows
+    want = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80}
+    assert all(bridge.JOB_UI_RESTRICTIONS & bit for bit in want)
+    assert bridge.JOB_UI_RESTRICTIONS == sum(want)
+    assert bridge._JOB_BASIC_UI_RESTRICTIONS == 4
+
+
+@WINDOWS
+def test_failed_ui_restriction_refuses_the_start(tmp_path, monkeypatch):
+    # an information class the kernel refuses stands in for a failed set
+    monkeypatch.setattr(bridge, "_JOB_BASIC_UI_RESTRICTIONS", 0x7FFF)
+    with pytest.raises(OSError):
+        bridge.Job()
+    b = _child(tmp_path)
+    with pytest.raises(bridge.BridgeUnavailable, match="confine"):
+        b.request("env")
+    assert b._proc is None and b._job is None and not b.running()
+    assert not list(tmp_path.glob("grandchild*"))
 
 
 @WINDOWS
