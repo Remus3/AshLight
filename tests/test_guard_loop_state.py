@@ -49,3 +49,27 @@ def test_snapshot_skips_a_mid_suite_loop_item(tmp_path):
     (ctl / "HALT").write_text("", encoding="ascii")
     after = fleet_test_guard.snapshot(tmp_path, ignore=IGNORE)
     assert "created 1" in fleet_test_guard.verdict(*fleet_test_guard.compare(before, after))
+
+
+def test_loop_lock_dir_pid_is_ignored():
+    # TEST-GUARD-LOOP-LOCK: the tick's lock is a directory holding a pid
+    # file; the kit's "*.lock" glob matches only a file named *.lock.
+    for rel in ("ops/loop/control/loop.lock", "ops/loop/control/loop.lock/pid",
+                (loop_base.LOCK_REL / "pid").as_posix(),
+                (loop_base.MERGE_LOCK_REL / "pid").as_posix()):
+        assert ignored(rel), rel
+
+
+def test_tick_lock_deleted_mid_suite_passes_halt_change_fails(tmp_path):
+    ctl = tmp_path / "ops" / "loop" / "control"
+    (ctl / "loop.lock").mkdir(parents=True)
+    (ctl / "loop.lock" / "pid").write_text("1234\n", encoding="ascii")
+    (ctl / "HALT").write_text("", encoding="ascii")
+    before = fleet_test_guard.snapshot(tmp_path, ignore=IGNORE)
+    (ctl / "loop.lock" / "pid").unlink()
+    (ctl / "loop.lock").rmdir()
+    after = fleet_test_guard.snapshot(tmp_path, ignore=IGNORE)
+    assert fleet_test_guard.verdict(*fleet_test_guard.compare(before, after)) == ""
+    (ctl / "HALT").write_text("stop\n", encoding="ascii")
+    after = fleet_test_guard.snapshot(tmp_path, ignore=IGNORE)
+    assert fleet_test_guard.verdict(*fleet_test_guard.compare(before, after)) != ""
