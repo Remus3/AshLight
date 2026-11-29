@@ -199,3 +199,34 @@ build XML and hotkey-read item text; nothing reaches the game).
 - Reverses if: PoB's headless path needs another native module, PoB
   starts generating Lua files at run time inside its checkout, or a pin
   move ships Lua outside the pinned digest's form.
+
+## Amendment 2026-11-29 (AUDIT-CALC-UILIMITS, audit 2026-11-28 P2-1)
+
+- Decision: the calc job object of TC-CALC-CONFINE-PROC also carries
+  JOBOBJECT_BASIC_UI_RESTRICTIONS (SetInformationJobObject, information
+  class 4, stdlib ctypes), set in Job.__init__ before the child exists,
+  with the mask bridge.JOB_UI_RESTRICTIONS = 0xFF: USER handles of
+  processes outside the job, read clipboard, write clipboard, system
+  parameters, display settings, global atoms, desktop and exit windows. A
+  failed set closes the job and raises OSError, which the start turns into
+  BridgeUnavailable ("cannot confine bridge") before any spawn, the same
+  path as the other confinement failures. Job.limits() reads the mask back
+  (QueryInformationJobObject class 4) as "ui".
+- Alternatives: rely on the bridge.lua lockdown alone (the audit's gap: a
+  native module reachable before the lockdown, or a lockdown regression,
+  would reach the clipboard or post input to the game window with nothing
+  at the OS layer); a subset of the classes (clipboard only; leaves window
+  handle access, which is how input is posted to another window); run the
+  child on its own desktop or window station (more code, and the job flags
+  already deny desktop switching); a restricted or low-integrity token
+  (tracked separately as the AUDIT-46-P3 spike, P3-1). Rejected for now.
+- Why: the ToS floor (clipboard only on a press, never input to the game)
+  should hold at the OS layer too, not only in Lua. PoB's headless load is
+  a console process that uses no clipboard, window or desktop call, so the
+  full mask costs nothing; luajit and the test child run unchanged under it.
+- Tests: tests/test_tc_bridge.py (the running child's job reports ui ==
+  JOB_UI_RESTRICTIONS == 0xFF; the mask holds each of the eight classes;
+  a set the kernel refuses makes Job() raise and the bridge start refuse
+  with BridgeUnavailable, no process and no job left).
+- Reverses if: PoB's headless load needs one of those UI classes, or
+  Windows drops JobObjectBasicUIRestrictions.

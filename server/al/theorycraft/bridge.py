@@ -104,6 +104,25 @@ _JOB_LIMIT_ACTIVE_PROCESS = 0x0008
 _JOB_LIMIT_PROCESS_MEMORY = 0x0100
 _JOB_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 _JOB_EXTENDED_LIMIT_INFORMATION = 9
+# AUDIT-CALC-UILIMITS (audit 2026-11-28 P2-1): JOBOBJECT_BASIC_UI_RESTRICTIONS
+# (information class 4). The child may not read or write the clipboard, use
+# USER handles of processes outside the job, touch global atoms, switch or
+# create desktops, change display settings or system parameters, or log off /
+# shut down. The OS layer below the bridge.lua lockdown (ToS floor: clipboard
+# only on a press, never input to the game).
+_JOB_BASIC_UI_RESTRICTIONS = 4
+_JOB_UILIMIT_HANDLES = 0x0001
+_JOB_UILIMIT_READCLIPBOARD = 0x0002
+_JOB_UILIMIT_WRITECLIPBOARD = 0x0004
+_JOB_UILIMIT_SYSTEMPARAMETERS = 0x0008
+_JOB_UILIMIT_DISPLAYSETTINGS = 0x0010
+_JOB_UILIMIT_GLOBALATOMS = 0x0020
+_JOB_UILIMIT_DESKTOP = 0x0040
+_JOB_UILIMIT_EXITWINDOWS = 0x0080
+JOB_UI_RESTRICTIONS = (
+    _JOB_UILIMIT_HANDLES | _JOB_UILIMIT_READCLIPBOARD | _JOB_UILIMIT_WRITECLIPBOARD
+    | _JOB_UILIMIT_SYSTEMPARAMETERS | _JOB_UILIMIT_DISPLAYSETTINGS
+    | _JOB_UILIMIT_GLOBALATOMS | _JOB_UILIMIT_DESKTOP | _JOB_UILIMIT_EXITWINDOWS)
 _PROCESS_SET_QUOTA = 0x0100
 _PROCESS_TERMINATE = 0x0001
 _THREAD_SUSPEND_RESUME = 0x0002
@@ -177,12 +196,17 @@ def _structs():
                     ("tpBasePri", w.LONG), ("tpDeltaPri", w.LONG),
                     ("dwFlags", w.DWORD)]
 
-    return Extended, ThreadEntry
+    class UiRestrictions(ctypes.Structure):
+        _fields_ = [("UIRestrictionsClass", w.DWORD)]
+
+    return Extended, ThreadEntry, UiRestrictions
 
 
 class Job:
     """One Windows job object for one bridge process: kill on job close,
-    one active process, a per-process memory limit. The handle is not
+    one active process, a per-process memory limit and the UI restrictions
+    of JOB_UI_RESTRICTIONS (AUDIT-CALC-UILIMITS); a failed set raises
+    OSError, which the start turns into BridgeUnavailable. The handle is not
     inheritable; closing it (close(), or the core exiting) kills the child."""
 
     def __init__(self, memory_limit=JOB_MEMORY_LIMIT):
@@ -191,7 +215,7 @@ class Job:
         if not self._handle:
             self._handle = None
             raise _winerror()
-        extended, _ = _structs()
+        extended, _, _ = _structs()
         info = extended()
         info.BasicLimitInformation.LimitFlags = (
             _JOB_LIMIT_KILL_ON_JOB_CLOSE | _JOB_LIMIT_ACTIVE_PROCESS
@@ -200,6 +224,14 @@ class Job:
         info.ProcessMemoryLimit = int(memory_limit)
         if not k.SetInformationJobObject(self._handle, _JOB_EXTENDED_LIMIT_INFORMATION,
                                          ctypes.byref(info), ctypes.sizeof(info)):
+            err = _winerror()
+            self.close()
+            raise err
+        _, _, ui_struct = _structs()
+        ui = ui_struct()
+        ui.UIRestrictionsClass = JOB_UI_RESTRICTIONS
+        if not k.SetInformationJobObject(self._handle, _JOB_BASIC_UI_RESTRICTIONS,
+                                         ctypes.byref(ui), ctypes.sizeof(ui)):
             err = _winerror()
             self.close()
             raise err
@@ -224,7 +256,7 @@ class Job:
     @staticmethod
     def _resume(pid):
         k = _kernel32()
-        _, thread_entry = _structs()
+        _, thread_entry, _ = _structs()
         snap = k.CreateToolhelp32Snapshot(_TH32CS_SNAPTHREAD, 0)
         if not snap or snap == ctypes.c_void_p(-1).value:
             raise _winerror()
@@ -251,17 +283,23 @@ class Job:
             raise OSError(f"no thread of process {pid} to resume")
 
     def limits(self):
-        """{"flags", "active_processes", "process_memory"} as set on the job."""
+        """{"flags", "active_processes", "process_memory", "ui"} as set on the job."""
         k = _kernel32()
-        extended, _ = _structs()
+        extended, _, _ = _structs()
         info = extended()
         if not k.QueryInformationJobObject(self._handle, _JOB_EXTENDED_LIMIT_INFORMATION,
                                            ctypes.byref(info), ctypes.sizeof(info), None):
             raise _winerror()
+        _, _, ui_struct = _structs()
+        ui = ui_struct()
+        if not k.QueryInformationJobObject(self._handle, _JOB_BASIC_UI_RESTRICTIONS,
+                                           ctypes.byref(ui), ctypes.sizeof(ui), None):
+            raise _winerror()
         basic = info.BasicLimitInformation
         return {"flags": basic.LimitFlags,
                 "active_processes": basic.ActiveProcessLimit,
-                "process_memory": info.ProcessMemoryLimit}
+                "process_memory": info.ProcessMemoryLimit,
+                "ui": ui.UIRestrictionsClass}
 
     def close(self):
         """Close the handle (once); the kernel kills what is still inside."""
