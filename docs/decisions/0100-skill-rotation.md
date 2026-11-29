@@ -1,0 +1,107 @@
+# 0100 - Skill rotation advice from Path of Building numbers (SKILL-ROTATION)
+
+Date: 2026-11-29. Status: accepted as a design (draft for the packages
+TC-ROT-XML, TC-ROT-READ, TC-ROT-MODEL, TC-ROT-SITUATION, PLAY-ROT-VIEW,
+TC-ROT-LIVE; each package records its landing here as an amendment).
+Research: 0068. Adjudicator ruling 2026-11-29 on points P1 to P5 (all go,
+P3 narrowed to memory-only waystone lines). Amends nothing yet; builds on
+decisions 0003, 0004, 0022, 0024, 0043, 0075, 0083 and 0092.
+
+## Decision
+
+1. Read route (P1). Per-skill numbers come from composed copies of the
+   active build's PoB XML, loaded through the existing bridge commands
+   `load_build`, `outputs` and `main_skill`; bridge.lua and its lockdown
+   are unchanged. A copy differs from the build only in: `<Build
+   mainSocketGroup>` (which skill PoB treats as main), one `<Skill>`
+   group's `enabled="false"` (an ablation), and `<Config><Input>` lines
+   for `enemyIsBoss`, `enemy<Element>Resist` and the flag-gated
+   `conditionEnemy<Element>Exposure` options. Each copy is re-parsed to
+   check that nothing else changed (the decision 0089 pattern).
+2. Caps. One rotation read is at most 16 loads and 8 s, on its own
+   daemon worker, started after a build, level-band or situation change,
+   never on the item-check press path. A press cancels the run before its
+   next call. A partial result is labelled partial and never cached as
+   final. Results are cached in memory per (build XML sha256, situation,
+   PoB pin). The 8 s cap is measured on the live bridge (TC-ROT-LIVE)
+   before the view lands; the calc idle reaper (TC-CALC-IDLE) is unchanged.
+3. Numbers (P2). Every number shown or stored is a raw PoB output:
+   TotalDPS, Duration, Cooldown or EffectiveCooldown, CastRate or Speed,
+   AreaOfEffectRadiusMetres, ChainMax, ProjectileCount, ManaCost. No
+   derived figure is ever shown or stored: no uptime percent, no pack
+   damage, no casts-per-second plan and no timer.
+4. Setup skills. A setup skill is a skill with a PoB Duration or Cooldown
+   output, at most 4 per build, lowest own TotalDPS first. Its value is
+   the PoB TotalDPS of the top damage skill with the setup skill's group
+   enabled minus disabled (the decision 0024 delta). The composed copy
+   ticks only the exposure options that PoB itself flag-gates
+   (`ifFlag = "Condition:CanApply<Element>Exposure"`, read from PoB's
+   ConfigOptions.lua as text under a pob2_files sha256 pin). Shock, chill
+   and every other ungated condition keep the build's own config and are
+   never ticked.
+5. Order. (a) Keep up: setup skills whose value clears decision 0024's 1
+   percent sidegrade band, one line each, "Keep <skill> up: recast every
+   <N> s", N the PoB Duration (else Cooldown) shown raw. (b) Boss: the
+   highest PoB TotalDPS skill under `enemyIsBoss` Boss, or Pinnacle only
+   where the cached world_areas snapshot marks the area as one; never
+   guessed. (c) Packs: skills with an Area, Chaining or Projectile tag in
+   the cached gem snapshot (decision 0083), ordered by PoB TotalDPS under
+   `enemyIsBoss` None, ties by skill name. Sorting and the existing band
+   are AshLight's only rules.
+6. Situation (P3). From published state only: town or hideout shows no
+   rotation; a map or a campaign zone with a guide boss entry (decision
+   0043) shows the keep-up line, the pack line and the boss line; other
+   zones show keep-up and packs. The player judges a swarm; nothing
+   detects one. Waystone mod lines from the last item-check press made
+   within 10 minutes before a map entry may set `enemy<Element>Resist`
+   inputs through the authored rule table server/al/data/rotation_mods.json
+   (src and checked per entry; the value read from the line; an unmapped
+   line is ignored; never an invented resist), labelled "from your last
+   waystone check". Those lines are kept in memory only, never written to
+   a file or exported. The table is separate from the stat-id decisions
+   0037 and 0091.
+7. Placement (P4). A third holder "Rotation" in Play region I beside the
+   item card and Next up, by the decision 0092 item 8 mechanism: it takes
+   the region by itself on a zone entry into a map or a guided boss zone,
+   an item check under 20 s old holds the swap, no timer, and a new item
+   check gives the region back. At most 3 rows of at most 52 characters;
+   the fixed tracks and the no-scroll rule of decision 0075 are unchanged.
+   Words live in server/al/text/rotation.py (copy sheet
+   docs/design/copy/rotation.md). The overlay is unchanged in v1; an
+   overlay line waits for an operator ruling (row OVL-ROT-LINE, BLOCKED).
+8. ToS. Advice text only. AshLight sends nothing to the game, reads no
+   screen or memory outside the hotkey press, and shows no cue timed to
+   the player's casts (decision 0003).
+9. Calc off: the view shows one sentence that the rotation needs the calc
+   component; no unscored order is guessed.
+
+## Alternatives
+
+- A bridge command that loops activeSkillList and calls calcs.perform per
+  skill: one call and faster, but it re-implements PoB's environment
+  rebuild in our Lua and widens the lockdown and drift-guard surface.
+  Rejected.
+- An own rotation simulator (casts per second, uptime percentages, pack
+  damage): an own calc engine, out under decision 0004.
+- Swarm or boss-fight detection from the screen: out under decision 0003.
+- Region C: already full with the guide and up to 3 hint rows.
+- An overlay card or HUD line: needs decision 0014 / 0075 amendments and
+  a moment, while a rotation is a standing instruction; filed BLOCKED.
+
+## Why
+
+PoB already attributes a debuff to its source skill (the exposure flag is
+set only while that skill is in the active skill list) and already models
+boss defaults and enemy resistances as config inputs, so a rotation can be
+built from PoB's own numbers by choosing inputs, with no own math beyond a
+sort and the existing band. Composed XML keeps the bridge unchanged.
+Region I already swaps holders without a timer.
+
+## Reverses if
+
+PoB's Condition:CanApply flag gating changes; a real build shows the
+composed copies disagreeing with the in-PoB view; the 16-load or 8 s cap
+breaches R7 on the live bridge; the "recast every" numbers mislead players
+in play; the operator wants an overlay line; GGG's tool policy changes; or
+a verified Client.txt boss-encounter line appears (then the boss line can
+follow the fight, research 0068 Q1).

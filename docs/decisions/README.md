@@ -3,11 +3,16 @@
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0099
+package uses the number in its new_files entry. 0077 to 0100
 are taken. Numbers are reserved in the plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
 
+- 0100: SKILL-ROTATION: rotation advice from composed PoB XML copies
+  through the existing bridge (at most 16 loads, 8 s, off the press);
+  keep-up by PoB's flag-gated ablation and the 0024 band, boss and pack
+  order by PoB TotalDPS; a Rotation holder in Play region I, overlay
+  unchanged (research 0068).
 - 0099: REL-CI-DRY-GATE: a separate read-only release-dry.yml
   (workflow_dispatch, contents: read) rebuilds the stage commit; publish's
   ci_dry gate needs its green run, release.yml unchanged (amends 0064,

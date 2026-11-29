@@ -2086,3 +2086,19 @@ of the HALT check.
   report-only in a dry tick, fail safe (one log line, dispatch goes on); the
   kit is unchanged (decision 0098). Reverses if: the kit gains its own lane
   worktree clean, or a kept file blocks lanes in practice.
+- SKILL-ROTATION (design, packages TC-ROT-*): rotation advice is text only,
+  built from composed copies of the active build's PoB XML (main group,
+  one group disabled, Config inputs) loaded through the existing
+  load_build / outputs / main_skill, bridge.lua unchanged; at most 16
+  loads and 8 s on its own worker, never on the press path, a press
+  cancels, partial never cached; only raw PoB outputs shown (no uptime
+  percent, pack damage, cast plan or timer); keep-up = setup skills whose
+  PoB-gated exposure ablation clears the 0024 1 percent band, boss and
+  pack order by PoB TotalDPS (Pinnacle only where the snapshot marks it,
+  pack tags from the gem snapshot); waystone resist lines from a press
+  under 10 min before a map entry, memory only; a Rotation holder in Play
+  region I by the 0092 swap, overlay unchanged (decision 0100, research
+  0068). Reverses if: PoB's CanApply flag gating changes, composed copies
+  disagree with the in-PoB view, the cap breaches R7 live, the recast
+  numbers mislead in play, the operator wants an overlay line, or GGG's
+  tool policy changes.

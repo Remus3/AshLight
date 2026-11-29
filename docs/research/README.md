@@ -272,6 +272,10 @@ its code (license notes: 0006).
   REL-UPDATE-WITHDRAW, REL-SELFTEST-CLIENT, REL-CONFIRM-CLIENT,
   REL-CONFIRM-PATIENCE, REL-46-P2, REL-46-P3
   ([0066-release-update-readiness.md](0066-release-update-readiness.md))
+- 0068 Skill rotation advice (SKILL-ROTATION-DIVE) - per-skill numbers from
+  composed PoB XML copies through the existing bridge, setup-skill value by
+  PoB's own flag-gated ablation, region I holder; decision 0100
+  ([0068-skill-rotation.md](0068-skill-rotation.md))
 
 ## Open research (feeds ROADMAP)
 
