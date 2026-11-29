@@ -2102,3 +2102,16 @@ of the HALT check.
   disagree with the in-PoB view, the cap breaches R7 live, the recast
   numbers mislead in play, the operator wants an overlay line, or GGG's
   tool policy changes.
+- REL-CI-RUNTIME-LEG (decision 0101, research 0066 G1): ci.yml job
+  test-runtime (windows, AL_CI=1, the workflow's contents: read token, no
+  secret, persist-credentials false, actions pinned by full SHA) fetches the
+  embeddable CPython of config/runtime_pins.json from www.python.org only
+  through pinfetch.ensure_runtime (size and SHA-256 checked before
+  unpacking), via tools/ci_runtime_leg.py, widens only that CI copy's ._pth
+  (repo root and a hash-pinned requirements-dev.txt folder; an installed
+  copy keeps the publisher's file) and runs pytest -q -m "not calc" over
+  test_select's whole-tree ungated files under it; continue-on-error, not a
+  required check. Reverses if: the installed copy leaves the embeddable
+  CPython, the zip leaves www.python.org, a dev requirement stops being a
+  pure-Python wheel, or the job runs green for two weeks (then it becomes
+  required).
