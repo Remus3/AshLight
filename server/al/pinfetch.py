@@ -28,6 +28,7 @@ import zipfile
 from pathlib import Path
 
 from server.al import webfetch
+from server.al.fsretry import replace_retry
 
 MAX_REDIRECTS = 3
 TIMEOUT_S = 60.0
@@ -338,7 +339,9 @@ def ensure_runtime(name, pin, dest, fetch=None):
             f.write("\n")
         if dest.exists():
             shutil.rmtree(dest)  # an older runtime of ours (marker checked above)
-        os.replace(tmp, dest)
+        # a scanner's handle on the fresh .exe / .dll fails a folder rename
+        # for a moment (REL-REPLACE-RETRY, research 0066 F3)
+        replace_retry(tmp, dest)
     finally:
         _remove_own(part)
         if tmp.exists():
