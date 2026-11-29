@@ -406,3 +406,79 @@ def test_pinned_mod_runes_shape_and_hash():
         f"PoB data drift: {pobtext.AUGMENTS} sha256 differs from the pin. {AUGMENT_HINT}")
     idx = pobtext.load_augments(SRC.parent, pins)
     assert len(idx) == 287, f"PoB data drift: {len(idx)} augments parsed. {AUGMENT_HINT}"
+
+
+# TC-ROT-GATES (decision 0100 item 4): the rotation read ticks only the
+# enemy exposure options PoB flag-gates, read from src/Modules/ConfigOptions.lua
+# as data. Its pob2_files entry is checked against the pin's commit always,
+# and the gated set against the checkout when present.
+GATES_HINT = ("Re-read src/Modules/ConfigOptions.lua in the new checkout, check the "
+              "conditionEnemy<Element>Exposure option lines still carry ifFlag = "
+              "\"Condition:CanApply<Element>Exposure\" in the shape "
+              "server/al/theorycraft/pobconfig.py parse_exposure_gates reads, and "
+              "update pob2_files in config/tc_pins.json (decision 0100 reverses if "
+              "PoB's CanApply gating changes).")
+
+
+def gates_pin_problem(pins):
+    """None when pins carry a well-formed ConfigOptions.lua pob2_files entry
+    on the pinned commit, else what is wrong."""
+    from server.al.theorycraft import pobconfig
+    row = ((pins or {}).get("pob2_files") or {}).get(pobconfig.REL)
+    if not isinstance(row, dict):
+        return f"{pobconfig.REL} has no pob2_files entry"
+    if not re.fullmatch(r"[0-9a-f]{64}", str(row.get("sha256"))):
+        return f"{pobconfig.REL} sha256 is not a sha256"
+    size = row.get("size")
+    if not isinstance(size, int) or not 0 < size <= pobconfig.MAX_BYTES:
+        return f"{pobconfig.REL} size {size!r} is outside the cap"
+    if row.get("commit") != ((pins.get("pob2") or {}).get("commit")):
+        return f"{pobconfig.REL} entry is not on the pinned commit"
+    return None
+
+
+def test_tracked_pins_carry_the_config_options_entry():
+    problem = gates_pin_problem(bridge._load_pins())
+    assert problem is None, f"PoB data drift: {problem}. {GATES_HINT}"
+
+
+def test_gates_pin_problem_names_each_failure():
+    import copy
+    from server.al.theorycraft import pobconfig
+    good = bridge._load_pins()
+    assert gates_pin_problem(good) is None
+    cases = [
+        (lambda p: p["pob2_files"].pop(pobconfig.REL), "no pob2_files entry"),
+        (lambda p: p["pob2_files"][pobconfig.REL].update(sha256="x"), "not a sha256"),
+        (lambda p: p["pob2_files"][pobconfig.REL].update(size=2 * 1024 * 1024),
+         "outside the cap"),
+        (lambda p: p["pob2_files"][pobconfig.REL].update(commit="0" * 40),
+         "not on the pinned commit"),
+    ]
+    for change, words in cases:
+        pins = copy.deepcopy(good)
+        change(pins)
+        assert words in gates_pin_problem(pins)
+    assert "no pob2_files entry" in gates_pin_problem({})
+
+
+@STATIC
+def test_pinned_config_options_gates_shape_and_hash():
+    import hashlib
+    from server.al.theorycraft import pobconfig
+    pins = bridge._load_pins()
+    path = SRC.parent.joinpath(*pobconfig.REL.split("/"))
+    assert path.is_file(), f"PoB data drift: {pobconfig.REL} is gone. {GATES_HINT}"
+    raw = path.read_bytes()
+    row = pins["pob2_files"][pobconfig.REL]
+    assert len(raw) == row["size"] and len(raw) <= pobconfig.MAX_BYTES
+    assert hashlib.sha256(raw).hexdigest() == row["sha256"], (
+        f"PoB data drift: {pobconfig.REL} sha256 differs from the pin. {GATES_HINT}")
+    gates = pobconfig.load_exposure_gates(SRC.parent, pins)
+    assert [g["element"] for g in gates.values()] == ["Fire", "Cold", "Lightning"], (
+        f"PoB data drift: gated exposure options {sorted(gates)}. {GATES_HINT}")
+    # every exposure option PoB writes is gated: none is left out silently
+    text = raw.decode("utf-8")
+    written = re.findall(r'^\t\{ var = "(conditionEnemy[A-Za-z]+Exposure)"', text, re.M)
+    assert sorted(written) == sorted(gates), (
+        f"PoB data drift: exposure options {written} vs gated {sorted(gates)}. {GATES_HINT}")
