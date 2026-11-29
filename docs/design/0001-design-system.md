@@ -751,6 +751,7 @@ Generation rules:
    - buildsource: [`docs/design/copy/buildsource.md`](copy/buildsource.md)
    - setup: [`docs/design/copy/setup.md`](copy/setup.md)
    - webdata: [`docs/design/copy/webdata.md`](copy/webdata.md)
+   - rotation: [`docs/design/copy/rotation.md`](copy/rotation.md)
 3. **Player text is quoted, never rewritten.** Whisper bodies and names
    are shown verbatim (textContent only, never innerHTML), clipped with
    "..." at the line limit.
