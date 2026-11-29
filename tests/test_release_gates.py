@@ -146,6 +146,7 @@ def _stage_report(out, **over):
     rep = {"schema": 1, "version": VERSION, "commit": HEAD,
            "verdict": "PASS", "steps": [], "assets": [],
            "sums_sha256": SUMS, "build_python": rp.rb.pinned_python(),
+           "build_zlib": rp.load_toolchain()["zlib_runtime"],
            "created": CREATED, "sandbox": False,
            "notes": []}
     rep.update(over)

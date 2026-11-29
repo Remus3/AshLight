@@ -159,3 +159,45 @@ Reverses if: CI moves to another interpreter (the pin follows release.yml
 by itself), a pure-stdlib deflate becomes byte-stable across CPython
 versions (then drop the pin), or the dev host cannot keep a `py -X.Y`
 entry of the pin (then stage on a CI-built artifact).
+
+## Amendment 2026-11-29 (REL-BUILD-TOOLCHAIN-GATE, research 0066 G2)
+
+Decision: the build toolchain has one tracked pin,
+`config/release_toolchain.json` (`python` "3.11.9", `zlib_runtime`
+"1.3.1"), and a test (tests/test_release_publish.py) holds its `python`
+equal to release.yml's `python-version`. `release.py stage` records, beside
+`build_python`, `build_zlib`: the zlib.ZLIB_RUNTIME_VERSION of the
+interpreter the builds ran on (this one in process, else probed from the
+`py -X.Y` child; null for an injected builder). Publish gains a named gate
+`toolchain`, run by publish and by `--rehearse` like every gate: it
+refuses when the pin file is missing or malformed, when its `python` is
+not release.yml's, or when the stage report's `build_python` or
+`build_zlib` differs from the pin, naming both values; a refusal changes
+nothing (decision 0073). The 2026-11-28 build_python check moves from the
+stage gate into this gate so a mismatch is named once; the pre-push tag
+check keeps its build_python check unchanged. The pin is read from the
+tools' own checkout, as pinned_python() reads release.yml.
+
+Alternatives:
+- Check zlib only at stage time: a stage report edited or copied from
+  another host would still publish; the gate reads what is pushed.
+- Derive the zlib value from release.yml: the workflow names no zlib;
+  a tracked value plus a host probe test (the pinned CPython's own zlib
+  equals the pin when the host has it) is the closest check.
+- Lenient gate on a stage report without build_zlib: it would let every
+  stage made before this amendment through; such stages are re-run (24 h
+  stage age limit anyway).
+- Also check zlib in the pre-push tag check: left out; publish already
+  ran the gate before its push, and a CPython Windows build bundles its
+  zlib, so the pre-push Python check covers a hand push.
+
+Why: research 0066 G2: CI's sums compare runs after the tag is pushed and
+a pushed tag is never deleted, so a toolchain mismatch burns the version
+number. The v0.2.0-rc.1 run differed only in zlib (zlib-ng under 3.14);
+recording and gating the zlib runtime names that cause directly, and one
+tracked file makes the pin visible to a reviewer.
+
+Reverses if: a stdlib deflate proves byte-stable across CPython and zlib
+versions (then drop the pin and the gate), CI builds on a CPython whose
+zlib is not the publisher's bundled one (then pin per platform), or the
+operator rules the stage must run on a CI-built artifact instead.

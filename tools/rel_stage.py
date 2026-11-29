@@ -56,7 +56,11 @@ On PASS the first build's assets move into the release folder
 writes <out>/stage.json: schema, version, commit, verdict, steps (name,
 status pass | fail | skipped, detail), assets (name, size, sha256),
 sums_sha256 (of SHA256SUMS.txt), build_python (the pinned CPython version
-the builds ran on; null for an injected builder), created (the injected clock, UTC) and
+the builds ran on; null for an injected builder), build_zlib (that
+interpreter's zlib.ZLIB_RUNTIME_VERSION, probed from the `py -X.Y` child
+when the build ran there; null for an injected builder or a failed probe;
+decision 0064 amendment 2026-11-29, checked by the publish gate toolchain
+against config/release_toolchain.json), created (the injected clock, UTC) and
 sandbox ("skipped" without --sandbox, else the sandbox step's status). A FAIL leaves the tree and every release asset as they were: the
 scratch build folders are removed and nothing moves.
 
@@ -83,6 +87,7 @@ import subprocess
 import sys
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
@@ -255,7 +260,36 @@ def child_build(exe):
                                 "release.json: %s" % exc)
         return {"version": version, "out": Path(out),
                 "zip": Path(out) / rb.zip_name(version)}
+    run_build.zlib_runtime = lambda: probe_zlib(exe)
     return run_build
+
+
+def probe_zlib(exe, run=None):
+    """zlib.ZLIB_RUNTIME_VERSION of the interpreter `exe`, or None."""
+    run = run or subprocess.run
+    kw = {"capture_output": True, "text": True, "timeout": 60,
+          "stdin": subprocess.DEVNULL, "check": False}
+    if sys.platform == "win32":
+        kw["creationflags"] = BELOW_NORMAL
+    try:
+        proc = run([exe, "-I", "-c",
+                    "import zlib;print(zlib.ZLIB_RUNTIME_VERSION)"], **kw)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    text = (proc.stdout or "").strip()
+    if proc.returncode != 0 or not text or len(text) > 40:
+        return None
+    return text
+
+
+def build_zlib(build):
+    """The zlib runtime version the build callable deflates with: this
+    interpreter's for rel_build.build, the child's for child_build, None for
+    any other (injected or refusing) builder."""
+    if build is rb.build:
+        return zlib.ZLIB_RUNTIME_VERSION
+    probe = getattr(build, "zlib_runtime", None)
+    return probe() if callable(probe) else None
 
 
 def pinned_build():
@@ -1238,8 +1272,9 @@ def stage(version, sandbox=False, run=None, now=None, root=ROOT, out=None,
     flag, else that step's status."""
     root = Path(root)
     out = Path(out) if out is not None else rb.default_out(version)
-    build_python = None
-    if build is None:
+    build_python = build_zlib_rt = None
+    pinned = build is None
+    if pinned:
         build, build_python = pinned_build()
     ctx = {
         "root": root, "version": version, "sandbox": bool(sandbox),
@@ -1271,6 +1306,8 @@ def stage(version, sandbox=False, run=None, now=None, root=ROOT, out=None,
                 verdict = FAIL
                 rows.append({"name": name, "status": "fail", "detail": str(exc)})
         assets, sums_sha = [], None
+        if pinned and verdict == PASS:
+            build_zlib_rt = build_zlib(build)
         if verdict == PASS and ctx["staged"]:
             for name in sorted(ctx["staged"]):
                 _write_atomic(out / name, ctx["staged"][name])
@@ -1283,6 +1320,7 @@ def stage(version, sandbox=False, run=None, now=None, root=ROOT, out=None,
         "schema": SCHEMA, "version": version, "commit": commit,
         "verdict": verdict, "steps": rows, "assets": assets,
         "sums_sha256": sums_sha, "build_python": build_python,
+        "build_zlib": build_zlib_rt,
         "created": created_text(clock()),
         "sandbox": _sandbox_status(sandbox, rows), "notes": list(ctx["notes"]),
     }
