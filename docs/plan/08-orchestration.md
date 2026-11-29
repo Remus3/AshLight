@@ -543,6 +543,16 @@ Before the first batch:
 
 Per batch, packages in merge order:
 
+0. Scope check (MAIN W48 AL-7, Order Nc2607a), before any merge of the
+   batch, in the main checkout, for each package:
+
+       python tools/wave_stats.py scope <ID> <base>..<tip>
+
+   Exit 1 names a shared test registry (tools/wave_stats.py
+   SHARED_REGISTRIES) the package touched outside its packages.json
+   `files` plus `new_files`: the package is refused for this batch and
+   goes back to a fix round (or a packages.json patch that gives it the
+   file, ruling A). Warnings for other strays go to the verifier.
 1. Main into the branch first. In the package worktree:
 
        cd "<WT>" && python ops/fleet_kit/fleet_gitlock.py run --owner <OWNER> -- git merge --no-edit main
@@ -733,7 +743,15 @@ checkout, after the last batch and the last act:
    still has one writer). It replaces the pointer line in
    AL-NEXT-SESSION.txt with
 
-       WAVE POINTER: wave <n> done, next wave <n+1>
+       WAVE POINTER: wave <n> done, next wave <n+1> (merges: package <p>, sync <s>; tokens: output <o>, cache <c>, total <t>)
+
+   (MAIN W48 AL-5 and AL-6, Order Nc2607a): the merges part is what
+   `python tools/wave_stats.py merges <wave base>..main` prints (a
+   package merge is a `merge: <ID> ...` commit, every other merge, main
+   into a branch included, is a sync merge); the tokens part is what
+   `python tools/wave_stats.py tokens <session transcript dir>/subagents`
+   prints over the wave's sub-agent transcripts. The section 1 check
+   reads only the line's head, so the tail does not change it.
 
    adds one `DEFERRED:` line per newly deferred package, drops the
    `DEFERRED:` line of every carried package that merged in this wave,

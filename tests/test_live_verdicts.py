@@ -206,6 +206,35 @@ def test_unknown_check_id_is_refused(srv, tmp_path):
         {"check": "OVL-FPS", "result": "refused", "note": "ok", "at": DAY}]
 
 
+def test_refused_verdict_needs_a_reason(srv, tmp_path):
+    """AL-1 (W48): a refused verdict with no note is rejected, on the route
+    and in the store; worked stays note-optional, the pick list is
+    published, and an old note-less refusal in the file still loads."""
+    h = auth()
+    for body in ({"check": "LIVE-FILTER", "result": "refused"},
+                 {"check": "LIVE-FILTER", "result": "refused", "note": ""},
+                 {"check": "LIVE-FILTER", "result": "refused", "note": "   "},
+                 {"check": "LIVE-FILTER", "result": "refused", "note": None}):
+        status, doc = req(srv, "POST", PATH, h, body)
+        assert status == 400, body
+        assert doc == {"error": verdicts.REASON_NEEDED}, body
+    assert not vfile(srv).exists()
+    status, doc = req(srv, "POST", PATH, h, {"check": "LIVE-FILTER", "result": "refused",
+                                             "note": verdicts.REASONS[0]})
+    assert status == 200 and doc["verdict"]["note"] == "did not import"
+    assert doc["verdicts"]["reasons"] == list(verdicts.REASONS)
+    assert req(srv, "POST", PATH, h, {"check": "OVL-FPS", "result": "worked"})[0] == 200
+    store = verdicts.VerdictStore(tmp_path / verdicts.FILE_NAME)
+    with pytest.raises(verdicts.VerdictError):
+        store.add("OVL-FPS", "refused")
+    assert store.rows == []
+    (tmp_path / "old.json").write_text(json.dumps({"schema": 1, "rows": [
+        {"check": "OVL-FPS", "result": "refused", "note": "", "at": DAY}]}),
+        encoding="ascii")
+    assert verdicts.load(tmp_path / "old.json") == [
+        {"check": "OVL-FPS", "result": "refused", "note": "", "at": DAY}]
+
+
 def test_file_stays_bounded_and_ascii(tmp_path):
     path = tmp_path / verdicts.FILE_NAME
     store = verdicts.VerdictStore(path)
