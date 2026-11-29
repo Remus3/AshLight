@@ -1,0 +1,1 @@
+2026/11/29 00:01:00 400000 4d5e6f70 [DEBUG Client 7170] Wanted to Teleport to Spot, but Hit a Wall on the Path; Retry 2
