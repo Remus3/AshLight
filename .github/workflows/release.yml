@@ -103,6 +103,15 @@ jobs:
           $body = Join-Path $env:RUNNER_TEMP 'release-body.md'
           $text = [IO.File]::ReadAllText($notes).TrimEnd() + "`n`nSHA-256 of SHA256SUMS.txt: $sumsHash`n"
           [IO.File]::WriteAllText($body, $text, [Text.UTF8Encoding]::new($false))
+          # REL-RELEASE-DRAFT-IDEMPOTENT (research 0066 F10): a re-run after a
+          # failed upload reuses the draft the first run made for this tag;
+          # a published release for the tag is never touched
+          $isDraft = gh release view "$env:AL_REL_TAG" --json isDraft --jq .isDraft 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            if ("$isDraft".Trim() -ne 'true') { throw "a published release exists for this tag" }
+            Write-Output "reusing the draft release for this tag"
+            exit 0
+          }
           gh release create "$env:AL_REL_TAG" --draft --verify-tag --title "AshLight $env:AL_REL_VERSION" --notes-file $body
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: upload the release assets
@@ -111,7 +120,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $files = @(Get-ChildItem -File $env:AL_REL_OUT | ForEach-Object { $_.FullName })
-          gh release upload "$env:AL_REL_TAG" @files
+          # --clobber: a re-run replaces the assets a failed upload left half done
+          gh release upload "$env:AL_REL_TAG" @files --clobber
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: publish the release
         shell: pwsh

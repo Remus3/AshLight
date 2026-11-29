@@ -58,6 +58,10 @@ from . import VERSION, jsonfile, paths, webfetch
 WORDING_VERSION = 2
 DAY_S = 24 * 3600
 WAIT_MAX_S = 7 * DAY_S       # a reset or Retry-After further out is not believed
+# REL-46-P2 (research 0066 F8): no stored next_at is ever further ahead than
+# DAY_S + WAIT_MAX_S; one that is was written while the PC clock ran ahead,
+# so the check is due now instead of frozen until the clock catches up
+FUTURE_MAX_S = DAY_S + WAIT_MAX_S
 API_HOST = "api.github.com"
 ALLOWED_HOSTS = (API_HOST,)
 MAX_BYTES = 1024 * 1024
@@ -398,6 +402,8 @@ class UpdateClient:
         nxt = self.state["next_at"]
         if nxt is None and self.state["checked_at"] is not None:
             nxt = self.state["checked_at"] + DAY_S
+        if nxt is not None and nxt - now > FUTURE_MAX_S:
+            return True  # written under a clock that ran ahead (F8)
         return nxt is None or now >= nxt
 
     # the read -----------------------------------------------------------

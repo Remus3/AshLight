@@ -201,3 +201,29 @@ Reverses if: a stdlib deflate proves byte-stable across CPython and zlib
 versions (then drop the pin and the gate), CI builds on a CPython whose
 zlib is not the publisher's bundled one (then pin per platform), or the
 operator rules the stage must run on a CI-built artifact instead.
+
+## Amendment 2026-11-29 (REL-46-P2: REL-RELEASE-DRAFT-IDEMPOTENT, research 0066 F10)
+
+Decision: release.yml's draft step first asks `gh release view <tag>
+--json isDraft`. When a draft exists for the tag (a run whose upload
+failed), it is reused and the step creates nothing. When a published
+release exists, the step fails and changes nothing. Otherwise it creates
+the draft as before. The upload step passes `--clobber`, so a re-run
+replaces half-uploaded assets. Trigger (push of a v* tag), the three
+write scopes, persist-credentials false and the action pins are
+unchanged (adjudicator ruling 2026-11-29). tests/test_workflows.py checks
+the order view-before-create, the refusal, no edit or delete in the draft
+step and --clobber on the upload. Recovery steps: docs/ops/1.0-launch-
+runbook.md section 12.
+
+Alternatives: delete the draft and create again (a delete in a write-
+scoped job; refused); a workflow_dispatch dry run before the tag (G6,
+refused for release.yml by the same ruling, filed as REL-CI-DRY-GATE);
+document a manual fix only (a re-run would still fail at create).
+
+Why: a failed upload left a draft that made every re-run fail at
+`gh release create`, and the tag cannot be deleted, so the version was
+lost to a transient GitHub error.
+
+Reverses if: a re-run is shown to publish a half-built release, or gh
+changes the view / --clobber behaviour.
