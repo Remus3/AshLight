@@ -8,6 +8,7 @@ tests drive the real pinned PoB checkout via luajit.exe and SKIP cleanly when
 that optional component is absent (decision 0018, decision 0022).
 """
 
+import functools
 import os
 import re
 import sys
@@ -293,6 +294,158 @@ def test_job_closes_with_the_bridge(tmp_path):
     b.close()
     assert job.closed and b._job is None
     assert proc.poll() is not None and not b.running()
+
+
+# --- TC-CALC-LOW-IL: the child runs at Low integrity -------------------------
+
+class _Labels:
+    """A label seam: records each call (force flag)."""
+
+    def __init__(self, fail=False):
+        self.calls = []
+        self.fail = fail
+
+    def __call__(self, force=False):
+        self.calls.append(force)
+        if force and self.fail:
+            raise OSError("icacls could not label luajit.exe Low (exit 5)")
+        return "labelled"
+
+
+@pytest.fixture
+def low_il_state(monkeypatch):
+    monkeypatch.setattr(bridge, "_LOW_IL_STATE", {})
+    return bridge._LOW_IL_STATE
+
+
+@WINDOWS
+def test_a_child_above_low_is_refused_and_the_exe_relabelled(tmp_path, low_il_state):
+    seen, label = [], _Labels()
+
+    def read(pid):
+        seen.append(pid)
+        return bridge.MEDIUM_RID
+
+    b = _child(tmp_path, low_il_read=read, low_il_label=label)
+    with pytest.raises(bridge.BridgeUnavailable, match="did not start at low integrity"):
+        b.request("env")
+    assert len(seen) == 1  # read once, while the child was suspended in its job
+    assert label.calls == [False, True]  # pre-spawn heal, then the forced re-label
+    assert b._proc is None and b._job is None and not b.running()
+    reason = bridge.low_il_refusal(sys.executable)
+    assert "0x2000" in reason and "next start retries" in reason
+    # the next start reads Low: it runs and the refusal is cleared
+    b.low_il_read = lambda pid: bridge.LOW_RID
+    try:
+        assert b.request("env")["names"]
+    finally:
+        b.close()
+    assert bridge.low_il_refusal(sys.executable) is None
+
+
+@WINDOWS
+def test_an_unreadable_or_unlabelable_child_is_refused(tmp_path, low_il_state):
+    def unreadable(pid):
+        raise OSError("access denied")
+
+    b = _child(tmp_path, low_il_read=unreadable, low_il_label=_Labels(fail=True))
+    with pytest.raises(bridge.BridgeUnavailable) as err:
+        b.request("env")
+    assert "could not be read" in str(err.value)
+    assert "re-run setup.ps1 -TcCalc" in str(err.value)
+    assert not b.running() and b._job is None
+
+
+@WINDOWS
+def test_no_low_il_seams_checks_nothing(tmp_path):
+    b = _child(tmp_path)  # tests and fakes: no reader, no label
+    try:
+        assert b.request("env")["names"]
+    finally:
+        b.close()
+
+
+def test_status_names_a_refused_start_and_from_component_still_builds(
+        tmp_path, monkeypatch, low_il_state):
+    env, comp = _lua_component(tmp_path)
+    _pin_fake_lua(monkeypatch, comp)
+    assert bridge.status(environ=env)["missing"] == []
+    low_il_state[str(comp["luajit"])] = "refused"
+    st = bridge.status(environ=env)
+    assert st["missing"] == [bridge.LOW_IL_MISSING] and not st["available"]
+    b = bridge.Bridge.from_component(environ=env)  # the next start retries
+    if os.name == "nt":
+        assert b.low_il_read is bridge.process_integrity_rid
+        assert b.low_il_label.func is bridge.label_low
+        assert b.low_il_label.args == (comp["luajit"],)
+    else:
+        assert b.low_il_read is None and b.low_il_label is None
+
+
+def test_label_low_seams_and_argv():
+    labels = {}
+
+    def run(argv):
+        labels[argv[1]] = bridge.LOW_RID
+
+        class R:
+            returncode = 0
+        return R()
+
+    def read(path):
+        return labels.get(str(path))
+
+    argv = bridge.label_argv("x.exe")
+    assert Path(argv[0]).is_absolute() and Path(argv[0]).name.lower() == "icacls.exe"
+    assert argv[1:] == ["x.exe", "/setintegritylevel", "Low"]
+    assert bridge.label_low("x.exe", run=run, read=read) == "labelled"
+    assert bridge.label_low("x.exe", run=run, read=read) == "already"
+    assert bridge.label_low("x.exe", force=True, run=run, read=read) == "labelled"
+    assert bridge.is_low(0) and bridge.is_low(bridge.LOW_RID)
+    assert not bridge.is_low(bridge.MEDIUM_RID) and not bridge.is_low(None)
+
+
+@WINDOWS
+def test_real_label_is_set_once_and_leaves_the_exepin_record(tmp_path):
+    exe = tmp_path / "luajit.exe"
+    exe.write_bytes(b"not really luajit")
+    exepin.record(exe)
+    before = exe.stat()
+    assert bridge.file_label_rid(exe) is None  # no label: Windows reads Medium
+    assert bridge.label_low(exe) == "labelled"
+    assert bridge.file_label_rid(exe) == bridge.LOW_RID
+    assert bridge.label_low(exe) == "already"  # idempotent: no icacls run
+    after = exe.stat()
+    assert (after.st_size, after.st_mtime_ns) == (before.st_size, before.st_mtime_ns)
+    assert exepin.verified(exe)
+    assert bridge.process_integrity_rid(os.getpid()) > bridge.LOW_RID
+
+
+# A Lua probe for the real luajit.exe: the bridge protocol and one "write"
+# command that opens a file for writing (no lockdown: this is not
+# bridge.lua, so only the OS can refuse it).
+PROBE_LUA = r"""
+io.stdout:setvbuf("no")  -- the Windows CRT treats "line" as full buffering
+local function clean(s) return (tostring(s):gsub("[^%w%s%.:_%-]", " ")) end
+print('ALB1 {"id":0,"ok":true,"result":{"ready":true}}')
+for line in io.stdin:lines() do
+  local id = line:match('"id":(%d+)')
+  local path = line:match('"path":"(.-)"')
+  if line:find('"cmd":"quit"', 1, true) then
+    print('ALB1 {"id":' .. id .. ',"ok":true,"result":{}}')
+    break
+  end
+  local f, err = io.open(path, "w")
+  if f then
+    f:write("written at low integrity?")
+    f:close()
+    print('ALB1 {"id":' .. id .. ',"ok":true,"result":{"ok":true}}')
+  else
+    print('ALB1 {"id":' .. id .. ',"ok":true,"result":{"ok":false,"error":"'
+          .. clean(err) .. '"}}')
+  end
+end
+"""
 
 
 # --- RUN-CALC-PRIORITY (F-107) and RUN-OBS-LOGS-PY (F-090) -------------------
@@ -757,6 +910,46 @@ def test_live_confined_calls_fail(warm_bridge):
         assert "refused by the AshLight calc bridge" in res["error"], name
     assert probe_file.exists() == before  # nothing created
     assert warm_bridge.request("ping") == {"pong": True}  # the bridge lives on
+    if os.name == "nt":
+        # TC-CALC-LOW-IL: the OS write barrier under this lockdown
+        assert bridge.process_integrity_rid(warm_bridge._proc.pid) == bridge.LOW_RID
+
+
+@LIVE
+@WINDOWS
+def test_live_low_integrity_child_cannot_write_a_medium_folder(tmp_path, low_il_state):
+    """TC-CALC-LOW-IL: the real luajit.exe, started by the bridge with the
+    component's own seams, reads Low while suspended and runs; a Lua write
+    into a normal (medium-integrity) folder is refused by the OS. Not a
+    calc test: no PoB load (tests/test_marks.py CALC_TESTS)."""
+    comp = bridge.component_paths()
+    medium = tmp_path / "medium"
+    medium.mkdir()
+    (medium / "control.txt").write_text("the test process can write here", encoding="ascii")
+    assert bridge.file_label_rid(medium) is None  # no label: Medium
+    probe = tmp_path / "probe.lua"
+    probe.write_text(PROBE_LUA, encoding="ascii")
+    rids = []
+
+    def read(pid):
+        rids.append(bridge.process_integrity_rid(pid))
+        return rids[-1]
+
+    b = bridge.Bridge([str(comp["luajit"]), str(probe)], cwd=str(tmp_path),
+                      env=bridge.child_env(), timeout=30.0, exe_check=comp["luajit"],
+                      low_il_read=read,
+                      low_il_label=functools.partial(bridge.label_low, comp["luajit"]))
+    target = medium / "low-write.txt"
+    try:
+        got = b.request("write", path=target.as_posix())
+        assert rids == [bridge.LOW_RID]  # the gate read the suspended child
+        assert bridge.process_integrity_rid(b._proc.pid) == bridge.LOW_RID
+    finally:
+        b.close()
+    assert got["ok"] is False and "denied" in got["error"].lower(), got
+    assert not target.exists()
+    assert bridge.file_label_rid(comp["luajit"]) == bridge.LOW_RID
+    assert bridge.low_il_refusal(comp["luajit"]) is None
 
 
 @LIVE_CALC

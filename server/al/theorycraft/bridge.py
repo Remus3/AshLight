@@ -51,6 +51,19 @@ with LUA_CHANGED on a mismatch. A digest that matched is cached in memory
 with every file's size and mtime, so an unchanged checkout is only stat-ed;
 status() reports a mismatch as the missing part LUA_MISSING for the Checks
 calc row.
+
+TC-CALC-LOW-IL (decision 0022 amendment 2026-11-29): the calc child runs at
+Low integrity, an OS write barrier under the bridge.lua lockdown and the
+job. Setup (tools/tc_pin.py) labels the sidecar luajit.exe Low with System32
+icacls /setintegritylevel Low by absolute path (label_low; a process gets
+the lower of its parent's integrity and its image's label). Before each
+start the bridge reads the exe's label and labels it when it is not Low (an
+install from before this change heals on its first start); while the child
+is still suspended, inside its job, the bridge reads the child token's
+integrity (process_integrity_rid) and refuses the start (kill,
+BridgeUnavailable) unless it reads Low, re-labelling the exe once so the
+next start retries; status() names LOW_IL_MISSING while the last start of
+that exe was refused. Off Windows nothing is checked.
 """
 
 import ctypes
@@ -151,6 +164,7 @@ def _kernel32():
             "OpenThread": (w.HANDLE, [w.DWORD, w.BOOL, w.DWORD]),
             "ResumeThread": (w.DWORD, [w.HANDLE]),
             "CloseHandle": (w.BOOL, [w.HANDLE]),
+            "LocalFree": (w.HLOCAL, [w.HLOCAL]),
         }
         for name, (res, args) in protos.items():
             fn = getattr(k, name)
@@ -240,8 +254,11 @@ class Job:
     def closed(self):
         return self._handle is None
 
-    def adopt(self, pid):
-        """Put the suspended process `pid` in the job, then resume it."""
+    def adopt(self, pid, before_resume=None):
+        """Put the suspended process `pid` in the job, run
+        `before_resume(pid)` (TC-CALC-LOW-IL: the integrity gate; whatever
+        it raises leaves the child suspended for the caller to kill), then
+        resume it."""
         k = _kernel32()
         proc = k.OpenProcess(_PROCESS_SET_QUOTA | _PROCESS_TERMINATE, False, pid)
         if not proc:
@@ -251,6 +268,8 @@ class Job:
                 raise _winerror()
         finally:
             k.CloseHandle(proc)
+        if before_resume is not None:
+            before_resume(pid)
         self._resume(pid)
 
     @staticmethod
@@ -311,6 +330,169 @@ class Job:
 def open_job():
     """A fresh Job on Windows, None elsewhere (no job objects there)."""
     return Job() if os.name == "nt" else None
+
+
+# --- integrity level (TC-CALC-LOW-IL; Windows, stdlib ctypes) -----------------
+
+LOW_RID = 0x1000  # SECURITY_MANDATORY_LOW_RID (S-1-16-4096)
+MEDIUM_RID = 0x2000  # SECURITY_MANDATORY_MEDIUM_RID
+LOW_IL_MISSING = "luajit-integrity"  # the status() part name
+LOW_IL_REFUSED = "calc child did not start at low integrity"
+_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+_TOKEN_QUERY = 0x0008
+_TOKEN_INTEGRITY_LEVEL = 25  # TOKEN_INFORMATION_CLASS TokenIntegrityLevel
+_SE_FILE_OBJECT = 1
+_LABEL_SECURITY_INFORMATION = 0x10
+_SYSTEM_MANDATORY_LABEL_ACE_TYPE = 0x11
+_ACE_SID_OFFSET = 8  # ACE_HEADER (4) + ACCESS_MASK (4)
+_ADVAPI = None
+_LOW_IL_STATE = {}  # str(exe) -> reason of the last refused start
+_LOW_IL_LOCK = threading.Lock()
+
+
+class LowIntegrityRefused(Exception):
+    """The suspended child's token does not read Low (TC-CALC-LOW-IL)."""
+
+
+def _advapi32():
+    """A private advapi32 handle with typed prototypes."""
+    global _ADVAPI
+    if _ADVAPI is None:
+        from ctypes import wintypes as w
+        a = ctypes.WinDLL("advapi32", use_last_error=True)
+        protos = {
+            "OpenProcessToken": (w.BOOL, [w.HANDLE, w.DWORD, ctypes.POINTER(w.HANDLE)]),
+            "GetTokenInformation": (w.BOOL, [w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD,
+                                             ctypes.POINTER(w.DWORD)]),
+            "GetSidSubAuthorityCount": (ctypes.POINTER(ctypes.c_ubyte), [w.LPVOID]),
+            "GetSidSubAuthority": (ctypes.POINTER(w.DWORD), [w.LPVOID, w.DWORD]),
+            "IsValidSid": (w.BOOL, [w.LPVOID]),
+            "GetNamedSecurityInfoW": (w.DWORD, [w.LPCWSTR, ctypes.c_int, w.DWORD,
+                                                w.LPVOID, w.LPVOID, w.LPVOID,
+                                                ctypes.POINTER(w.LPVOID),
+                                                ctypes.POINTER(w.LPVOID)]),
+            "GetAce": (w.BOOL, [w.LPVOID, w.DWORD, ctypes.POINTER(w.LPVOID)]),
+        }
+        for name, (res, args) in protos.items():
+            fn = getattr(a, name)
+            fn.restype, fn.argtypes = res, args
+        _ADVAPI = a
+    return _ADVAPI
+
+
+def _sid_rid(psid):
+    """The last sub-authority of a SID (a mandatory label's RID)."""
+    a = _advapi32()
+    if not psid or not a.IsValidSid(psid):
+        raise OSError("not a valid integrity SID")
+    count = a.GetSidSubAuthorityCount(psid).contents.value
+    if count < 1:
+        raise OSError("integrity SID has no sub-authority")
+    return int(a.GetSidSubAuthority(psid, count - 1).contents.value)
+
+
+def process_integrity_rid(pid):
+    """The integrity RID of process `pid`'s primary token (LOW_RID 0x1000,
+    MEDIUM_RID 0x2000, ...). Works on a suspended process. Raises OSError."""
+    from ctypes import wintypes as w
+    k, a = _kernel32(), _advapi32()
+    proc = k.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not proc:
+        raise _winerror()
+    try:
+        token = w.HANDLE()
+        if not a.OpenProcessToken(proc, _TOKEN_QUERY, ctypes.byref(token)):
+            raise _winerror()
+        try:
+            size = w.DWORD(0)
+            a.GetTokenInformation(token, _TOKEN_INTEGRITY_LEVEL, None, 0, ctypes.byref(size))
+            if not size.value:
+                raise _winerror()
+            buf = ctypes.create_string_buffer(size.value)
+            if not a.GetTokenInformation(token, _TOKEN_INTEGRITY_LEVEL, buf, size,
+                                         ctypes.byref(size)):
+                raise _winerror()
+            # TOKEN_MANDATORY_LABEL: SID_AND_ATTRIBUTES {PSID Sid; DWORD Attributes}
+            return _sid_rid(ctypes.c_void_p.from_buffer(buf).value)
+        finally:
+            k.CloseHandle(token)
+    finally:
+        k.CloseHandle(proc)
+
+
+def file_label_rid(path):
+    """The RID of `path`'s mandatory label, or None when it has none (Windows
+    then treats it as Medium). Needs only READ_CONTROL. Raises OSError."""
+    from ctypes import wintypes as w
+    k, a = _kernel32(), _advapi32()
+    sacl, sd = w.LPVOID(), w.LPVOID()
+    err = a.GetNamedSecurityInfoW(str(path), _SE_FILE_OBJECT, _LABEL_SECURITY_INFORMATION,
+                                  None, None, None, ctypes.byref(sacl), ctypes.byref(sd))
+    if err:
+        raise ctypes.WinError(err)
+    try:
+        if not sacl.value:
+            return None
+        # ACL: BYTE AclRevision, BYTE Sbz1, WORD AclSize, WORD AceCount, WORD Sbz2
+        count = ctypes.c_uint16.from_address(sacl.value + 4).value
+        for i in range(count):
+            ace = w.LPVOID()
+            if not a.GetAce(sacl, i, ctypes.byref(ace)):
+                raise _winerror()
+            if ctypes.c_ubyte.from_address(ace.value).value == _SYSTEM_MANDATORY_LABEL_ACE_TYPE:
+                return _sid_rid(ace.value + _ACE_SID_OFFSET)
+        return None
+    finally:
+        if sd.value:
+            k.LocalFree(sd)
+
+
+def label_argv(exe):
+    """System32 icacls by absolute path: give `exe` a Low mandatory label."""
+    return [str(exepin.system_tool("icacls.exe")), str(exe), "/setintegritylevel", "Low"]
+
+
+def _run_hidden(argv):
+    return subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True,
+                          timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def is_low(rid):
+    """True for a label or token RID at Low or below (Untrusted is 0)."""
+    return isinstance(rid, int) and 0 <= rid <= LOW_RID
+
+
+def label_low(exe, force=False, run=None, read=None):
+    """Label `exe` Low integrity. "already" when its label reads Low (no
+    icacls run unless `force`), "labelled" after icacls ran and the label
+    reads back Low, "skipped" off Windows. The label is an ACL entry: the
+    file's bytes, size and modification time stay as they were (exepin's
+    record holds). Raises OSError when icacls fails or the read-back is not
+    Low. `run(argv)` / `read(path)` are seams (default: hidden icacls run,
+    file_label_rid)."""
+    if os.name != "nt" and run is None and read is None:
+        return "skipped"
+    read = file_label_rid if read is None else read
+    if not force:
+        try:
+            if is_low(read(exe)):
+                return "already"
+        except OSError:
+            pass
+    r = (_run_hidden if run is None else run)(label_argv(exe))
+    code = getattr(r, "returncode", 1)
+    if code != 0:
+        raise OSError(f"icacls could not label luajit.exe Low (exit {code})")
+    if not is_low(read(exe)):
+        raise OSError("luajit.exe label does not read back Low after icacls")
+    return "labelled"
+
+
+def low_il_refusal(exe):
+    """The reason the last start of `exe` was refused for its integrity, or
+    None (cleared by a start that read Low)."""
+    with _LOW_IL_LOCK:
+        return _LOW_IL_STATE.get(str(exe))
 
 
 class BridgeError(RuntimeError):
@@ -448,6 +630,8 @@ def status(environ=None):
         missing.append(LUA_MISSING)  # TC-CALC-VERIFY-USE
     if not comp["script"].is_file():
         missing.append("script")
+    if low_il_refusal(comp["luajit"]) is not None:
+        missing.append(LOW_IL_MISSING)  # TC-CALC-LOW-IL
     return {"available": not missing, "missing": missing}
 
 
@@ -463,8 +647,14 @@ class Bridge:
 
     def __init__(self, argv, cwd=None, env=None, timeout=DEFAULT_TIMEOUT,
                  start_timeout=DEFAULT_START_TIMEOUT, log_path=None, exe_check=None,
-                 env_allow=(), lua_check=None):
+                 env_allow=(), lua_check=None, low_il_read=None, low_il_label=None):
         self.argv = list(argv)
+        # TC-CALC-LOW-IL: low_il_read(pid) -> integrity RID of the suspended
+        # child, checked before it resumes (Windows, inside the job);
+        # low_il_label(force=False) labels argv[0] Low. None (tests, fakes)
+        # checks nothing; from_component sets both on Windows.
+        self.low_il_read = low_il_read
+        self.low_il_label = low_il_label
         # TC-CALC-VERIFY-USE: (PoB checkout, pinned lua_sha256) re-checked
         # before every start; None (tests, fakes) checks nothing
         self.lua_check = tuple(lua_check) if lua_check else None
@@ -494,7 +684,9 @@ class Bridge:
         # TC-CALC-VERIFY-USE: changed Lua files are refused at the start
         # (the first and every restart), with the fix words, not here: the
         # instance stays lazy and stat-free until first need
-        absent = [m for m in st["missing"] if m != LUA_MISSING]
+        # TC-CALC-LOW-IL: a refused low-integrity start retries at the next
+        # start (the exe was re-labelled), so it is not "absent" either
+        absent = [m for m in st["missing"] if m not in (LUA_MISSING, LOW_IL_MISSING)]
         if absent:
             raise BridgeUnavailable("calc component absent: " + ", ".join(absent))
         comp = component_paths(environ)
@@ -507,6 +699,9 @@ class Bridge:
             "?.lua", str(runtime / "lua" / "?.lua"),
             str(runtime / "lua" / "?" / "init.lua")])
         env["LUA_CPATH"] = ";".join(["?.dll", str(runtime / "?.dll")])
+        if os.name == "nt":  # TC-CALC-LOW-IL
+            kw.setdefault("low_il_read", process_integrity_rid)
+            kw.setdefault("low_il_label", functools.partial(label_low, comp["luajit"]))
         return cls([str(comp["luajit"]), str(comp["script"])],
                    cwd=str(comp["pob_src"]), env=env, log_path=comp["log"],
                    exe_check=comp["luajit"], **kw)
@@ -535,6 +730,13 @@ class Bridge:
                 stderr = self._log
             except OSError:
                 self._close_log()
+        if self.low_il_label is not None and self.low_il_read is not None:
+            # TC-CALC-LOW-IL: an exe that lost (or never had) its label is
+            # labelled before the spawn; the token check below decides
+            try:
+                self.low_il_label()
+            except OSError:
+                pass
         if self.env is not None and self.env.get("TEMP"):
             try:
                 Path(self.env["TEMP"]).mkdir(parents=True, exist_ok=True)
@@ -565,7 +767,13 @@ class Bridge:
         self._job = job
         if job is not None:
             try:
-                job.adopt(self._proc.pid)
+                if self.low_il_read is not None:
+                    job.adopt(self._proc.pid, before_resume=self._low_il_gate)
+                else:
+                    job.adopt(self._proc.pid)
+            except LowIntegrityRefused as exc:
+                self._stop(kill=True)
+                raise BridgeUnavailable(str(exc)) from exc
             except OSError as exc:
                 self._stop(kill=True)
                 raise BridgeUnavailable(f"cannot confine bridge: {exc}") from exc
@@ -577,6 +785,32 @@ class Bridge:
             self._stop(kill=True)
             raise BridgeError("bridge failed to start: "
                               + str(ready.get("error", "no ready frame")))
+
+    def _low_il_gate(self, pid):
+        """TC-CALC-LOW-IL: the suspended child must read Low. Otherwise the
+        exe is labelled once (forced) and the start refused; the reason is
+        kept for status() until a start reads Low."""
+        key = str(self.argv[0])
+        try:
+            rid = self.low_il_read(pid)
+        except OSError as exc:
+            rid, why = None, f"its integrity could not be read ({exc})"
+        else:
+            why = f"it read integrity 0x{rid:04X}" if isinstance(rid, int) else "no integrity"
+        if is_low(rid):
+            with _LOW_IL_LOCK:
+                _LOW_IL_STATE.pop(key, None)
+            return
+        fix = "luajit.exe was labelled Low; the next start retries"
+        if self.low_il_label is not None:
+            try:
+                self.low_il_label(force=True)
+            except OSError as exc:
+                fix = f"luajit.exe could not be labelled Low ({exc}); re-run setup.ps1 -TcCalc"
+        reason = f"{LOW_IL_REFUSED}: {why}; {fix}"
+        with _LOW_IL_LOCK:
+            _LOW_IL_STATE[key] = reason
+        raise LowIntegrityRefused(reason)
 
     @staticmethod
     def _reader(proc, lines):

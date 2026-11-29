@@ -269,3 +269,70 @@ build XML and hotkey-read item text; nothing reaches the game).
 - Reverses if: the TC-CALC-LOW-IL row finds PoB writes a file it needs
   at Low (then a LocalLow temp folder), a supported install layout
   refuses the label, or the live test shows a start-time cost.
+
+## Amendment 2026-11-29 (TC-CALC-LOW-IL, adopts the AUDIT-46-P3 spike)
+
+- Decision: the calc child runs at Low integrity by the label route of the
+  spike note. tools/tc_pin.py setup labels the sidecar luajit.exe Low with
+  System32 icacls /setintegritylevel Low by absolute path
+  (bridge.label_argv) once the exe is built and verified ('ready') and on
+  every no-op run; a run whose exe already reads Low (its mandatory label
+  read through GetNamedSecurityInfoW, LABEL_SECURITY_INFORMATION, stdlib
+  ctypes) runs no icacls and logs "already labelled Low integrity
+  (no-op)"; a label that fails or does not read back Low fails the run
+  (exit 1, the opt-in flag is not written). bridge.py: before each start
+  (first and every restart) the bridge reads the exe's label and labels it
+  when it is not Low, so an install from before this change heals on its
+  first start; then, while the child is still suspended inside its job
+  (Job.adopt's before_resume hook, before ResumeThread), it reads the child
+  token's integrity (OpenProcess with PROCESS_QUERY_LIMITED_INFORMATION,
+  OpenProcessToken, GetTokenInformation TokenIntegrityLevel, the SID's last
+  sub-authority) and refuses the start unless it reads at or below
+  SECURITY_MANDATORY_LOW_RID 0x1000: the child is killed, the exe is
+  labelled once more (forced) and BridgeUnavailable names the reason
+  ("calc child did not start at low integrity: ...; the next start
+  retries", or "re-run setup.ps1 -TcCalc" when the label cannot be set).
+  status() names the part "luajit-integrity" while the last start of that
+  exe was refused (Checks calc row, FAIL with the calc fix); from_component
+  does not count it as absent, and a start that reads Low clears it. Only
+  from_component turns the check on, and only on Windows; a Bridge built
+  directly (tests, fakes) checks nothing. Off Windows label_low is a
+  no-op ("skipped"). PoB and the bridge.lua lockdown are unchanged.
+- Measured on the dev host, 2026-11-29: the icacls label takes about
+  13 ms once; the per-start label read about 2 ms (with the pin read);
+  a cold from_component start plus ping took 1.47 to 1.54 s at Low (three
+  runs), the same as the spike's shipped start (about 1.5 s); the child
+  reads 0x1000. The label is an ACL entry: luajit.exe's bytes, size and
+  modification time are unchanged, so its SHA-256 and exepin's
+  size / mtime cache hold (tested). A host whose session runs elevated
+  (High, 0x3000) still gets a Low child, since a process takes the lower
+  of its parent's integrity and its image's label.
+- Alternatives: the lowered-token route (DuplicateTokenEx, SetTokenInformation
+  TokenIntegrityLevel S-1-16-4096, CreateProcessAsUserW with the suspended
+  start kept) - not needed, the label route worked on the first try, needs
+  no new spawn path and keeps subprocess.Popen; it stays the fallback if a
+  supported layout refuses the label. Refuse without re-labelling (a
+  pre-change install would never heal without a setup re-run). Label only
+  at setup and never check the child (a copied or rebuilt exe, or a label
+  stripped by a restore, would silently run at Medium). A restricted token
+  or AppContainer (rejected in the spike note).
+- Why: the bridge.lua lockdown and the job bound the child in Lua and in
+  the kernel's process and UI limits; Low integrity adds the OS write
+  barrier (no write into any Medium-labelled folder or registry key) for
+  the case the Lua lockdown regresses, at no measured start cost and with
+  no admin right.
+- Tests: tests/test_tc_bridge.py (a child above Low is refused, killed,
+  the exe re-labelled and status() names luajit-integrity until a Low
+  start clears it; an unreadable token or a failed label is refused; no
+  seams check nothing; a real label on a temp exe is set once, then
+  "already", and leaves the exepin record; live, skipped without the
+  component: the real luajit.exe started by the bridge reads Low while
+  suspended and a Lua io.open for writing into a medium folder is refused
+  with "Permission denied", no file made; the warm calc bridge of
+  test_live_confined_calls_fail reads Low); tests/test_tc_pin.py (setup
+  labels luajit.exe through the injected System32 icacls runner, a re-run
+  is a no-op, an unlabelled no-op install gets the label, source-only
+  labels nothing, a failed or unconfirmed label fails setup).
+- Reverses if: PoB needs a file write at Low (then a LocalLow temp
+  folder), a supported install layout refuses the label (then the
+  lowered-token route), or a live start shows a start-time cost.
