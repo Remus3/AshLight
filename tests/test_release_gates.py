@@ -103,13 +103,34 @@ class FakeGit:
         return [c for c in self.calls if c[:1] == ["tag"]]
 
 
+def dry_run(sha=HEAD, version=VERSION, sums=SUMS, status="completed",
+            conclusion="success", run_id=7):
+    """One gh run list row of release-dry.yml (REL-CI-DRY-GATE)."""
+    return {"databaseId": run_id, "status": status, "conclusion": conclusion,
+            "headSha": sha, "event": "workflow_dispatch",
+            "displayTitle": "release-dry %s sums %s" % (version, sums)}
+
+
 class FakeGh:
-    def __init__(self, enabled=None):
+    """The immutable-releases read, plus the ci_dry gate's run list and
+    dispatch of release-dry.yml (green on the stage commit by default)."""
+
+    def __init__(self, enabled=None, runs=None, list_rc=0, dispatch_rc=0):
         self.enabled = enabled
+        self.runs = [dry_run()] if runs is None else runs
+        self.list_rc = list_rc
+        self.dispatch_rc = dispatch_rc
         self.calls = []
 
     def __call__(self, *args):
         self.calls.append(list(args))
+        if list(args[:2]) == ["run", "list"]:
+            if self.list_rc:
+                return self.list_rc, "", "gh: not logged in"
+            return 0, json.dumps(self.runs), ""
+        if list(args[:2]) == ["workflow", "run"]:
+            return self.dispatch_rc, "", "" if not self.dispatch_rc \
+                else "gh: dispatch refused"
         if self.enabled is None:
             return 127, "", "gh not installed"
         return 0, json.dumps({"enabled": self.enabled,
@@ -238,7 +259,8 @@ def test_gh_reading_enabled_confirms_immutable_releases(tmp_path):
     s = Setup(tmp_path, gh=FakeGh(enabled=True), immutable=None)
     res = s.run(rehearse=True)
     assert res["refusals"] == []
-    assert s.gh.calls == [["api", "repos/%s/immutable-releases" % REPO]]
+    api = [c for c in s.gh.calls if c[:1] == ["api"]]
+    assert api == [["api", "repos/%s/immutable-releases" % REPO]]
 
 
 def test_a_failed_push_removes_the_local_tag(tmp_path):

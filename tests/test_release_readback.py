@@ -313,9 +313,21 @@ def _publish_ctx(tmp_path, read_back, push_rc=0):
     out = tmp_path / "out"
     _stage(out)
     clock = FakeClock()
+    rep = json.loads((out / "stage.json").read_text(encoding="ascii"))
+    green = [{"databaseId": 1, "status": "completed", "conclusion": "success",
+              "headSha": rep["commit"], "event": "workflow_dispatch",
+              "displayTitle": rp.dry_title(VERSION, rep["sums_sha256"])}]
+
+    def gh(*a):
+        # REL-CI-DRY-GATE: the ci_dry gate reads a green dry run; every
+        # other gh call meets a host with no gh (the read-back's FAIL case)
+        if list(a[:2]) == ["run", "list"]:
+            return 0, json.dumps(green), ""
+        return 127, "", "gh not installed"
+
     return rp.make_ctx(
         VERSION, "release " + VERSION, root=root, out=out, git=_Git(),
-        gh=lambda *a: (127, "", "gh not installed"),
+        gh=gh,
         push=lambda argv: push_rc, now=clock.now, env={},
         lane_locks=lambda ctx: [], owner="sess.agent",
         changelog_current=lambda r: True, read_back=read_back,

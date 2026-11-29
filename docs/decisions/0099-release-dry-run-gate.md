@@ -54,6 +54,28 @@ it.
    tests with an injected gh; only the real publish, in an interactive
    session after the operator's phrase, calls gh.
 
+## Build notes (lane ruling 2026-11-29, REL-CI-DRY-GATE)
+
+- The title is exactly `release-dry <version> sums <sums_sha256>`
+  (rel_publish.dry_title, held equal to the run-name by
+  tests/test_workflows.py). gh lists newest first and the newest run with
+  the stage commit and that title decides: queued or in progress refuses
+  "publish again when it is green", a completed run other than success
+  refuses with its conclusion, and neither starts a new run (a fix means
+  a new commit and a new stage; a flake is re-run in the Actions UI).
+- "No run for the commit" reads as "no run matching this stage": runs at
+  the commit with another version or sums, or listed runs of another
+  commit, are named in the refusal and a run is started as for none.
+  Alternative: refuse on any foreign run. Rejected: a re-stage at the same
+  commit under a new version would then dead-end with no way forward.
+  Reverses if: a foreign run ever hides a real red run of the stage.
+- A run is started only while origin/main is the stage commit and HEAD
+  (`--ref main` would otherwise test another commit); else the gate
+  refuses with "push main first". The dry build uses `--ref $GITHUB_SHA`
+  (no tag exists yet) and checks the zip carries the input version.
+- release.yml is pinned by its sha256 in tests/test_workflows.py; a
+  deliberate change moves the value with a decision.
+
 ## Alternatives
 
 - A `dry_run` input on release.yml (research 0066's fix). Refused by the

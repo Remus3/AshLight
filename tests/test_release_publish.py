@@ -179,3 +179,148 @@ def test_an_injected_builder_records_no_zlib(tmp_path):
              now=lambda: 0, owner="sess.agent", build=lambda **_kw: None)
     doc = json.loads((tmp_path / "out" / "stage.json").read_bytes())
     assert doc["build_python"] is None and doc["build_zlib"] is None
+
+
+# --- the CI dry run gate (REL-CI-DRY-GATE, research 0066 G6, decision 0099) --
+
+def _dispatches(gh):
+    return [c for c in gh.calls if c[:2] == ["workflow", "run"]]
+
+
+def _lists(gh):
+    return [c for c in gh.calls if c[:2] == ["run", "list"]]
+
+
+def test_ci_dry_is_a_named_gate_after_stage_and_origin():
+    names = [n for n, _f in rp.GATES]
+    assert names.index("ci_dry") > names.index("stage")
+    assert names.index("ci_dry") > names.index("origin")
+
+
+@pytest.mark.parametrize("rehearse", [False, True])
+def test_a_green_dry_run_on_the_stage_commit_passes(tmp_path, rehearse):
+    s = rg.Setup(tmp_path)
+    res = s.run(rehearse=rehearse)
+    assert res["refusals"] == []
+    rows = {n: (st, d) for n, st, d in res["rows"]}
+    assert rows["ci_dry"][0] == "pass"
+    assert "run 7" in rows["ci_dry"][1]
+    lists = _lists(s.gh)
+    assert len(lists) == 1
+    call = lists[0]
+    assert call[call.index("--workflow") + 1] == "release-dry.yml"
+    assert call[call.index("--commit") + 1] == rg.HEAD
+    assert call[call.index("--repo") + 1] == rg.REPO
+    assert _dispatches(s.gh) == []
+
+
+RED = [
+    (dict(conclusion="failure"), "concluded failure"),
+    (dict(conclusion="cancelled"), "concluded cancelled"),
+    (dict(status="in_progress", conclusion=""), "is in_progress"),
+    (dict(status="queued", conclusion=""), "is queued"),
+]
+
+
+@pytest.mark.parametrize("rehearse", [False, True])
+@pytest.mark.parametrize("over,text", RED, ids=[r[1] for r in RED])
+def test_a_red_or_running_dry_run_refuses_without_a_new_one(tmp_path, over,
+                                                            text, rehearse):
+    s = rg.Setup(tmp_path, gh=rg.FakeGh(runs=[rg.dry_run(**over)]))
+    s.run(rehearse=rehearse)
+    refused = s.refused()
+    assert set(refused) == {"ci_dry"}, refused
+    assert text in refused["ci_dry"] and "run 7" in refused["ci_dry"]
+    assert _dispatches(s.gh) == []
+    s.assert_nothing_changed()
+
+
+def test_the_newest_matching_run_decides(tmp_path):
+    runs = [rg.dry_run(conclusion="failure", run_id=9), rg.dry_run(run_id=7)]
+    s = rg.Setup(tmp_path, gh=rg.FakeGh(runs=runs))
+    s.run(rehearse=True)
+    assert "run 9 concluded failure" in s.refused()["ci_dry"]
+
+
+FOREIGN = [
+    ("missing", [], None),
+    ("wrong-sha", [rg.dry_run(sha=rg.OTHER)], "another commit"),
+    ("wrong-sums", [rg.dry_run(sums="d" * 64)], "another version or sums"),
+    ("wrong-version", [rg.dry_run(version="0.4.1")],
+     "another version or sums"),
+]
+
+
+@pytest.mark.parametrize("name,runs,text", FOREIGN, ids=[f[0] for f in FOREIGN])
+def test_no_matching_run_starts_one_and_refuses(tmp_path, name, runs, text):
+    s = rg.Setup(tmp_path, gh=rg.FakeGh(runs=runs))
+    s.run()
+    refused = s.refused()
+    assert set(refused) == {"ci_dry"}, refused
+    assert "dry run started; publish again when it is green" \
+        in refused["ci_dry"]
+    if text:
+        assert text in refused["ci_dry"]
+    sent = _dispatches(s.gh)
+    assert len(sent) == 1
+    call = sent[0]
+    assert call[:3] == ["workflow", "run", "release-dry.yml"]
+    assert call[call.index("--ref") + 1] == "main"
+    assert call[call.index("--repo") + 1] == rg.REPO
+    fields = [call[i + 1] for i, a in enumerate(call) if a == "-f"]
+    assert fields == ["version=%s" % rg.VERSION, "sums_sha256=%s" % rg.SUMS]
+    s.assert_nothing_changed()
+
+
+@pytest.mark.parametrize("name,runs,text", FOREIGN, ids=[f[0] for f in FOREIGN])
+def test_a_rehearsal_never_starts_a_run(tmp_path, name, runs, text):
+    s = rg.Setup(tmp_path, gh=rg.FakeGh(runs=runs))
+    s.run(rehearse=True)
+    refused = s.refused()
+    assert set(refused) == {"ci_dry"}, refused
+    assert "publish starts one" in refused["ci_dry"]
+    assert _dispatches(s.gh) == []
+    s.assert_nothing_changed()
+
+
+def test_a_failed_dispatch_is_named(tmp_path):
+    s = rg.Setup(tmp_path, gh=rg.FakeGh(runs=[], dispatch_rc=1))
+    s.run()
+    assert "could not start the dry run" in s.refused()["ci_dry"]
+    s.assert_nothing_changed()
+
+
+def test_no_dispatch_while_origin_main_is_not_the_stage_commit(tmp_path):
+    git = rg.FakeGit(remote={"refs/heads/main": rg.OTHER})
+    s = rg.Setup(tmp_path, git=git, gh=rg.FakeGh(runs=[]))
+    s.run()
+    refused = s.refused()
+    assert "origin" in refused
+    assert "origin/main is not the stage commit" in refused["ci_dry"]
+    assert _dispatches(s.gh) == []
+    s.assert_nothing_changed()
+
+
+@pytest.mark.parametrize("rehearse", [False, True])
+def test_an_unreadable_run_list_refuses(tmp_path, rehearse):
+    s = rg.Setup(tmp_path, gh=rg.FakeGh(list_rc=1))
+    s.run(rehearse=rehearse)
+    assert "gh run list failed" in s.refused()["ci_dry"]
+    assert _dispatches(s.gh) == []
+    s.assert_nothing_changed()
+
+
+def test_a_garbled_run_list_refuses(tmp_path):
+    gh = rg.FakeGh()
+    gh.runs = {"not": "a list"}
+    s = rg.Setup(tmp_path, gh=gh)
+    s.run()
+    assert "unreadable" in s.refused()["ci_dry"]
+    assert _dispatches(s.gh) == []
+
+
+def test_no_stage_report_reads_no_run(tmp_path):
+    s = rg.Setup(tmp_path, stage=False)
+    s.run()
+    assert "no stage report" in s.refused()["ci_dry"]
+    assert _lists(s.gh) == [] and _dispatches(s.gh) == []
