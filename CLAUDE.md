@@ -1113,7 +1113,15 @@ of the HALT check.
   confined is killed and raises BridgeUnavailable (decision 0022 amendment
   2026-11-19). Reverses if: PoB needs another environment name or a helper
   process, a real build needs more than the memory limit, or job objects are
-  refused in a supported install layout. TC-CALC-CONFINE-LUA: after the
+  refused in a supported install layout.
+  Amended 2026-11-29 (AUDIT-CALC-UILIMITS): the job object also sets
+  JOBOBJECT_BASIC_UI_RESTRICTIONS, mask 0xFF (all 8 UI classes: other
+  processes' USER handles, clipboard read and write, system parameters,
+  display settings, global atoms, desktop, exit windows), before the spawn;
+  a failed set refuses the start (BridgeUnavailable); Job.limits() reads it
+  back. Reverses if: PoB's headless load needs one of those classes, or
+  Windows drops the info class.
+  TC-CALC-CONFINE-LUA: after the
   HeadlessWrapper load bridge.lua removes os.execute, io.popen,
   os.tmpname, package.loadlib and the ffi require route, empties
   package.cpath, makes os.remove / os.rename / write-mode io.open return
@@ -1228,6 +1236,13 @@ of the HALT check.
   python-version (build re-runs under `py -X.Y` or refuses; the stage's
   builds use it; stage.json build_python; publish refuses another). Reverses
   if: a stdlib deflate proves byte-stable across CPython versions.
+  Amended 2026-11-29 (REL-BUILD-TOOLCHAIN-GATE, research 0066 G2):
+  stage.json also records build_zlib (zlib.ZLIB_RUNTIME_VERSION of the build
+  interpreter); tracked config/release_toolchain.json (python, zlib_runtime)
+  is the one pin, held by test to release.yml python-version; a publish gate
+  toolchain (also run by --rehearse) refuses unless build_python and
+  build_zlib equal it. Reverses if: a stdlib deflate proves byte-stable
+  across CPython and zlib versions.
 - Versioning and release trigger: SemVer 0.y.z, tag = v + VERSION; a
   release only from a REL-PREP milestone row or an explicit version
   request, published only on the operator's phrase `release X.Y.Z`
@@ -1498,6 +1513,17 @@ of the HALT check.
   next start. Reverses if: the stop-then-apply cuts a press or a calc in
   play, the 30 s watch delay proves too slow, or the operator wants the
   click to wait for the next start again.
+  Amended 2026-11-29 (REL-UPDATE-WITHDRAW, research 0066 F7 / G4):
+  apply-staged (switch.withdrawn) drops a staged version when the core's
+  cached releases/latest answer, written after the staging, names an older
+  stable version of this repository ('the release was withdrawn', one report
+  line, no skip row, so a restored release stages again; Update now too); a
+  missing, foreign or pre-release answer, a staged pre-release or an answer
+  older than the staged file decides nothing; no request is added; the
+  runbook pulls a bad release by marking it pre-release. Reverses if:
+  GitHub's latest endpoint starts naming pre-releases, GitHub refuses the
+  pre-release flag on an immutable release, or a withdrawn-then-restored
+  release is lost in practice.
 - Install checks (REL-UPDATE-CHECKS, F-077, DEP-11): in an installed copy,
   Checks shows an "Installed copy" row with the version, the previous
   version and the last update result (its age written in from "at"). It
@@ -1987,3 +2013,16 @@ of the HALT check.
   exports gain a per-node allocation order, players ask for a nearest-first
   hint shown not to read as a plan, or the operator rules an
   AshLight-authored order acceptable.
+- LOOP-LANE-WT-CLEAN: python tools/al_lane.py clean [--dry-run] works only
+  on lane worktrees below the live cap that are not RUNNING, exist and whose
+  .git file names this repo's main git dir; each untracked, not ignored file
+  is byte-compared with main's committed copy (git cat-file blob
+  main:<path>); identical files go to the Recycle Bin (lane_samples.recycle,
+  FLEET item 9), every other file is kept and named with its reason, never
+  removed; git status is read back (exit 0 only when every tree reads
+  clean). The tick runs al_lane.tick_clean(tick, work) at the tick's
+  dispatch call, once a tick, skipping trees holding an item's unmerged work
+  (held_worktrees) and lanes a dispatched worker has not claimed yet,
+  report-only in a dry tick, fail safe (one log line, dispatch goes on); the
+  kit is unchanged (decision 0098). Reverses if: the kit gains its own lane
+  worktree clean, or a kept file blocks lanes in practice.
