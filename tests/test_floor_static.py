@@ -35,6 +35,10 @@ from pathlib import Path
 
 import pytest
 
+# SUITE-CALC-TIMING-CUT: one worker group, so the module-scoped tree copy
+# is built once per run, not once on every worker that draws a test
+pytestmark = pytest.mark.xdist_group("floor-static")
+
 ROOT = Path(__file__).resolve().parents[1]
 SCAN_DIRS = ("server", "tools", "scripts", "app", "web")
 SKIP_DIRS = {"node_modules", "__pycache__", ".pytest_cache", "dist", "out"}

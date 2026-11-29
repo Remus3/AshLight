@@ -19,6 +19,10 @@ import pytest
 import srcpaths
 from server.al.theorycraft import archetypes, kindlerplan
 
+# SUITE-CALC-TIMING-CUT: one worker group, so the module-scoped harness run
+# is built once per run, not once on every worker that draws a test
+pytestmark = pytest.mark.xdist_group("kindler-result-ui")
+
 JS = srcpaths.read("kindler.js")
 CSS = srcpaths.read("panels/kindler.css")
 HTML = srcpaths.read("index.html")

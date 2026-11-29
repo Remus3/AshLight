@@ -26,9 +26,15 @@ Two phases, always both, in this order:
    out). The CPU-share tests read their own process CPU, the calc tests
    are wall-clock press budgets beside a mostly idle stream; no assert
    or budget moves. SPLIT_TIMING = False restores the one serial
-   `timing` phase. "No tests collected" (5) counts as green per stream.
-   The first stream prints live; the second is buffered and printed when
-   both have ended.
+   `timing` phase. SUITE-CALC-TIMING-CUT (decision 0060 amendment
+   2026-11-29, adjudicator ruling): the calc stream runs as two serial
+   streams beside timing-rest: `timing-calc-b` runs CALC_B (the augment
+   stage press test, MATH-PERF and the fake slow press test) and
+   `timing-calc-a` the rest of CALC_TIMING_FILES (the fullstack calc leg
+   and the e2e presses, which share one probe cache), each in its own
+   process; SPLIT_CALC = False restores the one `timing-calc` stream.
+   "No tests collected" (5) counts as green per stream. The first stream
+   prints live; the others are buffered and printed when all have ended.
 The exit code is the worst phase's. Children run at below-normal priority.
 
 Order (TEST-XDIST-GROUP-RESTORE): FIRST_ENV names, comma-separated, the
@@ -69,6 +75,12 @@ TESTS_DIR = "tests"
 # LuaJIT) or a fake slow calc; they are the `timing-calc` stream
 CALC_TIMING_FILES = ("tests/test_fullstack.py", "tests/test_math_e2e_live.py",
                      "tests/test_math_perf.py", "tests/test_tc_press_staged.py")
+# SUITE-CALC-TIMING-CUT: the `timing-calc-b` stream (file or node id, each
+# inside CALC_TIMING_FILES); `timing-calc-a` runs the other calc files with
+# these node ids deselected
+CALC_B = ("tests/test_math_e2e_live.py::test_augment_stage_within_press_budget",
+          "tests/test_math_perf.py", "tests/test_tc_press_staged.py")
+SPLIT_CALC = True  # SUITE-CALC-TIMING-CUT: the calc stream as two streams
 BELOW_NORMAL = 0x00004000  # BELOW_NORMAL_PRIORITY_CLASS
 
 
@@ -96,19 +108,29 @@ def xdist_args(cpus=None):
     return ("-n", str(workers(cpus)), "--dist", "loadgroup")
 
 
-def timing_streams(python=None, split=None):
-    """[(name, argv)] of the phase 2 streams: two side by side when split,
-    else the one serial `timing` run."""
+def calc_streams(two, split_calc=None):
+    """[(name, argv)] of the calc timing streams: timing-calc-a and
+    timing-calc-b when split_calc (default SPLIT_CALC), else timing-calc."""
+    if not (SPLIT_CALC if split_calc is None else split_calc):
+        return [("timing-calc", two + list(CALC_TIMING_FILES))]
+    b_files = {n for n in CALC_B if "::" not in n}
+    a = two + [f for f in CALC_TIMING_FILES if f not in b_files]
+    a += [f"--deselect={n}" for n in CALC_B if "::" in n]
+    return [("timing-calc-a", a), ("timing-calc-b", two + list(CALC_B))]
+
+
+def timing_streams(python=None, split=None, split_calc=None):
+    """[(name, argv)] of the phase 2 streams: the calc streams and the rest
+    side by side when split, else the one serial `timing` run."""
     py = python or sys.executable
     two = [py, *PYTEST, "-m", "timing"]
     if not (SPLIT_TIMING if split is None else split):
         return [("timing", two)]
-    calc = two + list(CALC_TIMING_FILES)
     rest = two + [TESTS_DIR] + [f"--ignore={f}" for f in CALC_TIMING_FILES]
-    return [("timing-calc", calc), ("timing-rest", rest)]
+    return [*calc_streams(two, split_calc), ("timing-rest", rest)]
 
 
-def phases(xdist=None, python=None, cpus=None, split=None):
+def phases(xdist=None, python=None, cpus=None, split=None, split_calc=None):
     """[(name, argv)] of every phase command, in run order: phase 1, then
     the phase 2 streams (is_timing names them; they run side by side)."""
     py = python or sys.executable
@@ -116,7 +138,8 @@ def phases(xdist=None, python=None, cpus=None, split=None):
     one = [py, *PYTEST, "-m", "not timing"]
     if use:
         one += list(xdist_args(cpus))
-    return [("parallel" if use else "serial", one), *timing_streams(py, split)]
+    return [("parallel" if use else "serial", one),
+            *timing_streams(py, split, split_calc)]
 
 
 def is_timing(name):

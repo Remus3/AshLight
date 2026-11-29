@@ -27,6 +27,20 @@ sys.path.insert(0, str(ROOT / "tools"))
 import suite_run  # noqa: E402
 
 GATED = {"FLEET_SUITE_SLOT": "0"}
+SPLIT_CALC_DEFAULT = suite_run.SPLIT_CALC  # read before any test patches it
+
+
+@pytest.fixture(autouse=True)
+def _one_calc_stream(monkeypatch):
+    """SUITE-CALC-TIMING-CUT: the two-stream tests below prove the shape
+    with the calc stream whole (SPLIT_CALC False); a test asking for
+    split_calc gets the default three streams back."""
+    monkeypatch.setattr(suite_run, "SPLIT_CALC", False)
+
+
+@pytest.fixture
+def split_calc(monkeypatch):
+    monkeypatch.setattr(suite_run, "SPLIT_CALC", SPLIT_CALC_DEFAULT)
 
 
 def _args(argv):
@@ -320,7 +334,7 @@ def test_real_split_streams_share_out_the_timing_tests(tmp_path):
         tag = Path(rel).stem
         (proj / rel).write_text(PROBE_TEST.replace("'timed'", repr(tag)), newline="\n")
     ran = {}
-    for name, argv in suite_run.phases(xdist=False, split=True):
+    for name, argv in suite_run.phases(xdist=False, split=True, split_calc=False):
         out = tmp_path / f"{name}.txt"
         env = dict(os.environ, AL_PROBE_OUT=str(out))
         env.pop("PYTEST_XDIST_WORKER", None)
@@ -412,3 +426,93 @@ def test_requirements_pin_xdist_and_execnet_with_hashes():
         m = re.search(rf"^{re.escape(name)}==\S+ \\\n\s+--hash=sha256:[0-9a-f]{{64}}$",
                       text, re.M)
         assert m, name
+
+
+# -- SUITE-CALC-TIMING-CUT: the calc stream as two streams ------------------------
+
+CALC_B_NODE = "tests/test_math_e2e_live.py::test_augment_stage_within_press_budget"
+
+
+def test_calc_b_is_the_augment_test_perf_and_the_slow_press_inside_the_calc_files():
+    assert SPLIT_CALC_DEFAULT is True
+    assert suite_run.CALC_B == (CALC_B_NODE, "tests/test_math_perf.py",
+                                "tests/test_tc_press_staged.py")
+    for entry in suite_run.CALC_B:
+        assert entry.split("::")[0] in suite_run.CALC_TIMING_FILES, entry
+
+
+def test_split_calc_is_two_calc_streams_and_the_rest(split_calc):
+    """The default phase 2: timing-calc-a (the fullstack leg and the e2e
+    presses, the augment test deselected), timing-calc-b (CALC_B) and
+    timing-rest unchanged; split_calc False gives the one calc stream."""
+    assert suite_run.SPLIT_CALC is True
+    calc_files = list(suite_run.CALC_TIMING_FILES)
+    for x in (True, False):
+        _, (n1, a), (n2, b), (n3, rest) = suite_run.phases(xdist=x, python="py", split=True)
+        assert (n1, n2, n3) == ("timing-calc-a", "timing-calc-b", "timing-rest")
+        assert _args(a) == ["-m", "pytest", "-q", "-m", "timing",
+                            "tests/test_fullstack.py", "tests/test_math_e2e_live.py",
+                            f"--deselect={CALC_B_NODE}"]
+        assert _args(b) == ["-m", "pytest", "-q", "-m", "timing", *suite_run.CALC_B]
+        assert _args(rest) == ["-m", "pytest", "-q", "-m", "timing", "tests",
+                               *[f"--ignore={f}" for f in calc_files]]
+        for argv in (a, b, rest):
+            assert "-n" not in argv and "--dist" not in argv
+        merged = suite_run.phases(xdist=x, python="py", split=True, split_calc=False)
+        assert [n for n, _ in merged[1:]] == ["timing-calc", "timing-rest"]
+    assert all(suite_run.is_timing(n) for n in ("timing-calc-a", "timing-calc-b"))
+
+
+def test_three_streams_run_side_by_side_and_the_worst_code_wins(split_calc):
+    plan = suite_run.phases(xdist=False)
+    all3 = threading.Barrier(3, timeout=10)
+    seen = []
+    lock = threading.Lock()
+
+    def runner(argv, env, out=None):
+        name = [n for n, a in plan if a == argv][0]
+        with lock:
+            seen.append(name)
+        if suite_run.is_timing(name):
+            all3.wait()  # raises BrokenBarrierError unless all three run at once
+        if out is not None:
+            out.write(f"{name} says hi\n")
+        return 1 if name == "timing-calc-b" else 0
+    buf = io.StringIO()
+    assert suite_run.run(GATED, runner, xdist=False, out=buf) == 1
+    assert seen[0] == "serial"
+    assert sorted(seen[1:]) == ["timing-calc-a", "timing-calc-b", "timing-rest"]
+    text = buf.getvalue()
+    assert "phase timing-calc-b exit 1" in text and "phase timing-rest exit 0" in text
+    assert text.index("phase timing-calc-b output:") < text.index("timing-calc-b says hi")
+
+
+@pytest.mark.slow  # four pytest subprocesses on a probe project
+def test_real_split_calc_streams_share_out_the_calc_tests(tmp_path, split_calc):
+    """On a probe project: calc-b runs only the augment test of the e2e file
+    and the timed tests of its two files; calc-a every other timed calc
+    test; each timed test runs exactly once over the three streams."""
+    proj = tmp_path / "probe"
+    (proj / "tests").mkdir(parents=True)
+    (proj / "pytest.ini").write_text(PROBE_INI.replace(
+        "addopts", "testpaths = tests\naddopts"), newline="\n")
+    files = list(suite_run.CALC_TIMING_FILES) + ["tests/test_probe.py"]
+    for rel in files:
+        body = PROBE_TEST.replace("'timed'", repr(Path(rel).stem))
+        if rel == CALC_B_NODE.split("::")[0]:
+            body += "\n\n" + ("@pytest.mark.timing\n"
+                               "def test_augment_stage_within_press_budget():\n"
+                               "    _mark('augment')\n")
+        (proj / rel).write_text(body, newline="\n")
+    ran = {}
+    for name, argv in suite_run.phases(xdist=False, split=True):
+        out = tmp_path / f"{name}.txt"
+        env = dict(os.environ, AL_PROBE_OUT=str(out))
+        env.pop("PYTEST_XDIST_WORKER", None)
+        p = subprocess.run(argv, cwd=str(proj), env=env, capture_output=True,
+                           text=True, timeout=120)
+        assert p.returncode == 0, p.stdout + p.stderr
+        ran[name] = sorted(out.read_text(encoding="ascii").split())
+    assert ran["timing-calc-a"] == ["test_fullstack", "test_math_e2e_live"]
+    assert ran["timing-calc-b"] == ["augment", "test_math_perf", "test_tc_press_staged"]
+    assert ran["timing-rest"] == ["test_probe"]

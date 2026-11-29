@@ -330,3 +330,53 @@ kit changes item 16c to forbid ungated file-named runs.
   status before each run (empty before run 1; from run 2 another
   AshLight suite_run sat queued "waiting tree-busy" and did not run
   beside the soak).
+
+## Amendment 2026-11-29 (SUITE-CALC-TIMING-CUT, adjudicator ruling)
+
+- Cause: the timing-calc growth (35 to 52 s) is one test,
+  test_math_e2e_live test_augment_stage_within_press_budget (16.5 s:
+  a cold bow press, then a warm press of a fresh variant), added by
+  da6a5d96 (2026-11-28, TC-AUGMENT-WHATIF-LIVE), the only change to the
+  four calc timing files since 2026-11-24. Phase 1 grew with the test
+  count (6549 to 6606) and with module-scoped fixtures rebuilt on every
+  worker that drew one of their tests under --dist loadgroup: per
+  phase-1 run test_play_fit 95.9 s of setup over 10 workers (one
+  browser sweep is about 16 s), test_floor_static 52.0 s over 10,
+  test_kindler_result_ui 41.4 s over 6, test_a11y_render 32.2 s over 5,
+  test_marks 28.8 s over 6, plus test_release_notes and test_updater.
+- Decision: phase 2 runs three serial streams side by side:
+  timing-calc-a (test_fullstack.py and test_math_e2e_live.py with the
+  augment test deselected; the fullstack ring press and the e2e
+  presses share one probe cache), timing-calc-b (suite_run.CALC_B: the
+  augment test, test_math_perf.py, test_tc_press_staged.py) and
+  timing-rest unchanged. SPLIT_CALC in tools/suite_run.py (default
+  True) merges a and b into the one timing-calc stream. The seven
+  modules above each take one xdist_group of their own, so their
+  fixture is built once per run (distribution only; their tests are
+  not timing tests). No budget, assertion, bound or rerun plugin moves.
+- Alternatives: (b) move test_math_perf.py alone into timing-rest
+  (saves about 6 s, the bound still missed); (c) no phase-2 change,
+  record and leave the row open. Both rejected.
+- Why: two calc streams halve the serial calc wall (51 s to about
+  29 s); each luajit is single-threaded on a 16-CPU box, the press
+  margins are about 2x (warm about 6 s against 12 s, cold about 10 s
+  against 30 s), and the memory and cold-start budgets are per
+  process.
+- Measured (quiet: no lane running, gate empty, Client.txt 63 to 76
+  min old): a first soak read 109.7 / 107.0 / 104.0 s but each run had
+  one red, the leak sweep's structural check on a new test line (an
+  escaped newline before a decorator read as an address); fixed and
+  not counted. The counted gated soak: 120.1 / 105.2 / 106.0 s wall,
+  median 106.0 s, all green (6606 passed, 8 skipped; 5 + 5 + 12 timing
+  tests). Phases: parallel 75.8 / 75.1 / 76.8 s; timing-calc-a 28.5 /
+  29.3 / 28.4 s; timing-calc-b 25.4 / 26.2 / 25.6 s; timing-rest 22.9 /
+  23.8 / 24.0 s. The 2026-11-29 breach note closes.
+- Reverses if: a timing or calc test reds under the three streams with
+  only this change applied, or a quiet 3-run gated soak median exceeds
+  125 s (then SPLIT_CALC False, a regression row, or the augment test in
+  a stream of its own); or the kit forbids three concurrent streams. A
+  grouped module reverses to no group if its group becomes the phase-1
+  critical path.
+- Read back: the sidecar Logs suite-calc-cut soak1..3 logs and
+  results.json (counted run), first-red/ (the uncounted soak),
+  durations0.log and phase1-dur.log (the per-test durations).

@@ -49,6 +49,10 @@ from server.al.install import selftest as selftestmod  # noqa: E402
 from server.al.install import switch as switchmod  # noqa: E402
 from server.al import updates  # noqa: E402
 
+# SUITE-CALC-TIMING-CUT: one worker group, so the module-scoped release set
+# is built once per run, not once on every worker that draws a test
+pytestmark = pytest.mark.xdist_group("updater")
+
 _REAL_CONNECT = socket.socket.connect
 _REAL_CREATE = socket.create_connection
 

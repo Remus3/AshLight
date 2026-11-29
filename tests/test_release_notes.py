@@ -13,6 +13,10 @@ from pathlib import Path
 
 import pytest
 
+# SUITE-CALC-TIMING-CUT: one worker group, so the module-scoped git history
+# is built once per run, not once on every worker that draws a test
+pytestmark = pytest.mark.xdist_group("release-notes")
+
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = ROOT / "tools" / "release.py"
 

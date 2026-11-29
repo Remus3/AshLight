@@ -469,11 +469,12 @@ of the HALT check.
   under 2; phase 2 runs after phase 1 as two serial streams side by side
   (timing-calc: the calc timing files; timing-rest: every other timing
   test), SPLIT_TIMING in tools/suite_run.py restores one serial stream;
-  soaks 122.6 / 119.6 / 121.3 s, median 121.3 s. Breach 2026-11-29
-  (SUITE-WALL-SOAK): quiet soak 148.9 / 144.2 / 146.0 s, median 146.0
-  s, green, from calc-timing and phase 1 growth; the split stays, no
-  number moves, row SUITE-CALC-TIMING-CUT bisects the growth (0060
-  amendment 2026-11-29). tests/conftest.py
+  the calc stream runs as timing-calc-a and timing-calc-b side by side
+  (SUITE-CALC-TIMING-CUT: b is suite_run.CALC_B, the augment press test,
+  MATH-PERF and the fake slow press; SPLIT_CALC False merges them), and
+  modules with a heavy module-scoped fixture take one xdist_group each;
+  soak 120.1 / 105.2 / 106.0 s, median 106.0 s (0060 amendment
+  2026-11-29, SUITE-CALC-TIMING-CUT). tests/conftest.py
   restores xdist_group under pytest 9.2.0 with xdist 3.8.0 (pins
   unchanged) and the test_shots render runs first
   (TEST-XDIST-GROUP-RESTORE); reverses if a fixed xdist sets the group
@@ -482,7 +483,9 @@ of the HALT check.
   (serial total no worse than the concurrent wall), or a timing test
   reds under it with
   only that change applied (then SPLIT_TIMING False and the 145 s interim
-  bound back), or the kit forbids concurrent serial streams. Reverses if:
+  bound back), or the kit forbids concurrent serial streams. The calc
+  split reverses if a calc test reds under it with only that change
+  applied or a quiet soak median exceeds 125 s (then SPLIT_CALC False). Reverses if:
   subset runs cause machine contention or missed regressions, or MAIN's
   kit changes item 16c to forbid ungated file-named runs.
 - Clipboard / screen only per AshLight hotkey press, never a watcher, never

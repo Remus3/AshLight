@@ -58,7 +58,9 @@ import play_states as ps  # noqa: E402
 from browser_util import find_browser  # noqa: E402
 from ci_timing import ci_scale  # noqa: E402
 
-pytestmark = pytest.mark.server
+# SUITE-CALC-TIMING-CUT: one worker group, so the module-scoped browser sweep
+# is built once per run, not once on every worker that draws a test
+pytestmark = [pytest.mark.server, pytest.mark.xdist_group("a11y-render")]
 
 SCRIPT = ROOT / "app" / "test" / "cdp" / "a11y.mjs"
 STATE = "c"         # the worst-case Play: build alert, two trades, item card

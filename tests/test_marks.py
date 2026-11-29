@@ -29,7 +29,10 @@ import pytest
 from tc_live_util import CALC_FILES, CALC_GROUP_A, CALC_GROUP_B, CALC_GROUPS
 
 ROOT = Path(__file__).resolve().parents[1]
-pytestmark = pytest.mark.slow  # two collect-only runs of the whole tree
+# two collect-only runs of the whole tree; SUITE-CALC-TIMING-CUT: one worker
+# group, so the module-scoped rows are built once per run, not once on every
+# worker that draws a test
+pytestmark = [pytest.mark.slow, pytest.mark.xdist_group("marks")]
 
 # The child: pytest.main with a plugin that records every collected item,
 # selected (pytest_collection_finish) and deselected (pytest_deselected).

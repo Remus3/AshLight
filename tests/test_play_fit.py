@@ -58,7 +58,9 @@ import fullstack_mocks as fs  # noqa: E402
 from ci_timing import ci_scale  # noqa: E402
 from server.al import VERSION, buildinfo, runs  # noqa: E402
 
-pytestmark = pytest.mark.server
+# SUITE-CALC-TIMING-CUT: one worker group, so the module-scoped browser sweep
+# is built once per run, not once on every worker that draws a test
+pytestmark = [pytest.mark.server, pytest.mark.xdist_group("play-fit")]
 
 SCRIPT = ROOT / "app" / "test" / "cdp" / "play_fit.mjs"
 PENDING_DIR = ROOT / "tests" / "play_fit_pending"
