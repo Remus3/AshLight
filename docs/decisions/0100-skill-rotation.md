@@ -129,3 +129,30 @@ not a delta). A text-only test checks the pinned PoB ConfigOptions.lua
 declares every input and boss value. Reverses if: PoB renames those
 inputs, moves config sets or skill sets out of these elements, or a real
 export carries a layout the check refuses in normal use.
+
+## Amendment 2026-11-29 (TC-ROT-READ landed)
+
+server/al/theorycraft/rotread.py read() runs items 1 to 4 over a
+load_read(xml, keys) seam, the new calcwire make_calc `load_read` (one
+load_build, one outputs of RAW_KEYS and one main_skill under the calc's
+lock; it marks the calc's build dirty so the next item calc reloads its own
+XML; Provider tracks it like raw and fit, so TC-CALC-IDLE sees it). Order of
+loads: every main-capable group (enabled, an enabled gem whose skillId does
+not start with "Support") as main under enemyIsBoss None, then the same
+under the situation's boss value when it has one, then up to 4 setup groups
+(a PoB Duration or Cooldown above 0, lowest own TotalDPS first) disabled with
+the top packs TotalDPS group as main. Choices: the ablation runs under the
+packs inputs and its enabled side is the top group's packs load, so a setup
+costs one load and both figures stored ("with", "without") are raw PoB
+TotalDPS, no difference stored; every copy ticks the gated exposure options
+and the situation's resists; a main skill PoB reports disabled or not found
+is left out. Reader keeps one run on the daemon worker "al-rotation-read";
+want() starts a run for a key neither cached nor running and cancels a run
+of another key; cancel() is the press hook (the run stops before its next
+load); a cancelled read is retried on the next want(), a failed or capped
+read is kept and not retried until the build, situation or pin changes;
+only final reads are cached (8 keys, in memory, key = build XML sha256,
+situation, PoB pin). Not wired into the core yet: TC-ROT-SITUATION attaches
+want() to the build, level-band and situation changes and cancel() to the
+press. Reverses if: a real build needs the ablation under the boss inputs,
+setup skills beyond 4 matter in play, or TC-ROT-LIVE breaches the caps.
