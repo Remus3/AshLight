@@ -825,3 +825,105 @@ def test_the_withdraw_check_reads_the_cache_and_sends_nothing(home02):
     assert "read_cached_release" in body and "cache_path" in body
     for word in ("urlopen", "webfetch", "tick(", "http"):
         assert word not in body, word
+
+
+# --- REL-46-P2 (research 0066 F8): clock skew ------------------------------------------
+
+def _restage(home, version, apply_after, staged_at):
+    path = _stage(home, version, apply_after)
+    doc = json.loads(path.read_text(encoding="ascii"))
+    doc["staged_at"] = homemod.now_text(staged_at)
+    path.write_text(json.dumps(doc) + "\n", encoding="ascii")
+    return path
+
+
+def test_a_due_apply_waits_one_hour_after_staged_at(home, fake):
+    # published a day "ago" by a clock that ran ahead: apply_after passed,
+    # but the version was staged 10 minutes ago on this clock
+    _restage(home, NEW, WHEN - timedelta(hours=2), WHEN - timedelta(minutes=10))
+    before = (home / "install.json").read_bytes()
+    code, res = _apply(home, fake, if_due=True)
+    assert (code, res["status"]) == (switch.EXIT_OK, switch.NOT_DUE)
+    assert res["apply_after"] == homemod.now_text(WHEN + timedelta(minutes=50))
+    assert (home / "install.json").read_bytes() == before
+    # Update now (no if_due) skips the floor as it skips the hold
+    code, res = _apply(home, fake, if_due=False)
+    assert (code, res["status"]) == (switch.EXIT_SWITCHED, switch.SWITCHED)
+
+
+def test_a_staged_at_written_far_ahead_does_not_freeze_the_apply(home, fake):
+    # staged while the clock ran 30 days ahead, then the clock was put right
+    _restage(home, NEW, WHEN - timedelta(hours=2), WHEN + timedelta(days=30))
+    code, res = _apply(home, fake, if_due=True)
+    assert (code, res["status"]) == (switch.EXIT_SWITCHED, switch.SWITCHED)
+
+
+def test_a_staged_at_a_few_days_ahead_still_holds(home, fake):
+    _restage(home, NEW, WHEN - timedelta(hours=2), WHEN + timedelta(days=2))
+    code, res = _apply(home, fake, if_due=True)
+    assert (code, res["status"]) == (switch.EXIT_OK, switch.NOT_DUE)
+
+
+def test_the_daily_check_is_due_when_next_at_was_written_far_ahead(tmp_path):
+    from server.al import updates
+    now = 1_800_000_000.0
+    client = updates.UpdateClient.__new__(updates.UpdateClient)
+    client.state = {"checked_at": now + 30 * 86400, "next_at": now + 31 * 86400}
+    assert client.due(now) is True      # clock moved back by 30 days
+    client.state = {"checked_at": now - 3600, "next_at": now + 86400 - 3600}
+    assert client.due(now) is False     # a normal day's wait holds
+    # a Retry-After wait of up to WAIT_MAX_S past the day still holds
+    client.state = {"checked_at": now, "next_at": now + updates.FUTURE_MAX_S}
+    assert client.due(now) is False
+    client.state = {"checked_at": None, "next_at": now + updates.FUTURE_MAX_S + 1}
+    assert client.due(now) is True
+    client.state = {"checked_at": now + 40 * 86400, "next_at": None}
+    assert client.due(now) is True      # checked_at + DAY_S is far ahead too
+
+
+# --- REL-46-P2 (research 0066 F3): a scanner's handle on a fresh file -------------------
+
+def test_the_extract_rename_is_retried_through_two_permission_errors(tmp_path, monkeypatch):
+    from server.al.install import payload
+    src, dst = tmp_path / "v.partial", tmp_path / "v"
+    src.mkdir()
+    (src / "f.txt").write_text("x", encoding="ascii")
+    real = os.replace
+    fails = {"n": 2}
+
+    def flaky(a, b):
+        if fails["n"]:
+            fails["n"] -= 1
+            raise PermissionError(32, "in use by another process")
+        return real(a, b)
+
+    monkeypatch.setattr(payload.os, "replace", flaky)
+    waits = []
+    payload.replace_retry(src, dst, sleep=waits.append)
+    assert dst.is_dir() and not src.exists()
+    assert waits == list(payload.REPLACE_DELAYS[:2])
+    # about 10 s in all, then the last error is raised
+    assert 5.0 <= sum(payload.REPLACE_DELAYS) <= 15.0
+    fails["n"] = 99
+    src.mkdir()
+    with pytest.raises(PermissionError):
+        payload.replace_retry(src, tmp_path / "w", sleep=lambda s: None)
+    # any other error is not retried
+    calls = []
+
+    def missing(a, b):
+        calls.append(a)
+        raise FileNotFoundError(a)
+
+    monkeypatch.setattr(payload.os, "replace", missing)
+    with pytest.raises(FileNotFoundError):
+        payload.replace_retry(src, tmp_path / "w", sleep=lambda s: None)
+    assert len(calls) == 1
+
+
+def test_extract_finishes_through_the_retried_rename():
+    import inspect
+    from server.al.install import payload
+    body = inspect.getsource(payload.extract)
+    assert "replace_retry(partial, target)" in body
+    assert "os.replace(" not in body

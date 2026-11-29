@@ -200,3 +200,40 @@ crash, with the next start rolling back by itself.
 Reverses if: the heartbeat misfires on slow starts, the hand-over costs a
 start past its budget, or a stable signed launcher makes a home stub the
 simpler runner.
+
+## Amendment 2026-11-29 (REL-46-P2: research 0066 F8, F13, F3)
+
+Decision:
+1. Clock skew (F8, part). UpdateClient.due treats a stored next_at more
+   than DAY_S + WAIT_MAX_S (8 days) ahead of the clock as due now, so a
+   clock that ran ahead and was put right no longer freezes the daily
+   read. apply-staged --if-due also waits STAGED_MIN (1 h) after the
+   staged file's staged_at (both stamps on the local clock), unless that
+   point is more than 8 days ahead (written under a clock that ran
+   ahead). Update now skips it as it skips the hold. The hold on the
+   server's clock (the HTTP Date offset kept at the read) is row
+   REL-CLOCK-SKEW.
+2. Apply-now edges (F13). A relaunch keeps a tray-only start tray-only:
+   launcher.relaunch forwards --tray when the process was started with
+   --client and --tray (the logon task, decision 0011). When apply-staged
+   switched (exit 10, marker pending_confirm on a version that is not
+   this client's) and the relaunch did not start, the launcher runs
+   `installer rollback --home <home>` at once, before run.ps1, so an old
+   client never runs beside a new core; applyNow then answers
+   "rolled-back". A rollback's own exit 10 is never rolled back again.
+3. AV locks (F3, part). The folder rename that finishes payload.extract
+   goes through payload.replace_retry: retried on PermissionError after
+   0.1, 0.25, 0.5, 1, 2, 3 and 3 s. The runtime and self-test renames are
+   row REL-REPLACE-RETRY.
+
+Alternatives: keep the old client running under the new marker (the
+version mismatch of F13a); a fixed 10 s sleep before every rename (slows
+every update); trusting the local clock (F8 as it was).
+
+Why: research 0066 F3, F8 and F13 (P2, before 0.2.1): each is a way a
+good update fails or stalls with no player act that can fix it.
+
+Reverses if: a rollback after a failed relaunch drops a version that
+would have started on the next try in practice, the 1 h floor delays an
+apply players expect, or the retry hides a lasting lock (then fail fast
+and report).

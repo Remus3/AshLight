@@ -463,3 +463,135 @@ test("child_process stays in launcher.js only", () => {
     assert.ok(!/require\("child_process"\)/.test(other), name);
   }
 });
+
+/* REL-46-P2 (research 0066 F13b): a logon tray-only start (--client
+   --tray, decision 0011) that relaunches for a pending or switched version
+   stays tray-only: the relaunch forwards --tray. */
+test("trayStart needs --client and --tray together", () => {
+  assert.equal(Launcher.TRAY_FLAG, "--tray");
+  assert.equal(Launcher.trayStart(["electron.exe", "app", "--client", "--tray"]), true);
+  assert.equal(Launcher.trayStart(["electron.exe", "app", "--CLIENT", "--Tray"]), true);
+  assert.equal(Launcher.trayStart(["electron.exe", "app", "--client"]), false);
+  assert.equal(Launcher.trayStart(["electron.exe", "app", "--tray"]), false);
+  assert.equal(Launcher.trayStart(["--client", "--tray=1"]), false);
+  assert.equal(Launcher.trayStart("--client --tray"), false);
+  assert.equal(Launcher.trayStart(undefined), false);
+});
+
+test("a tray-only start with a pending version relaunches tray-only", (t) => {
+  const tray = ["electron.exe", "app", "--client", "--tray"];
+  // the previous client starts while the marker names the pending 0.3.0
+  const l = installed(tmp(t), { version: "0.3.0", previous: "0.2.0", pending_confirm: true },
+                      "0.2.0");
+  const r = recorder(0, "apply-staged: start 1 of 0.3.0 counted\n");
+  let exits = 0;
+  Launcher.startCore(l.h, 8960, r.spawn, Object.assign({}, ENV),
+                     { exec: r.exec, fs: fs, log: () => {}, argv: tray, exit: () => { exits += 1; } });
+  assert.equal(exits, 1);
+  const re = r.calls.find((c) => c.kind === "spawn");
+  assert.deepEqual(re.args, [path.join(l.home, "app", "0.3.0", "app"), "--client", "--tray"]);
+  assert.ok(!r.calls.some(isRunPs1));
+  // the ready hook's hand-over forwards it too
+  const l2 = installed(tmp(t), { version: "0.3.0", previous: "0.2.0", pending_confirm: true },
+                       "0.2.0");
+  const r2 = recorder(0, "");
+  assert.equal(Launcher.handOverAtReady(l2.payload, { env: Object.assign({}, ENV), fs: fs,
+    exec: r2.exec, spawn: r2.spawn, argv: tray, log: () => {}, exit: () => {} }), true);
+  assert.deepEqual(r2.calls.find((c) => c.kind === "spawn").args.slice(1), ["--client", "--tray"]);
+  // a plain client start never gains --tray
+  const r3 = recorder(0);
+  Launcher.relaunch(l.h, r3.spawn, ENV, fs, false, ["electron.exe", "app", "--client"]);
+  assert.deepEqual(r3.calls[0].args.slice(1), ["--client"]);
+});
+
+test("applyNow from a tray-only client relaunches tray-only", async (t) => {
+  const l = installed(tmp(t));
+  const events = [];
+  const r = recorder(Launcher.EXIT_SWITCHED, "",
+                     () => setMarker(l.home, { version: "0.3.0", previous: "0.2.0",
+                                               pending_confirm: true }));
+  const word = await Launcher.applyNow(l.h, 8960, applyOpts(r, events, {
+    check: () => Promise.resolve(false), argv: ["electron.exe", "app", "--client", "--tray"]
+  }));
+  assert.equal(word, "switched");
+  assert.deepEqual(r.calls[1].args.slice(1), ["--client", "--tray"]);
+});
+
+/* REL-46-P2 (research 0066 F13a): the marker moved to a pending version
+   but the relaunch did not start: the switch is rolled back at once, so
+   the old client never runs its run.ps1 under the new version's marker. */
+test("a switch whose relaunch fails is rolled back before run.ps1", (t) => {
+  const l = installed(tmp(t));
+  let n = 0;
+  const r = recorder(Launcher.EXIT_SWITCHED, "rollback: 0.3.0 to 0.2.0\n", () => {
+    n += 1;
+    if (n === 1) {
+      setMarker(l.home, { version: "0.3.0", previous: "0.2.0", pending_confirm: true,
+                          electron: "electron-99.0.0" });
+    } else {
+      setMarker(l.home, { version: "0.2.0", previous: null, pending_confirm: false,
+                          electron: RUNTIME_EL });
+    }
+  });
+  const lines = [];
+  let exits = 0;
+  Launcher.startCore(l.h, 8960, r.spawn, ENV, { exec: r.exec, fs: fs, log: (m) => lines.push(m),
+                                                exit: () => { exits += 1; } });
+  assert.equal(exits, 0);
+  const execs = r.calls.filter((c) => c.kind === "exec");
+  assert.equal(execs.length, 2);
+  assert.deepEqual(execs[1].args, [path.join(l.payload, "boot.py"), "server.al.install",
+                                   "rollback", "--home", l.home]);
+  assert.equal(execs[1].opts.windowsHide, true);
+  // the rollback runs before run.ps1
+  const iRoll = r.calls.indexOf(execs[1]);
+  const iRun = r.calls.findIndex(isRunPs1);
+  assert.ok(iRoll >= 0 && iRun > iRoll);
+  assert.ok(lines.includes("update: rollback: 0.3.0 to 0.2.0"));
+});
+
+test("no rollback when nothing switched, a rollback moved the marker, or the marker is this client's", (t) => {
+  // not pending (a rollback's exit 10 whose relaunch failed): no second rollback
+  const l = installed(tmp(t));
+  const r = recorder(Launcher.EXIT_SWITCHED, "",
+                     () => setMarker(l.home, { version: "0.3.0", electron: "electron-99.0.0" }));
+  Launcher.startCore(l.h, 0, r.spawn, ENV, { exec: r.exec, fs: fs, log: () => {}, exit: () => {} });
+  assert.equal(r.calls.filter((c) => c.kind === "exec").length, 1);
+  // exit 0: nothing to undo
+  assert.equal(Launcher.rollbackStuck(l.h, r.exec, ENV, fs, { code: 0, line: "" }), null);
+  assert.equal(Launcher.rollbackStuck(l.h, r.exec, ENV, fs, null), null);
+  // the pending marker names this client's own version
+  const l2 = installed(tmp(t), { version: "0.3.0", previous: "0.2.0", pending_confirm: true },
+                      "0.3.0");
+  const r2 = recorder(0);
+  assert.equal(Launcher.rollbackStuck(l2.h, r2.exec, ENV, fs,
+                                      { code: Launcher.EXIT_SWITCHED, line: "" }), null);
+  assert.equal(r2.calls.length, 0);
+  // a checkout
+  assert.equal(Launcher.rollbackStuck("R", r2.exec, ENV, fs,
+                                      { code: Launcher.EXIT_SWITCHED, line: "" }), null);
+});
+
+test("applyNow: a switch whose relaunch fails rolls back and restarts", async (t) => {
+  const l = installed(tmp(t));
+  const events = [];
+  let n = 0;
+  const r = recorder(Launcher.EXIT_SWITCHED, "", () => {
+    n += 1;
+    if (n === 1) {
+      setMarker(l.home, { version: "0.3.0", previous: "0.2.0", pending_confirm: true,
+                          electron: "electron-99.0.0" });
+    } else if (n === 2) {
+      setMarker(l.home, { version: "0.2.0", previous: null, pending_confirm: false,
+                          electron: RUNTIME_EL });
+    }
+  });
+  const word = await Launcher.applyNow(l.h, 8960, applyOpts(r, events, {
+    check: () => Promise.resolve(false)
+  }));
+  assert.equal(word, "rolled-back");
+  const execs = r.calls.filter((c) => c.kind === "exec");
+  assert.ok(execs[1].args.includes("rollback"));
+  assert.ok(r.calls.some(isRunPs1));
+  assert.ok(!events.includes("exit"));
+});

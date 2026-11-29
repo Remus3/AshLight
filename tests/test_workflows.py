@@ -190,3 +190,21 @@ def test_tag_shape_matches_rel_version():
         assert rx.match(ok), ok
     for bad in ("v01.0.0", "v1.0", "v1.0.0-beta", "1.0.0", "v1.0.0-rc.01"):
         assert not rx.match(bad), bad
+
+
+def test_a_rerun_reuses_the_draft_and_never_a_published_release():
+    # REL-RELEASE-DRAFT-IDEMPOTENT (research 0066 F10, adjudicator ruling
+    # 2026-11-29): the draft step looks for a release of the tag first and
+    # reuses a draft, refuses a published one, and creates otherwise; the
+    # upload replaces half-uploaded assets; trigger and permissions unchanged
+    steps = _steps(_text())
+    draft = [s for s in steps if "gh release create" in s]
+    assert len(draft) == 1
+    step = draft[0]
+    view = step.index('gh release view "$env:AL_REL_TAG" --json isDraft')
+    assert view < step.index("gh release create")
+    assert "-ne 'true') { throw" in step
+    assert "gh release edit" not in step and "gh release delete" not in step
+    upload = [s for s in steps if "gh release upload" in s]
+    assert len(upload) == 1 and "--clobber" in upload[0]
+    assert "delete" not in _text().lower()

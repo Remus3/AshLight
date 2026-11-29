@@ -182,6 +182,12 @@ function applyStaged(home, exec, env, ifDue) {
   if (h.mode !== "installed" || !h.home) { return null; }
   const args = ifDue === false ? ["apply-staged", "--home", h.home]
     : ["apply-staged", "--if-due", "--home", h.home];
+  return runInstaller(h, exec, env, args);
+}
+
+/* One hidden, waited-for installer run: {code, line} as applyStaged, or
+   null when the marker names no usable Python. */
+function runInstaller(h, exec, env, args) {
   const cmd = Home.pythonCmd(h, INSTALLER_MODULE, args);
   if (!cmd.exe) { return null; }
   const run = exec || childProcess.execFileSync;
@@ -235,14 +241,26 @@ function startCounted(home, env) {
   return !!own && stateOf(env).counted === own;
 }
 
+/* REL-46-P2 (research 0066 F13b): a --client --tray start (the opt-in
+   logon task, decision 0011) stays tray-only through a relaunch, so the
+   relaunch forwards --tray when this process was started with both flags
+   (the same rule as link.js wantsTray). argv defaults to process.argv. */
+const TRAY_FLAG = "--tray";
+
+function trayStart(argv) {
+  const a = Array.isArray(argv) ? argv.map((x) => String(x).toLowerCase()) : [];
+  return a.includes("--client") && a.includes(TRAY_FLAG);
+}
+
 /* Start the client again from the marker's version:
-   <home>/runtime/<electron>/electron.exe "<home>/app/<version>/app" --client,
+   <home>/runtime/<electron>/electron.exe "<home>/app/<version>/app" --client
+   (plus --tray when this process is a tray-only start, trayStart),
    detached and hidden, as the Start Menu shortcut does
    (server/al/install/shell.py). Returns the child pid, or 0 when the marker
    names no usable version / runtime or the start failed (the caller then
    goes on in this process). counted: the child gets AL_UPDATE_COUNTED
    naming the marker's version (its start is already counted). */
-function relaunch(home, spawn, env, fsMod, counted) {
+function relaunch(home, spawn, env, fsMod, counted, argv) {
   const f = fsMod || require("fs");
   const h = Home.asHome(home, env);
   if (h.mode !== "installed" || !h.home) { return 0; }
@@ -258,7 +276,9 @@ function relaunch(home, spawn, env, fsMod, counted) {
   delete childEnv[COUNTED_ENV];
   if (counted === true) { childEnv[COUNTED_ENV] = version; }
   try {
-    const child = run(exe, [appDir, "--client"], {
+    const args = [appDir, "--client"];
+    if (trayStart(argv === undefined ? process.argv : argv)) { args.push(TRAY_FLAG); }
+    const child = run(exe, args, {
       cwd: appDir, env: childEnv, detached: true, windowsHide: true, stdio: "ignore"
     });
     if (child && typeof child.on === "function") { child.on("error", () => {}); }
@@ -276,7 +296,7 @@ function relaunch(home, spawn, env, fsMod, counted) {
    not known, on exit 10 as before. The child's start counts as counted
    while the marker is pending and apply-staged answered 0 or 10. Returns
    true when a relaunch started (the caller then exits). */
-function handOver(home, spawn, env, fsMod, res) {
+function handOver(home, spawn, env, fsMod, res, argv) {
   const f = fsMod || require("fs");
   const h = Home.asHome(home, env);
   if (h.mode !== "installed" || !h.home) { return false; }
@@ -287,7 +307,32 @@ function handOver(home, spawn, env, fsMod, res) {
   const differs = own ? (!!want && want !== own) : code === EXIT_SWITCHED;
   if (!differs) { return false; }
   const counted = marker.pending_confirm === true && (code === 0 || code === EXIT_SWITCHED);
-  return relaunch(h, spawn, env, f, counted) > 0;
+  return relaunch(h, spawn, env, f, counted, argv) > 0;
+}
+
+/* REL-46-P2 (research 0066 F13a): apply-staged switched (exit 10, the
+   marker now pending_confirm on a version that is not this client's) but
+   the relaunch from the marker did not start (no electron.exe at the new
+   runtime). Running this client's run.ps1 under that marker would pair an
+   old client with a new core, so the switch is undone at once:
+   'installer rollback --home <home>' (switch.rollback: the marker goes back
+   to the previous version, this client's, and the new version is skipped).
+   Returns the installer's {code, line}, or null when nothing was to undo.
+   Never throws. */
+function rollbackStuck(home, exec, env, fsMod, res) {
+  try {
+    if (!res || res.code !== EXIT_SWITCHED) { return null; }
+    const f = fsMod || require("fs");
+    const h = Home.asHome(home, env);
+    if (h.mode !== "installed" || !h.home) { return null; }
+    const marker = readMarker(h.home, f);
+    if (marker.pending_confirm !== true) { return null; }
+    const own = ownVersion(h, env);
+    if (own && plainName(marker.version) === own) { return null; }
+    return runInstaller(h, exec, env, ["rollback", "--home", h.home]);
+  } catch (e) {
+    return null;
+  }
 }
 
 /* The parts' ready hook (app/parts/45-client-alive.js): when startCore
@@ -311,7 +356,7 @@ function handOverAtReady(home, opts) {
     st.skipNext = true; // startCore must not count this start again
     const res = startCounted(h, env) ? null : applyStaged(h, o.exec, env);
     if (res && res.line && typeof o.log === "function") { o.log("update: " + res.line); }
-    if (!handOver(h, o.spawn, env, f, res)) { return false; }
+    if (!handOver(h, o.spawn, env, f, res, o.argv)) { return false; }
     (typeof o.exit === "function" ? o.exit : exitNow)();
     return true;
   } catch (e) {
@@ -360,8 +405,9 @@ function exitNow() {
    REL-UPDATE-LAUNCH: in an installed copy applyStaged runs first; on exit
    10 the client is relaunched from the marker and this process exits
    (0 is returned when exit is injected); after run.ps1 startConfirm runs.
-   opts (tests): {exec, fs, exit, log}; log gets the installer's one line
-   that names the version. */
+   opts (tests): {exec, fs, exit, log, argv}; log gets the installer's one
+   line that names the version. A switch whose relaunch did not start is
+   rolled back before run.ps1 (rollbackStuck). */
 function startCore(home, port, spawn, env, opts) {
   const o = opts || {};
   const run = spawn || childProcess.spawn;
@@ -376,10 +422,12 @@ function startCore(home, port, spawn, env, opts) {
     st.applied = true;
     const res = skip ? null : applyStaged(h, o.exec, env);
     if (res && res.line) { say("update: " + res.line); }
-    if (handOver(h, run, env, o.fs, res)) {
+    if (handOver(h, run, env, o.fs, res, o.argv)) {
       (typeof o.exit === "function" ? o.exit : exitNow)();
       return 0;
     }
+    const back = rollbackStuck(h, o.exec, env, o.fs, res);
+    if (back && back.line) { say("update: " + back.line); }
   }
   const extra = ["-NoBrowser"];
   if (Number.isInteger(port) && port > 0) { extra.push("-Port", String(port)); }
@@ -458,8 +506,10 @@ function takeApplyRequest(runtimeDir, fsMod) {
       (run.ps1 removes stop.request), "restarted", or "busy" when the core
       never went away (apply is then not run; the release still applies at
       the next client start). A checkout does nothing ("checkout").
+   A switch whose relaunch did not start is rolled back at once
+   (rollbackStuck) before the restart: "rolled-back".
    o (tests): {check, exec, spawn, fs, env, exit, log, sleep, now, waitMs,
-   stepMs}. Resolves one fixed word; never rejects. */
+   stepMs, argv}. Resolves one fixed word; never rejects. */
 function applyNow(home, port, opts) {
   const o = opts || {};
   const f = o.fs || require("fs");
@@ -468,7 +518,8 @@ function applyNow(home, port, opts) {
   const say = typeof o.log === "function" ? o.log : () => {};
   if (h.mode !== "installed" || !h.home) { return Promise.resolve("checkout"); }
   const restart = (word) => {
-    startCore(h, port, o.spawn, env, { exec: o.exec, fs: f, exit: o.exit, log: o.log });
+    startCore(h, port, o.spawn, env, { exec: o.exec, fs: f, exit: o.exit, log: o.log,
+                                       argv: o.argv });
     return word;
   };
   try {
@@ -504,11 +555,13 @@ function applyNow(home, port, opts) {
     }
     const res = applyStaged(h, o.exec, env, false);
     if (res && res.line) { say("update: " + res.line); }
-    if (res && res.code === EXIT_SWITCHED && handOver(h, o.spawn, env, f, res)) {
+    if (res && res.code === EXIT_SWITCHED && handOver(h, o.spawn, env, f, res, o.argv)) {
       (typeof o.exit === "function" ? o.exit : exitNow)();
       return "switched";
     }
-    return restart("restarted");
+    const back = rollbackStuck(h, o.exec, env, f, res);
+    if (back && back.line) { say("update: " + back.line); }
+    return restart(back ? "rolled-back" : "restarted");
   }).catch(() => "failed");
 }
 
@@ -624,6 +677,7 @@ function readGiveUp(runtimeDir, fsMod) {
 module.exports = { resolveSidecar, startCore, stopAll, psArgs, psExe, whichAbs, setAutostart,
                    readAutostart, AUTOSTART_FILE, setupCalc, CALC_SETUP_PS1,
                    applyStaged, relaunch, startConfirm, EXIT_SWITCHED,
+                   trayStart, TRAY_FLAG, rollbackStuck,
                    ownVersion, handOver, handOverAtReady, startCounted, COUNTED_ENV,
                    applyNow, takeApplyRequest, APPLY_REQUEST_FILE,
                    readGiveUp, KEEPALIVE_FILE, KEEPALIVE_REASONS };

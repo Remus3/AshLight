@@ -79,6 +79,27 @@ _SUMS_LINE = re.compile(r"^([0-9a-f]{64}) [ *](\S(?:.*\S)?)$")
 _PLAIN_VERSION = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+-]*$")
 
 
+# REL-46-P2 (research 0066 F3): a virus scanner or the indexer often holds a
+# handle on a just-written .exe / .dll / .pyd for a second or two, and a
+# folder rename fails while any file inside is open; the rename that
+# finishes an extract is retried with these waits (about 10 s in all)
+REPLACE_DELAYS = (0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 3.0)
+
+
+def replace_retry(src, dst, delays=None, sleep=None):
+    """os.replace(src, dst), retried after each wait in `delays` (default
+    REPLACE_DELAYS) while it raises PermissionError (a sharing violation or
+    an open handle); the last try's error is raised."""
+    sleep = sleep or time.sleep
+    for delay in (REPLACE_DELAYS if delays is None else delays):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            sleep(delay)
+    os.replace(src, dst)
+
+
 class PayloadError(Exception):
     """The payload cannot be laid out; nothing was installed."""
 
@@ -543,7 +564,7 @@ def extract(zip_source, home, version):
             problems = check_manifest(partial)
             if problems:
                 raise ManifestError(problems)
-            os.replace(partial, target)
+            replace_retry(partial, target)
         except BaseException:
             _remove_own(partial)
             raise

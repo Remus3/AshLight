@@ -72,13 +72,20 @@ import shutil
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from .. import NAME, jsonfile, paths, ports
 from . import home as homemod
 from . import shell as shellmod
 
 MAX_ATTEMPTS = 3              # the third start without a confirm rolls back
+# REL-46-P2 (research 0066 F8): the hold compares GitHub's published_at with
+# the local clock, so a PC clock running a day ahead would skip it; a due
+# apply also waits STAGED_MIN after staged_at (both stamps on the local
+# clock). A staged_at more than STAGED_FUTURE_MAX ahead was written under a
+# clock that ran ahead and does not freeze the apply.
+STAGED_MIN = timedelta(hours=1)
+STAGED_FUTURE_MAX = timedelta(days=8)
 SKIP_NAME = "update_skip.json"
 SKIP_SCHEMA = 1               # rows gain "class" and "offers"; old rows hold
 SKIP_MANUAL, SKIP_NO_ANSWER = paths.SKIP_MANUAL, paths.SKIP_NO_ANSWER
@@ -539,10 +546,15 @@ def apply(home, now=None, if_due=True, runner=None, effect_root=None, running=No
             say(f"apply-staged: {version} dropped: {WITHDRAWN}")
             return EXIT_OK, result
         due = _parse_time(doc.get("apply_after"))
+        staged_at = _parse_time(doc.get("staged_at"))
+        if if_due and due is not None and staged_at is not None:
+            floor = staged_at + STAGED_MIN
+            if floor - _now(now) <= STAGED_FUTURE_MAX:
+                due = max(due, floor)
         if if_due and (due is None or _now(now) < due):
             result["status"] = NOT_DUE
-            result["apply_after"] = doc.get("apply_after")
-            say(f"apply-staged: {version} applies after {doc.get('apply_after')}")
+            result["apply_after"] = homemod.now_text(due) if due else doc.get("apply_after")
+            say(f"apply-staged: {version} applies after {result['apply_after']}")
             return EXIT_OK, result
         if running(home):
             result["status"], result["reason"] = BUSY, "a core of this home runs"
