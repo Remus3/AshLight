@@ -1135,8 +1135,19 @@ of the HALT check.
   a failed set refuses the start (BridgeUnavailable); Job.limits() reads it
   back. Reverses if: PoB's headless load needs one of those classes, or
   Windows drops the info class.
-  Low-integrity spike 2026-11-29 feasible (no admin, PoB loads); adoption is
-  TC-CALC-LOW-IL.
+  Amended 2026-11-29 (TC-CALC-LOW-IL): the calc child runs at Low
+  integrity. Setup labels the sidecar luajit.exe Low through System32
+  icacls /setintegritylevel Low by absolute path (idempotent: a run whose
+  exe already reads Low changes nothing). The bridge labels an unlabelled
+  exe before each start, and while the child is still suspended inside its
+  job reads its token integrity (TokenIntegrityLevel, stdlib ctypes). A
+  child above Low is killed, the exe is labelled again and the start
+  refused (BridgeUnavailable; status() names luajit-integrity until a Low
+  start). The exepin hash and its size / mtime record are unchanged; start
+  cost unchanged (about 1.5 s). Reverses if: PoB needs a file write at Low
+  (then a LocalLow temp folder), a supported install layout refuses the
+  label (then the lowered-token route), or a live start shows a start-time
+  cost.
   TC-CALC-CONFINE-LUA: after the
   HeadlessWrapper load bridge.lua removes os.execute, io.popen,
   os.tmpname, package.loadlib and the ffi require route, empties
