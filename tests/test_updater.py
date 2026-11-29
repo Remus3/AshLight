@@ -31,7 +31,7 @@ import threading
 import urllib.parse
 import urllib.request
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -1324,3 +1324,64 @@ def test_release_hosts_and_ack_key_match_their_sources():
     assert set(update.RELEASE_HOSTS) == GH_HOSTS
     assert update.ACK_KEY == core.ACK_KEY
     assert set(update.RELEASE_HOSTS) - {updates.API_HOST} <= set(pinfetch.RUNTIME_HOSTS)
+
+
+# REL-CLOCK-SKEW (research 0066 F8): apply_after on the server's clock ----
+
+def _skew_offset(server_now, local_now):
+    """The offset the core's daily check keeps for this skew (updates.py)."""
+    from email.utils import formatdate
+    rh = {"Date": formatdate(server_now.timestamp(), usegmt=True)}
+    return updates.clock_offset(rh, local_now.timestamp())
+
+
+@pytest.mark.parametrize("skew_h", [24, -30 * 24, 0])
+def test_a_skewed_pc_clock_still_holds_24_h(web_home, releases, gh, skew_h):
+    published = datetime(2026, 11, 20, 11, 0, 0, tzinfo=timezone.utc)
+    server_now = published + timedelta(hours=1)          # staged an hour after
+    local_now = server_now + timedelta(hours=skew_h)     # the PC's clock
+    offset = _skew_offset(server_now, local_now)
+    answer = _publish(gh, releases, VER_N1, published_at="2026-11-20T11:00:00Z")
+    code, report = _rstage(web_home, answer, gh, now=local_now, clock_offset=offset)
+    assert code == update.EXIT_OK, report
+    doc = update.read_staged(web_home, VER_N1)
+    # 24 h from publish = 23 h from this staging, on the PC's own clock
+    hold = update.parse_time(doc["apply_after"]) - local_now
+    assert abs(hold - timedelta(hours=23)) <= timedelta(hours=1)
+    # apply-staged on that same PC clock: not due 22 h after staging
+    early = local_now + timedelta(hours=22)
+    _, res = switchmod.apply(web_home, now=early, if_due=True, out=io.StringIO())
+    assert res["status"] == switchmod.NOT_DUE
+    assert update.parse_time(res["apply_after"]) > early
+    assert update.parse_time(doc["apply_after"]) <= local_now + timedelta(hours=23, minutes=1)
+
+
+@pytest.mark.parametrize("offset", [None, 1e12, -1e12, float("nan"), "86400"])
+def test_a_missing_or_absurd_offset_keeps_published_plus_24_h(web_home, releases, gh,
+                                                               offset):
+    answer = _publish(gh, releases, VER_N1, published_at="2026-11-20T10:00:00Z")
+    code, report = _rstage(web_home, answer, gh, clock_offset=offset)
+    assert code == update.EXIT_OK, report
+    assert update.read_staged(web_home, VER_N1)["apply_after"] == "2026-11-21T10:00:00Z"
+    assert update.apply_after("2026-11-20T10:00:00Z", offset) == "2026-11-21T10:00:00Z"
+
+
+def test_the_yes_line_reads_the_cached_offset(web_home, releases, gh, monkeypatch):
+    def run(h, version, **kw):
+        return selftestmod.Result(status=selftestmod.PASSED, version=version)
+    monkeypatch.setattr(selftestmod, "run", run)
+    monkeypatch.setattr(update, "set_priority", lambda _cls: None)
+    answer = _publish(gh, releases, VER_N1, published_at="2026-11-20T10:00:00Z")
+    cache = update.cache_path(web_home)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps({"repo": REPO, "latest": answer,
+                                 "clock_offset": -86400.0}) + "\n", encoding="ascii")
+    assert update.read_cached_offset(cache) == -86400.0
+    code = update.main(["--yes", "--home", str(web_home)], out=io.StringIO(),
+                       opener=gh.opener())
+    assert code == update.EXIT_OK
+    assert update.read_staged(web_home, VER_N1)["apply_after"] == "2026-11-22T10:00:00Z"
+    cache.write_text(json.dumps({"repo": REPO, "latest": answer,
+                                 "clock_offset": 9e99}) + "\n", encoding="ascii")
+    assert update.read_cached_offset(cache) is None
+    assert update.read_cached_offset(cache.parent / "missing.json") is None

@@ -888,3 +888,58 @@ def test_refused_update_now_asks_nothing(tmp_path, monkeypatch):
     core, _, _, _ = _trigger_core(tmp_path, monkeypatch, installed=False)
     assert core.update_now() == updates.CHECKOUT
     assert not _apply_request(core).exists()
+
+
+# REL-CLOCK-SKEW (research 0066 F8): the server's clock offset ------------
+
+def _http_date(epoch):
+    from email.utils import formatdate
+    return formatdate(epoch, usegmt=True)
+
+
+def test_the_answers_date_is_kept_as_the_servers_clock_offset(tmp_path):
+    server_now = T0
+    for skew in (DAY, -30 * DAY, 0.0):
+        local_now = server_now + skew
+        fake = Fake((200, {"ETag": '"e"', "Date": _http_date(server_now)}, release()))
+        cache = tmp_path / str(int(skew))
+        c = client(fake, cache=cache)
+        assert c.tick(local_now) is True
+        assert c.state["clock_offset"] == -skew
+        doc = json.loads((cache / updates.STATE_NAME).read_text())
+        assert doc["clock_offset"] == -skew
+        assert client(Fake(), cache=cache).state["clock_offset"] == -skew
+
+
+def test_a_304_also_refreshes_the_offset():
+    fake = Fake((200, {"ETag": '"e"', "Date": _http_date(T0)}, release()),
+                (304, {"Date": _http_date(T0 + DAY)}, b""))
+    c = client(fake)
+    c.tick(T0)
+    assert c.state["clock_offset"] == 0.0
+    c.tick(T0 + 2 * DAY)
+    assert c.state["clock_offset"] == -DAY
+
+
+@pytest.mark.parametrize("headers", [
+    {}, {"Date": ""}, {"Date": "not a date"}, {"Date": "Mon, 32 Foo 2026 99:99:99 GMT"},
+    {"Date": _http_date(T0 + 500 * DAY)}, {"Date": _http_date(T0 - 500 * DAY)},
+    {"Date": "x" * 200}])
+def test_a_missing_or_absurd_date_keeps_no_offset(headers, tmp_path):
+    fake = Fake((200, {"Date": _http_date(T0 + 3600)}, release()),
+                (200, dict(headers), release()))
+    c = client(fake, cache=tmp_path)
+    c.tick(T0)
+    assert c.state["clock_offset"] == 3600.0
+    c.tick(T0 + DAY)
+    assert c.state["clock_offset"] is None
+    assert client(Fake(), cache=tmp_path).state["clock_offset"] is None
+
+
+def test_a_stored_absurd_offset_is_not_believed(tmp_path):
+    f = tmp_path / updates.STATE_NAME
+    for bad in (1e12, -1e12, "3600", True, None, float(updates.OFFSET_MAX_S) + 1):
+        f.write_text(json.dumps({"repo": REPO, "clock_offset": bad}), encoding="ascii")
+        assert client(Fake(), cache=tmp_path).state["clock_offset"] is None
+    assert updates.clean_offset(-3600) == -3600.0
+    assert updates.clean_offset(float("nan")) is None

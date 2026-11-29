@@ -24,7 +24,10 @@ the daily slot). Every attempt, failed or not, uses the day's one read.
 The trimmed answer (tag, flags, dates and the asset names, sizes, digests
 and download URLs) is cached under `cache_dir` for the installer process
 (DEP-17), which verifies and stages; this module never downloads an asset
-and never applies anything. A pre-release never counts as newer than a
+and never applies anything. REL-CLOCK-SKEW (research 0066 F8): every
+answer's HTTP Date minus local now is kept as clock_offset (bounded by
+OFFSET_MAX_S; a missing or absurd Date keeps none) so the installer puts
+apply_after on the server's clock. A pre-release never counts as newer than a
 release. view() is the one snapshot shape; the core wiring, the
 acknowledgement click and the Settings text are REL-UPDATE-WIRE.
 
@@ -43,7 +46,9 @@ the installer downloads, verifies and stages, and this module still
 fetches no asset.
 """
 
+import email.utils
 import json
+import math
 import os
 import re
 import subprocess
@@ -62,6 +67,11 @@ WAIT_MAX_S = 7 * DAY_S       # a reset or Retry-After further out is not believe
 # DAY_S + WAIT_MAX_S; one that is was written while the PC clock ran ahead,
 # so the check is due now instead of frozen until the clock catches up
 FUTURE_MAX_S = DAY_S + WAIT_MAX_S
+# REL-CLOCK-SKEW (research 0066 F8): the server's clock offset (the answer's
+# HTTP Date minus local now, seconds) is kept with the answer so the
+# installer puts apply_after on the server's clock; an offset further out
+# than this is absurd and kept as none (the local clock decides, as before)
+OFFSET_MAX_S = 400 * DAY_S
 API_HOST = "api.github.com"
 ALLOWED_HOSTS = (API_HOST,)
 MAX_BYTES = 1024 * 1024
@@ -317,6 +327,34 @@ def _wait_s(headers, now):
     return max(waits)
 
 
+def clean_offset(value):
+    """A clock offset in seconds when it is a finite number within
+    OFFSET_MAX_S, else None (no offset: the local clock decides)."""
+    v = _num(value)
+    if v is None or not math.isfinite(v) or abs(v) > OFFSET_MAX_S:
+        return None
+    return v
+
+
+def clock_offset(headers, now):
+    """REL-CLOCK-SKEW: the answer's HTTP Date minus `now` (epoch seconds),
+    bounded by clean_offset; None for a missing, unparsable, zoneless or
+    absurd Date header."""
+    raw = webfetch.header(headers, "Date")
+    if not isinstance(raw, str) or not raw.strip() or len(raw) > 64:
+        return None
+    try:
+        when = email.utils.parsedate_to_datetime(raw.strip())
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+    if when is None or when.tzinfo is None:
+        return None
+    try:
+        return clean_offset(when.timestamp() - float(now))
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
 def _num(value):
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
@@ -365,7 +403,7 @@ class UpdateClient:
 
     def _load(self):
         st = {"checked_at": None, "next_at": None, "etag": None, "latest": None,
-              "error": None, "repo": self.repo}
+              "error": None, "repo": self.repo, "clock_offset": None}
         f = self.state_file()
         if f is None:
             return st
@@ -380,6 +418,7 @@ class UpdateClient:
             etag = doc.get("etag")
             st["etag"] = etag if isinstance(etag, str) and _ETAG.match(etag) else None
         st["error"] = _text(doc.get("error"))
+        st["clock_offset"] = clean_offset(doc.get("clock_offset"))
         return st
 
     def _save(self):
@@ -437,6 +476,9 @@ class UpdateClient:
                 self._save()
                 return True
             st["next_at"] = now + max(float(DAY_S), _wait_s(rh, now))
+            # REL-CLOCK-SKEW: every answer refreshes the offset; one with no
+            # usable Date header clears it (the local clock decides)
+            st["clock_offset"] = clock_offset(rh, now)
             if status == 304:
                 st["error"] = None
             elif status == 200:
