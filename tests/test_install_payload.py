@@ -447,6 +447,9 @@ PY_BAD = bytes([PY_ZIP[0] ^ 1]) + PY_ZIP[1:]  # one bit off the pin
 PY_URL = "https://www.python.org/ftp/python/3.14.10/python-3.14.10-embed-amd64.zip"
 EL_URL = ("https://github.com/electron/electron/releases/download/v45.3.3/"
           "electron-v45.3.3-win32-x64.zip")
+# REL-RUNTIME-FOLDER-HASH: <name>-<ver>-<sha8 of the pinned zip>
+PY_RT = "python-3.14.10-" + hashlib.sha256(PY_ZIP).hexdigest()[:8]
+EL_RT = "electron-45.3.3-" + hashlib.sha256(EL_ZIP).hexdigest()[:8]
 
 
 def _pin(url, data, version, licence):
@@ -529,7 +532,9 @@ def test_pins_from_release_checks_each_pin():
 def test_the_tracked_runtime_pins_pass_the_release_check():
     pins = {name: pinfetch.load_runtime_pin(name) for name in pinfetch.RUNTIME_NAMES}
     assert payload.pins_from_release({"runtimes": pins}) == pins
-    assert payload.runtime_folder("python", pins["python"]) == "python-3.14.10"
+    assert payload.runtime_folder("python", pins["python"]) \
+        == "python-3.14.10-" + pins["python"]["sha256"][:8]
+    assert payload.legacy_runtime_folder("python", pins["python"]) == "python-3.14.10"
 
 
 def test_runtime_from_the_runtime_dir_needs_no_request(tmp_path):
@@ -541,15 +546,15 @@ def test_runtime_from_the_runtime_dir_needs_no_request(tmp_path):
     pins = payload.pins_from_release(_release_doc())
     opener = _Opener({})
     got = payload.place_runtimes(pins, home, source_dir=src, opener=opener)
-    assert got == {"python": "python-3.14.10", "electron": "electron-45.3.3"}
+    assert got == {"python": PY_RT, "electron": EL_RT}
     assert opener.requests == []
-    py = home / "runtime" / "python-3.14.10"
+    py = home / "runtime" / PY_RT
     assert (py / "python.exe").read_bytes() == b"stand-in python\n"
     assert pinfetch.runtime_ready("python", pins["python"], py)
     # placed again: a no-op, the source is not even read
     (src / PY_URL.rsplit("/", 1)[-1]).unlink()
     assert payload.place_runtime("python", pins["python"], home, source_dir=src) \
-        == "python-3.14.10"
+        == PY_RT
 
 
 def test_runtime_dir_with_a_wrong_hash_refuses(tmp_path):
@@ -562,7 +567,7 @@ def test_runtime_dir_with_a_wrong_hash_refuses(tmp_path):
     with pytest.raises(pinfetch.HashMismatch):
         payload.place_runtime("python", pin, home, source_dir=src, opener=opener)
     assert opener.requests == []
-    assert not (home / "runtime" / "python-3.14.10").exists()
+    assert not (home / "runtime" / PY_RT).exists()
     with pytest.raises(payload.PayloadError, match="not in the runtime folder"):
         payload.place_runtime("electron", payload.pins_from_release(
             _release_doc())["electron"], home, source_dir=src)
@@ -574,7 +579,7 @@ def test_runtime_fetch_sends_the_installer_agent_to_listed_hosts_only(tmp_path):
     opener = _Opener({PY_URL: PY_ZIP, EL_URL: (302, asset), asset: EL_ZIP})
     pins = payload.pins_from_release(_release_doc())
     got = payload.place_runtimes(pins, home, opener=opener)
-    assert got == {"python": "python-3.14.10", "electron": "electron-45.3.3"}
+    assert got == {"python": PY_RT, "electron": EL_RT}
     assert [r.full_url for r in opener.requests] == [PY_URL, EL_URL, asset]
     for req in opener.requests:
         host = req.full_url.split("/")[2]
@@ -582,7 +587,7 @@ def test_runtime_fetch_sends_the_installer_agent_to_listed_hosts_only(tmp_path):
         assert req.get_header("User-agent") == UA
         assert req.get_header("Cookie") is None
         assert sorted(req.header_items()) == [("Accept", "*/*"), ("User-agent", UA)]
-    assert (home / "runtime" / "electron-45.3.3" / "electron.exe").is_file()
+    assert (home / "runtime" / EL_RT / "electron.exe").is_file()
 
 
 def test_runtime_fetch_with_a_wrong_hash_places_nothing(tmp_path):
@@ -609,7 +614,7 @@ def test_no_request_goes_to_a_host_off_the_list(tmp_path):
     with pytest.raises(webfetch.UrlNotAllowed):
         list(payload.installer_stream("http://github.com/x.zip", 10, opener=opener))
     assert opener.requests == []
-    assert not (home / "runtime" / "electron-45.3.3").exists()
+    assert not (home / "runtime" / EL_RT).exists()
 
 
 def test_a_body_past_the_pinned_size_is_cut_off():

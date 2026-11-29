@@ -481,7 +481,9 @@ def _setup_left(snap, checks):
     build = _dict(snap.get("build"))
     if build.get("loaded") is not True:
         left.append("build")
-    if _dict(checks.get("web_data")).get("status") == "off":
+    # UX-SETUP-STEP-PLACES: an installed copy shows trade links only
+    # (decision 0072), so prices are no step left there
+    if _dict(checks.get("web_data")).get("status") == "off" and "install" not in checks:
         left.append("prices")
     if _dict(checks.get("overlay")).get("status") == "off":
         left.append("overlay")

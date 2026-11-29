@@ -135,10 +135,13 @@ def run(home, runtime_dir=None, runner=None, effect_root=None, opener=None,
             pins = payload.pins_from_release(payload.read_release(rel_path), version)
             marker = homemod.read_marker(home)
             for name in pinfetch.RUNTIME_NAMES:
-                folder = payload.runtime_folder(name, pins[name])
-                if folder != marker[name]:
+                # the hashed name, or the old '<name>-<ver>' one of an
+                # earlier install (REL-RUNTIME-FOLDER-HASH)
+                if marker[name] not in (payload.runtime_folder(name, pins[name]),
+                                        payload.legacy_runtime_folder(name, pins[name])):
                     raise RepairError(f"{name}: the cached pin is not the marker's runtime")
-            payload.place_runtimes(pins, home, source_dir=runtime_dir, opener=opener)
+            payload.place_runtimes(pins, home, source_dir=runtime_dir, opener=opener,
+                                   folders={n: marker[n] for n in pinfetch.RUNTIME_NAMES})
             steps["runtimes"] = "placed"
         else:
             steps["runtimes"] = "ok"

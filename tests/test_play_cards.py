@@ -136,9 +136,9 @@ def test_setup_block_rows():
         ("step", "[ ]", "AshLight follows your game through its log file."),
         ("path", None, "Client.txt not found yet. Start the game once."),
         ("button", None, "Allow reading Client.txt"),
-        ("step", "[ ]", "Your build: not set, optional"),
-        ("step", "[ ]", "Prices: off, optional"),
-        ("step", "[ ]", "Overlay: not running, optional"),
+        ("step", "[ ]", "Build: paste in Build and items"),
+        ("step", "[ ]", "Prices: Settings > Use web data"),
+        ("step", "[ ]", "Overlay: tray > Show in-game overlay"),
     ]
     assert b["facts"] == "Read only. Play in Windowed Fullscreen."
     # UX-46-P3 (P3-4): the promise line is the one place that says read only
@@ -152,12 +152,12 @@ def test_setup_block_rows():
     row = done["rows"][1]
     assert row["full"] == path and row["text"].endswith("logs/Client.txt")
     assert len(row["text"]) == pc.CAP_ROW and row["text"].startswith("...")
-    assert [r["text"] for r in done["rows"][3:]] == ["Your build: loaded", "Prices: on",
+    assert [r["text"] for r in done["rows"][3:]] == ["Build: loaded", "Prices: on",
                                                     "Overlay: on"]
     assert [r["glyph"] for r in done["rows"][3:]] == ["[+]"] * 3
     off = pc.setup_block({"tailer": {"consented": False},
                           "diag": {"checks": [_check("overlay", "off")]}})
-    assert off["rows"][5]["text"] == "Overlay: off, optional"
+    assert off["rows"][5]["text"] == "Overlay: tray > Show in-game overlay"
     assert pc.setup_block({"tailer": {"consented": True}}) is None
     assert pc.setup_block({}) is None
 

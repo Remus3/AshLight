@@ -469,12 +469,18 @@ of the HALT check.
   under 2; phase 2 runs after phase 1 as two serial streams side by side
   (timing-calc: the calc timing files; timing-rest: every other timing
   test), SPLIT_TIMING in tools/suite_run.py restores one serial stream;
-  soaks 122.6 / 119.6 / 121.3 s, median 121.3 s. tests/conftest.py
+  soaks 122.6 / 119.6 / 121.3 s, median 121.3 s. Breach 2026-11-29
+  (SUITE-WALL-SOAK): quiet soak 148.9 / 144.2 / 146.0 s, median 146.0
+  s, green, from calc-timing and phase 1 growth; the split stays, no
+  number moves, row SUITE-CALC-TIMING-CUT bisects the growth (0060
+  amendment 2026-11-29). tests/conftest.py
   restores xdist_group under pytest 9.2.0 with xdist 3.8.0 (pins
   unchanged) and the test_shots render runs first
   (TEST-XDIST-GROUP-RESTORE); reverses if a fixed xdist sets the group
   through Node._id (drop the wrapper). The split reverses if a 3-run
-  gated soak median exceeds 125 s or a timing test reds under it with
+  gated soak median exceeds 125 s with the split measured as the cause
+  (serial total no worse than the concurrent wall), or a timing test
+  reds under it with
   only that change applied (then SPLIT_TIMING False and the 145 s interim
   bound back), or the kit forbids concurrent serial streams. Reverses if:
   subset runs cause machine contention or missed regressions, or MAIN's
@@ -2108,3 +2114,16 @@ of the HALT check.
   re-parsed and compared so any other change gives None, never a guess.
   Reverses if: PoB renames those inputs or moves config or skill sets out
   of these elements.
+- REL-CI-RUNTIME-LEG (decision 0101, research 0066 G1): ci.yml job
+  test-runtime (windows, AL_CI=1, the workflow's contents: read token, no
+  secret, persist-credentials false, actions pinned by full SHA) fetches the
+  embeddable CPython of config/runtime_pins.json from www.python.org only
+  through pinfetch.ensure_runtime (size and SHA-256 checked before
+  unpacking), via tools/ci_runtime_leg.py, widens only that CI copy's ._pth
+  (repo root and a hash-pinned requirements-dev.txt folder; an installed
+  copy keeps the publisher's file) and runs pytest -q -m "not calc" over
+  test_select's whole-tree ungated files under it; continue-on-error, not a
+  required check. Reverses if: the installed copy leaves the embeddable
+  CPython, the zip leaves www.python.org, a dev requirement stops being a
+  pure-Python wheel, or the job runs green for two weeks (then it becomes
+  required).

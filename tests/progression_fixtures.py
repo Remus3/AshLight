@@ -23,8 +23,13 @@ def tree_doc(rings=9, long_names=False):
     """A synthetic tree export document: 6 class starts on an inner ring,
     `rings` rings of nodes around them, every node linked to its ring
     neighbours and to the nearest node of the ring inside, plus one small
-    ascendancy tree far to the left."""
+    ascendancy tree far to the left. TREE-INGAME-LOOK: the top-level
+    `edges` list gives each ring-neighbour link its arc centre (0, 0, the
+    rings' own centre, as the export's orbitX / orbitY), some small nodes
+    are Attribute nodes (isGenericAttribute) and the last ascendancy node
+    hides its links (hideConnection)."""
     nodes = {}
+    edges = []
     classes = [{"name": c, "ascendancies": ([{"id": ASC_ID, "name": ASC}] if c == "Warrior"
                                             else [])} for c in CLASSES]
     prev = []
@@ -47,6 +52,7 @@ def tree_doc(rings=9, long_names=False):
             notable = j % 5 == 2
             keystone = k == rings and j % 9 == 4
             jewel = j % 13 == 7 and not notable
+            attribute = j % 7 == 3 and not (notable or keystone or jewel)
             name = (LONG if long_names and notable else
                     "Demo keystone" if keystone else
                     "Demo notable %d" % nid if notable else "Demo passive")
@@ -55,6 +61,7 @@ def tree_doc(rings=9, long_names=False):
                 "stats": (["+10% to demo damage", "+5 to demo armour"] if notable or keystone
                           else ["+1 to demo strength"]),
                 "isNotable": notable, "isKeystone": keystone, "isJewelSocket": jewel,
+                "isGenericAttribute": attribute,
                 "x": round(radius * math.cos(a), 2), "y": round(radius * math.sin(a), 2),
                 "out": [], "in": []}
             ring.append(nid)
@@ -62,6 +69,7 @@ def tree_doc(rings=9, long_names=False):
             b_id = ring[(j + 1) % len(ring)]
             nodes[str(a_id)]["out"].append(str(b_id))
             nodes[str(b_id)]["in"].append(str(a_id))
+            edges.append({"from": a_id, "to": b_id, "orbit": k, "orbitX": 0, "orbitY": 0})
             near = prev[int(j * len(prev) / len(ring))]
             nodes[str(a_id)]["in"].append(str(near))
             nodes[str(near)]["out"].append(str(a_id))
@@ -85,7 +93,8 @@ def tree_doc(rings=9, long_names=False):
             "in": ["5000"] if j in (1, 5, 9) else []}
     for j in (1, 5, 9):
         nodes["5000"]["out"].append(str(5000 + j))
-    return {"tree": "Default", "classes": classes, "nodes": nodes}
+    nodes["5011"]["hideConnection"] = True
+    return {"tree": "Default", "classes": classes, "nodes": nodes, "edges": edges}
 
 
 def tree(rings=9, long_names=False):

@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from server.al import NAME, pinfetch  # noqa: E402
+from server.al import NAME, paths, pinfetch  # noqa: E402
 from server.al.install import cli, install, payload, update  # noqa: E402
 from server.al.install import home as homemod  # noqa: E402
 from server.al.install import selftest as selftestmod  # noqa: E402
@@ -96,9 +96,10 @@ PY_URL = "https://www.python.org/ftp/python/3.14.10/python-3.14.10-embed-amd64.z
 PY2_URL = "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip"
 EL_URL = ("https://github.com/electron/electron/releases/download/v45.3.3/"
           "electron-v45.3.3-win32-x64.zip")
-PY_RT = "python-3.14.10"
-PY2_RT = "python-3.14.11"
-EL_RT = "electron-45.3.3"
+# REL-RUNTIME-FOLDER-HASH: <name>-<ver>-<sha8 of the pinned zip>
+PY_RT = "python-3.14.10-" + hashlib.sha256(PY_ZIP).hexdigest()[:8]
+PY2_RT = "python-3.14.11-" + hashlib.sha256(PY2_ZIP).hexdigest()[:8]
+EL_RT = "electron-45.3.3-" + hashlib.sha256(EL_ZIP).hexdigest()[:8]
 
 
 def _pin(url, data, version, licence):
@@ -696,6 +697,91 @@ def test_a_changed_runtime_pin_needs_the_runtime_folder(home, releases, tmp_path
     assert homemod.read_marker(home)["python"] == PY_RT
 
 
+# --- REL-RUNTIME-FOLDER-HASH (research 0066 F14) ----------------------------------------
+
+PY3_ZIP = _runtime_zip({"python.exe": b"stand-in python, re-pinned\n",
+                        "pythonw.exe": b"stand-in pythonw, re-pinned\n",
+                        "python314._pth": b".\n"})
+PY3_RT = "python-3.14.10-" + hashlib.sha256(PY3_ZIP).hexdigest()[:8]
+
+
+def test_a_repin_with_an_equal_version_leaves_the_active_folder_untouched(
+        home, releases, tmp_path):
+    """The same CPython version re-pinned to other bytes gets its own folder;
+    the running copy's runtime is never removed or rewritten."""
+    active = home / "runtime" / PY_RT
+    before = _tree(active)
+    assert PY3_RT != PY_RT
+    rt = tmp_path / "rt3"
+    rt.mkdir()
+    (rt / PY_URL.rsplit("/", 1)[-1]).write_bytes(PY3_ZIP)
+    rdoc = _release_doc(VER_N1, py=(PY_URL, PY3_ZIP, "3.14.10"))
+    rel = _copy_release(releases, tmp_path, VER_N1, release_doc=rdoc)
+    code, report = _stage(home, rel, runtime_dir=rt)
+    assert code == update.EXIT_OK, report
+    assert report["steps"]["runtimes"] == "placed"
+    assert _tree(active) == before
+    assert homemod.read_marker(home)["python"] == PY_RT
+    assert update.read_staged(home, VER_N1)["python"] == PY3_RT
+    assert (home / "runtime" / PY3_RT / "python.exe").read_bytes() \
+        == b"stand-in python, re-pinned\n"
+
+
+def test_a_placement_never_replaces_a_folder_in_use(home, releases):
+    """A folder the active marker names that does not hold the pin is
+    refused, never removed (switch.runtimes_in_use)."""
+    pins = payload.pins_from_release(_release_doc(VER_N1, py=(PY_URL, PY3_ZIP, "3.14.10")))
+    active = home / "runtime" / PY_RT
+    before = _tree(active)
+    protect = switchmod.runtimes_in_use(home)
+    assert PY_RT in protect and EL_RT in protect
+    with pytest.raises(pinfetch.PinError):
+        payload.place_runtime("python", pins["python"], home, source_dir=releases["rt"],
+                              protect=protect, folder=PY_RT)
+    assert _tree(active) == before
+
+
+def test_an_old_name_marker_still_starts_and_updates_without_a_fetch(home, releases):
+    """An install made before the hashed names: its '<name>-<ver>' folders
+    and marker keep working, and an update with the same pins reuses them."""
+    rt = home / "runtime"
+    os.rename(rt / PY_RT, rt / "python-3.14.10")
+    os.rename(rt / EL_RT, rt / "electron-45.3.3")
+    marker = homemod.read_marker(home)
+    marker["python"], marker["electron"] = "python-3.14.10", "electron-45.3.3"
+    homemod.write_marker(home, marker)
+    env = {"AL_HOME": str(home)}
+    cmd = paths.python_cmd("server.al", root=home / "app" / VER_N, environ=env)
+    assert Path(cmd[0]) == rt / "python-3.14.10" / "python.exe"
+    assert Path(cmd[0]).is_file()
+    assert paths.electron_exe(env) == rt / "electron-45.3.3" / "electron.exe"
+    assert paths.electron_exe(env).is_file()
+    code, report = _stage(home, releases[VER_N1])  # no --runtime-dir: nothing fetched
+    assert code == update.EXIT_OK, report
+    assert report["steps"]["runtimes"] == "current"
+    staged = update.read_staged(home, VER_N1)
+    assert staged["python"] == "python-3.14.10" and staged["electron"] == "electron-45.3.3"
+
+
+def test_the_update_self_test_runs_on_the_new_pins_interpreter(home, releases, tmp_path,
+                                                                healthy):
+    """A CPython pin move is self-tested: both Python children of the update
+    self-test start <home>/runtime/<new python folder>/python.exe, not the
+    marker's Python (paths.python_cmd)."""
+    rdoc = _release_doc(VER_N1, py=(PY2_URL, PY2_ZIP, "3.14.11"))
+    rel = _copy_release(releases, tmp_path, VER_N1, release_doc=rdoc)
+    spawn = ClientSpawn(0)
+    code, report = _stage(home, rel, runtime_dir=releases["rt"], selftest=None, spawn=spawn)
+    assert code == update.EXIT_OK, report
+    py_calls = [c for c, _ in spawn.calls if selftestmod.CLIENT_ARG not in c]
+    assert len(py_calls) == 2  # --check, then the demo core
+    new_py = home / "runtime" / PY2_RT / selftestmod.PYTHON_EXE
+    for cmd in py_calls:
+        assert Path(cmd[0]) == new_py
+        assert Path(cmd[1]) == home / "app" / VER_N1 / paths.BOOT_NAME
+    assert homemod.read_marker(home)["python"] == PY_RT  # the marker is not the source
+
+
 # --- the report ------------------------------------------------------------------------------------
 
 def _no_path(text, tmp_path):
@@ -771,7 +857,7 @@ GH_HOSTS = {"api.github.com", "github.com", "release-assets.githubusercontent.co
 EL2_ZIP = _runtime_zip({"electron.exe": b"stand-in electron 2\n", "LICENSE": b"MIT\n"})
 EL2_URL = ("https://github.com/electron/electron/releases/download/v45.3.4/"
            "electron-v45.3.4-win32-x64.zip")
-EL2_RT = "electron-45.3.4"
+EL2_RT = "electron-45.3.4-" + hashlib.sha256(EL2_ZIP).hexdigest()[:8]
 
 
 class FakeGitHub:

@@ -302,7 +302,18 @@ def _cached_runtimes(home, version):
     path = homemod.layout(home)["downloads"] / version / "release.json"
     try:
         pins = payload.pins_from_release(payload.read_release(path), version)
-        return {k: payload.runtime_folder(k, pins[k]) for k in RUNTIME_KEYS}
+        runtime = homemod.layout(home)["runtime"]
+        out = {}
+        for k in RUNTIME_KEYS:
+            # the hashed name, else the old '<name>-<ver>' folder an earlier
+            # install placed (REL-RUNTIME-FOLDER-HASH migration)
+            name = payload.runtime_folder_in(k, pins[k], runtime)
+            legacy = payload.legacy_runtime_folder(k, pins[k])
+            if (not homemod._is_plain_dir(runtime / name)
+                    and homemod._is_plain_dir(runtime / legacy)):
+                name = legacy
+            out[k] = name
+        return out
     except Exception:  # noqa: BLE001 - any unreadable cache means unknown
         return None
 
@@ -314,6 +325,18 @@ def previous_runtimes(home, marker):
         return None
     return (_recorded_previous_runtimes(marker)
             or _cached_runtimes(home, marker["previous"]))
+
+
+def runtimes_in_use(home, marker=None):
+    """The runtime folder names the active and the previous version use
+    (REL-RUNTIME-FOLDER-HASH, research 0066 F14): a placement never
+    replaces one of them. Empty with no marker."""
+    marker = homemod.read_marker(home) if marker is None else marker
+    if not marker:
+        return frozenset()
+    names = {marker.get(k) for k in RUNTIME_KEYS}
+    names |= set((previous_runtimes(home, marker) or {}).values())
+    return frozenset(n for n in names if _plain(n))
 
 
 def _runtime_ready(home, runtimes):

@@ -276,6 +276,10 @@ its code (license notes: 0006).
   composed PoB XML copies through the existing bridge, setup-skill value by
   PoB's own flag-gated ablation, region I holder; decision 0100
   ([0068-skill-rotation.md](0068-skill-rotation.md))
+- 0069 Passive tree in-game look (TREE-INGAME-LOOK) - export orbit arcs,
+  Attribute flag, hidden links, class hub and ascendancy frame drawn within
+  the 10-path budget; positions were already right
+  ([0069-tree-ingame-look.md](0069-tree-ingame-look.md))
 
 ## Open research (feeds ROADMAP)
 

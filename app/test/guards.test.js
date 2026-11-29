@@ -149,6 +149,38 @@ test("al:config answers only the overlay main frame on the exact page", () => {
   assert.equal(Guards.frameIsOverlayPage(bad.mainFrame, bad.win, OVERLAY_URL), false);
 });
 
+/* AUDIT-IPC-GATE-FRAME (audit 2026-11-28 P2-3): al:gate checks the sender
+   frame like al:config. The handler is lifted from main.js and run with
+   fakes: a subframe of the overlay webContents (same e.sender) is ignored. */
+function gateHandler(win) {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "main.js"), "utf8");
+  const m = src.match(/ipcMain\.on\("al:gate", (\(e, visible\) => \{[\s\S]*?\n {2}\})\);/);
+  assert.ok(m, "al:gate handler found in main.js");
+  const calls = [];
+  const fn = new Function("Guards", "win", "OVERLAY_URL", "setOverlayGate", "return " + m[1] + ";")(
+    Guards, win, OVERLAY_URL, (v) => calls.push(v));
+  return { fn, calls };
+}
+
+test("al:gate ignores a sender that is not the overlay main frame", () => {
+  const { win, mainFrame } = fakeWin(OVERLAY_URL);
+  const { fn, calls } = gateHandler(win);
+  // a subframe of the overlay window: same webContents, not the main frame
+  fn({ sender: win.webContents, senderFrame: { url: OVERLAY_URL } }, false);
+  // another webContents, no frame
+  fn({ sender: {}, senderFrame: null }, false);
+  assert.deepEqual(calls, []);
+  // the main frame on another page
+  const other = fakeWin("al-app://app/client/starting.html");
+  const o = gateHandler(other.win);
+  o.fn({ sender: other.win.webContents, senderFrame: other.mainFrame }, false);
+  assert.deepEqual(o.calls, []);
+  // the overlay main frame on the exact page is heard
+  fn({ sender: win.webContents, senderFrame: mainFrame }, true);
+  fn({ sender: win.webContents, senderFrame: mainFrame }, "yes");
+  assert.deepEqual(calls, [true, false]);
+});
+
 test("al:restart-overlay: at most once per 2 s", () => {
   let now = 1000;
   const gate = Guards.throttle(2000, () => now);

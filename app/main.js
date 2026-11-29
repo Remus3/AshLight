@@ -596,7 +596,9 @@ function start() {
     e.returnValue = ok ? { token: token, port: port, credit: dataCredit } : {};
   });
   ipcMain.on("al:gate", (e, visible) => {
-    if (!win || e.sender !== win.webContents) { return; } // the overlay page only
+    // AUDIT-IPC-GATE-FRAME: the overlay main frame on the overlay page only,
+    // the same check as al:config (a subframe of the overlay is ignored)
+    if (!Guards.frameIsOverlayPage(e.senderFrame, win, OVERLAY_URL)) { return; }
     setOverlayGate(visible === true);
   });
   // DESKTOP-CLIENT: the dashboard's "Restart overlay", from the companion

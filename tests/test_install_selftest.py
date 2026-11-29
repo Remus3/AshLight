@@ -412,6 +412,56 @@ def test_client_stage_skips_without_electron_and_fails_on_a_missing_exe(tmp_path
     assert not [c for c, _ in spawn.calls if selftest.CLIENT_ARG in c]
 
 
+def test_both_children_run_on_the_new_pins_interpreter(tmp_path, clean_env):
+    """REL-RUNTIME-FOLDER-HASH (research 0066 F14): the update self-test runs
+    the new code on <home>/runtime/<new python folder>/python.exe, not the
+    marker's Python, so a CPython pin move is self-tested."""
+    clean_env.setattr(selftest, "_health",
+                      lambda port, token, timeout=2.0: {"name": selftest.NAME, "version": NEW})
+    home = tmp_path / "home"
+    root = lay_out(home)
+    with_marker(home)  # the marker names python-3.12.7
+    new_py = home / "runtime" / "python-3.14.10-90905e64" / selftest.PYTHON_EXE
+    new_py.parent.mkdir(parents=True)
+    new_py.write_bytes(b"stand-in python\n")
+    spawn = HermeticSpawn()
+    res = selftest.run(home, NEW, clicked=True, spawn=spawn, probe=lambda p: True,
+                       python=new_py)
+    assert res.ok, res.reason
+    (check_cmd, _), (demo_cmd, _) = spawn.calls
+    for cmd in (check_cmd, demo_cmd):
+        assert cmd[0] == str(new_py)
+        assert cmd[1] == str(root / paths.BOOT_NAME)
+    assert "python-3.12.7" not in " ".join(check_cmd + demo_cmd)
+
+
+def test_a_new_pin_without_python_exe_fails_the_check_stage(tmp_path, clean_env):
+    home = tmp_path / "home"
+    lay_out(home)
+    with_marker(home)
+    spawn = HermeticSpawn()
+    res = selftest.run(home, NEW, clicked=True, spawn=spawn, probe=lambda p: True,
+                       python=home / "runtime" / "python-0-00000000" / "python.exe")
+    assert res.status == selftest.FAILED and res.stage == "check"
+    assert "python.exe" in res.reason and res.moved
+    assert spawn.calls == []
+
+
+def test_call_hands_python_only_to_runners_that_take_it():
+    got = []
+
+    def fake(home, version):
+        got.append(("two", home, version))
+
+    def runner(home, version, electron=None, python=None):
+        got.append(("kw", electron, python))
+
+    runner.takes_electron = runner.takes_python = True
+    selftest.call(fake, "h", NEW, "e", python="p")
+    selftest.call(runner, "h", NEW, "e", python="p")
+    assert got == [("two", "h", NEW), ("kw", "e", "p")]
+
+
 def test_client_env_drops_node_switches_and_names_a_scratch_profile(tmp_path):
     env = selftest.client_env({"ELECTRON_RUN_AS_NODE": "1", "node_options": "x", "KEEP": "1"},
                               tmp_path)

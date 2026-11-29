@@ -21,7 +21,12 @@ versions" step 1 and "Repair").
 - pins_from_release(doc), place_runtime(name, pin, home, source_dir=...):
   the two hash-pinned runtimes, from the -RuntimeDir folder of publisher
   zips (checked against the pin before use) or from the fetch, built on
-  server/al/pinfetch.py ensure_runtime into <home>/runtime/<name>-<ver>/.
+  server/al/pinfetch.py ensure_runtime into
+  <home>/runtime/<name>-<ver>-<sha8>/ (REL-RUNTIME-FOLDER-HASH, research
+  0066 F14: the first 8 hex of the pinned zip SHA-256, so a re-pin that
+  keeps the version gets its own folder; an older <name>-<ver> folder that
+  holds the marker of exactly this pin is still accepted, and a folder the
+  active or previous version uses is never replaced).
 
 Every request goes to INSTALL_HOSTS only (https, port 443, exact host on
 every redirect hop) and carries the User-Agent 'AshLight/<ver>
@@ -634,12 +639,38 @@ def pins_from_release(doc, version=None):
     return pins
 
 
-def runtime_folder(name, pin):
-    """'<name>-<ver>': the runtime folder name the marker records."""
+def legacy_runtime_folder(name, pin):
+    """'<name>-<ver>': the runtime folder name before REL-RUNTIME-FOLDER-HASH
+    (still accepted when it holds the marker of exactly this pin)."""
     ver = pin.get("version")
     if not isinstance(ver, str) or not _PLAIN_VERSION.match(ver) or ".." in ver:
         raise pinfetch.PinError(f"{name}: version is not a plain name")
     return f"{name}-{ver}"
+
+
+def runtime_folder(name, pin):
+    """'<name>-<ver>-<sha8>': the runtime folder name the marker records
+    (research 0066 F14: the version alone let a re-pin keeping the version
+    replace the running copy's runtime)."""
+    sha = pin.get("sha256")
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise pinfetch.PinError(f"{name}: sha256 is not 64 lowercase hex")
+    return f"{legacy_runtime_folder(name, pin)}-{sha[:8]}"
+
+
+def runtime_folder_in(name, pin, runtime_root):
+    """The folder name a pin uses under runtime_root: runtime_folder, unless
+    that is not placed while the old '<name>-<ver>' folder holds AshLight's
+    marker of exactly this pin (the migration: an install made before the
+    hashed names keeps its folder, nothing is fetched again)."""
+    folder = runtime_folder(name, pin)
+    root = Path(runtime_root)
+    if pinfetch.runtime_ready(name, pin, root / folder):
+        return folder
+    legacy = legacy_runtime_folder(name, pin)
+    if pinfetch.runtime_ready(name, pin, root / legacy):
+        return legacy
+    return folder
 
 
 def _file_fetch(path):
@@ -656,8 +687,8 @@ def _file_fetch(path):
 
 
 def place_runtime(name, pin, home, source_dir=None, fetch=None, version=None,
-                  opener=None):
-    """Place one hash-pinned runtime in <home>/runtime/<name>-<ver>/ and
+                  opener=None, protect=(), folder=None):
+    """Place one hash-pinned runtime in <home>/runtime/<name>-<ver>-<sha8>/ and
     return that folder name (for the marker).
 
     The pin is checked before anything is read or requested. With
@@ -667,13 +698,24 @@ def place_runtime(name, pin, home, source_dir=None, fetch=None, version=None,
     made; without it the zip is fetched over INSTALL_HOSTS with the
     installer User-Agent. pinfetch.ensure_runtime re-hashes the bytes,
     refuses an unsafe member and writes AshLight's runtime marker; a
-    folder that already holds the marker of this pin is a no-op."""
+    folder that already holds the marker of this pin is a no-op, and so is
+    an old '<name>-<ver>' folder holding it (runtime_folder_in). protect:
+    folder names the active or previous version uses; such a folder that
+    does not hold this pin is never replaced (PinError). folder: the name
+    to place into (repair re-places the marker's own folder); default
+    runtime_folder_in."""
     pinfetch.check_runtime_pin(name, pin)
     fname = _file_name(name, pin)
-    folder = runtime_folder(name, pin)
-    dest = homemod.layout(home)["runtime"] / folder
+    runtime = homemod.layout(home)["runtime"]
+    if folder is None:
+        folder = runtime_folder_in(name, pin, runtime)
+    elif folder not in (runtime_folder(name, pin), legacy_runtime_folder(name, pin)):
+        raise pinfetch.PinError(f"{name}: folder is not this pin's runtime folder")
+    dest = runtime / folder
     if pinfetch.runtime_ready(name, pin, dest):
         return folder  # already placed for exactly this pin: nothing read
+    if folder in set(protect) and os.path.lexists(dest):
+        raise pinfetch.PinError(f"{name}: {folder} is in use by an installed version")
     if source_dir is not None:
         src = Path(source_dir) / fname
         if not src.is_file():
@@ -687,8 +729,13 @@ def place_runtime(name, pin, home, source_dir=None, fetch=None, version=None,
     return folder
 
 
-def place_runtimes(pins, home, source_dir=None, version=None, opener=None):
-    """place_runtime for both runtimes; {name: folder name}."""
+def place_runtimes(pins, home, source_dir=None, version=None, opener=None,
+                   protect=(), folders=None):
+    """place_runtime for both runtimes; {name: folder name}. protect: the
+    folder names in use (never replaced); folders: an optional {name:
+    folder} to place into (repair)."""
+    folders = folders or {}
     return {name: place_runtime(name, pins[name], home, source_dir=source_dir,
-                                version=version, opener=opener)
+                                version=version, opener=opener, protect=protect,
+                                folder=folders.get(name))
             for name in pinfetch.RUNTIME_NAMES}

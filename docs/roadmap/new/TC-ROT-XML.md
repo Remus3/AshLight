@@ -1,1 +1,0 @@
-- [ ] TC-ROT-XML (build) Compose rotation copies of the build XML (decision 0100 item 1): new theorycraft/rotxml.py sets mainSocketGroup, one group enabled="false" and Config Input lines, re-parsed so nothing else changes. ACCEPT: python -m pytest -q tests/test_tc_rotxml.py passes. ZERO-CLICK: Pure function over the active build; no player step.

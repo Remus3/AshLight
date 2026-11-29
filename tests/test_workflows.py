@@ -10,8 +10,15 @@ tools/sbom.py, the attestation, a draft release with the notes file as
 body, the asset upload and the publish (--prerelease for an -rc. tag); no
 step merges, commits, pushes or turns web data on; Python is one exact
 version. The live half (a real -rc. tag) is REL-RC-LIVE.
+
+REL-CI-RUNTIME-LEG (research 0066 G1): ci.yml's test-runtime job runs the
+ungated subset under the pinned embeddable CPython; its only fetch host is
+www.python.org, the token stays read-only, no secret, credentials not kept,
+actions pinned, no GGG or poe.ninja host.
 """
 
+import hashlib
+import importlib.util
 import re
 from pathlib import Path
 
@@ -192,6 +199,95 @@ def test_tag_shape_matches_rel_version():
         assert not rx.match(bad), bad
 
 
+def _job(text, name):
+    """The lines of one job under `jobs:` (4-space indented and deeper, up to
+    the next 2-space job key), joined."""
+    lines = text.split("\n")
+    start = lines.index(f"  {name}:")
+    out = [lines[start]]
+    for line in lines[start + 1:]:
+        if line.startswith("  ") and not line.startswith("   ") and line.strip():
+            break
+        if line and not line.startswith(" "):
+            break
+        out.append(line)
+    return "\n".join(out)
+
+
+RUNTIME_JOB = "test-runtime"
+URL_HOST_RX = re.compile(r"(?i)\b[a-z][a-z0-9+.-]*://([^/\s'\"`)]+)")
+
+
+def test_runtime_leg_job_exists_with_ci_shape():
+    # REL-CI-RUNTIME-LEG (research 0066 G1, adjudicator ruling 2026-11-29)
+    job = _job(_text(CI), RUNTIME_JOB)
+    assert f"    name: {RUNTIME_JOB}" in job
+    assert "runs-on: windows-" in job
+    assert re.search(r'(?m)^\s+AL_CI:\s*"1"\s*$', job)
+    assert "AL_SIDECAR_ROOT" in job
+
+
+def test_runtime_leg_permissions_read_only_and_no_secret():
+    text = _text(CI)
+    assert _top_block(text, "permissions") == ["  contents: read"]
+    job = _job(text, RUNTIME_JOB)
+    assert "permissions:" not in job
+    low = job.lower()
+    for bad in ("secrets.", "write", "github_token", "git push", "git commit",
+                "gh pr", "gh release", "web_data", "web-data"):
+        assert bad not in low, bad
+
+
+def test_runtime_leg_actions_pinned_and_no_credentials():
+    job = _job(_text(CI), RUNTIME_JOB)
+    uses = USES_RX.findall(job)
+    assert uses
+    for ref, rest in uses:
+        assert PINNED_RX.match(ref), ref
+        assert COMMENT_RX.match(rest), (ref, rest)
+    co = [s for s in job.split("\n      - ") if "actions/checkout@" in s]
+    assert len(co) == 1
+    assert re.search(r"(?m)^\s*persist-credentials:\s*false\s*$", co[0])
+    ci = _pins(_text(CI))
+    for action, sha in _pins(job).items():
+        assert ci[action] == sha, action
+
+
+def test_runtime_leg_only_fetch_host_is_www_python_org():
+    import json
+    import sys
+    sys.path.insert(0, str(ROOT / "tools"))
+    import ci_runtime_leg
+    job = _job(_text(CI), RUNTIME_JOB)
+    hosts = {h.lower() for h in URL_HOST_RX.findall(job)}
+    assert hosts <= {"www.python.org"}, hosts
+    low = job.lower()
+    for fetcher in ("invoke-webrequest", "iwr ", "curl", "wget",
+                    "start-bitstransfer", "webclient", "urlretrieve"):
+        assert fetcher not in low, fetcher
+    assert "python tools/ci_runtime_leg.py fetch" in job
+    assert ci_runtime_leg.FETCH_HOSTS == ("www.python.org",)
+    pin = json.loads((ROOT / "config" / "runtime_pins.json").read_text("ascii"))
+    url = pin["runtimes"]["python"]["url"]
+    assert url.startswith("https://www.python.org/"), url
+
+
+def test_runtime_leg_runs_the_ungated_subset_under_the_embed():
+    job = _job(_text(CI), RUNTIME_JOB)
+    run = [s for s in job.split("\n      - ") if "ci_runtime_leg.py run" in s]
+    assert len(run) == 1
+    assert "python.exe" in run[0]
+    # the dev requirements go into a target folder by hash, never a fetch
+    # of the runtime through pip
+    assert "--require-hashes" in job and "--target" in job
+
+
+def test_runtime_leg_no_ggg_or_ninja_host():
+    job = _job(_text(CI), RUNTIME_JOB).lower()
+    for bad in ("pathofexile", "poe.ninja", "poe2db", "poewiki", "grindinggear"):
+        assert bad not in job, bad
+
+
 def test_a_rerun_reuses_the_draft_and_never_a_published_release():
     # REL-RELEASE-DRAFT-IDEMPOTENT (research 0066 F10, adjudicator ruling
     # 2026-11-29): the draft step looks for a release of the tag first and
@@ -208,3 +304,140 @@ def test_a_rerun_reuses_the_draft_and_never_a_published_release():
     upload = [s for s in steps if "gh release upload" in s]
     assert len(upload) == 1 and "--clobber" in upload[0]
     assert "delete" not in _text().lower()
+
+
+# --- REL-CI-DRY-GATE (research 0066 G6, decision 0099) ---------------------
+# release-dry.yml: workflow_dispatch only with the inputs version and
+# sums_sha256, a run-name carrying both (the ci_dry gate matches it), exactly
+# contents: read, release.yml's toolchain and checks, and no write of any
+# kind. release.yml itself stays byte-for-byte what it was.
+
+DRY = WF_DIR / "release-dry.yml"
+# sha256 of release.yml when decision 0099 landed; the ruling keeps it
+# unchanged. A deliberate release.yml change records a new decision and
+# moves this value with it.
+RELEASE_SHA256 = (
+    "898f021fb439bce1237c4e63656a963c722d76bbaae58ded812322f8d8a7a05c")
+
+
+def _dry():
+    return _text(DRY)
+
+
+def _load_rel_publish():
+    spec = importlib.util.spec_from_file_location(
+        "wf_rel_publish", str(ROOT / "tools" / "rel_publish.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_release_yml_is_unchanged_by_the_dry_gate():
+    assert hashlib.sha256(RELEASE.read_bytes()).hexdigest() == RELEASE_SHA256
+    assert "workflow_dispatch" not in _text()
+
+
+def test_dry_ascii_lf():
+    raw = DRY.read_bytes()
+    raw.decode("ascii")
+    assert b"\r" not in raw and raw.endswith(b"\n")
+
+
+def test_dry_only_trigger_is_dispatch_with_two_required_inputs():
+    assert _top_block(_dry(), "on") == [
+        "  workflow_dispatch:",
+        "    inputs:",
+        "      version:",
+        '        description: "the stage version X.Y.Z or X.Y.Z-rc.N"',
+        "        required: true",
+        "        type: string",
+        "      sums_sha256:",
+        '        description: "SHA-256 of the stage\'s SHA256SUMS.txt"',
+        "        required: true",
+        "        type: string",
+    ]
+    text = _dry()
+    for word in ("pull_request", "push:", "schedule:", "workflow_run",
+                 "repository_dispatch", "tags:", "branches:"):
+        assert word not in text, word
+
+
+def test_dry_run_name_carries_version_and_sums_as_the_gate_reads_it():
+    lines = [l for l in _dry().split("\n") if l.startswith("run-name:")]
+    assert lines == [
+        "run-name: release-dry ${{ inputs.version }} sums "
+        "${{ inputs.sums_sha256 }}"]
+    rp = _load_rel_publish()
+    title = lines[0][len("run-name: "):].replace(
+        "${{ inputs.version }}", "0.4.2").replace(
+        "${{ inputs.sums_sha256 }}", "c" * 64)
+    assert rp.dry_title("0.4.2", "c" * 64) == title
+    assert rp.DRY_WORKFLOW == DRY.name
+
+
+def test_dry_permissions_exactly_contents_read():
+    text = _dry()
+    assert _top_block(text, "permissions") == ["  contents: read"]
+    assert len(re.findall(r"(?m)^\s*permissions:", text)) == 1
+    for scope in ("write", "id-token", "attestations"):
+        assert scope not in text, scope
+
+
+def test_dry_every_uses_is_pinned_with_the_release_yml_pin():
+    uses = USES_RX.findall(_dry())
+    assert uses
+    for ref, rest in uses:
+        assert PINNED_RX.match(ref), ref
+        assert COMMENT_RX.match(rest), (ref, rest)
+    ours, release = _pins(_dry()), _pins(_text())
+    assert set(ours) == {"actions/checkout", "actions/setup-python",
+                         "actions/setup-node"}
+    for action, sha in ours.items():
+        assert release[action] == sha, action
+
+
+def test_dry_toolchain_is_release_yml_s():
+    for key in ("python-version", "node-version", "runs-on"):
+        rx = r"(?m)^\s*" + key + r":\s*(.*?)\s*$"
+        assert re.findall(rx, _dry()) == re.findall(rx, _text()), key
+    assert "python -m pip install --require-hashes -r requirements-dev.txt" \
+        in _dry()
+
+
+def test_dry_steps_in_order_and_no_release_write():
+    steps = _steps(_dry())
+    markers = [
+        ("checkout", lambda s: "actions/checkout@" in s
+         and re.search(r"(?m)^\s*fetch-depth:\s*0\s*$", s)
+         and re.search(r"(?m)^\s*persist-credentials:\s*false\s*$", s)),
+        ("pytest", lambda s: "python -m pytest -q" in s),
+        ("node tests", lambda s: "npm test --prefix app" in s),
+        ("build", lambda s: 'tools/release.py build --ref "$env:GITHUB_SHA"'
+         in s),
+        ("sums", lambda s: "'SHA256SUMS.txt'" in s
+         and "$got -ne $env:AL_DRY_SUMS" in s and "throw" in s),
+        ("sbom", lambda s: 'python tools/sbom.py --commit "$env:GITHUB_SHA"'
+         in s),
+    ]
+    at = []
+    for name, hit in markers:
+        idx = [i for i, s in enumerate(steps) if hit(s)]
+        assert len(idx) == 1, (name, idx)
+        at.append(idx[0])
+    assert at == sorted(at)
+    code = "\n".join(l for l in _dry().split("\n")
+                     if not l.lstrip().startswith("#")).lower()
+    for bad in ("gh ", "gh_token", "github.token", "attest", "upload",
+                "git push", "git commit", "git tag", "merge", "secrets.",
+                "web_data", "web-data", "--force", "pull-requests",
+                "pathofexile", "poe.ninja", "http://", "https://"):
+        assert bad not in code, bad
+
+
+def test_dry_inputs_reach_scripts_only_through_env():
+    # an input is never pasted into a run script (expression injection)
+    for step in _steps(_dry()):
+        if "run:" in step:
+            assert "${{ inputs." not in step, step
+    assert "AL_DRY_VERSION: ${{ inputs.version }}" in _dry()
+    assert "AL_DRY_SUMS: ${{ inputs.sums_sha256 }}" in _dry()

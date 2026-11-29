@@ -220,6 +220,59 @@ def test_verifies_and_hands_over_to_the_installer(tmp_path):
     assert "verified " + APP_ZIP in out and "verified " + PY_FILE in out
 
 
+# UX-INSTALLER-NEXT-STEP (docs/reviews/ux/2026-11-28.md P2-8): every end
+# line says what to do next
+DONE_START = ("AshLight installer: AshLight is installed and opening now. Next time,"
+              " start it from the AshLight shortcut in the Start Menu.")
+DONE_NO_START = ("AshLight installer: AshLight is installed. Start it from the"
+                 " AshLight shortcut in the Start Menu.")
+NOTHING_ZIP = ("Nothing was installed. Download the release files again and run"
+               " the same command.")
+NOTHING_WEB = ("Nothing was installed. Check your internet connection and paste"
+               " the line again.")
+REPAIR_ZIP = "AshLight installer: Run the same command again to retry; it repairs in place."
+REPAIR_WEB = "AshLight installer: Paste the line again to retry; it repairs in place."
+
+
+@needs_ps
+def test_a_finished_install_ends_with_the_next_step(tmp_path):
+    rel = make_release(tmp_path)
+    runner, _record = make_runner(tmp_path)
+    code, out = run_file("-Zip", rel["zip"], "-RuntimeDir", rel["rt"], "-InstallDir",
+                         tmp_path / "h", "-NoStart", "-Runner", runner)
+    assert code == 0, out
+    assert out.splitlines()[-1] == DONE_NO_START
+    assert DONE_START not in out and "AshLight installer: done" not in out
+    code, out = run_file("-Zip", rel["zip"], "-RuntimeDir", rel["rt"], "-InstallDir",
+                         tmp_path / "h2", "-Runner", runner)
+    assert code == 0, out
+    assert out.splitlines()[-1] == DONE_START
+
+
+@needs_ps
+def test_a_failed_hand_over_names_the_real_report_and_the_retry(tmp_path):
+    rel = make_release(tmp_path)
+    runner, _record = make_runner(tmp_path, code=7)
+    home = tmp_path / "h"
+    code, out = run_file("-Zip", rel["zip"], "-RuntimeDir", rel["rt"], "-InstallDir", home,
+                         "-NoStart", "-Runner", runner)
+    assert code == 7, out
+    report = str(home / "logs" / "reports" / "last-install.json")
+    lines = out.splitlines()
+    assert ("AshLight installer: the installer stopped with code 7; its report is "
+            + report) in lines
+    assert "<home>" not in out
+    assert lines[-1] == REPAIR_ZIP
+    assert DONE_NO_START not in out
+
+
+def test_the_web_retry_lines_are_in_the_script():
+    # the online path (no -Zip) cannot run offline here; its words are pinned
+    text = SCRIPT.read_text(encoding="ascii")
+    assert NOTHING_WEB in text
+    assert REPAIR_WEB.split(": ", 1)[1] in text
+
+
 @needs_ps
 def test_a_finished_install_prints_the_sums_file_sha256(tmp_path):
     # REL-INSTALL-SUMS-PRINT (research 0066 F6): a second hash source a
@@ -234,7 +287,7 @@ def test_a_finished_install_prints_the_sums_file_sha256(tmp_path):
     line = ("AshLight installer: SHA-256 of SHA256SUMS.txt: " + want
             + " (the release page lists the same value)")
     assert line in out.splitlines()
-    assert out.index(line) < out.index("AshLight installer: done")
+    assert out.index(line) < out.index(DONE_NO_START)
     # a failed hand-over prints no hash: nothing was installed to compare
     (tmp_path / "x").mkdir()
     runner7, _ = make_runner(tmp_path / "x", code=7)
@@ -271,6 +324,8 @@ def test_the_installer_exit_code_is_passed_on(tmp_path):
 def _assert_stopped_before_extract(code, out, record, home, needle):
     assert code == 1, out
     assert needle in out, out
+    stopped = [ln for ln in out.splitlines() if ln.startswith("AshLight installer: stopped: ")]
+    assert len(stopped) == 1 and stopped[0].endswith(". " + NOTHING_ZIP), out
     assert not record.exists()                       # no hand-over
     stage = stage_of(home)
     assert not (stage / "python").exists() and not (stage / "app").exists()

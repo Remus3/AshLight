@@ -26,6 +26,15 @@ States of a node: "h" planned by the current level (a PoB spec's nodes,
 or a Kindler plan's first point_budget(level) passives), "d" due next (the
 next DUE_MAX planned passives, or the next spec's new nodes), "l" planned
 later, "o" not in the plan. Nothing here says a passive was taken.
+Kinds: s small, n notable, k keystone, j jewel socket, c class start, a
+ascendancy start, t Attribute node (export isGenericAttribute).
+
+In-game look (TREE-INGAME-LOOK, decision 0092 amendment 2026-11-29): an
+edge row is [i, j, state] or [i, j, state, x, y] when the export draws
+that link as an arc around (x, y); links of a hideConnection node are left
+out; the main view carries "hub" [x, y, r] (the circle the class starts
+sit on) and the ascendancy view "frame" [x, y, r] (its round frame), all
+in export units and read from the export only.
 A pasted build with one tree holds no order by level, so its nodes all
 read "h" and the strip's empty line says so (words.ONE_TREE, decision
 0097); AshLight never orders them itself (no distance from the class
@@ -72,7 +81,11 @@ PAD = 600              # export units around the framed nodes
 MIN_SPAN = 2400
 FOLLOW_LOOK = 25       # levels pick_specs looks ahead for the next spec
 STATES = ("h", "d", "l", "o")
-KINDS = ("s", "n", "k", "j", "c", "a")
+KINDS = ("s", "n", "k", "j", "c", "a", "t")
+# an export arc centre is used only when both ends of the link sit on its
+# circle within this share of the radius (else the link is straight)
+ARC_TOLERANCE = 0.02
+ASC_FRAME_PAD = 120    # export units between the ascendancy nodes and their frame
 BOOK_PREFIX = "A book of "
 
 # the built-in next-up kinds and their order on the strip
@@ -178,6 +191,8 @@ def kind_of(node):
         return "j"
     if node.notable:
         return "n"
+    if getattr(node, "attribute", False):
+        return "t"
     return "s"
 
 
@@ -277,10 +292,47 @@ def tree_view(tree, states, start=None):
                       key=lambda n: ((n.x - cx) ** 2 + (n.y - cy) ** 2, n.id))
         for n in rest[:MAX_NODES - len(picked)]:
             picked.add(n.id)
-    return _drawing(main, sorted(picked), states, box)
+    view = _drawing(main, sorted(picked), states, box, getattr(tree, "arcs", None))
+    hub = _hub(main)
+    if hub is not None:
+        view["hub"] = hub
+    return view
 
 
-def _drawing(nodes, ids, states, box):
+def _arc(a, b, centre):
+    """[x, y] of the export's arc centre for the link a-b when both ends sit
+    on one circle around it (ARC_TOLERANCE), else None (a straight line)."""
+    if centre is None:
+        return None
+    ra = math.hypot(a.x - centre[0], a.y - centre[1])
+    rb = math.hypot(b.x - centre[0], b.y - centre[1])
+    r = (ra + rb) / 2
+    if r < 1 or abs(ra - rb) > ARC_TOLERANCE * r:
+        return None
+    return [int(round(centre[0])), int(round(centre[1]))]
+
+
+def _hub(main):
+    """[x, y, r]: the circle the class starts sit on (their mean point and
+    mean distance; the game draws its class hub there), or None with fewer
+    than 3 drawable starts."""
+    starts = [n for n in main.values() if n.class_start]
+    if len(starts) < 3:
+        return None
+    cx = sum(n.x for n in starts) / len(starts)
+    cy = sum(n.y for n in starts) / len(starts)
+    r = sum(math.hypot(n.x - cx, n.y - cy) for n in starts) / len(starts)
+    if r < 1:
+        return None
+    return [int(round(cx)), int(round(cy)), int(round(r))]
+
+
+def _drawing(nodes, ids, states, box, arcs=None):
+    """{box, n, e, names}. An edge row is [i, j, state], or [i, j, state,
+    x, y] when the game draws that link as an arc around (x, y) (export
+    units; TREE-INGAME-LOOK). Links of a node the export marks
+    hideConnection are left out, as in the game."""
+    arcs = arcs or {}
     index = {nid: i for i, nid in enumerate(ids)}
     rows = []
     for nid in ids:
@@ -289,13 +341,20 @@ def _drawing(nodes, ids, states, box):
     edges, seen = [], set()
     for nid in ids:
         for oid in nodes[nid].links:
-            if oid not in index or (min(nid, oid), max(nid, oid)) in seen:
+            pair = (min(nid, oid), max(nid, oid))
+            if oid not in index or pair in seen:
                 continue
-            seen.add((min(nid, oid), max(nid, oid)))
+            seen.add(pair)
+            if getattr(nodes[nid], "hide_links", False) or getattr(nodes[oid], "hide_links", False):
+                continue
             if len(edges) >= MAX_EDGES:
                 break
             i, j = index[nid], index[oid]
-            edges.append([i, j, _edge_state(rows[i][4], rows[j][4])])
+            row = [i, j, _edge_state(rows[i][4], rows[j][4])]
+            centre = _arc(nodes[nid], nodes[oid], arcs.get(pair))
+            if centre is not None:
+                row += centre
+            edges.append(row)
     return {"box": box, "n": rows, "e": edges,
             "names": _names([nodes[i] for i in ids], states)}
 
@@ -311,8 +370,16 @@ def asc_view(tree, name, states):
         return None
     ids = sorted(nodes, key=lambda i: (not nodes[i].asc_start, i))[:MAX_ASC_NODES]
     picked = {i: nodes[i] for i in ids}
-    box = _box([(n.x, n.y) for n in picked.values()], pad=150, min_span=600)
-    view = _drawing(picked, sorted(ids), states, box)
+    # the game shows an ascendancy in a round frame: one circle around its
+    # nodes (their box centre, the farthest node plus ASC_FRAME_PAD), and
+    # the box is that circle's square so the frame is never cut
+    xs = [n.x for n in picked.values()]
+    ys = [n.y for n in picked.values()]
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    r = max(300.0, max(math.hypot(n.x - cx, n.y - cy) for n in picked.values()) + ASC_FRAME_PAD)
+    box = _box([(cx - r, cy - r), (cx + r, cy + r)], pad=40, min_span=600)
+    view = _drawing(picked, sorted(ids), states, box, getattr(tree, "arcs", None))
+    view["frame"] = [int(round(cx)), int(round(cy)), int(round(r))]
     view["name"] = _clip(name, NAME_CHARS)
     return view
 
@@ -748,8 +815,8 @@ def _bound(model):
         old = view["n"]
         view["n"] = [index[i] for i in ids]
         pos = {r[0]: i for i, r in enumerate(view["n"])}
-        view["e"] = [[pos[old[a][0]], pos[old[b][0]], s] for a, b, s in view["e"]
-                     if old[a][0] in pos and old[b][0] in pos]
+        view["e"] = [[pos[old[e[0]][0]], pos[old[e[1]][0]]] + e[2:] for e in view["e"]
+                     if old[e[0]][0] in pos and old[e[1]][0] in pos]
         view["names"] = {k: v for k, v in view["names"].items() if int(k) in pos}
 
 

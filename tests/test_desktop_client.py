@@ -74,7 +74,12 @@ def test_overlay_lives_only_inside_the_client():
     assert guard < main.index("requestSingleInstanceLock()") < main.index("app.whenReady()")
     # the one gate hook, fed only by the overlay page
     assert "function setOverlayGate(visible)" in main
-    assert 'ipcMain.on("al:gate"' in main and "e.sender !== win.webContents" in main
+    assert 'ipcMain.on("al:gate"' in main
+    # AUDIT-IPC-GATE-FRAME: the overlay main frame on the overlay page only
+    gate = main[main.index('ipcMain.on("al:gate"'):]
+    gate = gate[:gate.index("});")]
+    assert "Guards.frameIsOverlayPage(e.senderFrame, win, OVERLAY_URL)" in gate
+    assert "e.sender !== win.webContents" not in main
     # the window is shown by the gate, never straight on ready-to-show
     assert 'win.once("ready-to-show", () => win.showInactive())' not in main
 
