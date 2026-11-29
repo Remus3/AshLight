@@ -243,6 +243,8 @@ def test_a_staged_version_younger_than_apply_after_is_not_applied(home, fake):
 def test_when_due_and_no_core_runs_the_marker_and_shell_entries_switch(home, fake):
     _stage(home, NEW, WHEN - timedelta(minutes=1))
     data_before = {p.name: p.read_bytes() for p in (home / "data").iterdir()}
+    # the running (old) client's heartbeat: dropped by the switch
+    switch.client_alive_path(home).write_text('{"version": "%s"}' % OLD, encoding="ascii")
     asked = []
     code, res = _apply(home, fake, if_due=True,
                        running=lambda h: asked.append(h) or False)
@@ -250,15 +252,17 @@ def test_when_due_and_no_core_runs_the_marker_and_shell_entries_switch(home, fak
     assert asked, "the switch did not ask whether a core of this home runs"
     marker = homemod.read_marker(home)
     assert marker["version"] == NEW and marker["previous"] == OLD
-    assert marker["pending_confirm"] is True and marker["start_attempts"] == 0
+    # REL-CONFIRM-CLIENT: the switch's relaunch is the first start
+    assert marker["pending_confirm"] is True and marker["start_attempts"] == 1
     assert marker["python"] == PY_NEW and marker["electron"] == EL
     assert marker["previous_runtimes"] == {"python": PY_OLD, "electron": EL}
-    # read back: the shortcuts, uninstall entry, uninstall.ps1 and task
-    _points_at(fake, home, NEW)
-    assert fake.task["execute"] == str(home / "runtime" / PY_NEW / "pythonw.exe")
-    assert res["shell"]["uninstall_script"] == "written"
-    assert res["shell"]["logon_task"] == "written"
+    # read back: the shortcuts, uninstall entry, uninstall.ps1 and task stay
+    # on the proven version until NEW confirms
+    _points_at(fake, home, OLD)
+    assert fake.task["execute"] == str(home / "runtime" / PY_OLD / "pythonw.exe")
+    assert res["shell"]["shortcuts"] == ["current", "current"]
     assert fake.calls == 2  # the write and its read-back pass
+    assert not switch.client_alive_path(home).exists()
     assert not (home / "staged" / f"{NEW}.json").exists()
     assert {p.name: p.read_bytes() for p in (home / "data").iterdir()} == data_before
     assert len(_lines(home)) == 1 and f"to {NEW}" in _lines(home)[0]
@@ -348,9 +352,7 @@ def test_the_confirm_waits_180_s_and_three_starts_decide(home):
 def test_a_version_that_never_confirms_is_rolled_back_at_the_third_start(home, fake):
     _stage(home, NEW, WHEN - timedelta(hours=1))
     assert _apply(home, fake)[0] == switch.EXIT_SWITCHED
-    # the relaunch from the marker: the first and second starts of NEW count
-    code, res = _apply(home, fake)
-    assert (code, res["status"]) == (switch.EXIT_OK, switch.STARTED)
+    # the switch's relaunch is the first start of NEW; the second counts
     assert homemod.read_marker(home)["start_attempts"] == 1
     code, res = _apply(home, fake)
     assert (code, res["status"]) == (switch.EXIT_OK, switch.STARTED)
@@ -381,7 +383,8 @@ def test_a_version_that_never_confirms_is_rolled_back_at_the_third_start(home, f
 
 
 def _never_confirms(home, fake, now):
-    for _ in range(switch.MAX_ATTEMPTS):
+    # the switch's relaunch was the first start (FIRST_START)
+    for _ in range(switch.MAX_ATTEMPTS - switch.FIRST_START):
         code, res = _apply(home, fake, now=now)
     assert (code, res["status"]) == (switch.EXIT_SWITCHED, switch.ROLLED_BACK), res
 
@@ -416,7 +419,8 @@ def test_a_confirmed_reoffer_needs_no_skip_and_old_rows_hold(home, fake):
     later = WHEN + timedelta(days=8)
     _stage(home, NEW, later - timedelta(hours=1))
     assert _apply(home, fake, now=later)[0] == switch.EXIT_SWITCHED
-    code, res = switch.confirm(home, health=lambda h: NEW, now=later)
+    code, res = switch.confirm(home, health=lambda h: NEW, client=lambda h: NEW,
+                               runner=fake, now=later)
     assert res["status"] == switch.CONFIRMED
     assert homemod.read_marker(home)["version"] == NEW
     # a row written before the classes (no class) and an unknown class hold
@@ -517,9 +521,14 @@ def test_confirm_clears_pending_and_removes_what_neither_version_needs(home, fak
     def health(h):
         asked.append(h)
         return {"ok": True, "version": NEW, "mode": "installed"}
-    code, res = switch.confirm(home, health=health, now=WHEN)
+    _beat(home, NEW)
+    _points_at(fake, home, OLD)
+    code, res = switch.confirm(home, health=health, runner=fake, now=WHEN)
     assert (code, res["status"]) == (switch.EXIT_OK, switch.CONFIRMED), res
     assert asked == [home]
+    # the shortcuts, entry, uninstall.ps1 and task move to NEW on the confirm
+    _points_at(fake, home, NEW)
+    assert res["shell"]["shortcuts"] == ["written", "written"]
     marker = homemod.read_marker(home)
     assert marker["pending_confirm"] is False and marker["start_attempts"] == 0
     assert marker["version"] == NEW and marker["previous"] == OLD
@@ -535,7 +544,7 @@ def test_confirm_clears_pending_and_removes_what_neither_version_needs(home, fak
     assert _apply(home, fake)[1]["status"] == switch.NOT_DUE
 
 
-def test_confirm_needs_the_active_versions_own_answer(home, fake):
+def test_confirm_needs_the_active_versions_own_answer(home, fake, monkeypatch):
     _stage(home, NEW, WHEN - timedelta(hours=1))
     assert _apply(home, fake)[0] == switch.EXIT_SWITCHED
     _payload(home, "1.0.0")
@@ -558,10 +567,106 @@ def test_confirm_needs_the_active_versions_own_answer(home, fake):
     assert "1.0.0" in homemod.version_dirs(home)
     # the confirm command: --wait polls the injected answer
     from server.al.install import confirm as confirm_cmd
+    from server.al.install import shell as shellmod
+    monkeypatch.setattr(shellmod, "PowerShellRunner", lambda: fake)
+    assert confirm_cmd.main(["--home", str(home)], health=lambda h: NEW,
+                            out=io.StringIO()) == 1     # no client heartbeat yet
+    _beat(home, NEW)
     assert confirm_cmd.main(["--home", str(home)], health=lambda h: NEW,
                             out=io.StringIO()) == 0
     assert homemod.read_marker(home)["pending_confirm"] is False
     assert confirm_cmd.main(["--timeout", "-1"]) == 2
+
+
+def _beat(home, version, pid=4242):
+    """The client heartbeat app/parts/45-client-alive.js writes."""
+    switch.client_alive_path(home).write_text(json.dumps(
+        {"schema": 1, "version": version, "pid": pid, "at": "2026-11-20T12:00:00Z"}) + "\n",
+        encoding="ascii")
+
+
+# --- REL-CONFIRM-CLIENT (research 0066 F11b / G5) -------------------------------------
+
+def _start(home, fake, client_crashes, now=WHEN):
+    """One player start from the shortcut while NEW is pending: the shortcut
+    still names OLD, so OLD's launcher runs apply-staged --if-due (this
+    call); a client that crashes early writes no heartbeat and starts no
+    core, so no confirm can follow."""
+    marker = homemod.read_marker(home)
+    assert fake.links["Programs"]["workdir"] == str(home / "app" / marker.get("previous", OLD)
+                                                    / "app") or not marker["pending_confirm"]
+    code, res = _apply(home, fake, now=now)
+    if not client_crashes:
+        _beat(home, NEW)
+    return code, res
+
+
+def test_an_early_crash_client_is_rolled_back_on_the_next_start(home, fake):
+    _stage(home, NEW, WHEN - timedelta(hours=1))
+    # start 1: OLD's launcher switches and relaunches NEW, which dies
+    # before its startCore: no heartbeat, no core, no confirm
+    code, res = _apply(home, fake)
+    assert (code, res["status"]) == (switch.EXIT_SWITCHED, switch.SWITCHED)
+    _points_at(fake, home, OLD)              # the shortcuts stay on OLD
+    code, res = switch.confirm(home, health=lambda h: None, runner=fake, now=WHEN)
+    assert res["status"] == switch.UNCONFIRMED
+    # start 2: through OLD's client, counted, handed over, crashes again
+    code, res = _start(home, fake, client_crashes=True)
+    assert (code, res["status"]) == (switch.EXIT_OK, switch.STARTED)
+    assert homemod.read_marker(home)["start_attempts"] == 2
+    # start 3: rolled back by itself; OLD's client goes on
+    code, res = _start(home, fake, client_crashes=True)
+    assert (code, res["status"]) == (switch.EXIT_SWITCHED, switch.ROLLED_BACK), res
+    marker = homemod.read_marker(home)
+    assert marker["version"] == OLD and marker["pending_confirm"] is False
+    _points_at(fake, home, OLD)
+    assert switch.skipped(home, now=WHEN) == {NEW}
+
+
+def test_a_core_answer_without_a_client_heartbeat_does_not_confirm(home, fake):
+    _stage(home, NEW, WHEN - timedelta(hours=1))
+    assert _apply(home, fake)[0] == switch.EXIT_SWITCHED
+    clock = [0.0]
+
+    def tick(s):
+        clock[0] += s
+    # the core answers but the client never got past its parts
+    code, res = switch.confirm(home, health=lambda h: NEW, runner=fake, wait_s=3,
+                               poll_s=1, sleep=tick, clock=lambda: clock[0], now=WHEN)
+    assert (code, res["status"]) == (switch.EXIT_FAIL, switch.UNCONFIRMED)
+    assert res["reason"] == "no client start from the new version"
+    assert homemod.read_marker(home)["pending_confirm"] is True
+    _points_at(fake, home, OLD)
+    # a heartbeat of another version, a broken one or a huge one is no beat
+    for body in ('{"version": "%s"}' % OLD, "not json", '{"version": "x/y"}',
+                 '{"version": "%s", "pad": "%s"}' % (NEW, "x" * 5000)):
+        switch.client_alive_path(home).write_text(body, encoding="ascii")
+        assert switch.default_client(home) in (OLD, None)
+        assert switch.confirm(home, health=lambda h: NEW, runner=fake,
+                              now=WHEN)[1]["status"] == switch.UNCONFIRMED
+    # both answers: confirmed, and the shell entries move to NEW
+    _beat(home, NEW)
+    assert switch.default_client(home) == NEW
+    code, res = switch.confirm(home, health=lambda h: NEW, runner=fake, now=WHEN)
+    assert res["status"] == switch.CONFIRMED, res
+    _points_at(fake, home, NEW)
+
+
+def test_a_failed_shell_move_at_confirm_keeps_the_previous_version(home, fake):
+    _stage(home, NEW, WHEN - timedelta(hours=1))
+    assert _apply(home, fake)[0] == switch.EXIT_SWITCHED
+    _beat(home, NEW)
+    code, res = switch.confirm(home, health=lambda h: NEW, runner=FakeShell(fail=True),
+                               now=WHEN)
+    assert (code, res["status"]) == (switch.EXIT_OK, switch.CONFIRMED)
+    assert res["shell"] == switch.FAILED
+    assert OLD in homemod.version_dirs(home)     # the shortcuts' target is kept
+    assert "shortcuts stay on" in _lines(home)[-1]
+    # the next switch first points the entries at the running version
+    _payload(home, NEWER)
+    _stage(home, NEWER, WHEN - timedelta(hours=1))
+    assert _apply(home, fake)[0] == switch.EXIT_SWITCHED
+    _points_at(fake, home, NEW)
 
 
 def test_default_health_needs_this_homes_own_core(home):

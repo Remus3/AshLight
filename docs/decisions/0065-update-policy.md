@@ -160,3 +160,43 @@ no new request and no player click.
 Reverses if: GitHub's latest endpoint starts naming pre-releases, the
 pre-release flag cannot be set on an immutable release, or a
 withdrawn-then-restored release is lost in practice.
+
+## Amendment 2026-11-29 (REL-CONFIRM-CLIENT, research 0066 F11b / G5)
+
+Decision: an applied update is confirmed only when the new version's core
+answers /api/health with its version AND its client heartbeat
+<home>/data/client.alive ({schema, version, pid, at}, written by the new
+parts file app/parts/45-client-alive.js at the parts' ready hook, after
+every part has loaded; never by app/main.js; removed at quit only while
+it names that process) names the same version (switch.default_client,
+path built in switch.client_alive_path). A switch first rewrites and
+reads back the shell entries (shortcuts, uninstall entry, uninstall.ps1,
+logon task) for the version that runs now, then writes the marker with
+start_attempts 1 (the relaunch is the first start) and removes
+client.alive. The entries stay on the previous version until the
+confirm, which then moves them to the new version and reads them back; a
+failed move leaves them on the previous version (kept by the cleanup) and
+the next switch points them at the running version first. So every start
+of a pending version is a start of the previous client: its launcher runs
+`apply-staged --if-due` (counting), then relaunches from the marker with
+AL_UPDATE_COUNTED=<version> so the new client does not count the start
+again; the parts' ready hook does the same when a core already answers.
+A new client that dies before its startCore is still counted, and the
+third start rolls back and goes on in the previous client with no click.
+The launcher relaunches whenever the marker names another version than
+its own folder.
+
+Alternatives: the core health answer alone (rejected: a client whose main
+process or parts throw is confirmed by a core it never started only if
+something else starts that core, and a broken client must never be
+confirmed); counting inside the new client (rejected: research 0066 F11,
+the count dies with the client); the supervisor or a stable home stub as
+the runner (see decision 0005 amendment 2026-11-29).
+
+Why: item 6 "restored by itself when the new one fails" held only for a
+client that reached startCore (G5); this makes it hold for any client
+crash, with the next start rolling back by itself.
+
+Reverses if: the heartbeat misfires on slow starts, the hand-over costs a
+start past its budget, or a stable signed launcher makes a home stub the
+simpler runner.

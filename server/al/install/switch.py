@@ -7,11 +7,21 @@
   only counts the start (bump_attempt); at the MAX_ATTEMPTS-th start
   without a confirm it rolls back by itself. Otherwise, when a staged version is
   due (apply_after reached; without if_due at once: "Update now") and no
-  core of this home runs, it switches the marker (previous = old,
-  pending_confirm = true, start_attempts = 0), rewrites and reads back the
-  shortcuts, the uninstall entry, uninstall.ps1 and the logon task action
-  (shell.rewrite) and asks the launcher to relaunch from the marker.
-  With nothing staged it reads one folder listing and the marker.
+  core of this home runs, it first makes the shortcuts, the uninstall
+  entry, uninstall.ps1 and the logon task action point at the version
+  that runs now (shell.rewrite, read back), then switches the marker
+  (previous = old, pending_confirm = true, start_attempts = 1: the
+  launcher's relaunch is the new version's first start), removes
+  <home>/data/client.alive and asks the launcher to relaunch from the
+  marker. With nothing staged it reads one folder listing and the marker.
+- REL-CONFIRM-CLIENT (research 0066 F11b / G5, decisions 0005 and 0065
+  amendments 2026-11-29): the shell entries stay on the proven previous
+  version until the confirm, so every start of a pending version goes
+  through the previous version's own client. Its launcher runs
+  `apply-staged --if-due` (counting the start) and hands over to the
+  marker's version (app/client/launcher.js handOver). A new client that
+  dies before its startCore is therefore still counted, and the
+  MAX_ATTEMPTS-th start rolls back and goes on in the previous client.
   A staged version that the cached releases/latest answer no longer
   names is dropped first, whether due or not (withdrawn, below).
 - withdrawn(home, doc) (REL-UPDATE-WITHDRAW, research 0066 F7 / G4,
@@ -32,11 +42,17 @@
   "no health answer" skip ("no_answer") is offered once more after 7 days
   (paths.skip_reoffered) and holds for good when it fails again
   (REL-CONFIRM-PATIENCE, research 0066 F12). A newer release is offered.
-- confirm(home, health=callable): the first health answer of the active
-  version clears pending_confirm; then the version folders that are
-  neither `version`, `previous` nor staged, and the runtime folders none
-  of them needs, are removed (AshLight's own extracted folders: each is
-  re-made from its cached zip or its pinned publisher zip).
+- confirm(home, health=callable, client=callable): the first poll where
+  the active version's core answers /api/health AND its client's
+  heartbeat <home>/data/client.alive (written by app/parts/
+  45-client-alive.js once every part has loaded) names that version
+  clears pending_confirm; the shell entries then move to the active
+  version (a failed move leaves them on `previous`, which is kept, and
+  the next switch points them at the running version first); then the
+  version folders that are neither `version`, `previous` nor staged, and
+  the runtime folders none of them needs, are removed (AshLight's own
+  extracted folders: each is re-made from its cached zip or its pinned
+  publisher zip).
 
 "A core of this home runs" is decided from this home's own files only:
 <home>/data/core.alive (pid, recorded creation time) and the supervisor's
@@ -79,6 +95,9 @@ RUNTIME_KEYS = ("python", "electron")
 HEALTH_TIMEOUT_S = 3.0
 CONFIRM_WAIT_S = 180.0        # a first start compiles bytecode and is scanned
 CONFIRM_POLL_S = 1.0
+CLIENT_ALIVE = "client.alive"   # the client's heartbeat in <home>/data
+MAX_CLIENT_BYTES = 4 * 1024
+FIRST_START = 1               # the switch's relaunch is the first start
 
 EXIT_OK = 0          # nothing changed: start as usual
 EXIT_FAIL = 1
@@ -296,6 +315,30 @@ def _runtime_ready(home, runtimes):
 
 
 # --- bump and rollback ------------------------------------------------------------------
+
+def client_alive_path(home):
+    """<home>/data/client.alive: the heartbeat app/parts/45-client-alive.js
+    writes ({"schema", "version", "pid", "at"}) once the client's parts
+    have loaded (REL-CONFIRM-CLIENT)."""
+    return homemod.layout(home)["data"] / CLIENT_ALIVE
+
+
+def default_client(home):
+    """The version the client heartbeat names (a plain version text), or
+    None: no file, too big, not a JSON object or no usable version. Reads
+    only this home's own file; no process is looked at."""
+    doc = jsonfile.read_json(client_alive_path(home), max_bytes=MAX_CLIENT_BYTES,
+                             kind=dict, default=None)
+    version = doc.get("version") if isinstance(doc, dict) else None
+    return version if homemod.is_version(version) else None
+
+
+def _drop_client_alive(home):
+    try:
+        client_alive_path(home).unlink()
+    except OSError:
+        pass
+
 
 def bump_attempt(home, now=None):
     """start_attempts + 1 while pending_confirm is true, written and read
@@ -522,7 +565,7 @@ def apply(home, now=None, if_due=True, runner=None, effect_root=None, running=No
         return EXIT_FAIL, result
     result["status"] = SWITCHED
     _try_line(home, f"switched from {result['from']} to {result['version']}; "
-                    "waiting for its first health answer",
+                    "waiting for its first health answer and client start",
               "apply", SWITCHED, result["version"], result["from"], now)
     say(f"apply-staged: switched {result['from']} to {result['version']}")
     return EXIT_SWITCHED, result
@@ -557,26 +600,24 @@ def _pending(home, marker, result, runner, effect_root, running, now, out, say):
 
 
 def _switch(home, marker, doc, result, runner, effect_root, now):
-    """Write the switched marker, rewrite the shell entries and read them
-    back; on a shell failure the old marker and entries are put back."""
+    """Point the shell entries at the version that runs now (read back),
+    then write the switched marker. The entries stay there until the new
+    version confirms (REL-CONFIRM-CLIENT): every start of the pending
+    version goes through the previous version's client, which counts it.
+    A shell failure raises before the marker moves. The switch's own
+    relaunch is the new version's first start (FIRST_START); the old
+    client heartbeat is removed so only the new client can confirm."""
     version = doc["version"]
+    result["shell"] = _rewrite(home, marker["version"], runner, effect_root)
     new = dict(marker)
     new.update(version=version, previous=marker["version"],
                channel=homemod.channel_of(version),
                python=doc["python"], electron=doc["electron"],
-               pending_confirm=True, start_attempts=0,
+               pending_confirm=True, start_attempts=FIRST_START,
                updated_at=homemod.now_text(now))
     new[PREVIOUS_RUNTIMES] = _runtimes_of(marker)
     homemod.write_marker(home, new)
-    try:
-        result["shell"] = _rewrite(home, version, runner, effect_root)
-    except shellmod.ShellError:
-        homemod.write_marker(home, marker)
-        try:
-            _rewrite(home, marker["version"], runner, effect_root)
-        except shellmod.ShellError:
-            pass
-        raise
+    _drop_client_alive(home)
 
 
 # --- confirm -------------------------------------------------------------------------------
@@ -679,13 +720,17 @@ def _remove_dir(parent, name):
 
 
 def confirm(home, health=None, wait_s=0.0, poll_s=CONFIRM_POLL_S, sleep=time.sleep,
-            clock=time.monotonic, now=None, out=None):
-    """Clear pending_confirm on the first health answer of the active
-    version, then clean up. health(home) -> the /api/health document (or
-    the version text) or None; polled every poll_s up to wait_s. Returns
-    (exit code, result)."""
+            clock=time.monotonic, now=None, out=None, client=None, runner=None,
+            effect_root=None):
+    """Clear pending_confirm once the active version's core answers AND its
+    client heartbeat names it, move the shell entries to it, then clean
+    up. health(home) -> the /api/health document (or the version text) or
+    None; client(home) -> the version client.alive names, or None
+    (default_client); both polled every poll_s up to wait_s. Returns (exit
+    code, result)."""
     say = _say(out)
     health = health or default_health
+    client = client or default_client
     result = {"action": "confirm", "status": FAILED, "version": None, "reason": ""}
     home, refused = _checked(home, result, say, "confirm")
     if refused:
@@ -705,12 +750,19 @@ def confirm(home, health=None, wait_s=0.0, poll_s=CONFIRM_POLL_S, sleep=time.sle
                 doc = health(home)
             except Exception:  # noqa: BLE001 - an unanswered probe waits
                 doc = None
-            if _answered(doc, version):
+            core_ok = _answered(doc, version)
+            try:
+                client_ok = core_ok and client(home) == version
+            except Exception:  # noqa: BLE001 - an unreadable heartbeat waits
+                client_ok = False
+            if client_ok:
                 break
             if clock() >= deadline:
                 result["status"] = UNCONFIRMED
-                result["reason"] = "no health answer from the new version"
-                say(f"confirm: {version} gave no health answer")
+                result["reason"] = ("no client start from the new version" if core_ok
+                                    else "no health answer from the new version")
+                say(f"confirm: {version} gave no "
+                    + ("client heartbeat" if core_ok else "health answer"))
                 return EXIT_FAIL, result
             sleep(poll_s)
         marker = homemod.read_marker(home)
@@ -720,6 +772,10 @@ def confirm(home, health=None, wait_s=0.0, poll_s=CONFIRM_POLL_S, sleep=time.sle
         doc.update(pending_confirm=False, start_attempts=0,
                    updated_at=homemod.now_text(now))
         marker = homemod.write_marker(home, doc)
+        try:
+            result["shell"] = _rewrite(home, version, runner, effect_root)
+        except shellmod.ShellError:
+            result["shell"] = FAILED   # they stay on `previous`, which is kept
         result["removed"] = cleanup(home, marker)
     except (SwitchFailed, homemod.MarkerError, OSError, ValueError) as exc:
         result["reason"] = _reason(exc, home)
@@ -727,8 +783,10 @@ def confirm(home, health=None, wait_s=0.0, poll_s=CONFIRM_POLL_S, sleep=time.sle
         return EXIT_FAIL, result
     result["status"] = CONFIRMED
     gone = len(result["removed"]["versions"]) + len(result["removed"]["runtimes"])
-    _try_line(home, f"confirmed {version}; removed {gone} old folder(s)", "confirm",
-              CONFIRMED, version, marker.get("previous"), now)
+    moved = ("" if result["shell"] != FAILED
+             else f"; the shortcuts stay on {marker.get('previous')} for now")
+    _try_line(home, f"confirmed {version}; removed {gone} old folder(s){moved}",
+              "confirm", CONFIRMED, version, marker.get("previous"), now)
     say(f"confirm: {version} confirmed")
     return EXIT_OK, result
 

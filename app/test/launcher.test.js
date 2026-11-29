@@ -23,7 +23,7 @@ function tmp(t) {
 
 /* <home>/app/<version>/app, <home>/install.json and the electron.exe of
    the marker's runtime (an empty file: nothing runs it). */
-function installed(root, marker) {
+function installed(root, marker, own) {
   const home = path.join(root, "AshLight Home");
   const doc = Object.assign({ version: "0.2.0", python: RUNTIME_PY, electron: RUNTIME_EL,
                               pending_confirm: false, start_attempts: 0 }, marker || {});
@@ -34,7 +34,7 @@ function installed(root, marker) {
   fs.mkdirSync(el, { recursive: true });
   fs.writeFileSync(path.join(el, "electron.exe"), "");
   fs.writeFileSync(path.join(home, Home.MARKER_NAME), JSON.stringify(doc));
-  const appDir = path.join(home, "app", "0.2.0", "app");
+  const appDir = path.join(home, "app", own || "0.2.0", "app");
   return { home, appDir, payload: path.dirname(appDir), h: Home.resolve(appDir, {}, fs) };
 }
 
@@ -139,7 +139,10 @@ test("after a switch the client starts from the marker's version and this proces
   assert.equal(re.opts.cwd, newApp);
   assert.equal(re.opts.detached, true);
   assert.equal(re.opts.windowsHide, true);
-  assert.deepEqual(re.opts.env, Home.childEnv(ENV));
+  // REL-CONFIRM-CLIENT: the switch's relaunch is the new version's first
+  // (counted) start
+  assert.deepEqual(re.opts.env, Object.assign(Home.childEnv(ENV),
+                                              { [Launcher.COUNTED_ENV]: "0.3.0" }));
   // the old version's run.ps1 never starts: the new core serves its own pages
   assert.ok(!r.calls.some(isRunPs1));
   assert.deepEqual(lines, ["update: apply-staged: switched 0.2.0 to 0.3.0"]);
@@ -159,7 +162,10 @@ test("a switch whose new runtime is missing goes on with this start", (t) => {
 });
 
 test("while pending_confirm is true each start bumps the attempt first; confirm starts after startCore", (t) => {
-  const l = installed(tmp(t), { version: "0.3.0", previous: "0.2.0", pending_confirm: true });
+  // the client of the pending version itself (started some other way than
+  // through the previous client: no counted mark)
+  const l = installed(tmp(t), { version: "0.3.0", previous: "0.2.0", pending_confirm: true },
+                      "0.3.0");
   const r = recorder(0, "apply-staged: start 1 of 0.3.0 counted\n");
   Launcher.startCore(l.h, 8960, r.spawn, ENV, { exec: r.exec, fs: fs, log: () => {},
                                                 exit: () => assert.fail("no exit") });
@@ -204,6 +210,152 @@ test("a missing python or a failing installer never blocks the start", (t) => {
   // a confirm helper that cannot start is ignored
   setMarker(l2.home, { pending_confirm: true });
   assert.equal(Launcher.startConfirm(l2.h, () => { throw new Error("no pythonw"); }, ENV, fs), 0);
+});
+
+/* REL-CONFIRM-CLIENT (research 0066 F11b / G5): the shortcuts stay on the
+   previous version until the confirm, so a start of a pending version is
+   a start of the previous client, which counts it and hands over. */
+const PENDING = { version: "0.3.0", previous: "0.2.0", pending_confirm: true, start_attempts: 1 };
+
+test("ownVersion is the payload folder of an install, null in a checkout", (t) => {
+  const l = installed(tmp(t));
+  assert.equal(Launcher.ownVersion(l.h, ENV), "0.2.0");
+  assert.equal(Launcher.ownVersion("R", ENV), null);
+});
+
+test("a start of a pending version through the previous client is counted, then handed over", (t) => {
+  const l = installed(tmp(t), PENDING);
+  const r = recorder(0, "apply-staged: start 2 of 0.3.0 before its confirm\n");
+  let exits = 0;
+  const env = Object.assign({}, ENV);
+  const pid = Launcher.startCore(l.h, 8960, r.spawn, env,
+                                 { exec: r.exec, fs: fs, exit: () => { exits += 1; }, log: () => {} });
+  assert.equal(pid, 0);
+  assert.equal(exits, 1);
+  assert.deepEqual(r.calls.map((c) => c.kind), ["exec", "spawn"]);
+  assert.ok(r.calls[0].args.includes("apply-staged") && r.calls[0].args.includes("--if-due"));
+  const re = r.calls[1];
+  assert.deepEqual(re.args, [path.join(l.home, "app", "0.3.0", "app"), "--client"]);
+  assert.equal(re.opts.env[Launcher.COUNTED_ENV], "0.3.0");
+  // the previous version's run.ps1 never starts against the new marker
+  assert.ok(!r.calls.some(isRunPs1));
+});
+
+test("a busy or failed installer still hands over, but the start is not marked counted", (t) => {
+  const l = installed(tmp(t), PENDING);
+  for (const code of [3, 1]) {
+    const r = recorder(code);
+    let exits = 0;
+    Launcher.startCore(l.h, 0, r.spawn, Object.assign({}, ENV),
+                       { exec: r.exec, fs: fs, exit: () => { exits += 1; }, log: () => {} });
+    assert.equal(exits, 1);
+    assert.equal(r.calls[1].opts.env[Launcher.COUNTED_ENV], undefined);
+  }
+});
+
+test("the relaunched client does not count its start again; later starts do", (t) => {
+  const l = installed(tmp(t), PENDING, "0.3.0");
+  const env = Object.assign({}, ENV, { [Launcher.COUNTED_ENV]: "0.3.0" });
+  const r = recorder(0);
+  Launcher.startCore(l.h, 8960, r.spawn, env, { exec: r.exec, fs: fs, log: () => {},
+                                                exit: () => assert.fail("no exit") });
+  assert.ok(!r.calls.some((c) => c.kind === "exec"), "the counted start ran apply-staged");
+  assert.ok(isRunPs1(r.calls[0]));
+  assert.ok(r.calls.some((c) => c.args.includes("confirm")));
+  // read once and removed: no child inherits it
+  assert.equal(env[Launcher.COUNTED_ENV], undefined);
+  // a counted mark for another version counts as usual
+  const env2 = Object.assign({}, ENV, { [Launcher.COUNTED_ENV]: "0.9.0" });
+  const r2 = recorder(0);
+  Launcher.startCore(l.h, 8960, r2.spawn, env2, { exec: r2.exec, fs: fs, log: () => {} });
+  assert.equal(r2.calls[0].kind, "exec");
+});
+
+test("the third start rolls back and goes on in the previous client", (t) => {
+  const l = installed(tmp(t), Object.assign({}, PENDING, { start_attempts: 2 }));
+  const r = recorder(Launcher.EXIT_SWITCHED, "apply-staged: rolled back\n",
+                     () => setMarker(l.home, { version: "0.2.0", previous: null,
+                                               pending_confirm: false, start_attempts: 0 }));
+  let exits = 0;
+  const pid = Launcher.startCore(l.h, 8960, r.spawn, Object.assign({}, ENV),
+                                 { exec: r.exec, fs: fs, exit: () => { exits += 1; }, log: () => {} });
+  assert.equal(exits, 0);
+  assert.ok(pid > 0);
+  assert.deepEqual(r.calls.map((c) => c.kind), ["exec", "spawn"]);
+  assert.ok(isRunPs1(r.calls[1]));
+});
+
+test("handOverAtReady: with a core already up the ready hook counts and hands over once", (t) => {
+  const l = installed(tmp(t), PENDING);
+  const r = recorder(0);
+  const env = Object.assign({}, ENV);
+  let exits = 0;
+  const out = Launcher.handOverAtReady(l.payload, { env: env, fs: fs, exec: r.exec, spawn: r.spawn,
+                                                    exit: () => { exits += 1; } });
+  assert.equal(out, true);
+  assert.equal(exits, 1);
+  assert.deepEqual(r.calls.map((c) => c.kind), ["exec", "spawn"]);
+  assert.equal(r.calls[1].opts.env[Launcher.COUNTED_ENV], "0.3.0");
+  // a relaunch that cannot start: the start is counted once, never twice
+  const l2 = installed(tmp(t), Object.assign({}, PENDING, { electron: "electron-99.0.0" }));
+  const r2 = recorder(0);
+  const env2 = Object.assign({}, ENV);
+  assert.equal(Launcher.handOverAtReady(l2.payload, { env: env2, fs: fs, exec: r2.exec,
+                                                      spawn: r2.spawn, exit: () => assert.fail() }),
+               false);
+  Launcher.startCore(l2.h, 0, r2.spawn, env2, { exec: r2.exec, fs: fs, log: () => {},
+                                                exit: () => assert.fail() });
+  assert.equal(r2.calls.filter((c) => c.kind === "exec").length, 1);
+  assert.ok(r2.calls.some(isRunPs1));
+});
+
+test("handOverAtReady: nothing when the marker names this client, in a checkout, or after startCore", (t) => {
+  const l = installed(tmp(t));
+  const r = recorder(0);
+  const no = { fs: fs, exec: r.exec, spawn: r.spawn, exit: () => assert.fail("no exit") };
+  assert.equal(Launcher.handOverAtReady(l.payload, Object.assign({ env: Object.assign({}, ENV) }, no)),
+               false);
+  assert.equal(Launcher.handOverAtReady(path.resolve(__dirname, "..", ".."),
+                                        Object.assign({ env: Object.assign({}, ENV) }, no)), false);
+  const l2 = installed(tmp(t), PENDING);
+  const env = Object.assign({}, ENV);
+  const r2 = recorder(0);
+  // startCore ran first and its relaunch failed (no electron): ready adds nothing
+  setMarker(l2.home, { electron: "electron-99.0.0" });
+  Launcher.startCore(l2.h, 0, r2.spawn, env, { exec: r2.exec, fs: fs, log: () => {} });
+  assert.equal(Launcher.handOverAtReady(l2.payload, Object.assign({}, no,
+    { env: env, exec: r2.exec, spawn: r2.spawn })), false);
+  assert.equal(r2.calls.filter((c) => c.kind === "exec").length, 1);
+  assert.equal(r.calls.length, 0);
+});
+
+test("45-client-alive: ready writes the heartbeat, quit removes only its own", (t) => {
+  const Alive = require("../parts/45-client-alive.js");
+  const l = installed(tmp(t));
+  const data = path.join(l.home, "data");
+  const ctx = { clientMode: true, selftest: false, repo: l.payload, runtimeDir: data,
+                env: Object.assign({}, ENV), log: () => {}, app: { getVersion: () => "9.9.9" } };
+  const stub = { handOverAtReady: () => false, ownVersion: Launcher.ownVersion };
+  Alive.ready(ctx, { launcher: stub, pid: 4242, now: () => Date.UTC(2026, 10, 29, 12, 0, 0) });
+  const file = path.join(data, Alive.ALIVE_FILE);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, "ascii")),
+                   { schema: 1, version: "0.2.0", pid: 4242, at: "2026-11-29T12:00:00Z" });
+  Alive.quit(ctx, { pid: 1 });                       // another process's beat stays
+  assert.ok(fs.existsSync(file));
+  Alive.quit(ctx, { pid: 4242 });
+  assert.ok(!fs.existsSync(file));
+  // a hand-over writes nothing; a self-test or an overlay-only start does nothing
+  Alive.ready(ctx, { launcher: { handOverAtReady: () => true, ownVersion: () => "0.2.0" } });
+  assert.ok(!fs.existsSync(file));
+  for (const extra of [{ selftest: true }, { clientMode: false }]) {
+    Alive.ready(Object.assign({}, ctx, extra), {
+      launcher: { handOverAtReady: () => assert.fail("no step"), ownVersion: () => "0.2.0" } });
+  }
+  assert.ok(!fs.existsSync(file));
+  // a checkout names the app's own version
+  const co = Object.assign({}, ctx, { repo: path.resolve(__dirname, "..", "..") });
+  Alive.ready(co, { launcher: stub, pid: 7 });
+  assert.equal(JSON.parse(fs.readFileSync(file, "ascii")).version, "9.9.9");
 });
 
 /* REL-UPDATE-APPLY-NOW: one 'Update now' click finishes the update. The

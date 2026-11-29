@@ -11,6 +11,15 @@ version still waiting for its confirm counted), 10 the marker moved
 relaunch from the marker, 3 a core of this home runs (nothing switched),
 1 failed, 2 usage or a refused home. With nothing staged it costs one
 folder listing and the marker read.
+
+REL-CONFIRM-CLIENT (research 0066 F11b / G5): it runs from outside the
+new client. A switch leaves the shortcuts, the uninstall entry and the
+logon task on the version that ran it until the new version confirms
+(core health answer plus <home>/data/client.alive), so every start of a
+pending version is a start of the proven previous client, whose
+launcher runs this command and then hands over to the marker's version.
+A new client that dies before its startCore is still counted, and the
+third start rolls back and goes on in the previous client.
 """
 
 import argparse
