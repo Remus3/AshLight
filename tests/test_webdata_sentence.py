@@ -24,18 +24,18 @@ TOKEN = "t" * 32
 INSTALLED = (
     "Off unless you turn it on. When on, AshLight downloads game data (item "
     "bases, gems, the passive tree) from public GitHub pages once a day. It "
-    "opens a build link you paste, once. It checks GitHub once a day for a new "
-    "AshLight. A new version downloads by itself while the game is closed and "
-    "installs the next time you open AshLight. "
+    "opens a build link you paste, once. It checks GitHub every 6 hours for a "
+    "new AshLight. A new version downloads and installs by itself while you "
+    "are not playing, or the next time you open AshLight. "
     "AshLight asks poe.ninja for nothing in this copy. Prices show as a trade "
     "link you open. It never asks the trade site anything. It sends no account, "
     "password or cookie, and never touches the game.")
 CHECKOUT = (
     "Off unless you turn it on. When on, AshLight downloads game data (item "
     "bases, gems, the passive tree) from public GitHub pages once a day. It "
-    "opens a build link you paste, once. It checks GitHub once a day for a new "
-    "AshLight. A new version downloads by itself while the game is closed and "
-    "installs the next time you open AshLight. "
+    "opens a build link you paste, once. It checks GitHub every 6 hours for a "
+    "new AshLight. A new version downloads and installs by itself while you "
+    "are not playing, or the next time you open AshLight. "
     "It fetches currency and item prices from poe.ninja, currency hourly, the "
     "rest every 3 hours. It never asks the trade site anything. It sends no "
     "account, password or cookie, and never touches the game.")
@@ -52,10 +52,20 @@ def test_both_sentences_are_exact():
 
 def test_the_wording_version_moved_past_the_first_sentence():
     # an opt-in acknowledged under the old "three things only" wording (1)
-    # makes no update request until the new sentence is acknowledged
-    assert updates.WORDING_VERSION == 2
+    # or the once-a-day wording (2) makes no update request until the
+    # sentence naming the 6 h check and the idle apply is acknowledged
+    # (REL-UPDATE-CHECK-6H, decision 0102 item 5)
+    assert updates.WORDING_VERSION == 3
     assert updates.ack_ok(1) is False
-    assert updates.ack_ok(2) is True
+    assert updates.ack_ok(2) is False
+    assert updates.ack_ok(3) is True
+
+
+def test_the_sentence_names_the_6_h_check_and_the_idle_apply():
+    for s in (INSTALLED, CHECKOUT):
+        assert "every 6 hours for a new AshLight" in s
+        assert "installs by itself while you are not playing" in s
+        assert "once a day for a new AshLight" not in s
 
 
 def _core(tmp_path, installed):

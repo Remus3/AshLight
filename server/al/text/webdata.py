@@ -16,9 +16,10 @@ tests/test_webdata_sentence.py pins both strings. Stdlib only.
 
 _HEAD = ("Off unless you turn it on. When on, AshLight downloads game data "
          "(item bases, gems, the passive tree) from public GitHub pages once a "
-         "day. It opens a build link you paste, once. It checks GitHub once a "
-         "day for a new AshLight. A new version downloads by itself while the "
-         "game is closed and installs the next time you open AshLight. ")
+         "day. It opens a build link you paste, once. It checks GitHub every 6 "
+         "hours for a new AshLight. A new version downloads and installs by "
+         "itself while you are not playing, or the next time you open "
+         "AshLight. ")
 _TAIL = ("It never asks the trade site anything. It sends no account, password "
          "or cookie, and never touches the game.")
 

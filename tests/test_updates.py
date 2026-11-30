@@ -29,6 +29,7 @@ pytestmark = pytest.mark.filterwarnings(
 REPO = "example-owner/example-app"
 T0 = 1_800_000_000.0
 DAY = updates.DAY_S
+CHECK = updates.CHECK_S
 
 
 def release(tag="v9.0.0", prerelease=False, **extra):
@@ -73,15 +74,51 @@ def test_disabled_never_calls_the_transport(tmp_path):
     assert c.view()["ack_needed"] is False
 
 
-def test_enabled_and_acked_makes_one_call_per_24_h():
+def test_enabled_and_acked_makes_one_call_per_6_h():
+    # REL-UPDATE-CHECK-6H (decision 0102 item 5): every 6 h, 4 a day
+    assert updates.CHECK_S == 6 * 3600
+    assert updates.MAX_READS_DAY == 4
     fake = Fake()
     c = client(fake)
     assert c.tick(T0) is True
-    for dt in (1, 3600, DAY - 1):
+    for dt in (1, 3600, CHECK - 1):
         assert c.tick(T0 + dt) is False
     assert len(fake.calls) == 1
-    assert c.tick(T0 + DAY) is True
+    assert c.tick(T0 + CHECK) is True
     assert len(fake.calls) == 2
+    for i in range(2, 9):
+        assert c.tick(T0 + i * CHECK) is True
+    assert len(fake.calls) == 9  # 4 a day over two days, plus the first
+
+
+def test_never_more_than_4_reads_in_24_h_whatever_next_at_says(tmp_path):
+    # a next_at written under a clock that ran ahead makes the check due
+    # at once (F8); the rolling cap still holds the day to 4 reads
+    fake = Fake()
+    c = client(fake, cache=tmp_path)
+    for i in range(4):
+        assert c.tick(T0 + i * 60) is True
+        c.state["next_at"] = T0 + i * 60 + 2 * updates.FUTURE_MAX_S
+    assert c.tick(T0 + 300) is False
+    assert c.tick(T0 + DAY - 1) is False
+    assert len(fake.calls) == 4
+    assert c.tick(T0 + DAY) is True  # the first read left the window
+    assert len(fake.calls) == 5
+    # the recent reads survive a restart
+    doc = json.loads((tmp_path / updates.STATE_NAME).read_text(encoding="ascii"))
+    assert len(doc["reads"]) == updates.MAX_READS_DAY
+    again = client(Fake(), cache=tmp_path)
+    again.state["next_at"] = None
+    assert again.tick(T0 + DAY + 1) is False
+
+
+def test_a_bad_reads_list_in_the_state_file_is_dropped(tmp_path):
+    (tmp_path / updates.STATE_NAME).write_text(json.dumps(
+        {"repo": REPO, "reads": ["x", True, None, -5, T0] + [T0] * 50}),
+        encoding="ascii")
+    c = client(Fake(), cache=tmp_path)
+    assert all(isinstance(t, float) for t in c.state["reads"])
+    assert len(c.state["reads"]) <= updates.MAX_READS_DAY
 
 
 def test_clock_is_used_when_tick_gets_no_time():
@@ -163,7 +200,7 @@ def test_403_with_a_rate_limit_reset_is_honoured():
     fake = Fake((403, {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(reset)}, b"{}"))
     c = client(fake)
     assert c.tick(T0) is True
-    assert c.tick(T0 + DAY + 3600) is False  # past the daily slot, before the reset
+    assert c.tick(T0 + DAY + 3600) is False  # past the 6 h slot, before the reset
     assert len(fake.calls) == 1
     assert c.tick(reset) is True
     assert len(fake.calls) == 2
@@ -382,7 +419,7 @@ def test_core_tick_drives_the_client_once_a_day_only_when_on_and_acked(tmp_path,
     assert core.web_data_enabled() is True
     assert _run(core) is not None
     assert len(fake.calls) == 1
-    for dt in (1, 3600, DAY - 1):  # at most once per 24 h
+    for dt in (1, 3600, CHECK - 1):  # at most once per 6 h
         assert _run(core, clock[0] + dt) is None
     assert len(fake.calls) == 1
     clock[0] += DAY
@@ -1096,7 +1133,7 @@ def test_still_latest_at_the_confirming_read_is_asked(tmp_path, monkeypatch):
     assert thread is not None and thread.name == "al-update-confirm"
     assert len(_reads(core)) == 2
     assert _reads(core)[1][2].get("If-None-Match") == '"e"'
-    assert core.updates.state["next_at"] == T0 + DAY  # the daily slot is untouched
+    assert core.updates.state["next_at"] == T0 + updates.CHECK_S  # the 6 h slot is untouched
     _run(core, now + 3602)
     assert _asked(core) == {"version": "9.0.0"}
     assert len(_reads(core)) == 2
@@ -1195,3 +1232,38 @@ def test_withdrawn_by_rule():
     assert updates.withdrawn_by({"tag": "v1.0.0"}, "1.1.0-rc.1") is False
     assert updates.withdrawn_by(None, "1.1.0") is False
     assert updates.withdrawn_by({"tag": "junk"}, "1.1.0") is False
+
+
+# --- ADJ-REL-CHECK-6H: the read cap beside the REL-46-P2 far-ahead rule ---------------
+
+def test_a_state_with_no_read_list_is_due_by_its_times_alone():
+    client = updates.UpdateClient.__new__(updates.UpdateClient)
+    now = 1_800_000_000.0
+    client.state = {"checked_at": now + 30 * DAY, "next_at": now + 31 * DAY}
+    assert client.due(now) is True       # no "reads" key: no KeyError, F8 frees it
+    client.state = {"checked_at": now - 3600, "next_at": None}
+    assert client.due(now) is False      # checked_at + CHECK_S still ahead
+    client.state = {"checked_at": now - CHECK - 1, "next_at": None}
+    assert client.due(now) is True
+
+
+def test_reads_stamped_far_ahead_do_not_hold_the_far_ahead_rule():
+    client = updates.UpdateClient.__new__(updates.UpdateClient)
+    now = 1_800_000_000.0
+    ahead = now + 30 * DAY
+    client.state = {"checked_at": ahead, "next_at": ahead + CHECK,
+                    "reads": [ahead - 3 * CHECK, ahead - 2 * CHECK, ahead - CHECK, ahead]}
+    assert client.due(now) is True       # the clock was put right: the day is free
+    client.state["reads"] = [now - 4 * 3600, now - 3 * 3600, now - 2 * 3600, now - 3600]
+    assert client.due(now) is False      # four reads in the last day: the cap holds
+
+
+def test_a_full_read_day_holds_the_confirming_read_too():
+    client = updates.UpdateClient.__new__(updates.UpdateClient)
+    now = 1_800_000_000.0
+    client.repo, client.enabled, client.acked = "o/r", (lambda: True), (lambda: updates.WORDING_VERSION)
+    client.state = {"ok_at": None, "confirm": None, "wait_until": None, "latest": None,
+                    "reads": [now - 4 * 3600, now - 3 * 3600, now - 2 * 3600, now - 3600]}
+    assert client.confirmation("9.0.0", now - 60, now) == updates.NO_READ
+    client.state["reads"] = client.state["reads"][1:]
+    assert client.confirmation("9.0.0", now - 60, now) == updates.NEED_READ

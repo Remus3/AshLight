@@ -72,18 +72,20 @@
   var LINK_TEXT = "AshLight releases on GitHub";
   var ACK_LABEL = "OK, check for updates";
   var T = {
-    current: "AshLight is up to date. It checks once a day.",
-    first: "AshLight checks once a day for a new version.",
+    current: "AshLight is up to date. It checks every 6 hours.",
+    first: "AshLight checks every 6 hours for a new version.",
     off: "Update checks are off while web data is off. Turn it on in Settings, Reading and " +
       "web data.",
     none: "This copy doesn't check for updates.",
-    ack: "Web data now also checks daily for a new AshLight and installs it when you next " +
-      "open AshLight.",
-    error: "The last update check got no answer. AshLight tries again tomorrow.",
+    /* REL-UPDATE-CHECK-6H (decision 0102 item 5): the 6 h check and the
+       install while the player is not playing */
+    ack: "Web data now checks for updates every 6 hours and installs them while you are " +
+      "not playing.",
+    error: "The last update check got no answer. AshLight tries again in 6 hours.",
     acked: "Saved. AshLight checks for updates from now on.",
     notSaved: "Not saved. Try again.",
     clickOn: "AshLight updates only when you click Update now.",
-    clickOff: "AshLight updates by itself while the game is closed.",
+    clickOff: "AshLight updates by itself while you are not playing.",
     nowFailed: "The update didn't start. Try again later.",
     /* UX-UPDATE-WORDS (review P3-7): Update now skips the idle gate */
     nowBusy: "AshLight closes for about a minute to update. Best while the game is closed."
@@ -164,8 +166,9 @@
     var inst = inCopy === true;
     /* UX-UPDATE-WORDS (review 2026-11-28 P2-5, P2-7): an installed copy in
        click-only mode points at Update now; otherwise the line says when it
-       downloads (game closed) and installs (the next open, after the 24 h
-       hold from the release of decision 0065). A checkout has no button. */
+       downloads and installs (while the player is not playing, the core's
+       game_idle, else the next open; decision 0102 item 5, REL-UPDATE-
+       CHECK-6H; the hold itself is not worded). A checkout has no button. */
     var clickNow = inst && u.click_only === true;
     var state;
     var line;
@@ -180,7 +183,7 @@
         state = "staged";
         line = "AshLight " + latest + " is downloaded. " + (clickNow
           ? "Click Update now to install it."
-          : "It installs when you next open AshLight, a day after release.");
+          : "It installs while you are not playing.");
       } else if (clickNow) {
         state = "newer";
         line = "AshLight " + latest + " is out. Click Update now to install it.";
@@ -190,7 +193,7 @@
       } else {
         state = "newer";
         line = "AshLight " + latest +
-          " is out. It downloads while the game is closed, then installs.";
+          " is out. It downloads and installs while you are not playing.";
       }
     } else if (u.error) {
       state = "error"; line = T.error;
