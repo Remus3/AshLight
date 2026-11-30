@@ -275,4 +275,5 @@ def test_unknown_or_unbuilt_subcommand_exits_2(monkeypatch, capsys):
 def test_dispatch_table_is_fixed():
     assert release.COMMANDS == {
         "bump": "version", "notes": "notes", "build": "build", "stage": "stage",
-        "publish": "publish", "prepush-check": "publish"}
+        "publish": "publish", "prepush-check": "publish",
+        "next-version": "notes"}
