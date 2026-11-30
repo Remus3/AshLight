@@ -110,9 +110,10 @@ def blocked_reason(text):
     the next full stop, at most BLOCKED_REASON_MAX characters (decision 0055:
     session wave <n>, session, operator act, gate); a bare BLOCKED keeps the
     old 'operator act (see ROADMAP)'. None for an untagged row."""
-    m = BLOCKED_REASON_RX.search(text or "")
-    if not m:
+    tag = BLOCKED_RX.search(text or "")  # the own tag, never a quoted one
+    if not tag:
         return None
+    m = BLOCKED_REASON_RX.match(text, tag.start())
     why = " ".join(ascii_text(m.group(1)).split())
     if len(why) > BLOCKED_REASON_MAX:
         why = why[:BLOCKED_REASON_MAX - 3].rstrip() + "..."
