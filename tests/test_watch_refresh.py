@@ -4,9 +4,9 @@ ops/loop/watch_rows/refresh.json.
 
 Hermetic: the source file is copied into a tmp folder and run through the
 tools/upstream_watch.py frame with a fake clock on a scratch root. The three
-tools (docs_fresh stale, shots check, release notes --count) answer through
-an injected runner (ctx["refresh_runner"]); no 'live' in ctx, so no
-subprocess starts. The frame's transport refuses every request."""
+tools (docs_fresh stale, shots check, release next-version) answer through
+an injected runner (ctx["refresh_runner"]) and git through ctx["refresh_git"];
+no 'live' in ctx, so no subprocess starts. The frame's transport refuses every request."""
 
 import datetime as dt
 import json
@@ -76,13 +76,20 @@ def _sources(tmp_path):
     return d
 
 
-def _tick(root, d, now, runner, requests=None):
+def _tick(root, d, now, runner, requests=None, git=None):
     def refuse(method, url, headers, body=None):
         if requests is not None:
             requests.append(url)
         raise AssertionError(f"the refresh source made a request: {url}")
-    return uw.run_due(root, now, fetch=refuse, directory=d,
-                      ctx={"root": root, "refresh_runner": runner})
+    ctx = {"root": root, "refresh_runner": runner}
+    if git is not None:
+        ctx["refresh_git"] = git
+    return uw.run_due(root, now, fetch=refuse, directory=d, ctx=ctx)
+
+
+def _old_tag(root, args):
+    """git for-each-ref: the newest v* tag is 10 days old."""
+    return (0, f"{int(T0 - 10 * DAY)}\n")
 
 
 def _kinds(root):
@@ -165,49 +172,40 @@ def test_no_shots_row_while_a_wave_holds_web(tmp_path):
     assert [k for k, _, _ in _kinds(root2)] == ["shots"]
 
 
-def test_10_rows_and_30_days_file_one_rel_due_row(tmp_path):
+def test_a_due_release_files_one_rel_due_row(tmp_path):
+    # REL-DUE-ROW (decision 0102 item 4) replaced the 10 rows / 30 days rule;
+    # the due, not-due and already-open cases live in tests/test_watch_rows.py.
     root, d = _root(tmp_path), _sources(tmp_path)
-    run = Runner(notes=(0, "10 2026-10-22\n"))
-    _tick(root, d, T0, run)
-    assert _kinds(root) == [("reldue", "notes:20261121", {"N": "10", "D": "30"})]
-    assert [NOTES, "notes", "--count"] in run.calls
-    row_id, text = _render(root, "reldue", {"N": "10", "D": "30"}, "2026-11-21")
+    run = Runner(notes=(0, "0.3.0\n"))
+    _tick(root, d, T0, run, git=_old_tag)
+    assert _kinds(root) == [("reldue", "due:20261121", {"VERSION": "0.3.0"})]
+    assert [NOTES, "next-version", "--to", "origin/main"] in run.calls
+    row_id, text = _render(root, "reldue", {"VERSION": "0.3.0"}, "2026-11-21")
     assert row_id == "REL-DUE-20261121"
-    assert text.startswith("- [ ] REL-DUE-20261121 (review) 10 rows merged in 30 days "
-                           "since the last tag with no release row open")
-    assert "BLOCKED: session. SOURCE: watch refresh notes, filed 2026-11-21." in text
-    for word in ("bump", "push", "git tag"):
-        assert word not in text.lower().replace("last tag", "")
-    _tick(root, d, T0 + DAY, run)
-    assert len(uw.pending(root)) == 1
-
-    # large values are capped at the token bounds
-    root2 = _root(tmp_path / "b")
-    _tick(root2, d, T0, Runner(notes=(0, "123456 2020-01-01")))
-    assert _kinds(root2) == [("reldue", "notes:20261121", {"N": "9999", "D": "999"})]
-    _render(root2, "reldue", {"N": "9999", "D": "999"}, "2026-11-21")
+    assert "BLOCKED: session. SOURCE: watch refresh due, filed 2026-11-21." in text
+    for word in ("bump", "git push", "git tag"):
+        assert word not in text.lower()
 
 
-def test_9_rows_or_29_days_or_an_open_rel_prep_file_none(tmp_path):
+def test_no_rel_due_row_when_nothing_due_or_a_release_row_is_open(tmp_path):
     d = _sources(tmp_path)
     cases = {
-        "nine": (ROWS, "9 2026-01-01"),
-        "days29": (ROWS, "40 2026-10-23"),
-        "prep": (ROWS + REL_PREP_ROW, "40 2026-01-01"),
-        "notag": (ROWS, "0"),
-        "badshape": (ROWS, "forty rows"),
+        "nothing-due": (ROWS, (3, ""), _old_tag),
+        "prep-open": (ROWS + REL_PREP_ROW, (0, "0.3.0\n"), _old_tag),
+        "badshape": (ROWS, (0, "forty rows"), _old_tag),
+        "no-git-seam": (ROWS, (0, "0.3.0\n"), None),
     }
-    for name, (roadmap, out) in cases.items():
+    for name, (roadmap, out, git) in cases.items():
         root = _root(tmp_path / name, roadmap=roadmap)
-        _tick(root, d, T0, Runner(notes=(0, out)))
+        _tick(root, d, T0, Runner(notes=out), git=git)
         assert uw.pending(root) == [], name
     # a tool that refuses the option (exit 2) or is absent idles the kind
     root = _root(tmp_path / "rc2")
-    _tick(root, d, T0, Runner(notes=(2, "usage: release.py\n")))
+    _tick(root, d, T0, Runner(notes=(2, "usage: release.py\n")), git=_old_tag)
     assert uw.pending(root) == []
     root = _root(tmp_path / "absent", tools=(DOCS, SHOTS))
-    run = Runner(notes=(0, "40 2026-01-01"))
-    lines = _tick(root, d, T0, run)
+    run = Runner(notes=(0, "0.3.0\n"))
+    lines = _tick(root, d, T0, run, git=_old_tag)
     assert uw.pending(root) == []
     assert not any(c[0] == NOTES for c in run.calls)
     assert not any("failed" in ln for ln in lines), lines
@@ -235,15 +233,18 @@ def test_31_day_old_marker_files_one_docs_fresh_row(tmp_path):
 
 def test_each_kind_files_at_most_one_row_per_7_days(tmp_path):
     root, d = _root(tmp_path), _sources(tmp_path)
-    run = Runner(docs=(1, "a\nb\n"), shots=(1, "stale"), notes=(0, "12 2026-01-01"))
+    run = Runner(docs=(1, "a\nb\n"), shots=(1, "stale"), notes=(0, "0.3.0\n"))
     for day in range(15):
-        _tick(root, d, T0 + day * DAY, run)
+        _tick(root, d, T0 + day * DAY, run, git=_old_tag)
     found = _kinds(root)
     by_kind = {}
     for kind, key, _ in found:
         by_kind.setdefault(kind, []).append(key)
     assert by_kind["docsfresh"] == ["docs:20261121", "docs:20261128", "docs:20261205"]
-    assert by_kind["reldue"] == ["notes:20261121", "notes:20261128", "notes:20261205"]
+    # reldue: once a day while due; an open REL-DUE row (filed by watch_file,
+    # not here) is what holds it (tests/test_watch_rows.py)
+    assert by_kind["reldue"] == [f"due:202611{21 + i}" for i in range(10)] + [
+        f"due:202612{i:02d}" for i in range(1, 6)]
     # shots waits 3 stale days first, then once per 7 days
     assert by_kind["shots"] == ["shots:20261124", "shots:20261201"]
     # one tick day runs once: a second tick the same day calls no tool
@@ -290,3 +291,5 @@ def test_source_makes_no_request(tmp_path):
     assert blind.calls == []
     assert mod._runner({}) is None
     assert mod._runner({"live": True}) is mod.default_runner
+    assert mod._git({}) is None
+    assert mod._git({"live": True}) is mod.default_git

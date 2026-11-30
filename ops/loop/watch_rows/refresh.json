@@ -26,9 +26,9 @@
    "lane": "review",
    "priority": false,
    "blocked": "session",
-   "text": "<N> rows merged in <D> days since the last tag with no release row open: decide whether they make a milestone and, if so, file a REL-PREP row that waits on them. ACCEPT: a REL-PREP row exists or a dated \"no milestone\" line. SOURCE: watch refresh notes, filed <YYYY-MM-DD>.",
-   "tokens": {"N": "[1-9][0-9]{0,3}", "D": "[1-9][0-9]{0,2}"},
-   "sample": {"N": "12", "D": "34"}
+   "text": "Release <VERSION> is due: origin/main holds a feat or fix commit since the last tag and no tag was made in the last 24 h. In a session run python tools/release.py auto (decision 0102). ACCEPT: tag v<VERSION> exists, or a dated \"no release\" line names the refusal. ZERO-CLICK: the session sees this row on its checklist and runs release.py auto. SOURCE: watch refresh due, filed <YYYY-MM-DD>.",
+   "tokens": {"VERSION": "[0-9]{1,4}[.][0-9]{1,4}[.][0-9]{1,4}"},
+   "sample": {"VERSION": "0.3.0"}
   }
  }
 }
