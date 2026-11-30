@@ -230,8 +230,8 @@ def test_f6_kindler_choice_without_tree_ids_keeps_the_pasted_build(demo):
     """A calc-off Generate gives one unscored template; choosing it is
     saved, but the demo has no real GGG tree export (web data off, decision
     0009), so the stage cannot be composed and the pasted build stays in
-    use, truthfully reported (decision 0096; the composed override is
-    test_build_source.py)."""
+    use, truthfully reported as waiting on the tree (decision 0096,
+    FIX-FV-KINDLER-1; the composed override is test_build_source.py)."""
     doc = demo.ok("POST", "/api/gen-builds", {"op": "add"})
     tid = doc["tabs"][-1]["id"]
     demo.ok("POST", "/api/kindler-generate", {"id": tid, "op": "generate"})
@@ -241,6 +241,8 @@ def test_f6_kindler_choice_without_tree_ids_keeps_the_pasted_build(demo):
     status, c, _ = demo.call("POST", "/api/build-source", {"use": "kindler", "id": tid})
     assert status == 200 and c.get("saved") is True, str(c)[:300]
     view = demo.ok("GET", "/api/build-source")
-    assert view["use"] == "pasted" and view["offer"]["id"] == tid, view
+    # FIX-FV-KINDLER-1: the kept choice now says it waits on the tree export
+    assert view["use"] == "pasted" and view["waiting"] == "tree", view
+    assert view["tab"] == tid and view["offer"] is None, view
     assert demo.prog()["source"] == "pob"
     demo.ok("POST", "/api/build-source", {"use": "pasted"})
