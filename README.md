@@ -79,11 +79,11 @@ How these promises are checked: [SECURITY.md](SECURITY.md) and
 ## Screenshots
 
 AshLight's own pages, rendered from an invented demo session (no game
-footage, no game art). They follow your light or dark setting.
+footage, no game art). They show the dark theme.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/shots/play-dark-1440.png">
-  <img src="docs/shots/play-light-1440.png" width="720" alt="Play tab: zone, zone timer, level, deaths and session time on top, the last session, recent deaths and zone changes, and the item check card">
+  <img src="docs/shots/play-light-1440.png" width="720" alt="Play tab: zone and zone timer, level, deaths and session time on top, the zone guide, recent deaths and zone changes, and the build and item check cards">
 </picture>
 
 <picture>
