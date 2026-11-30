@@ -338,3 +338,172 @@ def test_draft_cli_prints_and_writes_nothing(history):
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.startswith("## [0.1.0] - ")
     assert sorted(p.name for p in (history / "docs" / "releases").glob("*")) == before
+
+
+# ------------------------------------------------- REL-AUTO-VERSION (0102)
+
+
+def _repo(tmp_path, name="auto"):
+    repo = tmp_path / name
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _commit(repo, "docs: start the roadmap", text=ROADMAP_V1)
+    return repo
+
+
+def _next(repo):
+    return rn.next_version(root=repo)
+
+
+def _run_next(*args):
+    return subprocess.run([sys.executable, str(RELEASE), "next-version", *args],
+                          cwd=str(ROOT), capture_output=True, text=True,
+                          check=False)
+
+
+@pytest.mark.git
+def test_next_version_fix_only_is_a_patch_and_feat_a_minor(tmp_path):
+    repo = _repo(tmp_path)
+    _git(repo, "tag", "v0.2.0")
+    assert _next(repo) == (None, "v0.2.0")
+    _commit(repo, "docs: words")
+    _commit(repo, "chore(roadmap): fold rows")
+    assert _next(repo) == (None, "v0.2.0")
+    _commit(repo, "fix(install): a fix")
+    assert _next(repo) == ("0.2.1", "v0.2.0")
+    _commit(repo, "feat(A-ONE): a feature")
+    assert _next(repo) == ("0.3.0", "v0.2.0")
+
+
+@pytest.mark.git
+def test_next_version_breaking_is_a_minor_below_one_and_major_above(tmp_path):
+    repo = _repo(tmp_path)
+    _git(repo, "tag", "v0.4.2")
+    _commit(repo, "refactor(core)!: drop the old route")
+    assert _next(repo) == ("0.5.0", "v0.4.2")
+    _git(repo, "tag", "v1.2.3")
+    _commit(repo, "fix: small")
+    assert _next(repo) == ("1.2.4", "v1.2.3")
+    _commit(repo, "feat: new")
+    assert _next(repo) == ("1.3.0", "v1.2.3")
+    _commit(repo, "chore!: break it")
+    assert _next(repo) == ("2.0.0", "v1.2.3")
+
+
+@pytest.mark.git
+def test_next_version_reads_subjects_only_and_merged_branch_work(tmp_path):
+    repo = _repo(tmp_path)
+    _git(repo, "tag", "v0.2.0")
+    # a feat named only in a body is never read (subjects only)
+    _commit(repo, "docs: notes\n\nfeat: a body line that must never count")
+    assert _next(repo) == (None, "v0.2.0")
+    # a loop merge: the lane's own typed commit on the second parent counts
+    _merge(repo, "w-a", "merge: plan work (wave 1)",
+           body_subject="fix(plan-a): lane fix")
+    assert _next(repo) == ("0.2.1", "v0.2.0")
+    _merge(repo, "w-b", "merge: more plan work (wave 1)",
+           body_subject="feat(plan-b): lane feature")
+    assert _next(repo) == ("0.3.0", "v0.2.0")
+
+
+@pytest.mark.git
+def test_next_version_skips_pre_release_tags_and_starts_at_zero(tmp_path):
+    repo = _repo(tmp_path)
+    assert _next(repo) == (None, None)
+    _commit(repo, "feat: first")
+    assert _next(repo) == ("0.1.0", None)
+    _git(repo, "tag", "v0.1.0")
+    _commit(repo, "fix: one")
+    _git(repo, "tag", "v0.1.1-rc.1")
+    # the rc tag is not a release: the range still starts at v0.1.0
+    _commit(repo, "docs: more")
+    assert _next(repo) == ("0.1.1", "v0.1.0")
+    assert rn.stable_tag(root=repo) == "v0.1.0"
+
+
+@pytest.mark.git
+def test_next_version_cli_prints_the_version_or_exits_3(tmp_path):
+    repo = _repo(tmp_path)
+    _git(repo, "tag", "v0.2.0")
+    _commit(repo, "docs: nothing to ship")
+    proc = _run_next("--root", str(repo))
+    assert proc.returncode == 3, proc.stderr
+    assert proc.stdout == "" and "nothing due" in proc.stderr
+    assert "v0.2.0" in proc.stderr
+    _commit(repo, "feat: ship it")
+    proc = _run_next("--root", str(repo))
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == "0.3.0\n"
+    assert _run_next("--bogus").returncode == 2
+
+
+def _auto_repo(tmp_path):
+    repo = _repo(tmp_path, "autonotes")
+    _git(repo, "tag", "v0.2.0")
+    _commit(repo, "feat(A-ONE): reads the build")
+    _commit(repo, "fix: a crash on start")
+    _commit(repo, "docs: words")
+    _git(repo, "tag", "v0.3.0-rc.1")
+    _commit(repo, "fix(DEP-07): install path")
+    return repo
+
+
+@pytest.mark.git
+def test_auto_notes_are_mechanical_with_no_stub(tmp_path):
+    repo = _auto_repo(tmp_path)
+    path = rn.write("0.3.0", root=repo, auto=True)
+    assert path == rn.notes_path("0.3.0", root=repo)
+    text = path.read_text(encoding="ascii")
+    assert rn.rv.STUB_MARK not in text and "STUB" not in text
+    assert text.startswith("## [0.3.0] - 2026-11-")
+    assert rn.lead_of(text) == "This version adds 1 feature and fixes 2 problems."
+    # the range starts at the last stable tag, not at the rc tag
+    assert "- Item check reads the pasted build (A-ONE)" in _section(text, "Added")
+    assert _section(text, "Fixed") == [
+        "- A crash on start",
+        "- Players can install from a release (DEP-07)"]
+    assert "Also: 1 internal change." in text.splitlines()
+    assert text.endswith(rn.DISCLAIMER + "\n")
+    assert rn.changelog(check=True, root=repo) is True
+    # two runs give the same bytes
+    assert rn.write("0.3.0", root=repo, auto=True).read_bytes() == path.read_bytes()
+
+
+@pytest.mark.git
+def test_auto_notes_replace_a_stub_and_keep_a_written_lead(tmp_path):
+    repo = _auto_repo(tmp_path)
+    path = rn.notes_path("0.3.0", root=repo)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(rn.rv.notes_stub("0.3.0").encode("ascii"))
+    text = rn.write("0.3.0", root=repo, auto=True).read_text(encoding="ascii")
+    assert rn.rv.STUB_MARK not in text
+    # a STUB lead between the markers is replaced too
+    path.write_bytes(text.replace(rn.lead_of(text), rn.LEAD_STUB).encode("ascii"))
+    again = rn.write("0.3.0", root=repo, auto=True).read_text(encoding="ascii")
+    assert rn.LEAD_STUB not in again and rn.rv.STUB_MARK not in again
+    lead = "A hand-written lead stays."
+    path.write_bytes(again.replace(rn.lead_of(again), lead).encode("ascii"))
+    kept = rn.write("0.3.0", root=repo, auto=True).read_text(encoding="ascii")
+    assert rn.lead_of(kept) == lead
+
+
+def test_auto_lead_words():
+    assert rn.auto_lead({}) == "This version brings internal changes only."
+    assert rn.auto_lead({"Changed": ["a", "b"], "Security": ["c"]}) == (
+        "This version makes 2 changes and brings 1 security update.")
+    assert rn.auto_lead({"Added": ["a", "b"], "Changed": ["c"],
+                         "Fixed": ["d"], "Security": ["e", "f"]}) == (
+        "This version adds 2 features, makes 1 change, fixes 1 problem and "
+        "brings 2 security updates.")
+
+
+@pytest.mark.git
+def test_auto_notes_cli_writes_and_refuses_misuse(tmp_path):
+    repo = _auto_repo(tmp_path)
+    proc = _run("0.3.0", "--auto", "--root", str(repo))
+    assert proc.returncode == 0, proc.stderr
+    assert "docs/releases/0.3.0.md" in proc.stdout
+    text = (repo / "docs" / "releases" / "0.3.0.md").read_text(encoding="ascii")
+    assert rn.rv.STUB_MARK not in text
+    assert _run("--auto", "--root", str(repo)).returncode == 2
+    assert _run("0.3.0", "--auto", "--check", "--root", str(repo)).returncode == 2

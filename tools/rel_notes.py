@@ -12,6 +12,20 @@ Loaded by tools/release.py for the `notes` sub-command:
         is written to docs/releases/X.Y.Z.md (the lead paragraph between
         the two lead markers of an existing file is kept) and CHANGELOG.md
         is regenerated.
+    release.py notes X.Y.Z --auto [--from REV] [--to REF] [--date D]
+                     [--root DIR]
+        REL-AUTO-VERSION (decision 0102 items 1-2): as --write, but FROM
+        defaults to the newest stable v* tag below X.Y.Z (pre-release tags
+        skipped) and a missing or STUB lead becomes one mechanical sentence
+        counting the group lines (auto_lead), so the file carries no STUB
+        mark; a hand-written lead stays. No hand curation.
+    release.py next-version [--to REF] [--root DIR]
+        print the next SemVer from the subject of every commit since the
+        newest stable v* tag reachable from TO (merged lane branches
+        included; no tag counts from 0.0.0): a breaking `<type>!:` subject
+        is a minor bump below 1.0 and a major one from 1.0, a feat a minor
+        one, fix only a patch one; nothing due prints a line on stderr and
+        exits 3.
     release.py notes --count [--from REV] [--to REF] [--root DIR]
         print one line `<n> <date>`: n row merges (first-parent `merge:
         <ROW-ID> ...` subjects) in FROM..TO (FROM: the newest v* tag
@@ -92,6 +106,8 @@ LINE_TYPES = ("feat", "fix", "perf", "security")  # a line without a row id
 
 _ID_HEAD = re.compile(r"^(" + ROW_ID + r")(?=[\s:]|$):?\s*(.*)$")
 _ID_ONLY = re.compile(r"^" + ROW_ID + r"$")
+# a breaking change: `<type>!: ` or `<type>(<scope>)!: ` (commit_subject.py)
+_BREAKING = re.compile(r"^[a-z]+(?:\([^()]*\))?!: ")
 _ELECTRON_PIN = re.compile(r"\belectron\b.*\bpin", re.I)
 _NOTES_NAME = re.compile(r"^(\d+\.\d+\.\d+(?:-rc\.\d+)?)\.md$")
 _SENTENCE_END = re.compile(r"\.(?:\s|$)")
@@ -143,6 +159,63 @@ def last_tag(to="HEAD", root=ROOT):
     out = _git(root, "describe", "--tags", "--abbrev=0", "--match", "v*",
                to, ok_fail=True)
     return out.strip() or None if out else None
+
+
+def stable_tag(to="HEAD", root=ROOT, below=None):
+    """The newest stable (no pre-release part) v* tag reachable from `to`,
+    else None; with `below`, only a tag whose version sorts below it."""
+    out = _git(root, "tag", "--list", "v*", "--merged", to, ok_fail=True) or ""
+    limit = rv.sort_key(below) if below else None
+    best = None
+    for tag in out.split():
+        try:
+            parts = rv.parse(tag[1:])
+            k = rv.sort_key(tag[1:])
+        except rv.VersionError:
+            continue
+        if parts[3] is not None or (limit is not None and k >= limit):
+            continue
+        if best is None or k > best[0]:
+            best = (k, tag)
+    return best[1] if best else None
+
+
+def bump_level(subjects, major=0):
+    """"major" | "minor" | "patch" | None for commit subjects (decision 0102
+    item 2): a breaking change (`<type>!:`) is a major bump from 1.0 on and a
+    minor one below it, a feat a minor one, a fix a patch one; every other
+    type is nothing due. Only the subject line is read."""
+    level = None
+    for subject in subjects:
+        parsed = parse_subject(subject)
+        if parsed is None:
+            continue
+        if _BREAKING.match(subject):
+            return "major" if major >= 1 else "minor"
+        if parsed[0] == "feat":
+            level = "minor"
+        elif parsed[0] == "fix" and level is None:
+            level = "patch"
+    return level
+
+
+def next_version(to="HEAD", root=ROOT):
+    """(next version or None when nothing is due, the stable tag it counts
+    from or None). Reads the subject of every commit in tag..to, the merged
+    lane branches included, so a loop-merged feat counts; no tag counts from
+    0.0.0 over the whole history."""
+    tag = stable_tag(to, root)
+    out = _git(root, "log", "--format=%H%x09%s", *_range_args((tag, to)), "--")
+    subjects = [line.partition("\t")[2] for line in out.splitlines() if line]
+    major, minor, patch = (rv.parse(tag[1:])[:3] if tag else (0, 0, 0))
+    level = bump_level(subjects, major)
+    if level is None:
+        return None, tag
+    if level == "major":
+        return "%d.0.0" % (major + 1), tag
+    if level == "minor":
+        return "%d.%d.0" % (major, minor + 1), tag
+    return "%d.%d.%d" % (major, minor, patch + 1), tag
 
 
 def count(rev_range, root=ROOT):
@@ -359,8 +432,32 @@ def notes_path(version, root=ROOT):
     return Path(root) / NOTES_DIR_REL / ("%s.md" % version)
 
 
-def draft(version, start=None, to="HEAD", date=None, root=ROOT, lead=None):
-    """The draft notes text of `version` for start..to."""
+AUTO_WORDS = (  # group, verb, one, many: the lead's order
+    ("Added", "adds", "feature", "features"),
+    ("Changed", "makes", "change", "changes"),
+    ("Fixed", "fixes", "problem", "problems"),
+    ("Security", "brings", "security update", "security updates"),
+)
+AUTO_NONE = "This version brings internal changes only."
+
+
+def auto_lead(groups):
+    """The mechanical lead of an --auto notes file: one sentence counting
+    the lines of each group (decision 0102 item 1: no STUB, no curation)."""
+    parts = []
+    for name, verb, one, many in AUTO_WORDS:
+        n = len(groups.get(name) or ())
+        if n:
+            parts.append("%s %d %s" % (verb, n, one if n == 1 else many))
+    if not parts:
+        return AUTO_NONE
+    words = parts[0] if len(parts) == 1 else (
+        ", ".join(parts[:-1]) + " and " + parts[-1])
+    return "This version %s." % words
+
+
+def _parts(version, start, to, date, root):
+    """(date, groups, internal) of `version` for start..to."""
     rv.parse(version)
     if start is None:
         start = previous_tag(version, to, root)
@@ -369,15 +466,38 @@ def draft(version, start=None, to="HEAD", date=None, root=ROOT, lead=None):
         date = (_git(root, "log", "-1", "--format=%cs", to) or "").strip()
     commits = collect(rev_range, root)
     groups, internal = group(commits, titles(rev_range, root))
+    return date, groups, internal
+
+
+def draft(version, start=None, to="HEAD", date=None, root=ROOT, lead=None):
+    """The draft notes text of `version` for start..to."""
+    date, groups, internal = _parts(version, start, to, date, root)
     return render(version, date, groups, internal, lead)
 
 
-def write(version, start=None, to="HEAD", date=None, root=ROOT):
+def write(version, start=None, to="HEAD", date=None, root=ROOT, auto=False):
     """Write docs/releases/<version>.md (keeping its lead) and regenerate
-    CHANGELOG.md. Returns the notes path."""
+    CHANGELOG.md. Returns the notes path.
+
+    auto (REL-AUTO-VERSION, decision 0102 items 1-2): the range starts at
+    the newest stable tag below `version` (pre-release tags are skipped),
+    and a missing lead or one still holding a STUB mark is replaced by
+    auto_lead(), so the file carries no STUB mark; a written lead stays."""
     path = notes_path(version, root)
     old = path.read_bytes().decode("utf-8") if path.is_file() else None
-    text = draft(version, start, to, date, root, lead_of(old))
+    lead = lead_of(old)
+    if auto:
+        if start is None:
+            # "" = the whole history (no stable tag below this version)
+            start = stable_tag(to, root, below=version) or ""
+        date, groups, internal = _parts(version, start, to, date, root)
+        if not lead or "STUB" in lead:
+            lead = auto_lead(groups)
+        text = render(version, date, groups, internal, lead)
+        if rv.STUB_MARK in text:
+            raise NotesError("auto notes still carry the STUB mark")
+    else:
+        text = draft(version, start, to, date, root, lead)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text.encode("ascii"))
     changelog(check=False, root=root)
@@ -428,6 +548,7 @@ def _parser():
     p = argparse.ArgumentParser(prog="release.py notes", add_help=True)
     p.add_argument("version", nargs="?")
     p.add_argument("--write", action="store_true")
+    p.add_argument("--auto", action="store_true")
     p.add_argument("--changelog", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--count", action="store_true")
@@ -438,7 +559,37 @@ def _parser():
     return p
 
 
+NOTHING_DUE = 3  # next-version: no feat, fix or breaking subject since the tag
+
+
+def _next_parser():
+    p = argparse.ArgumentParser(prog="release.py next-version", add_help=True)
+    p.add_argument("--to", default="HEAD")
+    p.add_argument("--root", default=str(ROOT))
+    return p
+
+
+def next_main(argv):
+    try:
+        args = _next_parser().parse_args(argv)
+    except SystemExit as exc:
+        return int(exc.code or 0) and 2
+    try:
+        version, tag = next_version(args.to, Path(args.root))
+    except (NotesError, rv.VersionError, OSError) as exc:
+        print("next-version: %s" % exc, file=sys.stderr)
+        return 1
+    if version is None:
+        print("next-version: nothing due since %s (no feat, fix or breaking "
+              "commit)" % (tag or "the first commit"), file=sys.stderr)
+        return NOTHING_DUE
+    print(version)
+    return 0
+
+
 def main(command, argv):
+    if command == "next-version":
+        return next_main(argv)
     try:
         args = _parser().parse_args(argv)
     except SystemExit as exc:
@@ -462,12 +613,13 @@ def main(command, argv):
             print("notes: wrote " + CHANGELOG_REL)
             return 0
         if not args.version or args.check:
-            print("usage: release.py notes X.Y.Z [--write] [--from REV] "
+            print("usage: release.py notes X.Y.Z [--write|--auto] [--from REV] "
                   "[--to REF] [--date D] | notes --changelog [--check]",
                   file=sys.stderr)
             return 2
-        if args.write:
-            path = write(args.version, args.start, args.to, args.date, root)
+        if args.write or args.auto:
+            path = write(args.version, args.start, args.to, args.date, root,
+                         auto=args.auto)
             print("notes: wrote %s and %s"
                   % (path.relative_to(root).as_posix(), CHANGELOG_REL))
             return 0

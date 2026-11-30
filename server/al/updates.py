@@ -69,7 +69,8 @@ WORDING_VERSION = 3
 DAY_S = 24 * 3600
 # REL-UPDATE-CHECK-6H (decision 0102 item 5): one read every 6 h, and never
 # more than MAX_READS_DAY reads in any 24 h (a rolling count kept in the
-# state file, so a clock that jumped or a stale next_at cannot add reads)
+# state file, so a clock that jumped or a stale next_at cannot add reads;
+# the confirming read of REL-WITHDRAW-RECHECK counts and waits for it too)
 CHECK_S = 6 * 3600
 MAX_READS_DAY = 4
 WAIT_MAX_S = 7 * DAY_S       # a reset or Retry-After further out is not believed
@@ -117,8 +118,20 @@ STARTED, RUNNING, OFF, CHECKOUT, CURRENT, STAGED, FAILED, WAITING = (
     "started", "running", "off", "checkout", "current", "staged", "failed", "waiting")
 # REL-UPDATE-APPLY-NOW: the core's ask, in its runtime dir, that the desktop
 # client applies the staged version now (app/client/launcher.js
-# takeApplyRequest / applyNow); written only after an 'Update now' click
+# takeApplyRequest / applyNow); written after an 'Update now' click, and
+# (REL-UPDATE-IDLE-APPLY, decision 0102 item 5) once per version when a due
+# staged version meets an idle game, click-only off and no press held
 APPLY_REQUEST = "apply_now.request"
+# REL-UPDATE-IDLE-APPLY: the installer's due rule (install/switch.py
+# STAGED_MIN, STAGED_FUTURE_MAX), mirrored in seconds because the core never
+# imports the installer; tests/test_update_switch.py holds the two equal
+STAGED_MIN_S = 3600.0
+STAGED_FUTURE_MAX_S = 8 * DAY_S
+IDLE_APPLY_EVERY_S = 60.0    # the core looks for a due staged version at most this often
+# REL-WITHDRAW-RECHECK (research 0070 F1): the answers of
+# UpdateClient.confirmation; a due staged version is applied by an idle game
+# only on CONFIRMED (an answer read at or after its due time still names it)
+CONFIRMED, PULLED, NEED_READ, NO_READ = "confirmed", "pulled", "read", "no-read"
 
 _REPO = re.compile(r"^(?!-)[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
 _SEMVER = re.compile(
@@ -237,6 +250,53 @@ def is_newer(latest, installed, latest_prerelease=False):
     if a is None or b is None or a[3] or latest_prerelease:
         return False
     return version_key(a) > version_key(b)
+
+
+def due_at(apply_after, staged_at, now):
+    """REL-WITHDRAW-RECHECK: the epoch second a staged version becomes due
+    by the installer's own rule (see staged_due), or None when apply_after
+    is unknown."""
+    if not isinstance(apply_after, (int, float)) or isinstance(apply_after, bool):
+        return None
+    due = float(apply_after)
+    if isinstance(staged_at, (int, float)) and not isinstance(staged_at, bool):
+        floor = float(staged_at) + STAGED_MIN_S
+        if floor - now <= STAGED_FUTURE_MAX_S:
+            due = max(due, floor)
+    return due
+
+
+def staged_due(apply_after, staged_at, now):
+    """REL-UPDATE-IDLE-APPLY: True when a staged version is due, by the
+    installer's own rule (switch.apply with if_due): apply_after reached
+    and, when staged_at is known and not more than STAGED_FUTURE_MAX_S
+    ahead, STAGED_MIN_S after staged_at too. All epoch seconds; an unknown
+    apply_after is never due."""
+    due = due_at(apply_after, staged_at, now)
+    return due is not None and now >= due
+
+
+def names_version(latest, version):
+    """REL-WITHDRAW-RECHECK: True when the trimmed latest answer is a
+    stable release whose tag is exactly v<version>."""
+    if not isinstance(latest, dict) or latest.get("prerelease") is True:
+        return False
+    tag = latest.get("tag")
+    return isinstance(tag, str) and isinstance(version, str) and bool(version) \
+        and tag == "v" + version
+
+
+def withdrawn_by(latest, version):
+    """REL-UPDATE-IDLE-APPLY: True when the cached releases/latest answer
+    (`latest`, the trimmed dict) names a stable release older than the
+    staged `version` (REL-UPDATE-WITHDRAW: the release was pulled). No
+    answer, a pre-release answer or an unreadable tag decides nothing."""
+    if not isinstance(latest, dict) or latest.get("prerelease") is True:
+        return False
+    a, b = parse_version(latest.get("tag")), parse_version(version)
+    if a is None or b is None or a[3] or b[3]:
+        return False
+    return version_key(a) < version_key(b)
 
 
 # -------------------------------------------------------------- changelog
@@ -423,7 +483,14 @@ class UpdateClient:
 
     def _load(self):
         st = {"checked_at": None, "next_at": None, "etag": None, "latest": None,
-              "error": None, "repo": self.repo, "clock_offset": None, "reads": []}
+              "error": None, "repo": self.repo, "clock_offset": None,
+              # REL-WITHDRAW-RECHECK: the last read GitHub answered (200, 304
+              # or 404), the end of a server wait (Retry-After or a
+              # rate-limit reset) and the staged version whose one
+              # confirming read was sent
+              "ok_at": None, "wait_until": None, "confirm": None,
+              # REL-UPDATE-CHECK-6H: the times of the last MAX_READS_DAY reads
+              "reads": []}
         f = self.state_file()
         if f is None:
             return st
@@ -439,7 +506,12 @@ class UpdateClient:
             st["etag"] = etag if isinstance(etag, str) and _ETAG.match(etag) else None
         st["error"] = _text(doc.get("error"))
         st["clock_offset"] = clean_offset(doc.get("clock_offset"))
+        st["ok_at"] = _num(doc.get("ok_at"))
+        st["wait_until"] = _num(doc.get("wait_until"))
         st["reads"] = _clean_reads(doc.get("reads"))
+        confirm = doc.get("confirm")
+        st["confirm"] = confirm if isinstance(confirm, str) and _SEMVER.match(confirm) \
+            and len(confirm) <= 64 else None
         return st
 
     def _save(self):
@@ -458,11 +530,17 @@ class UpdateClient:
         """True when a read may be made at all (enabled, acked, repo set)."""
         return bool(self.repo) and bool(_call(self.enabled)) and ack_ok(_call(self.acked))
 
+    def reads_full(self, now):
+        """REL-UPDATE-CHECK-6H: True while MAX_READS_DAY reads were made
+        under DAY_S ago, either way (a clock set back cannot free the day; a
+        read stamped far ahead by a clock that ran ahead is not counted, so
+        the REL-46-P2 far-ahead rule still frees the check). A state with no
+        read list (an older in-memory shape) has made none."""
+        reads = self.state.get("reads") or []
+        return sum(1 for t in reads if abs(now - t) < DAY_S) >= MAX_READS_DAY
+
     def due(self, now):
-        # the rolling cap: a read under DAY_S ago (either way, so a clock
-        # set back cannot free the day) counts toward MAX_READS_DAY
-        recent = [t for t in self.state["reads"] if abs(now - t) < DAY_S]
-        if len(recent) >= MAX_READS_DAY:
+        if self.reads_full(now):
             return False
         nxt = self.state["next_at"]
         if nxt is None and self.state["checked_at"] is not None:
@@ -485,48 +563,115 @@ class UpdateClient:
             now = float(self.clock() if now is None else now)
             if not self.due(now):
                 return False
-            headers = {"User-Agent": webfetch.user_agent(UA_PURPOSE),
-                       "Accept": "application/vnd.github+json",
-                       "X-GitHub-Api-Version": "2022-11-28"}
-            if self.state["etag"] and self.state["latest"]:
-                headers["If-None-Match"] = self.state["etag"]
-            st = self.state
-            st["checked_at"] = now
+            self._read(now, regular=True)
+            return True
+
+    def _read(self, now, regular):
+        """One releases/latest GET (the caller holds self._lock and checked
+        the gate). The regular read moves next_at 6 h on; the confirming
+        read (REL-WITHDRAW-RECHECK) leaves the 6 h slot alone and only
+        pushes next_at out for a server wait. Both honour Retry-After and a
+        rate-limit reset (wait_until), send the same headers and save the
+        state file, so the installer's withdraw check sees the answer."""
+        headers = {"User-Agent": webfetch.user_agent(UA_PURPOSE),
+                   "Accept": "application/vnd.github+json",
+                   "X-GitHub-Api-Version": "2022-11-28"}
+        if self.state["etag"] and self.state["latest"]:
+            headers["If-None-Match"] = self.state["etag"]
+        st = self.state
+        st["checked_at"] = now
+        st["reads"] = (list(st.get("reads") or []) + [now])[-MAX_READS_DAY:]
+        if regular:
             st["next_at"] = now + CHECK_S
-            st["reads"] = (st["reads"] + [now])[-MAX_READS_DAY:]
-            try:
-                fetch = self.fetch or webfetch.make_transport(MAX_BYTES)
-                status, rh, body = webfetch.request("GET", self.url(), headers, ALLOWED_HOSTS,
-                                                    fetch=fetch, max_bytes=MAX_BYTES)
-            except webfetch.FetchError as e:
-                st["error"] = _text(f"request failed: {type(e).__name__}") or "request failed"
-                self._save()
-                return True
-            st["next_at"] = now + max(float(CHECK_S), _wait_s(rh, now))
-            # REL-CLOCK-SKEW: every answer refreshes the offset; one with no
-            # usable Date header clears it (the local clock decides)
-            st["clock_offset"] = clock_offset(rh, now)
-            if status == 304:
-                st["error"] = None
-            elif status == 200:
-                rel = _parse_release(body or b"")
-                if rel is None:
-                    st["error"] = "unreadable release answer"
-                else:
-                    st["latest"] = rel
-                    etag = webfetch.header(rh, "ETag")
-                    st["etag"] = etag if isinstance(etag, str) and _ETAG.match(etag) else None
-                    st["error"] = None
-            elif status == 404:
-                st["latest"], st["etag"], st["error"] = None, None, None  # no release yet
-            elif status in (403, 429):
-                st["error"] = "refused or rate limited by GitHub"
-            else:
-                st["error"] = f"HTTP {int(status)}"
+        try:
+            fetch = self.fetch or webfetch.make_transport(MAX_BYTES)
+            status, rh, body = webfetch.request("GET", self.url(), headers, ALLOWED_HOSTS,
+                                                fetch=fetch, max_bytes=MAX_BYTES)
+        except webfetch.FetchError as e:
+            st["error"] = _text(f"request failed: {type(e).__name__}") or "request failed"
             self._save()
+            return
+        wait = _wait_s(rh, now)
+        st["wait_until"] = now + wait if wait > 0 else None
+        if regular:
+            st["next_at"] = now + max(float(CHECK_S), wait)
+        elif wait > 0:
+            st["next_at"] = max(_num(st["next_at"]) or 0.0, now + wait)
+        # REL-CLOCK-SKEW: every answer refreshes the offset; one with no
+        # usable Date header clears it (the local clock decides)
+        st["clock_offset"] = clock_offset(rh, now)
+        if status == 304:
+            st["error"] = None
+            st["ok_at"] = now
+        elif status == 200:
+            rel = _parse_release(body or b"")
+            if rel is None:
+                st["error"] = "unreadable release answer"
+            else:
+                st["latest"] = rel
+                etag = webfetch.header(rh, "ETag")
+                st["etag"] = etag if isinstance(etag, str) and _ETAG.match(etag) else None
+                st["error"] = None
+                st["ok_at"] = now
+        elif status == 404:
+            st["latest"], st["etag"], st["error"] = None, None, None  # no release yet
+            st["ok_at"] = now
+        elif status in (403, 429):
+            st["error"] = "refused or rate limited by GitHub"
+        else:
+            st["error"] = f"HTTP {int(status)}"
+        self._save()
+
+    # the confirming read (REL-WITHDRAW-RECHECK) ---------------------------
+
+    def confirmation(self, version, due, now):
+        """REL-WITHDRAW-RECHECK (research 0070 F1): may an idle game apply
+        the staged `version`, due at epoch `due`? CONFIRMED when an answer
+        GitHub gave at or after `due` still names v<version>; PULLED when
+        such an answer names anything else (an older release, none, a
+        newer one: the installer decides what to drop); NEED_READ when no
+        such answer exists, the check is allowed, this version's one
+        confirming read is unused and no server wait runs; NO_READ
+        otherwise (web data off or the wording not acknowledged, the read
+        used, a server wait): no apply by the idle game, the regular reads
+        and the next client start stay the fallback. Memory only, no lock
+        (the loop thread never waits on a read in flight)."""
+        if not self.allowed() or not isinstance(version, str) or due is None:
+            return NO_READ
+        st = self.state
+        ok_at = _num(st["ok_at"])
+        if ok_at is not None and ok_at >= due:
+            return CONFIRMED if names_version(st["latest"], version) else PULLED
+        if st["confirm"] == version or self.reads_full(now):
+            return NO_READ
+        wait = _num(st["wait_until"])
+        if wait is not None and now < wait and wait - now <= WAIT_MAX_S:
+            return NO_READ
+        return NEED_READ
+
+    def confirm(self, version, due, now=None):
+        """Make the one confirming releases/latest read for the staged
+        `version` when confirmation() says NEED_READ (re-checked under the
+        lock). The version is recorded as used before the request, so a
+        failed read is not repeated; the state file keeps it across a core
+        restart. True when a request was sent."""
+        with self._lock:
+            now = float(self.clock() if now is None else now)
+            if self.confirmation(version, due, now) != NEED_READ:
+                return False
+            self.state["confirm"] = version
+            self._read(now, regular=False)
             return True
 
     # the updater start (REL-UPDATE-TRIGGER) -----------------------------
+
+    def cached_latest(self):
+        """REL-UPDATE-IDLE-APPLY: the cached trimmed latest answer (a copy),
+        or None while the repository constant is empty or nothing is cached.
+        No lock, as newer_version: tick() holds it over the request and the
+        loop thread must not wait on the network."""
+        latest = self.state["latest"] if self.repo else None
+        return dict(latest) if isinstance(latest, dict) else None
 
     def newer_version(self):
         """The X.Y.Z of the cached latest release when it is newer than the

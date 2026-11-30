@@ -492,3 +492,23 @@ def test_cli_refuses_another_python_naming_both_versions(tmp_path):
     assert "needs CPython %s" % pin in proc.stderr
     assert rb.running_python() in proc.stderr
     assert not (tmp_path / "o").exists()
+
+
+def test_next_version_is_a_table_entry_served_by_the_notes_module():
+    # REL-AUTO-VERSION (decision 0102 items 1-2)
+    assert release.COMMANDS["next-version"] == "notes"
+    module = release.load("next-version")
+    assert module is not None and callable(module.next_version)
+    assert "next-version" in release.usage()
+
+
+def test_auto_is_a_table_entry_served_by_its_own_module():
+    # REL-AUTO-RUN (decision 0102): the chain lives in tools/rel_auto.py
+    assert release.COMMANDS["auto"] == "auto"
+    module = release.load("auto")
+    assert module is not None and callable(module.run)
+    assert [n for n, _f in module.STEPS] == [
+        "gates", "bump", "notes", "changelog", "commit", "stage", "push",
+        "ci_dry", "publish"]
+    assert "auto" in release.usage()
+    assert release.main(["auto", "--bogus"]) == 2

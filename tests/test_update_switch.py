@@ -26,7 +26,7 @@ import pytest
 
 from server.al import keepalive as ka
 from server.al import paths
-from server.al.install import cli, switch
+from server.al.install import cli, switch, update
 from server.al.install import home as homemod
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,7 +134,7 @@ def _runtime(home, *names):
 def _stage(home, version, apply_after, python=PY_NEW, electron=EL):
     manifest = Path(home) / "app" / version / "MANIFEST.json"
     doc = {"schema": 1, "name": "AshLight", "version": version, "from": OLD,
-           "published_at": homemod.now_text(apply_after - timedelta(hours=24)),
+           "published_at": homemod.now_text(apply_after - update.HOLD),
            "apply_after": homemod.now_text(apply_after),
            "hashes": {"zip": "0" * 64,
                       "manifest": hashlib.sha256(manifest.read_bytes()).hexdigest()},
@@ -184,6 +184,33 @@ def _apply(home, fake, **kw):
     kw.setdefault("now", WHEN)
     kw.setdefault("running", _idle)
     return switch.apply(home, runner=fake, **kw)
+
+
+def test_the_cores_idle_apply_due_rule_matches_apply_staged(home, fake):
+    """REL-UPDATE-IDLE-APPLY: the core asks for an idle apply only when the
+    installer's own --if-due rule would apply (updates.staged_due mirrors
+    switch's STAGED_MIN / STAGED_FUTURE_MAX; the core never imports the
+    installer). A core of this home 'runs' here, so a due version answers
+    BUSY and nothing switches."""
+    from server.al import updates
+    assert updates.STAGED_MIN_S == switch.STAGED_MIN.total_seconds()
+    assert updates.STAGED_FUTURE_MAX_S == switch.STAGED_FUTURE_MAX.total_seconds()
+    path = _stage(home, NEW, WHEN)
+    hour = timedelta(hours=1)
+    cases = [(-hour, -2 * hour), (hour, -2 * hour), (-hour, -0.5 * hour),
+             (-hour, -hour), (-3 * hour, timedelta(days=9)), (-hour, timedelta(days=7))]
+    for after, staged in cases:
+        doc = json.loads(path.read_text(encoding="ascii"))
+        doc.update(apply_after=homemod.now_text(WHEN + after),
+                   staged_at=homemod.now_text(WHEN + staged))
+        path.write_text(json.dumps(doc) + "\n", encoding="ascii")
+        code, result = _apply(home, fake, running=lambda _h: True)
+        installer_due = result["status"] == switch.BUSY
+        assert installer_due or result["status"] == switch.NOT_DUE, result
+        core_due = updates.staged_due((WHEN + after).timestamp(),
+                                      (WHEN + staged).timestamp(), WHEN.timestamp())
+        assert core_due == installer_due, (after, staged)
+    assert homemod.read_marker(home)["version"] == OLD
 
 
 def _report(home):
@@ -825,6 +852,63 @@ def test_the_withdraw_check_reads_the_cache_and_sends_nothing(home02):
     assert "read_cached_release" in body and "cache_path" in body
     for word in ("urlopen", "webfetch", "tick(", "http"):
         assert word not in body, word
+
+
+# --- REL-WITHDRAW-RECHECK (research 0070 F1): the core's confirming read ---------------
+
+def _confirm_into(home, tag, status=200, enabled=True):
+    """The core's UpdateClient on this home's cache, making its one
+    confirming read against a fake GitHub answer (no socket)."""
+    from server.al import updates
+    calls = []
+
+    def fetch(method, url, headers, body=None):
+        calls.append((method, url, dict(headers)))
+        doc = {"tag_name": tag, "prerelease": False, "draft": False,
+               "published_at": "2026-11-20T09:00:00Z", "html_url": None, "assets": []}
+        return status, {"ETag": '"c"'}, json.dumps(doc).encode()
+    client = updates.UpdateClient(lambda: enabled, lambda: updates.WORDING_VERSION,
+                                  repo=updates.load_repo(), fetch=fetch,
+                                  cache_dir=update.cache_path(home).parent)
+    due = (WHEN - timedelta(minutes=1)).timestamp()
+    now = time.time()
+    first = client.confirmation(NEW, due, now)
+    sent = client.confirm(NEW, due, now)
+    return client, first, sent, calls, due, now
+
+
+def test_a_release_pulled_after_staging_is_not_applied_and_its_file_drops(home, fake):
+    from server.al import updates
+    _stage(home, NEW, WHEN - timedelta(minutes=1))  # due: the 2 h hold is over
+    client, first, sent, calls, due, now = _confirm_into(home, "v" + OLD)
+    assert first == updates.NEED_READ and sent is True and len(calls) == 1
+    assert calls[0][1].endswith("/releases/latest")
+    assert calls[0][2]["User-Agent"].startswith("AshLight/")
+    assert client.confirmation(NEW, due, now) == updates.PULLED
+    assert client.confirm(NEW, due, now) is False and len(calls) == 1  # one per version
+    before = (home / "install.json").read_bytes()
+    code, res = _apply(home, fake, if_due=True)
+    assert (code, res["reason"]) == (switch.EXIT_OK, switch.WITHDRAWN), res
+    assert not (home / "staged" / f"{NEW}.json").exists()
+    assert (home / "install.json").read_bytes() == before
+
+
+def test_a_release_still_latest_at_the_confirming_read_applies(home, fake):
+    from server.al import updates
+    _stage(home, NEW, WHEN - timedelta(minutes=1))
+    client, first, sent, calls, due, now = _confirm_into(home, "v" + NEW)
+    assert first == updates.NEED_READ and sent is True and len(calls) == 1
+    assert client.confirmation(NEW, due, now) == updates.CONFIRMED
+    code, res = _apply(home, fake, if_due=True)
+    assert (code, res["status"]) == (switch.EXIT_SWITCHED, switch.SWITCHED), res
+
+
+def test_web_data_off_makes_no_confirming_read(home, fake):
+    from server.al import updates
+    _stage(home, NEW, WHEN - timedelta(minutes=1))
+    client, first, sent, calls, due, now = _confirm_into(home, "v" + OLD, enabled=False)
+    assert (first, sent, calls) == (updates.NO_READ, False, [])
+    assert not update.cache_path(home).exists()
 
 
 # --- REL-46-P2 (research 0066 F8): clock skew ------------------------------------------

@@ -980,3 +980,290 @@ def test_a_stored_absurd_offset_is_not_believed(tmp_path):
         assert client(Fake(), cache=tmp_path).state["clock_offset"] is None
     assert updates.clean_offset(-3600) == -3600.0
     assert updates.clean_offset(float("nan")) is None
+
+
+# REL-UPDATE-IDLE-APPLY (decision 0102 item 5): a due staged version applies
+# while the game is idle ------------------------------------------------------
+
+def _iso(epoch):
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _stage_due(home, now, version="9.0.0", apply_after=-60.0, staged_at=-2 * 3600.0):
+    """A staged document as the installer writes it; times relative to now."""
+    doc = {"version": version, "apply_after": _iso(now + apply_after),
+           "staged_at": _iso(now + staged_at)}
+    (home / "staged" / (version + ".json")).write_text(json.dumps(doc), encoding="ascii")
+
+
+def _asked(core):
+    path = _apply_request(core)
+    return json.loads(path.read_text(encoding="ascii")) if path.exists() else None
+
+
+def test_due_staged_version_applies_while_idle_once_per_version(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage_due(home, clock[0])
+    _run(core)
+    assert core.update_spawn.calls == []  # staged already: no installer run
+    assert _asked(core) == {"version": "9.0.0"}
+    _apply_request(core).unlink()  # the client takes it
+    for step in range(3):
+        _run(core, clock[0] + (step + 1) * 120)
+    assert _asked(core) is None  # once per version
+
+
+def test_busy_game_never_asks(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch, idle=False)
+    assert core.game_idle() is False
+    _stage_due(home, clock[0])
+    _run(core)
+    assert _asked(core) is None  # the next client start stays the fallback
+    core.state.set_tailer(consented=True, idle=True)
+    _run(core, clock[0] + 1)
+    assert _asked(core) == {"version": "9.0.0"}
+
+
+def test_a_held_press_or_calc_waits(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage_due(home, clock[0])
+    core._presses = 1  # a press in flight
+    _run(core)
+    assert _asked(core) is None
+    core._presses = 0
+    core._press_end = core_mod.time.monotonic()  # ended under PRESS_HOLD_S ago
+    _run(core, clock[0] + 1)
+    assert _asked(core) is None
+    core._press_end = core_mod.time.monotonic() - core_mod.calcwire.PRESS_HOLD_S - 1
+    monkeypatch.setattr(core.tc_provider, "held", lambda: True)  # the calc holds one
+    _run(core, clock[0] + 2)
+    assert _asked(core) is None
+    monkeypatch.setattr(core.tc_provider, "held", lambda: False)
+    _run(core, clock[0] + 3)
+    assert _asked(core) == {"version": "9.0.0"}
+
+
+def test_a_real_press_holds_the_apply(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage_due(home, clock[0])
+    core.eval_press("")  # an empty-clipboard press still counts as a press
+    assert core.press_held() is True
+    _run(core)
+    assert _asked(core) is None
+
+
+def test_click_only_never_asks(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch,
+                                         cfg=dict(ON, update_click_only=True))
+    _stage_due(home, clock[0])
+    for step in range(3):
+        _run(core, clock[0] + step * 120)
+    assert _asked(core) is None
+    assert core.tick_idle_apply(clock[0] + 600) is False
+
+
+def test_not_due_never_asks_until_due(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    _stage_due(home, now, apply_after=3600.0)  # the 2 h hold not passed yet
+    _run(core)
+    assert _asked(core) is None
+    _run(core, now + 30)  # inside IDLE_APPLY_EVERY_S: the files are not read again
+    assert _asked(core) is None
+    _run(core, now + 3601)  # due: the day's read is older, so one confirming read
+    assert _asked(core) is None
+    _run(core, now + 3602)  # it still names 9.0.0
+    assert _asked(core) == {"version": "9.0.0"}
+
+
+def test_the_staged_floor_holds_a_fresh_stage(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    _stage_due(home, now, apply_after=-3600.0, staged_at=-600.0)  # staged 10 min ago
+    _run(core)
+    assert _asked(core) is None
+    _run(core, now + 3001)  # 1 h after staged_at: one confirming read
+    _run(core, now + 3002)
+    assert _asked(core) == {"version": "9.0.0"}
+
+
+def test_a_withdrawn_release_is_never_asked(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage_due(home, clock[0], version="9.1.0")  # the cached latest says 9.0.0: pulled
+    _run(core)
+    assert _asked(core) is None
+
+
+# REL-WITHDRAW-RECHECK (research 0070 F1): one confirming read when due -------
+
+def _reads(core):
+    return [c for c in core.updates.fetch.calls if c[1].endswith("/releases/latest")]
+
+
+def test_pulled_after_staging_is_never_asked_and_read_once(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    _stage_due(home, now, apply_after=3600.0)  # staged after the day's read
+    assert len(_reads(core)) == 1
+    core.updates.fetch.answers.append((200, {"ETag": '"p"'}, release("v8.9.0")))
+    _run(core, now + 3601)  # due: one confirming read, the release was pulled
+    assert len(_reads(core)) == 2
+    assert _reads(core)[1][2]["User-Agent"] == _reads(core)[0][2]["User-Agent"]
+    assert core.updates.confirmation("9.0.0", now + 3600, now + 3601) == updates.PULLED
+    for step in range(4):
+        _run(core, now + 3700 + step * 120)
+    assert _asked(core) is None
+    assert len(_reads(core)) == 2  # at most one confirming read per staged version
+    # the state file keeps the answer and the used read across a restart, so
+    # the installer's withdraw check sees it (tests/test_update_switch.py)
+    doc = json.loads(core.updates.state_file().read_text(encoding="ascii"))
+    assert doc["latest"]["tag"] == "v8.9.0" and doc["confirm"] == "9.0.0"
+    again = updates.UpdateClient(lambda: True, lambda: updates.WORDING_VERSION, repo=REPO,
+                                 fetch=Fake(), cache_dir=core.updates.cache_dir)
+    assert again.confirmation("9.0.0", now + 3600, now + 4000) == updates.PULLED
+
+
+def test_still_latest_at_the_confirming_read_is_asked(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    _stage_due(home, now, apply_after=3600.0)
+    core.updates.fetch.answers.append((304, {}, b""))  # unchanged: still 9.0.0
+    thread = _run(core, now + 3601)
+    assert thread is not None and thread.name == "al-update-confirm"
+    assert len(_reads(core)) == 2
+    assert _reads(core)[1][2].get("If-None-Match") == '"e"'
+    assert core.updates.state["next_at"] == T0 + updates.CHECK_S  # the 6 h slot is untouched
+    _run(core, now + 3602)
+    assert _asked(core) == {"version": "9.0.0"}
+    assert len(_reads(core)) == 2
+
+
+def test_web_data_off_reads_nothing_and_the_idle_game_applies_nothing(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch, cfg={"web_data": False})
+    now = clock[0]
+    _stage_due(home, now, apply_after=3600.0)
+    for step in range(4):
+        _run(core, now + 3601 + step * 120)
+    assert len(_reads(core)) == 1  # only the day's read made while it was on
+    assert _asked(core) is None
+    # a read already made at or after the due time does not stand in either
+    core.updates.state["ok_at"] = now + 3601
+    _run(core, now + 4200)
+    assert _asked(core) is None
+
+
+def test_a_failed_confirming_read_is_not_repeated(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    _stage_due(home, now, apply_after=3600.0)
+    core.updates.fetch.answers.append((500, {}, b""))
+    _run(core, now + 3601)
+    for step in range(3):
+        _run(core, now + 3700 + step * 120)
+    assert len(_reads(core)) == 2 and _asked(core) is None
+    # the next regular read that still names it confirms it
+    core.updates.fetch.answers.append((200, {"ETag": '"e2"'}, release("v9.0.0")))
+    _run(core, T0 + DAY)
+    assert len(_reads(core)) == 3
+    _run(core, T0 + DAY + updates.IDLE_APPLY_EVERY_S)  # the next idle-apply look
+    assert _asked(core) == {"version": "9.0.0"}
+
+
+def test_a_server_wait_holds_the_confirming_read(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    core.updates.state["wait_until"] = now + 7200  # a Retry-After from the last read
+    _stage_due(home, now, apply_after=3600.0)
+    _run(core, now + 3601)
+    assert len(_reads(core)) == 1 and _asked(core) is None
+    _run(core, now + 7201)
+    _run(core, now + 7202)
+    assert len(_reads(core)) == 2 and _asked(core) == {"version": "9.0.0"}
+
+
+def test_a_404_at_the_confirming_read_counts_as_pulled():
+    fake = Fake((404, {}, b""))
+    c = client(fake)
+    c.state["latest"] = {"tag": "v9.0.0", "prerelease": False}
+    assert c.confirmation("9.0.0", T0, T0 + 1) == updates.NEED_READ
+    assert c.confirm("9.0.0", T0, T0 + 1) is True
+    assert c.confirmation("9.0.0", T0, T0 + 2) == updates.PULLED
+
+
+def test_a_retry_after_on_the_regular_read_is_kept_as_wait_until():
+    fake = Fake((429, {"Retry-After": "600"}, b""))
+    c = client(fake)
+    c.tick(T0)
+    assert c.state["wait_until"] == T0 + 600
+    assert c.confirmation("9.0.0", T0 - 1, T0 + 10) == updates.NO_READ
+
+
+def test_names_version_rule():
+    assert updates.names_version({"tag": "v1.2.0"}, "1.2.0") is True
+    assert updates.names_version({"tag": "v1.2.1"}, "1.2.0") is False
+    assert updates.names_version({"tag": "v1.2.0", "prerelease": True}, "1.2.0") is False
+    assert updates.names_version(None, "1.2.0") is False
+    assert updates.names_version({"tag": "v"}, "") is False
+
+
+def test_a_checkout_never_asks(tmp_path, monkeypatch):
+    core, _, clock, _ = _trigger_core(tmp_path, monkeypatch, installed=False)
+    assert core.tick_idle_apply(clock[0]) is False
+    assert _asked(core) is None
+
+
+def test_staged_due_rule():
+    now = T0
+    assert updates.staged_due(None, None, now) is False
+    assert updates.staged_due(now - 1, None, now) is True
+    assert updates.staged_due(now + 1, None, now) is False
+    assert updates.staged_due(now - 1, now - 3599, now) is False  # the 1 h floor
+    assert updates.staged_due(now - 1, now - 3600, now) is True
+    far = now + updates.STAGED_FUTURE_MAX_S + 10  # staged_at written under a clock ahead
+    assert updates.staged_due(now - 1, far, now) is True
+    assert updates.staged_due(True, None, now) is False
+
+
+def test_withdrawn_by_rule():
+    assert updates.withdrawn_by({"tag": "v1.0.0"}, "1.1.0") is True
+    assert updates.withdrawn_by({"tag": "v1.1.0"}, "1.1.0") is False
+    assert updates.withdrawn_by({"tag": "v1.0.0", "prerelease": True}, "1.1.0") is False
+    assert updates.withdrawn_by({"tag": "v1.0.0"}, "1.1.0-rc.1") is False
+    assert updates.withdrawn_by(None, "1.1.0") is False
+    assert updates.withdrawn_by({"tag": "junk"}, "1.1.0") is False
+
+
+# --- ADJ-REL-CHECK-6H: the read cap beside the REL-46-P2 far-ahead rule ---------------
+
+def test_a_state_with_no_read_list_is_due_by_its_times_alone():
+    client = updates.UpdateClient.__new__(updates.UpdateClient)
+    now = 1_800_000_000.0
+    client.state = {"checked_at": now + 30 * DAY, "next_at": now + 31 * DAY}
+    assert client.due(now) is True       # no "reads" key: no KeyError, F8 frees it
+    client.state = {"checked_at": now - 3600, "next_at": None}
+    assert client.due(now) is False      # checked_at + CHECK_S still ahead
+    client.state = {"checked_at": now - CHECK - 1, "next_at": None}
+    assert client.due(now) is True
+
+
+def test_reads_stamped_far_ahead_do_not_hold_the_far_ahead_rule():
+    client = updates.UpdateClient.__new__(updates.UpdateClient)
+    now = 1_800_000_000.0
+    ahead = now + 30 * DAY
+    client.state = {"checked_at": ahead, "next_at": ahead + CHECK,
+                    "reads": [ahead - 3 * CHECK, ahead - 2 * CHECK, ahead - CHECK, ahead]}
+    assert client.due(now) is True       # the clock was put right: the day is free
+    client.state["reads"] = [now - 4 * 3600, now - 3 * 3600, now - 2 * 3600, now - 3600]
+    assert client.due(now) is False      # four reads in the last day: the cap holds
+
+
+def test_a_full_read_day_holds_the_confirming_read_too():
+    client = updates.UpdateClient.__new__(updates.UpdateClient)
+    now = 1_800_000_000.0
+    client.repo, client.enabled, client.acked = "o/r", (lambda: True), (lambda: updates.WORDING_VERSION)
+    client.state = {"ok_at": None, "confirm": None, "wait_until": None, "latest": None,
+                    "reads": [now - 4 * 3600, now - 3 * 3600, now - 2 * 3600, now - 3600]}
+    assert client.confirmation("9.0.0", now - 60, now) == updates.NO_READ
+    client.state["reads"] = client.state["reads"][1:]
+    assert client.confirmation("9.0.0", now - 60, now) == updates.NEED_READ

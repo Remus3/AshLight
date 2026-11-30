@@ -298,3 +298,6 @@ its code (license notes: 0006).
   ([0063-suite-hold-20261122.md](0063-suite-hold-20261122.md))
 - 0067 Deep dive 2026-11-29 - offline run (web data off), no floor change, no
   new rows ([0067-deep-dive-20261129.md](0067-deep-dive-20261129.md))
+- 0070 Deep dive 2026-11-30 (release readiness, requested) - offline run (web
+  data off), no floor change; the 2 h hold outruns the withdraw path, two
+  rows ([0070-deep-dive-20261130.md](0070-deep-dive-20261130.md))

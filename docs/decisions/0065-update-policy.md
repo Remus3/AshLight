@@ -275,3 +275,44 @@ unchanged; the wording naming the 6 h check and the idle apply is
 acknowledged again before any new request. Full record: decision 0102.
 
 Reverses if: decision 0102 reverses.
+
+## Amendment 2026-11-30 (REL-WITHDRAW-RECHECK, research 0070 F1)
+
+Decision: a pulled release must not apply on a copy that already staged
+it. Under the 2 h hold of decision 0102 a staged version is due before
+the next regular releases/latest read exists, so the cached answer
+switch.withdrawn compares is never younger than the staging. Now, when
+the core finds a staged version due (tick_idle_apply), it asks the idle
+game to apply it only when a releases/latest answer GitHub gave at or
+after the due time still names exactly v<version> (stable;
+updates.UpdateClient.confirmation, the state file's "ok_at"). With no
+such answer it makes one confirming read (UpdateClient.confirm) on the
+release check's daemon thread: the same URL, User-Agent, headers, ETag
+and host allow-list as the regular read; only while web data is on and
+its wording acknowledged; never while a Retry-After or a rate-limit
+reset from GitHub still runs ("wait_until"); at most one per staged
+version ("confirm", kept in update_check.json across a core restart, so
+a failed read is not repeated; the regular 6 h / 24 h reads may still
+confirm later). The read leaves the daily slot (next_at) alone. An
+answer naming an older release (or 404, or another version) is PULLED:
+the idle game applies nothing, and because the read rewrote the cached
+answer after staged_at, the installer's apply-staged at the next client
+start drops the staged file through the existing switch.withdrawn
+(older stable answer; a 404 or a newer release leaves the installer's
+rule as before). With web data off nothing is read and the idle game
+applies nothing; the next client start's apply-staged --if-due stays
+the fallback, as before. The installer still makes no API read, and
+'Update now' (the player's click) is unchanged.
+
+Alternatives: (b) apply only after a regular read newer than staged_at
+(delays every apply to the 6 h cadence, against decision 0102's 2 h);
+(c) a longer hold (against decision 0102); a read by the installer
+(rejected by this decision's original text); also confirming the click
+path (the click is the player's own act and skips the hold already).
+
+Why: it keeps decision 0102's 2 h hold and makes the runbook pull reach
+a copy that already staged, for one bounded extra request per release.
+
+Reverses if: the operator rules the pull window unneeded, GitHub limits
+or bars the extra read, or idle applies are seen to stall because the
+confirming read keeps failing (then a bounded retry).
