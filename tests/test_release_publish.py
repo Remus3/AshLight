@@ -324,3 +324,245 @@ def test_no_stage_report_reads_no_run(tmp_path):
     s.run()
     assert "no stage report" in s.refused()["ci_dry"]
     assert _lists(s.gh) == [] and _dispatches(s.gh) == []
+
+
+# --- publish --auto (REL-AUTO-PUBLISH, decision 0102 items 1-4) -------------
+
+DAY = 24 * 3600
+
+
+class AutoGit(rg.FakeGit):
+    """FakeGit plus the release tag list the cadence gate reads."""
+
+    def __init__(self, tags=(("v0.4.1", rg.NOW - 3 * DAY),), **over):
+        super().__init__(**over)
+        self.tags = list(tags)
+
+    def __call__(self, *args):
+        if list(args[:1]) == ["for-each-ref"]:
+            self.calls.append(list(args))
+            return 0, "".join("%s\t%d\n" % (n, int(t))
+                              for n, t in self.tags), ""
+        return super().__call__(*args)
+
+
+def release_run(status="completed", conclusion="success", run_id=11):
+    return {"databaseId": run_id, "status": status,
+            "conclusion": conclusion, "headBranch": "v0.4.1"}
+
+
+class AutoGh(rg.FakeGh):
+    """FakeGh plus the release.yml run list of the last tag."""
+
+    def __init__(self, release_runs=None, release_rc=0, **kw):
+        super().__init__(**kw)
+        self.release_runs = [release_run()] if release_runs is None \
+            else release_runs
+        self.release_rc = release_rc
+
+    def __call__(self, *args):
+        a = list(args)
+        if a[:2] == ["run", "list"] and "release.yml" in a:
+            self.calls.append(a)
+            if self.release_rc:
+                return self.release_rc, "", "gh: not logged in"
+            return 0, json.dumps(self.release_runs), ""
+        return super().__call__(*args)
+
+
+def _release_lists(gh):
+    return [c for c in gh.calls if "release.yml" in c]
+
+
+def auto_setup(tmp_path, git=None, gh=None, due=(rg.VERSION, "v0.4.1"),
+               version=rg.VERSION, **kw):
+    s = rg.Setup(tmp_path, git=git or AutoGit(), gh=gh or AutoGh(),
+                 version=version, go="", **kw)
+    s.ctx["go"] = None
+    s.ctx["auto"] = True
+    s.ctx["next_version"] = lambda ctx: due
+    return s
+
+
+def test_auto_passes_every_gate_with_no_phrase_and_tags(tmp_path):
+    s = auto_setup(tmp_path)
+    res = s.run()
+    assert res["refusals"] == []
+    names = [r[0] for r in res["rows"]]
+    assert names == [n for n, _f in rp.GATES] + [n for n, _f in
+                                                  rp.AUTO_GATES]
+    assert [n for n, _f in rp.AUTO_GATES] == ["kill", "cadence", "due",
+                                              "major"]
+    rows = {n: d for n, _st, d in res["rows"]}
+    assert rows["phrase"].startswith("auto")
+    assert res["tagged"] and res["pushed"]
+    lists = _release_lists(s.gh)
+    assert lists[0][lists[0].index("--branch") + 1] == "v0.4.1"
+
+
+def test_the_auto_gates_are_not_run_with_the_phrase(tmp_path):
+    s = rg.Setup(tmp_path)
+    res = s.run(rehearse=True)
+    assert [r[0] for r in res["rows"]] == [n for n, _f in rp.GATES]
+
+
+def test_auto_with_a_phrase_is_refused(tmp_path):
+    s = auto_setup(tmp_path)
+    s.ctx["go"] = "release " + rg.VERSION
+    s.run()
+    assert "takes no --go" in s.refused()["phrase"]
+    s.assert_nothing_changed()
+
+
+@pytest.mark.parametrize("rehearse", [False, True])
+def test_auto_headless_is_refused(tmp_path, rehearse):
+    s = auto_setup(tmp_path, env={"FLEET_PROGRESS_OWNER": "4242"})
+    s.run(rehearse=rehearse)
+    assert "headless marker" in s.refused()["headless"]
+    s.assert_nothing_changed()
+
+
+def test_auto_headless_lane_lock_is_refused(tmp_path):
+    root = tmp_path / "repo"
+    s = auto_setup(tmp_path, locks=[{"lane": "build",
+                                     "worktree": str(root)}])
+    s.run()
+    assert "headless marker" in s.refused()["headless"]
+    s.assert_nothing_changed()
+
+
+@pytest.mark.parametrize("name", ["NO_AUTO_RELEASE", "HALT"])
+def test_kill_gate_refuses_on_a_control_file(tmp_path, name):
+    s = auto_setup(tmp_path)
+    folder = s.root / "ops" / "loop" / "control"
+    folder.mkdir(parents=True)
+    (folder / name).write_text("", encoding="ascii")
+    s.run()
+    assert name in s.refused()["kill"]
+    s.assert_nothing_changed()
+
+
+def test_kill_gate_refuses_on_local_auto_release_false(tmp_path):
+    s = auto_setup(tmp_path)
+    (s.root / "config" / "local.json").write_text(
+        json.dumps({"auto_release": False}), encoding="ascii")
+    s.run()
+    assert '"auto_release": false' in s.refused()["kill"]
+    s.assert_nothing_changed()
+
+
+def test_kill_gate_passes_on_local_auto_release_true(tmp_path):
+    s = auto_setup(tmp_path)
+    (s.root / "config" / "local.json").write_text(
+        json.dumps({"auto_release": True}), encoding="ascii")
+    s.run(rehearse=True)
+    assert "kill" not in s.refused()
+
+
+def test_cadence_gate_refuses_a_tag_made_this_local_day(tmp_path):
+    s = auto_setup(tmp_path, git=AutoGit(tags=[("v0.4.1", rg.NOW)]))
+    s.run()
+    assert "created today" in s.refused()["cadence"]
+    s.assert_nothing_changed()
+
+
+@pytest.mark.parametrize("run,text", [
+    (release_run(conclusion="failure"), "is red (failure)"),
+    (release_run(conclusion="cancelled"), "is red (cancelled)"),
+    (release_run(status="in_progress", conclusion=None), "is in_progress"),
+    (release_run(status="queued", conclusion=None), "is queued"),
+])
+def test_cadence_gate_refuses_a_red_or_running_release_run(tmp_path, run,
+                                                           text):
+    s = auto_setup(tmp_path, gh=AutoGh(release_runs=[run]))
+    s.run()
+    assert text in s.refused()["cadence"]
+    s.assert_nothing_changed()
+
+
+def test_cadence_gate_refuses_when_gh_cannot_list(tmp_path):
+    s = auto_setup(tmp_path, gh=AutoGh(release_rc=4))
+    s.run()
+    assert "gh run list failed" in s.refused()["cadence"]
+    s.assert_nothing_changed()
+
+
+def test_cadence_reads_the_newest_release_tag(tmp_path):
+    git = AutoGit(tags=[("v0.4.1", rg.NOW - 3 * DAY),
+                        ("v0.3.9", rg.NOW - 9 * DAY),
+                        ("vnot", rg.NOW)])
+    s = auto_setup(tmp_path, git=git)
+    s.run(rehearse=True)
+    assert "cadence" not in s.refused()
+    lists = _release_lists(s.gh)
+    assert lists[0][lists[0].index("--branch") + 1] == "v0.4.1"
+
+
+def test_cadence_gate_passes_with_no_earlier_release(tmp_path):
+    s = auto_setup(tmp_path, git=AutoGit(tags=[]))
+    res = s.run(rehearse=True)
+    rows = {n: (st, d) for n, st, d in res["rows"]}
+    assert rows["cadence"] == ("pass", "no earlier release")
+    assert _release_lists(s.gh) == []
+
+
+def test_due_gate_refuses_when_nothing_is_due(tmp_path):
+    s = auto_setup(tmp_path, due=(None, "v0.4.1"))
+    s.run()
+    assert "nothing due" in s.refused()["due"]
+    s.assert_nothing_changed()
+
+
+def test_due_gate_refuses_a_version_the_commits_do_not_make(tmp_path):
+    s = auto_setup(tmp_path, due=("0.5.0", "v0.4.1"))
+    s.run()
+    assert "make 0.5.0, not %s" % rg.VERSION in s.refused()["due"]
+    s.assert_nothing_changed()
+
+
+def test_due_gate_refuses_an_unreadable_history(tmp_path):
+    s = auto_setup(tmp_path)
+
+    def broken(ctx):
+        raise RuntimeError("git log failed")
+    s.ctx["next_version"] = broken
+    s.run()
+    assert "could not be read (git log failed)" in s.refused()["due"]
+    s.assert_nothing_changed()
+
+
+@pytest.mark.parametrize("version", ["1.0.0", "2.3.4"])
+def test_major_gate_refuses_one_point_oh_and_up(tmp_path, version):
+    s = auto_setup(tmp_path, version=version, due=(version, "v0.4.1"),
+                   stage={"version": version})
+    s.run()
+    assert "keep the typed phrase" in s.refused()["major"]
+    s.assert_nothing_changed()
+
+
+def test_the_phrase_still_runs_no_major_gate(tmp_path):
+    s = rg.Setup(tmp_path, version="1.0.0", go="release 1.0.0",
+                 stage={"version": "1.0.0"})
+    s.run(rehearse=True)
+    assert "major" not in s.refused()
+    assert "phrase" not in s.refused()
+
+
+def test_cli_auto_with_nothing_due_changes_nothing(tmp_path, monkeypatch,
+                                                   capsys):
+    monkeypatch.setattr(rp, "default_next_version",
+                        lambda ctx: (None, "v0.4.1"))
+    rc = rp.main("publish", ["--auto", "--root", str(tmp_path),
+                             "--out", str(tmp_path / "out")])
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "nothing due since v0.4.1" in out
+    assert "0 tags, 0 pushes" in out
+    assert not (tmp_path / "out").exists()
+
+
+def test_cli_needs_go_or_auto_and_not_both():
+    assert rp.main("publish", ["--version", "0.4.2"]) == 2
+    assert rp.main("publish", ["--version", "0.4.2", "--auto",
+                               "--go", "release 0.4.2"]) == 2
+    assert rp.main("publish", ["--go", "release 0.4.2"]) == 2

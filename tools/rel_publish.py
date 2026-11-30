@@ -54,6 +54,22 @@ A refusal changes nothing. A failed push deletes the local tag again.
                through gh, else config/release.json holds a dated
                immutable_confirmed value from the operator act
 
+`--auto` (REL-AUTO-PUBLISH, decision 0102 items 1-4) replaces the phrase:
+the phrase gate then only checks the version and that no --go was given,
+--version defaults to `release.py next-version`, and four gates are added
+after the others (the headless gate stays, so a lane, tick or responder
+is still refused):
+
+    kill       ops/loop/control/NO_AUTO_RELEASE or ops/loop/control/HALT
+               (in root or the main checkout) refuses, and so does
+               config/local.json "auto_release": false
+    cadence    no local v* tag was created this local day (creatordate),
+               and the newest release tag's release.yml run (gh run list
+               --branch <tag> --limit 1) is neither red nor running
+    due        next_version (tools/rel_notes.py: a feat or fix commit since
+               the last stable tag) is due and equals the asked version
+    major      the version is below 1.0.0 (1.0.0 and up keep the phrase)
+
 `--rehearse` runs every gate, prints each one and the remote line, and
 makes no tag and no push; origin is only read (one ls-remote). It exits 0
 only when every gate passes. It never runs the read-back.
@@ -108,6 +124,12 @@ ZERO_SHA = "0" * 40
 DRY_WORKFLOW = "release-dry.yml"
 DRY_LIST_LIMIT = 20
 DRY_FIELDS = "databaseId,status,conclusion,headSha,displayTitle,event"
+RELEASE_WORKFLOW = "release.yml"
+RELEASE_FIELDS = "databaseId,status,conclusion,headBranch"
+CONTROL_REL = "ops/loop/control"
+NO_AUTO_NAME = "NO_AUTO_RELEASE"
+HALT_NAME = "HALT"
+LOCAL_REL = "config/local.json"
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _PY_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 _ZLIB_VERSION = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$")
@@ -258,6 +280,12 @@ def gate_phrase(ctx):
         rv.parse(version)
     except rv.VersionError as exc:
         raise Refuse(str(exc))
+    if ctx.get("auto"):
+        # decision 0102 item 1: the standing order stands in for the phrase;
+        # the kill, cadence, due and major gates are added in its place
+        if ctx["go"]:
+            raise Refuse("--auto takes no --go phrase")
+        return "auto (decision 0102 standing order)"
     want = "release " + version
     if ctx["go"] != want:
         raise Refuse("the phrase differs: --go must be %r" % want)
@@ -604,6 +632,131 @@ def gate_ci_dry(ctx):
     _dispatch_dry(ctx, version, sums, why)
 
 
+# --- the --auto gates (REL-AUTO-PUBLISH, decision 0102 items 1-4) ----------
+
+def _control_dirs(ctx):
+    """ops/loop/control of root and of the main checkout (a linked
+    worktree's session still obeys the main checkout's switches)."""
+    found = [Path(ctx["root"]) / CONTROL_REL]
+    rc, out, _err = _git3(ctx, "rev-parse", "--path-format=absolute",
+                          "--git-common-dir")
+    if rc == 0 and out.strip():
+        main = Path(out.strip()).parent / CONTROL_REL
+        if not any(_same_place(main, f) for f in found):
+            found.append(main)
+    return found
+
+
+def gate_kill(ctx):
+    for folder in _control_dirs(ctx):
+        for name in (NO_AUTO_NAME, HALT_NAME):
+            if (folder / name).exists():
+                raise Refuse("%s/%s exists; the auto release is off"
+                             % (CONTROL_REL, name))
+    local = _read_json(Path(ctx["root"]) / LOCAL_REL)
+    if isinstance(local, dict) and local.get("auto_release") is False:
+        raise Refuse('%s holds "auto_release": false' % LOCAL_REL)
+    return "no kill switch"
+
+
+def _local_day(seconds):
+    return datetime.datetime.fromtimestamp(float(seconds)).date()
+
+
+def _release_tags(ctx):
+    """[(sort key, tag, created epoch)] of every local v* release tag."""
+    rc, out, _err = _git3(ctx, "for-each-ref", "refs/tags/v*",
+                          "--format=%(refname:short)%09%(creatordate:unix)")
+    if rc != 0:
+        raise Refuse("the release tags could not be read")
+    found = []
+    for line in out.splitlines():
+        name, _tab, stamp = line.strip().partition("\t")
+        try:
+            key = rv.sort_key(name[1:])
+            created = int(stamp.strip())
+        except (rv.VersionError, ValueError):
+            continue
+        found.append((key, name, created))
+    return sorted(found)
+
+
+def gate_cadence(ctx):
+    tags = _release_tags(ctx)
+    today = _local_day(ctx["now"]())
+    for _key, name, created in tags:
+        if _local_day(created) == today:
+            raise Refuse("the tag %s was created today; at most one release "
+                         "a local day" % name)
+    if not tags:
+        return "no earlier release"
+    last = tags[-1][1]
+    if not ctx["repository"]:
+        raise Refuse("no repository address in %s" % PUBLIC_REPO_REL)
+    rc, out, err = ctx_gh(ctx, "run", "list", "--workflow", RELEASE_WORKFLOW,
+                          "--branch", last, "--repo", ctx["repository"],
+                          "--limit", "1", "--json", RELEASE_FIELDS)
+    if rc != 0:
+        raise Refuse("gh run list failed (exit %s: %s)"
+                     % (rc, _first_line(err) or "no detail"))
+    try:
+        runs = json.loads(out)
+    except ValueError:
+        runs = None
+    if not isinstance(runs, list) or not all(isinstance(r, dict)
+                                             for r in runs):
+        raise Refuse("the gh run list answer is unreadable")
+    if not runs:
+        return "%s has no %s run listed" % (last, RELEASE_WORKFLOW)
+    run = runs[0]
+    rid, status = run.get("databaseId"), run.get("status")
+    if status != "completed":
+        raise Refuse("the %s run %s of %s is %s" % (RELEASE_WORKFLOW, rid,
+                                                    last, status))
+    if run.get("conclusion") != "success":
+        raise Refuse("the %s run %s of %s is red (%s)"
+                     % (RELEASE_WORKFLOW, rid, last,
+                        run.get("conclusion") or "no result"))
+    return "%s released green (run %s)" % (last, rid)
+
+
+def default_next_version(ctx):
+    """(next version or None, the stable tag it counts from)."""
+    return _load_tool("rel_notes").next_version("HEAD", Path(ctx["root"]))
+
+
+def gate_due(ctx):
+    try:
+        want, tag = ctx["next_version"](ctx)
+    except Exception as exc:  # any read failure refuses, never guesses
+        raise Refuse("the commits since the last tag could not be read "
+                     "(%s)" % (_first_line(str(exc)) or "no detail"))
+    since = tag or "the start"
+    if want is None:
+        raise Refuse("nothing due: no feat or fix commit since %s" % since)
+    if want != ctx["version"]:
+        raise Refuse("the commits since %s make %s, not %s"
+                     % (since, want, ctx["version"]))
+    return "%s due since %s" % (want, since)
+
+
+def gate_major(ctx):
+    major = rv.parse(ctx["version"])[0]
+    if major >= 1:
+        raise Refuse("%s: 1.0.0 and up keep the typed phrase "
+                     "(--go \"release %s\")" % (ctx["version"],
+                                                ctx["version"]))
+    return "below 1.0.0"
+
+
+AUTO_GATES = [
+    ("kill", gate_kill),
+    ("cadence", gate_cadence),
+    ("due", gate_due),
+    ("major", gate_major),
+]
+
+
 GATES = [
     ("phrase", gate_phrase),
     ("headless", gate_headless),
@@ -633,11 +786,12 @@ def _changelog_current(root):
 def make_ctx(version, go, root=ROOT, out=None, git=None, gh=None, push=None,
              now=None, env=None, lane_locks=None, owner=None,
              changelog_current=None, read_back=None, sleep=None,
-             toolchain=None):
+             toolchain=None, auto=False, next_version=None):
     root = Path(root)
     config = read_config(root)
     return {
-        "root": root, "version": version, "go": go,
+        "root": root, "version": version, "go": go, "auto": bool(auto),
+        "next_version": next_version or default_next_version,
         "out": Path(out) if out is not None else None,
         "git": git or default_git(root), "gh": gh or default_gh(root),
         "push": push or default_push(root), "now": now or time.time,
@@ -663,7 +817,7 @@ def gates(ctx):
         except rv.VersionError:
             ctx["out"] = Path(ctx["root"]) / "_no_stage_folder_"
     rows = []
-    for name, fn in GATES:
+    for name, fn in GATES + (AUTO_GATES if ctx.get("auto") else []):
         try:
             rows.append((name, "pass", str(fn(ctx) or "")))
         except (Refuse, rv.VersionError) as exc:
@@ -777,8 +931,13 @@ def _publish_parser():
         prog="release.py publish",
         description="Tag and push one release after every gate passes, on "
                     "the operator's phrase. --rehearse: gates only.")
-    p.add_argument("--version", required=True)
-    p.add_argument("--go", required=True, help='the phrase "release X.Y.Z"')
+    p.add_argument("--version", help="X.Y.Z (with --auto, default: "
+                                     "release.py next-version)")
+    how = p.add_mutually_exclusive_group(required=True)
+    how.add_argument("--go", help='the phrase "release X.Y.Z"')
+    how.add_argument("--auto", action="store_true",
+                     help="no phrase (decision 0102); adds the kill, "
+                          "cadence, due and major gates")
     p.add_argument("--rehearse", action="store_true",
                    help="run every gate; no tag, no push")
     p.add_argument("--out", help="stage folder (default "
@@ -806,10 +965,29 @@ def main(command, argv):
             args = _publish_parser().parse_args(list(argv))
         except SystemExit as exc:
             return 0 if exc.code == 0 else 2
-        ctx = make_ctx(args.version, args.go, root=args.root, out=args.out,
-                       owner=args.owner)
-        res = run(ctx, rehearse=args.rehearse)
         word = "rehearse" if args.rehearse else "publish"
+        version = args.version
+        if version is None and not args.auto:
+            print("%s: --version is required with --go" % word,
+                  file=sys.stderr)
+            return 2
+        ctx = make_ctx(version, args.go, root=args.root, out=args.out,
+                       owner=args.owner, auto=args.auto)
+        if version is None:
+            try:
+                version, tag = ctx["next_version"](ctx)
+            except Exception as exc:  # nothing to publish when unreadable
+                version, tag = None, None
+                print("%s: next-version failed: %s"
+                      % (word, _first_line(str(exc))), file=sys.stderr)
+            if version is None:
+                print("%s: refused (1): due (nothing due since %s)"
+                      % (word, tag or "the start"))
+                print("%s: nothing changed (0 tags, 0 pushes)" % word)
+                return 1
+            ctx["version"] = version
+            args.version = version
+        res = run(ctx, rehearse=args.rehearse)
         for name, status, detail in res["rows"]:
             print("%s: %-9s %-7s %s" % (word, name, status, detail))
         print(res["remote_line"])
