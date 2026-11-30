@@ -12,65 +12,19 @@ from pathlib import Path
 
 import pytest
 
+from contrast_math import OVERLAY_CSS, over, plate, ratio
+from contrast_math import hex_rgb as _hex
+from contrast_math import overlay_vars as _overlay_vars
+
 ROOT = Path(__file__).resolve().parent.parent
 DOC = ROOT / "docs" / "design" / "0001-design-system.md"
 TOKENS = ROOT / "ops" / "fleet_kit" / "tokens.json"
-OVERLAY_CSS = ROOT / "app" / "overlay" / "overlay.css"
 WORST_SCENE = (255, 255, 255)  # brightest game scene: worst case for light text
 WARM_SCENE = (0xf2, 0xe6, 0xc8)  # bright warm scene (sand, parchment, fire glow)
 PLATE_FLOOR = 0.80  # design 0001 section 5.2 / plan 03 section 5.6: alpha floor
 GLANCE = 7.0        # primary text everywhere; secondary and warn at the default
 TEXT_FLOOR = 5.5    # secondary and warn text at the alpha floor
 EDGE = 3.0          # card edges, WCAG 2.2 SC 1.4.11
-
-
-def _hex(h):
-    h = h.strip().lstrip("#")
-    assert re.fullmatch(r"[0-9a-fA-F]{6}", h), h
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-
-
-def _lin(c):
-    c = c / 255
-    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-
-def luminance(rgb):
-    r, g, b = (_lin(c) for c in rgb)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def ratio(a, b):
-    la, lb = luminance(a), luminance(b)
-    hi, lo = max(la, lb), min(la, lb)
-    return (hi + 0.05) / (lo + 0.05)
-
-
-def over(fg, alpha, bg):
-    return tuple(round(alpha * f + (1 - alpha) * g) for f, g in zip(fg, bg))
-
-
-def _overlay_vars():
-    css = OVERLAY_CSS.read_text(encoding="ascii")
-    root = re.search(r":root\s*\{(.*?)\}", css, re.S).group(1)
-    out = {}
-    for name, value in re.findall(r"--([\w-]+)\s*:\s*([^;]+);", root):
-        out[name] = value.strip()
-    return out
-
-
-_PLATE_RE = re.compile(
-    r"rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*"
-    r"(?:var\(\s*--al-plate-a\s*,\s*([\d.]+)\s*\)|([\d.]+))\s*\)")
-
-
-def plate(v=None):
-    """(rgb, default alpha) of --al-plate; the alpha may be the fallback of
-    var(--al-plate-a, <default>)."""
-    v = v or _overlay_vars()
-    m = _PLATE_RE.fullmatch(v["al-plate"])
-    assert m, v["al-plate"]
-    return tuple(int(m.group(i)) for i in (1, 2, 3)), float(m.group(4) or m.group(5))
 
 
 def overlay_colour(name, v=None):

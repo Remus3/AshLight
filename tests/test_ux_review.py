@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 import srcpaths
-from test_design_contrast import _hex, over, plate, ratio
+from contrast_math import hex_rgb as _hex
+from contrast_math import over, plate, ratio
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_CSS = srcpaths.path("app.css")

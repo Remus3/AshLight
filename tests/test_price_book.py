@@ -12,85 +12,8 @@ from server.al import ninja, price, pricebook, webfetch
 from server.al.state import SessionState, ninja_text, price_card_text
 from server.al.theorycraft import item as item_mod
 
-LEAGUES = json.dumps([{"id": "Example League", "name": "Example League"},
-                      {"id": "Standard", "name": "Standard"}]).encode()
-CORE = {"items": [{"id": "divine", "name": "Divine Orb", "category": "Currency"}],
-        "rates": {"exalted": 531.0}, "primary": "divine", "secondary": "chaos"}
-CURRENCY = json.dumps({
-    "core": CORE,
-    "lines": [{"id": "exalted", "primaryValue": 0.002, "volumePrimaryValue": 30.0},
-              {"id": "divine", "primaryValue": 1}],
-    "items": [{"id": "exalted", "name": "Exalted Orb"}]}).encode()
-UNIQUES = json.dumps({
-    "core": CORE,
-    "lines": [
-        {"id": 1, "itemId": 11, "detailsId": "ember-veil", "name": "Ember Veil",
-         "baseType": "Silk Robe", "category": "Body Armour", "levelRequired": 40,
-         "primaryValue": 12.5, "listingCount": 342, "corrupted": False,
-         "sparkLine": {"totalChange": 8.2, "data": [0, 1.5, None, 8.2]}},
-        {"id": 2, "name": "Ember Veil", "baseType": "Silk Robe",
-         "primaryValue": 20.0, "listingCount": 3, "corrupted": True,
-         "sparkLine": {"totalChange": -40.0, "data": []}},
-        {"id": 3, "name": "Ember Veil", "baseType": "Runemastered Silk Robe",
-         "primaryValue": 55.0, "listingCount": 30, "corrupted": False,
-         "sparkLine": {"totalChange": None, "data": []}},
-        {"id": 4, "name": "Hollow Crown", "baseType": "Iron Circlet",
-         "primaryValue": 0.004, "listingCount": 900, "corrupted": False,
-         "sparkLine": {"totalChange": -25.5, "data": []}},
-        {"id": 5, "name": "", "primaryValue": 1}, {"id": 6, "name": "Bad"}, "junk"]}
-).encode()
-ESSENCES = json.dumps({
-    "core": CORE,
-    "lines": [{"id": "greater-ruin", "primaryValue": 0.35, "volumePrimaryValue": 40.0,
-               "sparkline": {"totalChange": 61.0, "data": [1, 2]}},
-              {"id": "lesser-ash", "primaryValue": 0.01, "volumePrimaryValue": 0.2,
-               "sparkline": {"totalChange": 300.0, "data": [1, 2]}},
-              {"id": "nameless", "primaryValue": 3.0}],
-    "items": [{"id": "greater-ruin", "name": "Greater Essence of Ruin"},
-              {"id": "lesser-ash", "name": "Lesser Essence of Ash"}]}).encode()
-
-
-class FakeNet:
-    def __init__(self):
-        self.calls = []
-        self.status = {}
-        self.headers = {}  # per status key, e.g. a Retry-After
-
-    def __call__(self, method, url, headers, body=None):
-        self.calls.append((method, url, dict(headers)))
-        if url.endswith(ninja.LEAGUES_PATH):
-            return 200, {}, LEAGUES
-        for key, code in self.status.items():
-            if key in url:
-                return code, dict(self.headers.get(key) or {}), b""
-        etag = '"e-' + url.rsplit("type=", 1)[-1] + '"'
-        if headers.get("If-None-Match") == etag:
-            return 304, {"ETag": etag}, b""
-        if "type=Currency" in url:
-            return 200, {"ETag": etag}, CURRENCY
-        if "type=UniqueArmours" in url:
-            return 200, {"ETag": etag}, UNIQUES
-        if "type=Essences" in url:
-            return 200, {"ETag": etag}, ESSENCES
-        return 200, {"ETag": etag}, json.dumps({"core": CORE, "lines": []}).encode()
-
-
-class Clock:
-    def __init__(self, t=1_800_000_000.0):
-        self.t = t
-
-    def __call__(self):
-        return self.t
-
-
-def _client(tmp_path, net, clock, on=True, league=None, sleep=None):
-    state = {"on": on, "league": league}
-    d = tmp_path / "ninja"
-    c = ninja.RatesClient(d, enabled=lambda: state["on"],
-                          league=lambda: state["league"], fetch=net, clock=clock,
-                          contact=lambda: "test-contact",
-                          book=pricebook.PriceBook(d), sleep=sleep)
-    return c, state
+from ninja_fakes import ESSENCES, LEAGUES, UNIQUES, Clock, FakeNet
+from ninja_fakes import make_client as _client
 
 
 N_TYPES = len(pricebook.UNIQUE_TYPES) + len(pricebook.EXCHANGE_TYPES)
@@ -415,14 +338,9 @@ def test_league_rollover_on_404_picks_the_new_league_within_the_hour(tmp_path):
     clock.t += ninja.MIN_INTERVAL_S + 1
     assert c.refresh().startswith("error")
     assert c.doc["league_stale"] is True
-    global LEAGUES
-    old = LEAGUES
-    LEAGUES = json.dumps([{"id": "Dawn League", "name": "Dawn League"}]).encode()
-    try:
-        clock.t += ninja.MIN_INTERVAL_S + 1
-        assert c.refresh() == "fetched"
-    finally:
-        LEAGUES = old
+    net.leagues = json.dumps([{"id": "Dawn League", "name": "Dawn League"}]).encode()
+    clock.t += ninja.MIN_INTERVAL_S + 1
+    assert c.refresh() == "fetched"
     assert c.snapshot()["league"] == "Dawn League" and c.doc["league_stale"] is False
     # the book followed: old-league entries are gone, new ones are in
     hit = c.lookup({"rarity": "UNIQUE", "name": "Ember Veil", "base": "Silk Robe"})

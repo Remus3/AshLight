@@ -63,11 +63,7 @@ IMPORT_ALLOW = frozenset({
     ("tests/test_audit_hygiene.py", "test_sidecar_paths"),
     ("tests/test_audit_pass3.py", "test_live_exit"),
     ("tests/test_dash_console.py", "test_fullstack"),
-    ("tests/test_lootfilter_tiers.py", "test_lootfilter"),
-    ("tests/test_lootfilter_tiers.py", "test_price_book"),
     ("tests/test_sse_idle_push.py", "test_fullstack"),
-    ("tests/test_tc_json.py", "test_tc_code_api"),
-    ("tests/test_ux_review.py", "test_design_contrast"),
 })
 
 
@@ -156,7 +152,7 @@ def test_no_new_test_to_test_imports():
 
 def test_allow_list_sizes_only_shrink():
     assert len(NAME_ALLOW) <= 21
-    assert len(IMPORT_ALLOW) <= 9
+    assert len(IMPORT_ALLOW) <= 5
 
 
 def test_subject_names_pass():
