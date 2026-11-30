@@ -32,6 +32,7 @@ import collections
 import re
 
 from . import acts, mapladder
+from .text import runview
 
 MAX_MAPS = 200
 RECENT_MAPS = 5
@@ -42,10 +43,10 @@ MAX_DEATHS = 500
 RATE_MIN_DONE = 2
 RATE_MIN_S = 600
 
-MAPS_EMPTY_TEXT = ("No maps yet. Map times start by themselves when you "
-                   "open a map.")
-DEATHS_EMPTY_TEXT = ("No deaths this session. Each one shows here with its "
-                     "zone and level.")
+# The words live in server/al/text/runview.py (TEXT-GATE-RUN-EMPTY, copy
+# sheet docs/design/copy/runview.md); re-exported under the old names.
+MAPS_EMPTY_TEXT = runview.MAPS_EMPTY_TEXT
+DEATHS_EMPTY_TEXT = runview.DEATHS_EMPTY_TEXT
 
 
 def clock_text(s):
@@ -65,10 +66,6 @@ def map_name(area_id, scene):
     # MapSunTemple -> "Sun Temple"; ids with "_" keep their parts.
     rest = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", rest.replace("_", " ")).strip()
     return rest or "Map"
-
-
-def _plural(n, word):
-    return f"{n} {word}" + ("" if n == 1 else "s")
 
 
 class MapRuns:
@@ -207,17 +204,11 @@ class MapRuns:
                        inside=self.cur["entered_at"] is not None)
         recent = [self._row(m, now) for m in reversed(self.closed)][:RECENT_MAPS]
         avg = self.done_s / self.done if self.done else None
-        avg_text = (f"Average map: {clock_text(avg)} over "
-                    f"{_plural(self.done, 'finished map')}." if self.done else "")
+        avg_text = (runview.avg_text(clock_text(avg), self.done)
+                    if self.done else "")
         rate = self.per_hour(now)
-        rate_text = (f"{rate:.1f} maps per hour since the first map."
-                     if rate is not None else "")
-        if not self.count:
-            deaths_text = ""
-        elif self.deaths:
-            deaths_text = _plural(self.deaths, "death") + " in maps."
-        else:
-            deaths_text = "No deaths in maps."
+        rate_text = runview.rate_text(rate) if rate is not None else ""
+        deaths_text = runview.map_deaths_text(self.deaths) if self.count else ""
         return {"count": self.count, "done": self.done, "current": cur,
                 "recent": recent, "avg_s": avg, "avg_text": avg_text,
                 "per_hour": rate, "rate_text": rate_text,
@@ -227,16 +218,9 @@ class MapRuns:
 
 
 def death_text(zone, area_level, level, zone_s):
-    text = "Died"
-    if zone:
-        text += f" in {zone}"
-        if isinstance(area_level, int):
-            text += f" (area level {area_level})"
-    if isinstance(level, int):
-        text += f" at level {level}"
-    if zone and zone_s is not None:
-        text += f", {clock_text(zone_s)} into the zone"
-    return text + "."
+    """One death row; the words are runview.death_text's."""
+    return runview.death_text(zone, area_level, level,
+                              clock_text(zone_s) if zone_s is not None else None)
 
 
 class DeathLog:
@@ -269,15 +253,13 @@ class DeathLog:
         if counts:
             zone, n = counts.most_common(1)[0]
             if n >= 2:
-                worst = f"Most deaths: {zone} ({n})."
+                worst = runview.worst_text(zone, n)
         earlier = max(0, total - self.count) if isinstance(total, int) else 0
         empty = DEATHS_EMPTY_TEXT
         earlier_text = ""
         if earlier:
-            before = f"{_plural(earlier, 'death')} came before AshLight started reading"
-            empty = (f"{before}, so their zones aren't known. New deaths show "
-                     "here with their zone and level.")
-            earlier_text = f"{before}." if recent else ""
+            empty = runview.earlier_empty_text(earlier)
+            earlier_text = runview.earlier_text(earlier) if recent else ""
         return {"recent": recent, "worst_text": worst, "earlier_text": earlier_text,
                 "empty_text": empty}
 
