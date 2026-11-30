@@ -776,8 +776,10 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
                 # BUILD-LIVE (decision 0045): stale build, upgrades now
                 "build_alert": alert,
                 "upgrades": cards["upgrades"],
+                # FIX-FV-DASHBOARD-1 (decision 0029): idle stops the open
+                # act split at the last line, like zone_s
                 "acts": acts_mod.view(self.acts, self.zone_table, self.area_id,
-                                      self.zone, now),
+                                      self.zone, self._zone_until(now)),
                 # UTIL-MAP-STATS: one per-map table (mapstats.publish_once)
                 "maps": mapstats_mod.publish_once(
                     dict(self.maps.view(now), ladder_all=views["ladder_all"])),
