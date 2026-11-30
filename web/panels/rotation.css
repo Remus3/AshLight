@@ -1,0 +1,36 @@
+/* PLAY-ROT-VIEW (decision 0100 item 7): the Rotation holder of Play
+   region I, drawn by web/panels/rotation.js. Linked by the al:panels
+   marker (server/al/webpage.py), after web/app.css and the sheets sorted
+   before it. Colours only from the kit tokens (design 0001 C3); nothing
+   animates (design 0001 principle 3).
+
+   The holder fills the region's own box like the Next up view of
+   web/panels/progression.css: absolute inside the region in the cockpit
+   classes, so the region's fixed track never changes and nothing scrolls
+   (design 0001 N7, decision 0075), keeping the item region's slack at its
+   foot (I_SLACK_MIN of tests/test_play_fit.py; here 1.25rem). In the flow
+   class it sits in the page. While it shows, the item card and the Next
+   up parts of the region are not drawn. */
+
+#play-i[data-rot="on"] > .slot,
+#play-i[data-rot="on"] > .pg-mini,
+#play-i[data-rot="on"] > .pg-offer { display: none; }
+.rot-mini { display: flex; flex-direction: column; gap: var(--al-space-1); min-width: 0; }
+.rot-mini[hidden] { display: none; }
+.rot-mini p, .rot-mini ul { margin: 0; }
+.rot-head { display: flex; align-items: baseline; gap: var(--al-space-2); min-width: 0;
+  min-height: var(--al-lh-title); }
+.rot-word { flex: none; font-weight: 600; color: var(--fk-text); }
+.rot-sub { flex: 1 1 auto; min-width: 0; }
+.rot-rows { list-style: none; padding: 0; display: flex; flex-direction: column; min-width: 0; }
+.rot-rows { gap: var(--al-space-1); }
+.rot-rows li { color: var(--al-text-body); overflow-wrap: anywhere; }
+.rot-foot { display: flex; align-items: center; gap: var(--al-space-2); min-width: 0;
+  min-height: 1.5rem; margin-top: auto; }
+.rot-note { flex: 1 1 auto; min-width: 0; }
+.rot-back { flex: none; margin-left: auto; }
+@media (min-width: 64em) and (min-height: 43.75em) {
+  #play-i > .rot-mini { position: absolute; top: var(--region-pad); left: var(--al-space-3);
+    right: var(--al-space-3); bottom: calc(var(--region-pad) + 1.25rem); }
+}
+[data-text-spacing="user"] #play-i > .rot-mini { position: static; }
