@@ -17,18 +17,20 @@ rows' loop progress (TC-ROT-MODEL, TC-ROT-SITUATION, TC-ROT-LIVE,
 PLAY-ROT-VIEW; read the loop's item records, decision 0055; act only on a
 gave-up). No wave is planned. REL-UPDATE-E2E-RC is an operator act.
 RELEASE 0.2.0 PATH (session 47: v0.2.0-rc.2 is published; the P1 release
-rows of a8dba019 were all merged in waves 63-65, session 48). Operator acts, in order: (1) cutover.ps1 (bullet OPERATOR ACT
-REL-CUTOVER-LIVE); (2) manual update of the home to rc.2, because the rc.0
-cutover zip cannot self-update to 0.2.0: `python -m server.al.install update
---zip <AshLight-0.2.0-rc.2-app.zip> --runtime-dir <AL sidecar>\Cache\electron
---home <AL sidecar>\Install`, then `installer apply-staged` without
---if-due, and check /api/health on 8960 says 0.2.0-rc.2; this closes
-REL-RC-LIVE, whose ACCEPT names rc.1 (rc.1 has no release; read it as rc.2;
-also run gh attestation verify and gh release verify-asset on the rc.2 app
-zip and confirm a plain main push after the tag started no release run);
-(3) web data on and acknowledged in the installed copy; (4) phrase `release
-0.2.0` for the auto-update proof (DEP-18; the updater skips pre-releases;
-re-stage 0.2.0 at HEAD on CPython 3.11.9 first).
+rows of a8dba019 were all merged in waves 63-65, session 48). Session 52:
+cutover and rc.2 install DONE (record docs/ops/cutover-record-2026-11-29.md;
+installed home on 8960 reads 0.2.0-rc.2 installed, checkout on 8961);
+REL-CUTOVER-LIVE and REL-RC-LIVE closed (gh attestation verify, gh release
+verify-asset pass on the rc.2 app zip; release.yml ran only on v* tags).
+A manual apply of a staged version runs from the home's own payload only
+(REL-APPLY-OWN-PAYLOAD fcd8ad7a): `<home>\runtime\<python>\python.exe
+<home>\app\<version>\boot.py server.al.install apply-staged` (never the
+checkout's python -m form). `release 0.2.0` is unblocked from the
+update-path side. Operator acts left: (3) web data on and acknowledged in
+the installed copy (installed web data still OFF; migrate offered it,
+the home kept its own value); (4) phrase `release 0.2.0` for the
+auto-update proof (DEP-18; the updater skips pre-releases; re-stage 0.2.0
+at HEAD on CPython 3.11.9 first).
 Also: on or after 2026-12-06 the RES-MAP-CONTENT-LINES ledger span
 re-check (bullet below; writer idle by design, no play since 2026-11-22). Then DUE 2026-11-30 22:03 local
 (CI-WATCH-ELECTRON-45-5-0 ruling, decision 0070): on or after that time a
@@ -66,7 +68,7 @@ and 5 (step 4, OA-2). If a line is lost or edited, the Q-23 default holds:
 stay local, nothing is pushed.
 
 Carried forward (not acted on yet):
-- RELEASE 0.2.0 PATH (session 46, rc.2 published session 47): steps and operator acts in Next action; the P1 session rows are done (session 48); the home update to rc.2 closes REL-RC-LIVE.
+- RELEASE 0.2.0 PATH (session 46, rc.2 published session 47): steps and operator acts in Next action; cutover and rc.2 install done session 52 (REL-CUTOVER-LIVE, REL-RC-LIVE closed); left: acts (3) web data and (4) the phrase.
 - REL-UPDATE-E2E-RC (session 48 row, operator act): the end-to-end update proof on a real rc; stays with the operator acts.
 - LIVE-VERDICTS-CHECK (session 45): each session reads Checks > Tried in game via tools/live_verdicts.py; session 45 found no new verdicts; sessions 48, 49, 50 and 51 (2026-11-29): no new verdicts (same 7 rows from 2026-11-22; still 4 refused waiting on act (m), OVL-FPS waiting on act (a)), the four *-FIX rows stay refused with no note; the four *-FIX rows stay BLOCKED on operator act (m).
 - TC-ROT-WATCH (session 50 rows, session 51: TC-ROT-GATES bc12cacd, TC-ROT-XML f816bd59 and TC-ROT-READ ef4bb241 merged; loop-owned ROADMAP rows, not hand-off loop work): remaining TC-ROT-MODEL, TC-ROT-SITUATION, TC-ROT-LIVE, PLAY-ROT-VIEW (at session 51 /done lane-0 ran TC-ROT-MODEL, lane-1 TC-ROT-LIVE); risks: the 8 s read cap unmeasured on the live bridge, no confirmed Client.txt boss-fight line. A session reads the item records and acts only on a gave-up (decision 0055).
@@ -83,28 +85,19 @@ Carried forward (not acted on yet):
 - TC-AUGMENT-WHATIF Settled line (session 40): its wording now says 5 s (amended); keep it.
 - STANDING OPERATOR ORDER: keep GitHub maintained. The weekly REVIEW-GH rows run the six-lens review, and any README, guide or .github change gets a six-lens review before push (memory github-upkeep).
 - TEST-SPLIT-B1-WATCH (row filed, BLOCKED: session): B1 test_real_loop_body red once at 0.920 percent (3 clock steps, 46.9 ms) in the wave 59 batch 3 whole suite under the split phase 2; 3 isolated gated reruns passed (0.616/0.000/0.000), every whole suite since green (session 28: three, incl. /done). If it reds again, apply decision 0060's split reverses-if (SPLIT_TIMING False, or B1 after both streams), never move the budget.
-- ELECTRON (session 27): app/node_modules still holds Electron 45.3.3 (npm ci not run, the client was running); the next setup with the client closed moves it to 45.4.1. Electron 45.5.0 (released 2026-11-24) is eligible under decision 0070 from 2026-11-30 22:03 (7-day gap after the 45.4.1 bump); file its row by hand then if the loop has not (CI-WATCH-ELECTRON-45-5-0).
+- ELECTRON (session 27): checkout dist moved to 45.4.1 2026-11-29 (setup.ps1 -NoShortcut -NoSnapshot, cutover record step 7). Electron 45.5.0 (released 2026-11-24) is eligible under decision 0070 from 2026-11-30 22:03 (7-day gap after the 45.4.1 bump); file its row by hand then if the loop has not (CI-WATCH-ELECTRON-45-5-0).
 - Design findings open without a row: TD23-1 (folds into PLAY-F-189A, wave 35); nits CP-3, PN6-1, TD23-E (OPEN FINDINGS line).
-- OPERATOR ACT REL-CUTOVER-LIVE (session 19): prep done; run once, any time
-  (it waits for game_idle by itself): powershell -NoProfile
-  -ExecutionPolicy Bypass -File <AL sidecar>\Scratch\cutover\cutover.ps1 .
-  It removes the checkout's two shortcuts, installs 0.2.0-rc.0 (zip sha256
-  ba4f4ce4...) to <AL sidecar>\Install, migrates, stops the checkout, sets
-  config "port": 8961, starts the installed copy on 8960 and the checkout on
-  8961, and reads back both /api/health. Rollback is in the script header.
-  Agents never start or stop the app (adjudicator 2026-11-21). Follow-up for
-  an agent-run cutover: install.ps1 needs a no-shell switch (new package).
-- DEV-PORT (ruled 2026-11-21): deferred to the install cutover; checkout
-  on 8960 ("port": null) until then, at cutover "port": 8961 in
-  config/local.json and read back the bound port. Reverses if: an installed copy or installer self-test starts
-  on 8960 while the checkout runs there, or the operator wants it earlier.
+- DEV-PORT (ruled 2026-11-21): done at the cutover 2026-11-29: config
+  "port": 8961 read back, probe 8961 mode checkout, 8960 the installed copy.
+  Reverses if: an installed copy or installer self-test starts on 8960
+  while the checkout runs there.
 - ACL (session 11): the AshLight checkout folder ACL was made private
   2026-11-19 with `python -m server.al.acl apply .`; restorable backup in the
   AL sidecar Logs folder, acl-before-20261119-185409 (icacls save). The
   dashboard "Private files" Checks row clears on the next core start; read it
   back then.
 - OPERATOR ACT OA-6 (GP-16): the repository settings line stays an operator act (docs/plan/09-operator-acts.md OA-6); default in force until done.
-- OPERATOR ACT release phrase (DEP-18, OA-13): the operator types `release 0.2.0` only after REL-RC-LIVE, REL-CUTOVER-LIVE (cutover.ps1 run, bullet OPERATOR ACT REL-CUTOVER-LIVE) and the poe.ninja switch (decision 0072); then tools/release.py publish --version 0.2.0 --go "release 0.2.0" in an interactive session (decision 0073).
+- OPERATOR ACT release phrase (DEP-18, OA-13): the operator types `release 0.2.0` (REL-RC-LIVE and REL-CUTOVER-LIVE closed session 52; update path unblocked by REL-APPLY-OWN-PAYLOAD fcd8ad7a; poe.ninja switch per decision 0072: release builds make no poe.ninja request); then tools/release.py publish --version 0.2.0 --go "release 0.2.0" in an interactive session (decision 0073).
 - GO-PUBLIC STATUS (sessions 32-33): repository PUBLIC 2026-11-27, GP-12,
   GP-13, GP-15, GP-16 done; record docs/ops/public-flip-2026-11-27.md.
 - OWED LIVE CHECKS (sessions 11, 12): tray tooltip / About / footer version line
@@ -119,9 +112,10 @@ Carried forward (not acted on yet):
 - OPERATOR ANSWERS 2026-11-26 (session 29): OA-5 answered, default kept (the gh account as holder, name AshLight; rows GP-03, GP-09 need nothing more). OA-9 answered, decision 0017 kept (trade link only) for now. OA-8 DONE: POST /api/web-data on the running core (hello proof first) set web_data true, the contact to the project's issues page (webfetch.default_contact of config/public_repo.json; no personal value) and web_data_ack 1; read back by GET /api/web-data: web_data true, contact_set true, acked true, ack_needed false, blocked null; config/local.json reads web_data true, web_data_ack 1, contact equal to the issues page. Every other OA / open decision: default in force.
 - OA-2 (message to poe.ninja) is skipped in writing (operator order 2026-11-18); optional later; it unlocks release polling only on a written yes (decision 0072); not a flip gate.
 - OPERATOR ACTS (one batched ask, docs/plan/09-operator-acts.md, OA-1 to
-  OA-37; all optional, defaults in force, no wave waits): (a) in-map FPS
-  test, Windowed Fullscreen, one normal map (OA-33; OVL-CHECK w21, OVL-FPS
-  parked; RAM half needs no act); (b) no separate LIVE-1 session: tick the
+  OA-37; all optional, defaults in force, no wave waits): (a) OVL-FPS:
+  play one map with tools/ovl_check.py armed, Windowed Fullscreen (OA-33;
+  OVL-CHECK w21; the 2026-11-22 Worked verdict covers only the FPS display
+  check; RAM half needs no act); (b) no separate LIVE-1 session: tick the
   parse-ledger consent once, then play (OA-19, OA-20), one login for
   TEST-LIVE-CLICKS; (c) TC-OAUTH-REG when GGG reopens registration
   (OA-36); (e) logon autostart scripts\autostart.ps1 -Enable (OA-7;
@@ -139,10 +133,7 @@ Carried forward (not acted on yet):
   AshLight .build loaded in game (TC-BUILDFILE-LIVE); Checks > Tried in
   game, type the note, click Worked or Refused (rows *-FIX, wave 61); (n) rule
   whether the overlay gets a rotation line (row OVL-ROT-LINE, decision 0100
-  item 7). Act
-  (a): OVL-FPS has a worked verdict but no ovl_check report in the
-  sidecar Logs, so its row still needs one map with tools/ovl_check.py
-  armed.
+  item 7).
 - OPERATOR DECISIONS still open (docs/plan/09-operator-acts.md; defaults in force, carried session 29): A-01 (OA-18, GGG developer-docs pages; default: no new work reads the four other pages, SHAPE_ALL_PAGES off), A-03 (OA-29, Steam library scan for Client.txt; default: no finding widens discovery), Q-02 (OA-25, a build file the player picks; default: no file pick, the hotkey load ships alone), Q-09 (OA-26, two one-minute key checks; default: the item key stays, the second key unset).
 - OPERATOR DECISION: phone view needs LAN access; CLAUDE.md keeps LAN off
   (OA-27, ruling Q-11; default P0, no network path; units CARRY-19,

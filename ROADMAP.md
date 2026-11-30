@@ -294,13 +294,6 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
 
 ### Wave 24: reliability and observability, web data, theorycraft
 
-- [ ] REL-CUTOVER-LIVE (build) Cut-over: the operator's live copy becomes an installed release.
-  ACCEPT: GET /api/health on 127.0.0.1:8960 answers mode 'installed' with version 0.2.0-rc.0 from
-  <sidecar>\Install, the checkout answers on 127.0.0.1:8961 with mode 'checkout', and a re-run of
-  the checkout's setup.ps1 -NoShortcut leaves the installed copy's shortcuts and logon task alone
-  (read back with the scripts/al_shell.ps1 readers). ZERO-CLICK: Waits for game_idle by itself; no
-  operator step. DEPENDS: DEP-13, DEP-09, REL-UNINSTALL-SHELL, REL-UPDATE-LAUNCH, REL-UPDATE-CHECKS,
-  REL-RUNTIME-SCRIPTS, REL-BUILD-ASSETS. BLOCKED: operator act (prep done session 19: 0.2.0-rc.0 built in the sidecar Build release folder; install not run because install.ps1 always writes shortcuts; the operator runs the prepared switch-over script in the sidecar Scratch cutover folder, cutover.ps1, which waits for game_idle; adjudicator ruling 2026-11-21: agents never start or stop the app).
 
 ### Wave 25: local security, overlay and client, theorycraft
 
@@ -385,18 +378,6 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   tracked config and the README install line, the release build's poe.ninja switch is settled (off,
   or a decision records poe.ninja's yes), and the operator types 'release 0.2.0' in an interactive
   session (operator).
-- [ ] REL-RC-LIVE (build) First release candidate on the private repository. ACCEPT: gh release view
-  v0.2.0-rc.1 shows a published immutable pre-release whose asset digests equal the staged
-  SHA256SUMS.txt, gh attestation verify and gh release verify-asset pass on the app zip, a plain
-  commit pushed after it triggered no release run, and after 'installer update --zip
-  AshLight-0.2.0-rc.1-app.zip' on the live installed home GET /api/health on 127.0.0.1:8960 answers
-  0.2.0-rc.1. ZERO-CLICK: One operator phrase for the tag; bump, notes, stage, CI and read-back run
-  themselves. DEPENDS: REL-PUBLISH-READBACK, DEP-15, REL-STAGE-ROUNDTRIP, DEP-14, AUTO-16,
-  REL-CUTOVER-LIVE, DEP-04, DEP-02, GP-09, GP-02, PUB-HOOK-RELEASE-CHECK. BLOCKED: the private
-  remote, the immutable-releases setting and the operator's release phrase; unblocks when the
-  private repository exists with main pushed and CI green (go-public remote package), the guarded
-  pre-push hook with the prepush-check call is merged, immutable releases are on before the first v*
-  tag, and the operator types 'release 0.2.0-rc.1' in an interactive session (operator).
 - [ ] TC-BUILD-FILEPICK (build) Load a build from a save file the player picks. ACCEPT: python -m
   pytest -q tests/test_tc_build_filepick.py tests/test_http_security.py passes and npm test --prefix
   app passes. ZERO-CLICK: One pick per build change, the player's own act; no folder read, no
