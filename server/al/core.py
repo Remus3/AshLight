@@ -1432,7 +1432,9 @@ class Core:
         (epoch s) is for tests; None reads the client's clock.
         REL-UPDATE-TRIGGER: also tick_trigger() (the updater start) on
         every pass; the click-only switch is part of the publish key. The
-        local config is read once per pass (the tick stat budget)."""
+        local config is read once per pass (the tick stat budget).
+        REL-WITHDRAW-RECHECK: returns the confirming read's thread when
+        tick_idle_apply started one this pass."""
         cfg = self._config()
         ack = cfg.get(ACK_KEY)
         ack = ack if isinstance(ack, int) and not isinstance(ack, bool) else None
@@ -1442,10 +1444,12 @@ class Core:
             self.publish_update()
         client = self.updates
         allowed = bool(client.repo) and key[0] and updates.ack_ok(ack)
+        before = self._update_thread
         self.tick_trigger(now, allowed=allowed, click_only=key[2])
         running = self._update_thread
         if running is not None and running.is_alive():
-            return None
+            # REL-WITHDRAW-RECHECK: a confirming read started by this pass
+            return running if running is not before else None
         when = float(client.clock() if now is None else now)
         if not (allowed and client.due(when)):
             return None
@@ -1569,7 +1573,13 @@ class Core:
         not running leaves the request to its next start, and the next
         client start's own apply-staged --if-due stays the fallback;
         rollback and confirm are the installer's, unchanged. True when the
-        request was written."""
+        request was written. REL-WITHDRAW-RECHECK: a due version is asked
+        for only when a releases/latest answer read at or after its due
+        time still names it (UpdateClient.confirmation); with none, one
+        confirming read per staged version runs on a daemon thread
+        (web data on and acknowledged, the server's waits honoured), and
+        with web data off nothing is read and the idle game applies
+        nothing."""
         when = float(self.updates.clock() if now is None else now)
         try:
             idle = self.game_idle()
@@ -1596,12 +1606,45 @@ class Core:
             return False
         if updates.withdrawn_by(self.updates.cached_latest(), version):
             return False
+        # REL-WITHDRAW-RECHECK (research 0070 F1, decision 0065 / 0102
+        # amendment 2026-11-30): apply only when an answer read at or after
+        # the due time still names this version; else make that one
+        # confirming read on a daemon thread (never on the loop thread)
+        due = updates.due_at(staged.get("apply_after"), staged.get("staged_at"), when)
+        verdict = self.updates.confirmation(version, due, when)
+        if verdict == updates.NEED_READ:
+            self._start_confirm(version, due, when)
+            return False
+        if verdict != updates.CONFIRMED:
+            return False
         if not self._write_apply_request(version):
             return False
         self._idle_apply_asked = version
         LOG.info("update: %s is due and the game is idle; asked the client to apply it",
                  version)
         return True
+
+    def _start_confirm(self, version, due, when):
+        """REL-WITHDRAW-RECHECK: run UpdateClient.confirm on the release
+        check's daemon thread slot (never beside a read still going); the
+        next idle-apply pass looks again as soon as it ends. Returns the
+        started thread or None."""
+        running = self._update_thread
+        if running is not None and running.is_alive():
+            return None
+        client = self.updates
+
+        def run():
+            try:
+                client.confirm(version, due, when)
+            finally:
+                self._idle_apply_next = None
+                self.publish_update()
+
+        thread = threading.Thread(target=run, name="al-update-confirm", daemon=True)
+        self._update_thread = thread
+        thread.start()
+        return thread
 
     def _staged_version(self):
         """The newest staged version of an installed copy
