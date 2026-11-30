@@ -10,12 +10,8 @@ data the synthetic log produces, the item-check press, the SSE feed, the
 token gate and the writes a tab makes (all inside the demo scratch).
 """
 
-import json
-import queue
 import re
-import subprocess
 import sys
-import threading
 import time
 import urllib.error
 import urllib.request
@@ -27,92 +23,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from capture_util import FIXTURE, NO_WINDOW, SCRATCH_RE, URL_RE, _child_env  # noqa: E402
-from ci_timing import ci_scale  # noqa: E402
+from demo_kit import Demo, leveled, ok, state  # noqa: E402
 from tc_eval_fixtures import RARE_GLOVES  # noqa: E402
 
 from server.al import hello, ports  # noqa: E402
 
 # one demo core for the module: its tests share one xdist worker
 pytestmark = [pytest.mark.server, pytest.mark.xdist_group("fv_dashboard")]
-
-
-class Demo:
-    def __init__(self, sidecar):
-        self.proc = subprocess.Popen(
-            [sys.executable, "-m", "server.al", "--demo", str(FIXTURE), "--port", "0"],
-            cwd=str(ROOT), env=_child_env(sidecar), stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
-        self.seen = []
-        q = queue.Queue()
-
-        def read():
-            for line in self.proc.stdout:
-                self.seen.append(line.rstrip("\n"))
-                q.put(line)
-
-        threading.Thread(target=read, daemon=True).start()
-        self.port = self.token = self.scratch = None
-        deadline = time.monotonic() + ci_scale(60)
-        while (self.port is None or self.scratch is None) and time.monotonic() < deadline:
-            try:
-                line = q.get(timeout=0.5)
-            except queue.Empty:
-                if self.proc.poll() is not None:
-                    break
-                continue
-            m = URL_RE.search(line)
-            if m:
-                self.port, self.token = int(m.group(1)), m.group(2)
-            m = SCRATCH_RE.match(line.strip())
-            if m:
-                self.scratch = Path(m.group(1))
-
-    def call(self, method, path, body=None, token=True, headers=None, raw=False):
-        h = {"X-AL-Token": self.token} if token else {}
-        data = None
-        if body is not None:
-            data = json.dumps(body).encode("utf-8")
-            h["Content-Type"] = "application/json"
-        h.update(headers or {})
-        req = urllib.request.Request(f"http://{ports.LOOPBACK}:{self.port}{path}",
-                                     data=data, headers=h, method=method)
-        try:
-            with hello.NO_PROXY_OPENER.open(req, timeout=20) as resp:
-                status, b, hdr = resp.status, resp.read(), dict(resp.headers)
-        except urllib.error.HTTPError as e:
-            status, b, hdr = e.code, e.read(), dict(e.headers)
-        if raw:
-            return status, b, hdr
-        try:
-            return status, json.loads(b.decode("utf-8")), hdr
-        except ValueError:
-            return status, b, hdr
-
-    def wait_for(self, check, timeout=20):
-        deadline = time.monotonic() + ci_scale(timeout)
-        last = None
-        while time.monotonic() < deadline:
-            try:
-                last = check()
-            except OSError:
-                last = None
-            if last:
-                return last
-            time.sleep(0.2)
-        return last
-
-    def stop(self):
-        if self.scratch is not None and self.proc.poll() is None:
-            (self.scratch / "runtime" / "stop.request").write_text("stop\n", encoding="ascii")
-            try:
-                self.proc.wait(ci_scale(30))
-            except subprocess.TimeoutExpired:
-                pass
-        if self.proc.poll() is None:
-            self.proc.kill()
-            self.proc.wait(30)
 
 
 @pytest.fixture(scope="module")
@@ -136,20 +53,6 @@ CARDS = {
                  "set-about", "verdicts"),
 }
 ASSET_RE = re.compile(r'(?:src|href)="(/?[A-Za-z0-9_./-]+\.(?:js|css|svg|ico))"')
-
-
-def state(demo):
-    return demo.call("GET", "/api/state")[1]
-
-
-def leveled(demo):
-    return demo.wait_for(lambda: (lambda s: s if s.get("level") else None)(state(demo)))
-
-
-def ok(demo, method, path, body=None):
-    status, doc, _ = demo.call(method, path, body)
-    assert status == 200, f"{method} {path} -> {status}: {str(doc)[:300]}"
-    return doc
 
 
 # ------------------------------------------------------------ the page
