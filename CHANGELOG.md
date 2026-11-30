@@ -2,6 +2,18 @@
 
 Every AshLight version, newest first. Generated from docs/releases/<version>.md by `python tools/release.py notes --changelog`; edit those files, never this one.
 
+## [0.3.0] - 2026-11-30
+<!-- lead: hand-written, kept when the notes are regenerated -->
+This version adds 1 feature.
+<!-- /lead -->
+
+### Added
+- Verify the dashboard tabs end to end (brief (FEATURE-VERIFY)
+
+Also: 24 internal changes.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
 ## [0.2.0] - 2026-11-29
 <!-- lead: hand-written, kept when the notes are regenerated -->
 AshLight 0.2.0 is the first full release. AshLight now installs with one line and updates itself. Kindler suggests a build for you, a Progression view shows your trees and gems level by level, and Play suggests a skill order for the zone, map or boss you are in.
