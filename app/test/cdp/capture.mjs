@@ -27,6 +27,10 @@
 // clock, the log just read), so the shot shows the
 // demo core's live HUD (invented demo data only) with overlay.js unchanged;
 // --scheme picks a plain dark or light ground behind its transparent body.
+// SHOTS-DASH-FIXED-CLOCK: a dashboard page keeps its own feed to the demo
+// core, and a script added before it loads (dashReplayScript) passes each
+// state answer through the same shotFrame; the capture needs at least one
+// such frame and reports the count as "frames".
 // Before any browser starts, every check below must pass, in this order:
 //   1. no network: the url is plain http to exactly 127.0.0.1 with an
 //      explicit port that is not the core port or the dev port (both read
@@ -366,6 +370,62 @@ export function replayScript(state) {
 }());`;
 }
 
+/** SHOTS-DASH-FIXED-CLOCK: the dashboard page's feed on the same fixed
+    shot clock. The page keeps its real token, /api/state read and
+    EventSource to the checked demo core; this script, added before the
+    page loads, passes every state answer (the GET /api/state body and
+    each "state" frame) through shotFrame, so the demo log's days-old lines
+    do not show the quiet-log banner. window.__alShotFrames counts the
+    frames passed. Nothing else is changed; no request is added. */
+export function dashReplayScript() {
+  return `(function () {
+  "use strict";
+  var SHOT_ZONE_S = ${SHOT_ZONE_S};
+  var shotFrame = ${shotFrame.toString()};
+  window.__alShotFrames = 0;
+  function fix(text) {
+    var f;
+    try { f = shotFrame(JSON.parse(text)); } catch (e) { return text; }
+    window.__alShotFrames += 1;
+    return JSON.stringify(f);
+  }
+  var NativeES = window.EventSource;
+  if (typeof NativeES === "function") {
+    var ShotES = function (url, init) {
+      var es = new NativeES(url, init);
+      var add = es.addEventListener.bind(es);
+      es.addEventListener = function (type, fn, o) {
+        if (type !== "state" || typeof fn !== "function") { return add(type, fn, o); }
+        return add(type, function (m) {
+          fn({ type: m.type, data: fix(m.data), lastEventId: m.lastEventId,
+            origin: m.origin, target: es });
+        }, o);
+      };
+      return es;
+    };
+    ShotES.prototype = NativeES.prototype;
+    ShotES.CONNECTING = 0; ShotES.OPEN = 1; ShotES.CLOSED = 2;
+    window.EventSource = ShotES;
+  }
+  var nativeFetch = window.fetch;
+  if (typeof nativeFetch === "function") {
+    var STATE = /^(?:https?:\\/\\/[^\\/]+)?\\/api\\/state(?:[?#]|$)/;
+    window.fetch = function (input, init) {
+      var url = typeof input === "string" ? input : String((input && input.url) || "");
+      var p = nativeFetch.call(window, input, init);
+      if (!STATE.test(url)) { return p; }
+      return p.then(function (r) {
+        if (!r.ok) { return r; }
+        return r.text().then(function (t) {
+          return new Response(fix(t), { status: r.status, statusText: r.statusText,
+            headers: r.headers });
+        });
+      });
+    };
+  }
+}());`;
+}
+
 async function capture(opts, target) {
   const want = opts.page; // {href, overlay}: the checked page to open
   below(process.pid); // the browser inherits below-normal from this process
@@ -406,6 +466,9 @@ async function capture(opts, target) {
       // the checked demo core's state, replayed as the feed's one frame
       const frame = await getJson(target.port, "/api/state", { "X-AL-Token": target.token });
       await send("Page.addScriptToEvaluateOnNewDocument", { source: replayScript(frame) });
+    } else {
+      // the dashboard's own feed, on the overlay shot's fixed clock
+      await send("Page.addScriptToEvaluateOnNewDocument", { source: dashReplayScript() });
     }
     await send("Page.navigate", { url: want.href });
     let ready = false;
@@ -437,6 +500,10 @@ async function capture(opts, target) {
     if ((await evaluate(tabShown)) !== true) {
       throw new Error(`the ${opts.tab} tab is no longer shown`);
     }
+    const frames = want.overlay ? null : await evaluate("window.__alShotFrames");
+    if (!want.overlay && !(frames > 0)) {
+      throw new Error("the dashboard got no state frame on the shot clock");
+    }
     await checkDemoCore(target);
     // the one capture call of the repo: AshLight's own page, demo core, headless
     const shot = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
@@ -445,8 +512,10 @@ async function capture(opts, target) {
     const png = Buffer.from(data, "base64");
     if (png.length < 24 || png.toString("latin1", 1, 4) !== "PNG") { throw new Error("not a PNG"); }
     fs.writeFileSync(opts.outAbs, png);
-    return { ok: true, out: opts.outAbs, bytes: png.length,
+    const done = { ok: true, out: opts.outAbs, bytes: png.length,
       width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+    if (!want.overlay) { done.frames = frames; }
+    return done;
   } finally {
     try { if (ws) { ws.close(); } } catch { /* closing */ }
     child.kill();

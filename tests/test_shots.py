@@ -15,6 +15,8 @@
 - TEST-SHOTS-TABS: SHOTS covers play, build, run and settings, dark and
   light, 1440 and 360 wide, plus the overlay page (the app file page, the
   demo core handed to --core) on a plain ground; PENDING is empty;
+- SHOTS-DASH-FIXED-CLOCK: render fails, with no manifest, when a dashboard
+  capture does not report its state frames replayed on the shot clock;
 - with node and a browser present, one real render from a real demo core.
 """
 
@@ -90,7 +92,10 @@ class Capture:
     def __call__(self, cmd, root):
         self.cmds.append(cmd)
         Path(cmd[5]).write_bytes(PNG)
-        return 0, {"ok": True, "out": cmd[5]}
+        doc = {"ok": True, "out": cmd[5]}
+        if any(c.startswith("--tab=") for c in cmd):
+            doc["frames"] = 2  # the dashboard's feed on the shot clock
+        return 0, doc
 
 
 @pytest.fixture
@@ -311,6 +316,46 @@ def test_the_browser_command_is_the_helpers_headless_set(tmp_path, fake_world):
     # the helper and the core run hidden at below-normal priority
     if os.name == "nt":
         assert shots.FLAGS & NO_WINDOW and shots.FLAGS & 0x00004000
+
+
+# ------------------------------------------------------------ dashboard replay
+
+@pytest.mark.parametrize("frames", [None, 0, -1, True, "2"])
+def test_a_dashboard_shot_not_on_the_shot_clock_fails_with_no_manifest(
+        tmp_path, fake_world, frames):
+    # SHOTS-DASH-FIXED-CLOCK: a dashboard capture must report its state
+    # frames replayed through shotFrame, else the shot could show the
+    # quiet-log banner of the fixture's days-old lines
+    def no_replay(cmd, root):
+        Path(cmd[5]).write_bytes(PNG)
+        doc = {"ok": True, "out": cmd[5]}
+        if frames is not None:
+            doc["frames"] = frames
+        return 0, doc
+
+    out = tmp_path / "o"
+    rc, _, said = _render(out, capture=no_replay)
+    assert rc == shots.FAILED, said
+    assert "replayed no state frame" in said[-1]
+    assert not (out / shots.MANIFEST).exists()
+
+
+def test_every_dashboard_shot_is_replayed_and_the_overlay_needs_no_count(
+        tmp_path, fake_world):
+    seen = []
+
+    def counting(cmd, root):
+        Path(cmd[5]).write_bytes(PNG)
+        tab = any(c.startswith("--tab=") for c in cmd)
+        seen.append(tab)
+        return 0, ({"ok": True, "out": cmd[5], "frames": 1} if tab
+                   else {"ok": True, "out": cmd[5]})
+
+    rc, _, said = _render(tmp_path / "o", capture=counting)
+    assert rc == 0, said
+    assert seen.count(True) == len([s for s in shots.SHOTS if s["page"] == "/"]) > 0
+    assert seen.count(False) == len([s for s in shots.SHOTS
+                                     if s["page"] == shots.OVERLAY_PAGE])
 
 
 # ------------------------------------------------------------ missing fixture log

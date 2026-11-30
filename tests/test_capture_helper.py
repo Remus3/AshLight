@@ -20,6 +20,9 @@ and saves it as a PNG. These tests pin that it refuses everything else:
   repo's app/overlay/index.html is refused without connecting and writes no
   file; the overlay file URL needs --core and is accepted only after the
   demo marker of that core is read; a real overlay and Settings tab capture.
+- SHOTS-DASH-FIXED-CLOCK: a dashboard page's /api/state answer and "state"
+  frames pass through shotFrame (node vm, no network); the real tab capture
+  reports at least one replayed frame.
 
 The capture never targets the live core: every target here is a fake
 listener on a leased test port or a demo process on an ephemeral port.
@@ -340,6 +343,90 @@ def test_the_helper_source_shows_a_tab_only_from_its_frozen_list():
     assert text.count("Page.navigate") == 1
 
 
+# ------------------------------------------------------------ dashboard replay
+
+# SHOTS-DASH-FIXED-CLOCK: the dashboard page's state answers (GET /api/state
+# and each "state" frame of its EventSource) pass through shotFrame, so the
+# shot is on the overlay shot's fixed clock. Run in a node vm with a stand-in
+# EventSource, fetch and Response: no network, no browser.
+_DASH_VM = r"""
+import vm from "node:vm";
+import { dashReplayScript, SHOT_ZONE_S } from "%s";
+const state = { now: 9000000, zone_entered_at: 1000, game_idle: true, version: 3,
+  tailer: { idle: true, consented: true, last_line_at: 5, path: "x" } };
+const body = JSON.stringify(state);
+const added = [];
+class FakeES {
+  constructor(url) { this.url = url; this.readyState = 1; }
+  addEventListener(type, fn) { added.push([type, fn]); }
+}
+class FakeResponse {
+  constructor(text, init) { this._t = text; this.status = init.status; this.ok = true; }
+  text() { return Promise.resolve(this._t); }
+  json() { return Promise.resolve(JSON.parse(this._t)); }
+}
+const fetched = [];
+const fetch = (u) => { fetched.push(u); return Promise.resolve(new FakeResponse(
+  u.includes("/api/state") ? body : "{\"rates\": 1}", { status: 200 })); };
+const win = { EventSource: FakeES, fetch, Response: FakeResponse, JSON };
+win.window = win;
+vm.createContext(win);
+vm.runInContext(dashReplayScript(), win);
+const out = {};
+const es = new win.EventSource("/events?token=t");
+out.native = es instanceof FakeES && es.url === "/events?token=t";
+let got = null;
+let other = null;
+es.addEventListener("state", (m) => { got = JSON.parse(m.data); });
+es.addEventListener("reload", (m) => { other = m.data; });
+for (const [type, fn] of added) { fn({ type, data: type === "state" ? body : "R" }); }
+out.frame = got;
+out.reload = other;
+out.fetched = await (await win.fetch("/api/state", {})).json();
+out.rates = await (await win.fetch("/api/rates", {})).json();
+out.bad = null;
+es.addEventListener("state", (m) => { out.bad = m.data; });
+added[added.length - 1][1]({ type: "state", data: "not json" });
+out.frames = win.__alShotFrames;
+out.zone_s = SHOT_ZONE_S;
+out.calls = fetched;
+process.stdout.write(JSON.stringify(out) + "\n");
+"""
+
+
+@needs_node
+def test_dashboard_state_frames_pass_through_the_shot_clock(tmp_path):
+    script = tmp_path / "dash_vm.mjs"
+    script.write_text(_DASH_VM % HELPER.resolve().as_uri(), encoding="ascii", newline="\n")
+    r = subprocess.run([NODE, str(script)], cwd=str(ROOT), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=ci_scale(60),
+                       creationflags=NO_WINDOW)
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    zone = out["zone_s"]
+    assert zone == 754
+    for got in (out["frame"], out["fetched"]):
+        # a fixed clock SHOT_ZONE_S into the zone, the log just read
+        assert got["now"] == 1000 + zone
+        assert got["tailer"]["idle"] is False
+        assert got["tailer"]["last_line_at"] == 1000 + zone
+        assert got["game_idle"] is False
+        assert got["version"] == 3 and got["tailer"]["path"] == "x"
+    assert out["native"] is True
+    assert out["reload"] == "R"            # other frames are left alone
+    assert out["rates"] == {"rates": 1}    # other reads are left alone
+    assert out["bad"] == "not json"        # a bad frame passes unchanged
+    assert out["frames"] == 2
+    assert out["calls"] == ["/api/state", "/api/rates"]  # no request added
+
+
+def test_the_dashboard_page_gets_the_replay_script_before_it_loads():
+    text = HELPER.read_text(encoding="utf-8")
+    assert "source: dashReplayScript()" in text
+    assert text.index("source: dashReplayScript()") < text.index("Page.navigate")
+    assert 'throw new Error("the dashboard got no state frame on the shot clock")' in text
+
+
 # ------------------------------------------------------------ a fake listener
 
 class FakeCore:
@@ -498,3 +585,6 @@ def test_writes_png_of_a_tab_and_of_the_overlay_page(demo_core, tmp_path):
         data = out.read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) == doc["bytes"] > 1000
         assert (doc["width"], doc["height"]) == (640, 480)
+        if name == "tab":
+            # the dashboard's own feed was replayed on the shot clock
+            assert doc["frames"] >= 1, doc

@@ -66,6 +66,10 @@ UI_SOURCES = ("web", "app/overlay", "app/shared", "ops/fleet_kit/tokens.css",
 # light ground. The overlay gets no port or token; the helper replays the
 # demo core's state to it as one feed frame on a fixed shot clock
 # (capture.mjs shotFrame), so it shows the live demo HUD.
+# SHOTS-DASH-FIXED-CLOCK: a dashboard shot keeps its own feed to the demo
+# core, and the helper passes each state answer through the same shotFrame
+# (the fixture's lines are days old, so without it the shot shows the
+# quiet-log banner); render needs the helper's "frames" count above 0.
 # PENDING names shots the helper cannot render yet: none.
 SIZES = ((1440, 900), (360, 800))
 SCHEMES = ("dark", "light")
@@ -381,6 +385,13 @@ def run_capture(cmd, root):
     return r.returncode, doc
 
 
+def _replayed(doc):
+    """True when a dashboard capture says its state frames went through the
+    shot clock (capture.mjs dashReplayScript: "frames" a positive int)."""
+    n = doc.get("frames")
+    return isinstance(n, int) and not isinstance(n, bool) and n > 0
+
+
 def render(root=ROOT, fixture=None, out=None, *, start=DemoChild, capture=run_capture,
            pick_port=None, node=None, browser=None, say=print):
     """Render every shot of SHOTS from this run's own demo core into out and
@@ -426,6 +437,9 @@ def render(root=ROOT, fixture=None, out=None, *, start=DemoChild, capture=run_ca
                 raise Refused(f"capture.mjs refused {shot['file']}: {doc.get('refused')}")
             if rc != 0 or not doc.get("ok"):
                 raise Failed(f"capture of {shot['file']} failed (exit {rc}): {doc}")
+            if shot["page"] != OVERLAY_PAGE and not _replayed(doc):
+                raise Failed(f"capture of {shot['file']} replayed no state frame on the "
+                             "shot clock")
         text = manifest_text(manifest(root, fixture))
         tmp = out / (MANIFEST + ".tmp")
         tmp.write_bytes(text.encode("ascii"))
