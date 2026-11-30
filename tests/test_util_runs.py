@@ -243,3 +243,61 @@ def test_snapshot_recap_counts_restored_deaths():
     st = SessionState(clock=Clock())
     st.restore({"deaths": 2, "character": "Ash"})
     assert st.snapshot()["death_recap"]["empty_text"].startswith("2 deaths came before")
+
+
+# -- TEXT-GATE-RUN-EMPTY: the words live in server/al/text/runview.py
+
+
+def test_run_view_words_live_under_the_design_gate():
+    """The act split and map / death sentences moved to the text package
+    word for word (copy sheet docs/design/copy/runview.md); acts.py and
+    runs.py re-export the same objects."""
+    from server.al import acts
+    from server.al.text import runview
+    assert runview.ACT_EMPTY_TEXT == (
+        "No act times yet. They start by themselves when you enter a "
+        "campaign zone.")
+    assert runview.NO_LEVELS_TEXT == (
+        "Zone levels aren't downloaded yet. AshLight fetches them by "
+        "itself while \"Use web data\" is ticked under Settings, Reading "
+        "and web data.")
+    assert runview.NO_ZONES_TEXT == (
+        "Zone levels show here while you are in a campaign act.")
+    assert runview.act_no_levels_text("Act 5") == (
+        "Zone levels for Act 5 aren't downloaded yet. They show here once "
+        "the game data has them. AshLight fetches newer game data by "
+        "itself, at most once a day, while web data is on.")
+    assert runview.PARTIAL_TEXT == (
+        "partial: counted from the first zone AshLight saw")
+    assert runview.MAPS_EMPTY_TEXT == (
+        "No maps yet. Map times start by themselves when you open a map.")
+    assert runview.DEATHS_EMPTY_TEXT == (
+        "No deaths this session. Each one shows here with its zone and "
+        "level.")
+    assert acts.EMPTY_TEXT is runview.ACT_EMPTY_TEXT
+    assert acts.NO_LEVELS_TEXT is runview.NO_LEVELS_TEXT
+    assert acts.NO_ZONES_TEXT is runview.NO_ZONES_TEXT
+    assert acts.ACT_NO_LEVELS_TEXT is runview.ACT_NO_LEVELS_TEXT
+    assert acts.PARTIAL_TEXT is runview.PARTIAL_TEXT
+    assert runs.MAPS_EMPTY_TEXT is runview.MAPS_EMPTY_TEXT
+    assert runs.DEATHS_EMPTY_TEXT is runview.DEATHS_EMPTY_TEXT
+
+
+def test_run_view_composed_lines_exact():
+    from server.al.text import runview
+    assert runview.avg_text("2:30", 2) == (
+        "Average map: 2:30 over 2 finished maps.")
+    assert runview.avg_text("4:00", 1) == (
+        "Average map: 4:00 over 1 finished map.")
+    assert runview.rate_text(3.25) == "3.2 maps per hour since the first map."
+    assert runview.map_deaths_text(0) == "No deaths in maps."
+    assert runview.map_deaths_text(1) == "1 death in maps."
+    assert runview.worst_text("Crypt", 2) == "Most deaths: Crypt (2)."
+    assert runview.earlier_empty_text(1) == (
+        "1 death came before AshLight started reading, so their zones "
+        "aren't known. New deaths show here with their zone and level.")
+    assert runview.earlier_text(2) == (
+        "2 deaths came before AshLight started reading.")
+    assert runview.death_text("Crypt", 65, 72, "3:12") == (
+        "Died in Crypt (area level 65) at level 72, 3:12 into the zone.")
+    assert runview.death_text(None, None, 3, None) == "Died at level 3."

@@ -54,8 +54,6 @@ CYCLE_ALLOW = {
 EXEMPT = {
     "server/al/__main__.py":
         "command-line usage and refusal lines for the developer",
-    "server/al/acts.py":
-        "act split empty-state lines published with the act view",
     "server/al/campaign.py":
         "campaign hint lines (boots, flask, boss element) built with the hint",
     "server/al/diag.py":
@@ -83,8 +81,6 @@ EXEMPT = {
         "price watch paused and empty-state lines published with the list",
     "server/al/runhistory.py":
         "run history on, off and empty-state lines published with the store",
-    "server/al/runs.py":
-        "map and death empty-state lines published with the run view",
     "server/al/settingsio.py":
         "settings import refusal lines returned with the import result",
     "server/al/theorycraft/buildfile.py":

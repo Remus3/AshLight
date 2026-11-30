@@ -41,6 +41,7 @@ import re
 from pathlib import Path
 
 from . import hotreload
+from .text import runview
 from .theorycraft import datacredit
 
 FILE_NAME = "world_areas.json"
@@ -60,23 +61,13 @@ _ENDGAME = re.compile(r"^Map")
 # Shown under the zone level table whenever it is (decision 0009 item 2).
 ATTRIBUTION = datacredit.ZONE_LEVELS_CREDIT  # one source: theorycraft/datacredit.py
 # Dashboard copy (design 0001 section 9); the page prints these as given.
-# RUN-NO-DEAD-ENDS (research 0042 R4): no script for a player task; the
-# supervisor fetches the game data by itself while web data is on
-# (DATA-SNAP-AT-START), so the words name the switch and its place.
-EMPTY_TEXT = ("No act times yet. They start by themselves when you enter a "
-              "campaign zone.")
-NO_LEVELS_TEXT = ("Zone levels aren't downloaded yet. AshLight fetches them by "
-                  "itself while \"Use web data\" is ticked under Settings, Reading "
-                  "and web data.")
-NO_ZONES_TEXT = "Zone levels show here while you are in a campaign act."
-# UTIL-1.0-FIXTURES: the player is in an act the downloaded table has no
-# rows for (Acts 5-6 before the repoe-fork snapshot is refreshed, research
-# 0021); NO_ZONES_TEXT would wrongly say they are not in an act.
-ACT_NO_LEVELS_TEXT = ("Zone levels for {act} aren't downloaded yet. They "
-                      "show here once the game data has them. AshLight "
-                      "fetches newer game data by itself, at most once a "
-                      "day, while web data is on.")
-PARTIAL_TEXT = "partial: counted from the first zone AshLight saw"
+# The words live in server/al/text/runview.py (TEXT-GATE-RUN-EMPTY, copy
+# sheet docs/design/copy/runview.md); re-exported under the old names.
+EMPTY_TEXT = runview.ACT_EMPTY_TEXT
+NO_LEVELS_TEXT = runview.NO_LEVELS_TEXT
+NO_ZONES_TEXT = runview.NO_ZONES_TEXT
+ACT_NO_LEVELS_TEXT = runview.ACT_NO_LEVELS_TEXT
+PARTIAL_TEXT = runview.PARTIAL_TEXT
 
 
 def act_of(area_id):
@@ -303,7 +294,7 @@ def view(splits, table, area_id, zone, now):
     zones, zones_act = [], None
     act_levels_text = ""
     if key is not None and table and not table.get(key) and label_of(key):
-        act_levels_text = ACT_NO_LEVELS_TEXT.format(act=label_of(key))
+        act_levels_text = runview.act_no_levels_text(label_of(key))
     if key is not None and table.get(key):
         zones_act = label_of(key)
         zones =[{"name": z["name"], "level": z["level"], "town": z["town"],
