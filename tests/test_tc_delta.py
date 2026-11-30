@@ -14,36 +14,11 @@ from server.al import upgrade
 from server.al.state import eval_card_text
 from server.al.theorycraft import delta
 from server.al.theorycraft import evaluate as tc_evaluate
-from server.al.theorycraft import item as item_parser
 from server.al.theorycraft import live, model
 from tc_eval_fixtures import ADVANCED_RING, EVAL_BUILD_XML, JEWEL, RARE_GLOVES
+from tc_fakes import BASE_DPS, BASE_EHP, FakeCalc, _Builds, _State, _Weights
 
 GLOVES_SLOT = '\t\t\t<Slot name="Gloves" itemId="1"/>\n'
-
-# fake PoB: per-point effect of a stat on the two outputs
-DPS_PER = {"adds # to # lightning damage to attacks": 2.0, "#% increased attack speed": 3.0}
-EHP_PER = {"+# to maximum life": 10.0, "+#% to cold resistance": 20.0,
-           "+#% to lightning resistance": 20.0, "+#% to fire resistance": 20.0}
-BASE_DPS, BASE_EHP = 100.0, 1000.0
-
-
-class FakeCalc:
-    """dps / ehp as a linear function of the summed stats of the gear after
-    the swaps; counts calls."""
-
-    def __init__(self):
-        self.calls = []
-
-    def __call__(self, build, swaps):
-        self.calls.append(dict(swaps))
-        gear = {slot: it.text for slot, it in build.gear.items()}
-        gear.update(swaps)
-        dps, ehp = BASE_DPS, BASE_EHP
-        for text in gear.values():
-            for key, value in tc_evaluate.stats_of(item_parser.parse(text)).items():
-                dps += DPS_PER.get(key.lower(), 0) * value
-                ehp += EHP_PER.get(key.lower(), 0) * value
-        return {"dps": dps, "ehp": ehp}
 
 
 def _build(xml=EVAL_BUILD_XML):
@@ -227,24 +202,6 @@ def test_upgrade_doc_carries_the_weights_source():
 
 
 # -- live: recompute on change, card text -----------------------------------
-
-class _State:
-    def __init__(self):
-        self.eval = None
-
-    def set_eval(self, card, keep_time=False, at=None):
-        self.eval = card
-
-
-class _Builds:
-    def __init__(self, build):
-        self.build = build
-
-
-class _Weights:
-    def get(self):
-        return None
-
 
 def test_live_reruns_with_the_calc_and_without():
     st = _State()
