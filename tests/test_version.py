@@ -276,4 +276,4 @@ def test_dispatch_table_is_fixed():
     assert release.COMMANDS == {
         "bump": "version", "notes": "notes", "build": "build", "stage": "stage",
         "publish": "publish", "prepush-check": "publish",
-        "next-version": "notes"}
+        "next-version": "notes", "auto": "auto"}
