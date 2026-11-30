@@ -23,6 +23,7 @@ TOOLS = Path(__file__).resolve().parent
 COMMANDS = {
     "bump": "version",
     "notes": "notes",
+    "next-version": "notes",
     "build": "build",
     "stage": "stage",
     "publish": "publish",
