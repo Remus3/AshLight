@@ -8,18 +8,7 @@ from server.al.state import eval_card_text
 from server.al.theorycraft import evaluate as tc_evaluate
 from server.al.theorycraft import live, model
 from tc_eval_fixtures import ADVANCED_RING, EVAL_BUILD_XML, RARE_GLOVES
-from test_tc_delta import FakeCalc, _Builds, _State, _Weights
-
-ONE_HAND = """Item Class: Wands
-Rarity: Rare
-Spark Twig
-Example Wand
---------
-Item Level: 70
---------
-Adds 1 to 30 Lightning Damage to Attacks
-10% increased Attack Speed
-"""
+from tc_fakes import ONE_HAND, FakeCalc, _Builds, _State, _Weights, _weapons_xml
 
 BOW = """Item Class: Bows
 Rarity: Rare
@@ -29,36 +18,6 @@ Example Bow
 Item Level: 70
 --------
 20% increased Attack Speed
-"""
-
-
-def _weapons_xml(off_hand_base, off_hand_mod="+10 to maximum Life"):
-    return f"""<?xml version="1.0" encoding="UTF-8"?>
-<PathOfBuilding2>
-\t<Build level="80" className="Ranger" ascendClassName="None"/>
-\t<Items activeItemSet="1">
-\t\t<Item id="1">
-Rarity: RARE
-Main Twig
-Example Wand
-Item Level: 70
-Implicits: 0
-Adds 1 to 10 Lightning Damage to Attacks
-</Item>
-\t\t<Item id="2">
-Rarity: RARE
-Off Thing
-{off_hand_base}
-Item Level: 70
-Implicits: 0
-{off_hand_mod}
-</Item>
-\t\t<ItemSet id="1">
-\t\t\t<Slot name="Weapon 1" itemId="1"/>
-\t\t\t<Slot name="Weapon 2" itemId="2"/>
-\t\t</ItemSet>
-\t</Items>
-</PathOfBuilding2>
 """
 
 

@@ -13,7 +13,7 @@ from server.al.theorycraft import calcwire, delta
 from server.al.theorycraft import evaluate as tc_evaluate
 from server.al.theorycraft import model
 from tc_live_util import LIVE, LIVE_CALC, reference
-from test_math_compare import ONE_HAND, _weapons_xml
+from tc_fakes import ONE_HAND, _weapons_xml
 
 MAIN_HAND = "Main Hand weapon is not usable with this skill"
 UNUSABLE = {"skill": "Ice Shot", "reason": MAIN_HAND}

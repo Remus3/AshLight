@@ -15,7 +15,7 @@ from server.al.theorycraft import evaluate as tc_evaluate
 from server.al.theorycraft import live, model
 from server.al.theorycraft import pobweights as pw
 from tc_eval_fixtures import EVAL_BUILD_XML, RARE_GLOVES
-from test_tc_delta import FakeCalc
+from tc_fakes import FakeCalc
 
 
 def _build(xml=EVAL_BUILD_XML):

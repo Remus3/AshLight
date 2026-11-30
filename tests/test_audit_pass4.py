@@ -4,7 +4,7 @@ no network."""
 
 from server.al.theorycraft import evaluate as tc_evaluate
 from server.al.theorycraft import lootfilter, model
-from test_math_compare import ONE_HAND, _weapons_xml
+from tc_fakes import ONE_HAND, _weapons_xml
 
 # Real PoE2 shield / buckler bases whose names carry none of the words
 # shield, buckler, focus, quiver (repoe-fork base_items snapshot fetched

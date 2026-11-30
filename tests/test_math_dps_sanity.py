@@ -12,7 +12,7 @@ from server.al.theorycraft import delta
 from server.al.theorycraft import evaluate as tc_evaluate
 from server.al.theorycraft import live, model
 from tc_eval_fixtures import ADVANCED_RING, EVAL_BUILD_XML, RARE_GLOVES
-from test_tc_delta import FakeCalc, _Builds, _State, _Weights
+from tc_fakes import FakeCalc, _Builds, _State, _Weights
 
 WRONG = ("Scored with your stat weights. DPS and EHP are not shown because Path of "
          "Building's numbers for this item don't add up. Try the check again.")
