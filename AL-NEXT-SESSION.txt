@@ -11,6 +11,8 @@ NOTE (session 29, still open): DATA-GUIDE-ACTS-5-6 waits on GATE-POE2-10 (2026-1
 NOTE (session 23, still open): open design findings DN-2..DN-4, UH-1, UH-2 (S4 OPEN, reviews.log). Plug routes may answer PUT after the guard (UI-CARD-COLLAPSE; route table GET 19, POST 21, PUT 2).
 STANDING LESSONS AND WAVE FOLLOW-UPS: docs/ops/orchestrator-lessons.md (orchestrator lessons, the session 23 count finding and every open wave follow-up / design findings list with its archive block).
 
+RELEASED 0.2.0 (session 52, operator phrase 'release 0.2.0'): prep a6150399, stage PASS, release-dry 46332386250 green, tag v0.2.0 (tag object 73a886ba) on origin targets a6150399; release.yml run 46341928670 success; read back: GitHub release v0.2.0 published, immutable, not pre-release, 6 assets, SHA256SUMS digest 887c6862 equal to the staged sums; gh attestation verify and gh release verify-asset pass on AshLight-0.2.0-app.zip (cb16b838).
+
 Next action: CI-WATCH-ELECTRON-45-5-0 once due (on or after 2026-11-30
 22:03 local; steps below), else TC-ROT-WATCH: follow the remaining TC-ROT
 rows' loop progress (TC-ROT-MODEL, TC-ROT-SITUATION, TC-ROT-LIVE,
