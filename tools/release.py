@@ -28,6 +28,7 @@ COMMANDS = {
     "stage": "stage",
     "publish": "publish",
     "prepush-check": "publish",
+    "auto": "auto",
 }
 
 

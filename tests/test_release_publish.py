@@ -566,3 +566,339 @@ def test_cli_needs_go_or_auto_and_not_both():
     assert rp.main("publish", ["--version", "0.4.2", "--auto",
                                "--go", "release 0.4.2"]) == 2
     assert rp.main("publish", ["--go", "release 0.4.2"]) == 2
+
+
+# --- release.py auto (REL-AUTO-RUN, decision 0102) --------------------------
+
+ra = _load("publish_test_rel_auto", ROOT / "tools" / "rel_auto.py")
+CHAIN = ["next-version", "gates", "bump", "notes", "changelog", "commit",
+         "stage", "push", "ci_dry", "publish"]
+
+
+class ChainGit(AutoGit):
+    """AutoGit plus the add and diff reads of the commit step."""
+
+    def __call__(self, *args):
+        a = list(args)
+        if a[:1] == ["add"]:
+            self.calls.append(a)
+            return 0, "", ""
+        if a[:2] == ["diff", "--cached"]:
+            self.calls.append(a)
+            n = len(self.state["dirty"])
+            return 0, " %d files changed, 9 insertions(+)\n" % n, ""
+        return super().__call__(*args)
+
+
+class ChainGh(AutoGh):
+    """No dry run listed until one is started; then a green one."""
+
+    def __init__(self, after=None, **kw):
+        kw.setdefault("runs", [])
+        super().__init__(**kw)
+        self.after = [rg.dry_run()] if after is None else after
+
+    def __call__(self, *args):
+        if list(args[:2]) == ["workflow", "run"]:
+            self.calls.append(list(args))
+            self.runs = list(self.after)
+            return 0, "", ""
+        return super().__call__(*args)
+
+
+class ChainRun:
+    """The git-lock runner: a commit cleans the tree, a push of main moves
+    origin/main to HEAD, a tag push is only recorded."""
+
+    def __init__(self, git, rc=None):
+        self.git = git
+        self.rc = rc or {}
+        self.calls = []
+
+    def kind(self, argv):
+        tail = argv[argv.index("--") + 1:]
+        if tail[:2] == ["git", "commit"]:
+            return "commit"
+        if tail[:4] == ["git", "push", "origin", "main"]:
+            return "push-main"
+        if tail[:3] == ["git", "push", "origin"]:
+            return "push-tag"
+        raise AssertionError("unexpected git-lock call %r" % (argv,))
+
+    def __call__(self, argv):
+        kind = self.kind(list(argv))
+        self.calls.append(kind)
+        code = self.rc.get(kind, 0)
+        if code == 0 and kind == "commit":
+            self.git.state["dirty"] = []
+        if code == 0 and kind == "push-main":
+            self.git.state["remote"]["refs/heads/main"] = \
+                self.git.state["head"]
+        return code
+
+
+class Chain:
+    """One tmp repo plus every injected effect of release.py auto."""
+
+    def __init__(self, tmp_path, have="0.4.1", notes=None, stage=None,
+                 remote_main=rg.OTHER, gh=None, due=(rg.VERSION, "v0.4.1"),
+                 env=None, dirty=(), run_rc=None, stage_verdict="PASS"):
+        self.root = rg._tree(tmp_path, notes=notes)
+        self.out = tmp_path / "out"
+        if stage:
+            rg._stage_report(self.out)
+        self.git = ChainGit(dirty=list(dirty),
+                            remote={"refs/heads/main": remote_main})
+        self.gh = gh or ChainGh()
+        self.run_fx = ChainRun(self.git, run_rc)
+        self.have = [have]
+        self.log = []
+        self.sleeps = []
+        self.clock = [rg.NOW]
+        self.changelog_ok = [notes is not None]
+        self.stage_verdict = stage_verdict
+        self.msg_dir = tmp_path / "tmp"
+        self.fx = ra.make_fx(
+            self.root, git=self.git, gh=self.gh, run=self.run_fx,
+            now=lambda: self.clock[0], sleep=self.sleep,
+            env={} if env is None else env, lane_locks=lambda ctx: [],
+            next_version=lambda root: due, bump=self.bump,
+            source_version=lambda root: self.have[0], notes=self.notes,
+            changelog=self.changelog, stage=self.stage,
+            msg_dir=lambda: self.msg_dir,
+            read_back=lambda version, **kw: {"verdict": "PASS",
+                                             "hand_off": "read back PASS"},
+            changelog_current=lambda root: True, out=self.out,
+            owner="sess.agent")
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.clock[0] += seconds
+
+    def bump(self, root, version):
+        self.log.append("bump")
+        self.have[0] = version
+        self.git.state["dirty"] += [" M server/al/__init__.py",
+                                    "?? docs/releases/%s.md" % version]
+        (Path(root) / "docs" / "releases" / ("%s.md" % version)).write_text(
+            ra.rv.notes_stub(version),
+            encoding="ascii")
+        return ["server/al/__init__.py", "docs/releases/%s.md" % version]
+
+    def notes(self, root, version):
+        self.log.append("notes")
+        (Path(root) / "docs" / "releases" / ("%s.md" % version)).write_text(
+            "## [%s] - 2026-11-29\n\nAdded a thing.\n" % version,
+            encoding="ascii")
+
+    def changelog(self, root, check=False):
+        if check:
+            return self.changelog_ok[0]
+        self.log.append("changelog")
+        self.changelog_ok[0] = True
+        self.git.state["dirty"].append(" M CHANGELOG.md")
+        return True
+
+    def stage(self, version, root, out, owner):
+        self.log.append("stage")
+        if self.stage_verdict != "PASS":
+            return {"verdict": "FAIL", "steps": [
+                {"name": "suite", "status": "fail", "detail": "2 failed"}]}
+        rep = rg._stage_report(out, version=version,
+                               commit=self.git.state["head"])
+        return dict(rep)
+
+    def go(self, rehearse=False):
+        self.result = ra.run(self.root, rehearse=rehearse, fx=self.fx)
+        return self.result
+
+    def rows(self):
+        return {n: (st, d) for n, st, d in self.result["rows"]}
+
+    def assert_no_tag(self):
+        assert self.git.writes() == []
+        assert "push-tag" not in self.run_fx.calls
+        assert not (self.out / "publish.json").exists()
+        assert getattr(self, "result", {}).get("tagged", False) is False
+
+
+def _gh_dispatches(gh):
+    return [c for c in gh.calls if c[:2] == ["workflow", "run"]]
+
+
+def test_auto_run_chains_every_step_and_makes_the_tag(tmp_path):
+    c = Chain(tmp_path)
+    res = c.go()
+    assert res["stopped"] is None, res["rows"]
+    assert [r[0] for r in res["rows"]] == CHAIN
+    assert all(st == "pass" for _n, st, _d in res["rows"])
+    assert c.log == ["bump", "notes", "changelog", "stage"]
+    assert c.run_fx.calls == ["commit", "push-main", "push-tag"]
+    assert rg.TAG in c.git.state["local_tags"]
+    assert res["tagged"] is True
+    assert len(_gh_dispatches(c.gh)) == 1
+    assert c.sleeps == [ra.POLL_S]
+    msg = c.msg_dir / "commitmsg-sess.agent-rel-auto.txt"
+    assert msg.read_text(encoding="ascii") == \
+        "release: prepare %s: bump and notes\n" % rg.VERSION
+    adds = [x for x in c.git.calls if x[:1] == ["add"]]
+    assert adds == [["add", "--", "server/al/__init__.py",
+                     "docs/releases/%s.md" % rg.VERSION, "CHANGELOG.md"]]
+    assert (c.out / "publish.json").is_file()
+    assert "tagged and pushed %s" % rg.TAG in c.rows()["publish"][1]
+
+
+def test_a_re_run_resumes_and_skips_the_done_steps(tmp_path):
+    c = Chain(tmp_path, have=rg.VERSION, notes="## [0.4.2]\n\nDone.\n",
+              stage=True, remote_main=rg.HEAD,
+              gh=ChainGh(runs=[rg.dry_run()]))
+    res = c.go()
+    assert res["stopped"] is None, res["rows"]
+    rows = c.rows()
+    for name in ("bump", "notes", "changelog", "commit", "stage", "push"):
+        assert rows[name][1].startswith("skip:"), (name, rows[name])
+    assert c.log == []
+    assert c.run_fx.calls == ["push-tag"]
+    assert _gh_dispatches(c.gh) == []
+    assert rg.TAG in c.git.state["local_tags"]
+
+
+def _assert_untouched(c):
+    assert c.log == []
+    assert c.run_fx.calls == []
+    assert _gh_dispatches(c.gh) == []
+    assert not c.out.exists()
+    assert not c.msg_dir.exists()
+    assert not (c.root / "docs" / "releases" / ("%s.md" % rg.VERSION)) \
+        .exists()
+    c.assert_no_tag()
+
+
+@pytest.mark.parametrize("name", ["NO_AUTO_RELEASE", "HALT"])
+def test_a_refusal_run_makes_nothing(tmp_path, name):
+    c = Chain(tmp_path)
+    folder = c.root / "ops" / "loop" / "control"
+    folder.mkdir(parents=True)
+    (folder / name).write_text("", encoding="ascii")
+    res = c.go()
+    assert res["stopped"] == "gates"
+    assert "kill:" in c.rows()["gates"][1] and name in c.rows()["gates"][1]
+    assert [r[0] for r in res["rows"]] == ["next-version", "gates"]
+    _assert_untouched(c)
+
+
+def test_a_headless_auto_run_is_refused_before_any_change(tmp_path):
+    c = Chain(tmp_path, env={"FLEET_PROGRESS_OWNER": "4242"})
+    c.go()
+    assert c.result["stopped"] == "gates"
+    assert "headless" in c.rows()["gates"][1]
+    _assert_untouched(c)
+
+
+def test_a_dirty_tree_is_refused_before_any_change(tmp_path):
+    c = Chain(tmp_path, dirty=[" M tools/x.py"])
+    c.go()
+    assert c.result["stopped"] == "gates"
+    assert "not clean" in c.rows()["gates"][1]
+    _assert_untouched(c)
+
+
+def test_a_tag_made_today_is_refused_before_any_change(tmp_path):
+    c = Chain(tmp_path)
+    c.git.tags = [("v0.4.1", rg.NOW)]
+    c.go()
+    assert "cadence:" in c.rows()["gates"][1]
+    _assert_untouched(c)
+
+
+def test_nothing_due_stops_first_with_exit_three(tmp_path, capsys):
+    c = Chain(tmp_path, due=(None, "v0.4.1"))
+    rc = ra.main("auto", ["--root", str(c.root)], fx=c.fx)
+    out = capsys.readouterr().out
+    assert rc == ra.NOTHING_DUE
+    assert "nothing due since v0.4.1" in out
+    assert "stopped at next-version" in out
+    _assert_untouched(c)
+
+
+def test_a_stage_fail_stops_before_the_push_and_the_tag(tmp_path):
+    c = Chain(tmp_path, stage_verdict="FAIL")
+    res = c.go()
+    assert res["stopped"] == "stage"
+    assert "suite: 2 failed" in c.rows()["stage"][1]
+    assert c.run_fx.calls == ["commit"]
+    assert _gh_dispatches(c.gh) == []
+    assert "push" not in c.rows()
+    c.assert_no_tag()
+
+
+def test_a_failed_commit_stops_before_the_stage(tmp_path):
+    c = Chain(tmp_path, run_rc={"commit": 1})
+    res = c.go()
+    assert res["stopped"] == "commit"
+    assert "stage" not in c.log
+    c.assert_no_tag()
+
+
+def test_a_red_dry_run_stops_before_publish(tmp_path):
+    c = Chain(tmp_path, gh=ChainGh(after=[rg.dry_run(conclusion="failure")]))
+    res = c.go()
+    assert res["stopped"] == "ci_dry"
+    assert "concluded failure" in c.rows()["ci_dry"][1]
+    assert c.sleeps == [ra.POLL_S]
+    assert len(_gh_dispatches(c.gh)) == 1
+    assert "publish" not in c.rows()
+    c.assert_no_tag()
+
+
+def test_a_dry_run_never_listed_times_out_with_one_dispatch(tmp_path):
+    c = Chain(tmp_path, gh=ChainGh(after=[]))
+    res = c.go()
+    assert res["stopped"] == "ci_dry"
+    assert "not green after %d s" % ra.DRY_WAIT_S in c.rows()["ci_dry"][1]
+    assert len(_gh_dispatches(c.gh)) == 1
+    assert sum(c.sleeps) >= ra.DRY_WAIT_S
+    c.assert_no_tag()
+
+
+def test_a_publish_refusal_names_the_gate_and_makes_no_tag(tmp_path):
+    c = Chain(tmp_path)
+    (c.root / "config" / "release.json").write_text(
+        json.dumps({"repository": ""}), encoding="ascii")
+    res = c.go()
+    assert res["stopped"] == "publish"
+    assert "immutable" in c.rows()["publish"][1]
+    c.assert_no_tag()
+
+
+def test_rehearse_stops_before_the_tag_with_nothing_sent(tmp_path, capsys):
+    c = Chain(tmp_path, remote_main=rg.HEAD, gh=ChainGh(runs=[rg.dry_run()]))
+    rc = ra.main("auto", ["--rehearse", "--root", str(c.root)], fx=c.fx)
+    out = capsys.readouterr().out
+    assert rc == 0, out
+    assert "every step passes up to the tag (0 tags)" in out
+    assert c.run_fx.calls == ["commit"]
+    assert _gh_dispatches(c.gh) == []
+    assert rg.TAG not in c.git.state["local_tags"]
+    assert not (c.out / "publish.json").exists()
+
+
+def test_rehearse_names_the_push_and_starts_no_dry_run(tmp_path):
+    c = Chain(tmp_path)
+    res = c.go(rehearse=True)
+    rows = c.rows()
+    assert rows["push"] == ("pass", "rehearse: would push main %s"
+                            % rg.HEAD[:12])
+    assert res["stopped"] == "ci_dry"
+    assert "publish starts one" in rows["ci_dry"][1]
+    assert c.run_fx.calls == ["commit"]
+    assert _gh_dispatches(c.gh) == [] and c.sleeps == []
+    c.assert_no_tag()
+
+
+def test_the_dispatcher_routes_auto():
+    rel = _load("publish_test_release", ROOT / "tools" / "release.py")
+    assert rel.COMMANDS["auto"] == "auto"
+    assert callable(rel.load("auto").run)
+    assert ra.main("auto", ["--bogus"]) == 2
+    assert ra.main("other", []) == 2

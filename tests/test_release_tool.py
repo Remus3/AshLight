@@ -500,3 +500,15 @@ def test_next_version_is_a_table_entry_served_by_the_notes_module():
     module = release.load("next-version")
     assert module is not None and callable(module.next_version)
     assert "next-version" in release.usage()
+
+
+def test_auto_is_a_table_entry_served_by_its_own_module():
+    # REL-AUTO-RUN (decision 0102): the chain lives in tools/rel_auto.py
+    assert release.COMMANDS["auto"] == "auto"
+    module = release.load("auto")
+    assert module is not None and callable(module.run)
+    assert [n for n, _f in module.STEPS] == [
+        "gates", "bump", "notes", "changelog", "commit", "stage", "push",
+        "ci_dry", "publish"]
+    assert "auto" in release.usage()
+    assert release.main(["auto", "--bogus"]) == 2
