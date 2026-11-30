@@ -33,3 +33,23 @@ USE_PASTED = "Use pasted build"  # the switch while a Kindler plan is in use
 # row 2 while no pasted build is loaded and the switch takes the paste
 # button's place (design review F4: the paste route stays named)
 PASTE_TOO = "Or paste a PoB code on Build."
+
+# FIX-FV-KINDLER-1: the player chose a Kindler plan, but it cannot be
+# composed yet. The view's "waiting" word names why; the plan applies by
+# itself once the missing data lands. WAITING_ROW is region B row 2 (at
+# most 36 characters) while web data is on and the fetch is under way;
+# WAITING_ROW_OFF is row 2 while the web_data check reads off, so the row
+# names the fix (design review P3); WAITING is the one line web/kindler.js
+# says after the click (its WAITING table holds the same words, checked by
+# test).
+WAITING_ROW = {
+    "tree": "Kindler plan waits for tree data.",
+}
+WAITING_ROW_OFF = {
+    "tree": "Turn on web data in Settings.",
+}
+WAITING = {
+    # design review: at most 12 words (N6), true whether web data is on
+    # (the fetch is under way) or off (the opt-in lives there)
+    "tree": "Plan waits for tree data. See Settings, Reading and web data.",
+}

@@ -35,10 +35,17 @@ character name stays on this computer.
 
 The snapshot gets "build_source":
     {"use": "pasted" | "kindler", "tab": id | None, "label": str,
-     "offer": {"id", "label"} | None, "pasted": bool}
+     "offer": {"id", "label"} | None, "pasted": bool,
+     "waiting": "tree" | None}
 "offer" is the Kindler tab a one-click switch would pick while the pasted
 build is in use (the shown tab when it has a result, else the first one
 with a result); "pasted" says the character has a pasted build file.
+"waiting" (FIX-FV-KINDLER-1) is one word of text/buildsource.py WAITING
+while the character's Kindler choice is kept but cannot be composed yet:
+"tree" while no passive tree export is cached (web data off, the
+default). Play then keeps the pasted build, "tab" names the chosen tab,
+"offer" is None, and the plan applies by itself on the tick once the tree
+lands.
 """
 
 import logging
@@ -85,6 +92,7 @@ class Picker:
         self._quick = None
         self._next_full = 0.0
         self._applied = None
+        self._waiting = None  # (tab id, word) while the choice waits on data
         self._view = None
         self._published = False
         # the core loop's tick and a route click may run at once
@@ -213,6 +221,9 @@ class Picker:
         tab = self.chosen_tab(view)
         inputs = self._inputs() if tab is not None else None
         changed = False
+        # FIX-FV-KINDLER-1: a kept choice with no tree export says it waits
+        self._waiting = (tab["id"], "tree") if (
+            tab is not None and inputs is not None and inputs.get("tree") is None) else None
         if tab is None or inputs is None:
             self._applied = None
             if builds.override is not None:
@@ -233,13 +244,21 @@ class Picker:
         builds = self._builds()
         tabs = tabs if tabs is not None else self._tabs()
         on = builds is not None and builds.override is not None
-        tab = self.chosen_tab(tabs) if on else None
+        chosen = self.chosen_tab(tabs)
+        tab = chosen if on else None
+        waiting = None
+        if tab is None and chosen is not None and self._waiting is not None \
+                and self._waiting[0] == chosen["id"]:
+            waiting = self._waiting[1]
         return {"use": "kindler" if tab is not None else "pasted",
-                "tab": tab["id"] if tab is not None else None,
+                "tab": tab["id"] if tab is not None else (
+                    chosen["id"] if waiting is not None else None),
                 "label": (tab.get("label") or "") if tab is not None else "",
-                "offer": None if tab is not None else self._offer(tabs),
+                "offer": None if tab is not None or waiting is not None
+                else self._offer(tabs),
                 "pasted": bool(builds is not None and builds._file_key is not None
-                               and builds._file_key[1] is not None)}
+                               and builds._file_key[1] is not None),
+                "waiting": waiting}
 
     def _publish(self, tabs):
         view = self.view(tabs)

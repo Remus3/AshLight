@@ -162,9 +162,6 @@ def test_use_kindler_plan_choice_is_kept_and_undone(demo):
         ok(demo, "POST", "/api/gen-builds", {"op": "close", "id": tid})
 
 
-@pytest.mark.xfail(strict=True, reason="FIX-FV-KINDLER-1: with no cached passive tree "
-                   "(web data off, the default) the choice is saved but Play keeps the "
-                   "pasted build and nothing says why")
 def test_use_kindler_plan_for_play_takes_effect_or_says_why(demo):
     tid = new_tab(demo)
     try:

@@ -25,6 +25,18 @@ here too, so one sheet holds the whole choice.
   be; `Or paste a PoB code on Build.` (PASTE_TOO) while no build is
   loaded and the switch takes the paste button's place; otherwise
   today's words.
+- Waiting (FIX-FV-KINDLER-1, WAITING_ROW / WAITING_ROW_OFF / WAITING,
+  view word `tree`): while the chosen Kindler plan cannot be composed
+  yet because no passive tree export is cached, region B row 2 reads
+  `Kindler plan waits for tree data.` while web data is on and
+  `Turn on web data in Settings.` while the web_data check reads
+  off (build fits or none; an old or wrong-class build keeps its fix
+  line); the switch is `Use pasted build` when a pasted build is
+  loaded, which drops the choice. The plan card's chip stays pressed
+  and its click says
+  `Plan waits for tree data. See Settings, Reading and web data.`
+  (web/kindler.js WAITING; at most 12 words, N6). The plan applies by
+  itself once the tree lands; nothing else to click.
 - Region B switch, one button in row 1: `Use Kindler plan` (USE_KINDLER)
   while the pasted build is in use and a Kindler tab has a result;
   `Use pasted build` (USE_PASTED) while a Kindler plan is in use and the
