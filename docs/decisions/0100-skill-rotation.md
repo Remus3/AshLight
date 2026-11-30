@@ -224,3 +224,53 @@ row when tagged (item 5 orders by tag, not by role). Reverses if: real
 snapshot tag ids differ from these words, PoB's main_skill names stop
 matching gem names, or the 3-row priority hides a keep-up line players
 need in play.
+
+## Amendment 2026-11-29 (TC-ROT-SITUATION landed)
+
+server/al/plug/rotation.py (ORDER 125) wires items 2 and 6 into the core.
+situation() reads published state only: no zone gives "none"; town,
+hideout (state flags or parser.is_town_area / is_hideout_area) gives
+"town", no rotation; a Map area id gives "map", boss Boss; a campaign zone
+whose guide entry carries a boss (new zoneguide.boss_for, a skipped entry
+has none) gives "boss", boss Boss; any other zone "zone", no boss row.
+The tick asks the Reader (rotread.want) only when the build object, the
+zone or the situation moves, polls a running read without restarting it,
+re-asks an off calc every 2 s and retries a press-cancelled read; the
+order (rotation.order with the cached gem tags) and its rows
+(text/rotation.rows, boss row only with a boss) are published as the
+snapshot's "rotation" view {key, kind, show, state, rows, boss, waystone,
+note}; GET /api/rotation (token-gated plug route) adds the model and the
+resists in use. The item-check press reaches the plug through a new
+core.press_hooks list (Core._press_hooks, called after a build-code check
+and before the item is scored; a failing hook is logged, never fails the
+press): it cancels a read in flight and keeps a waystone press's mod lines
+(theorycraft/waystone.mod_lines, at most 24) with the press time, in
+memory only. On a map entry made 0 to 600 s after that press the lines
+pass the authored table server/al/data/rotation_mods.json (schema 1, src
+and checked per rule, `#` a signed whole number read from the line,
+`{element}` or `elements`, one rule per line, totals per element, outside
+-200 to 200 dropped, a malformed file refused and the last good copy kept
+by the hot reload) into enemy<Element>Resist; a hideout trip back into the
+same map keeps them, another map drops them; the view's note reads "Enemy
+resistances from your last waystone check." (copy sheet rotation.md).
+
+Choices: (a) Pinnacle is never set: no world_areas field marking a
+pinnacle area is checked in this tree, so it is not guessed (item 5(b)
+"only where the snapshot marks it"); the boss value is Boss. (b) "The last
+waystone press" counts, not the last press of any item: a ring checked
+between the waystone and the map does not drop it (the ROADMAP row's
+wording; the 10 min window still binds). (c) No new read within 30 s of a
+press (the TC-CALC-IDLE PRESS_HOLD_S), so a press's PoB stages never wait
+behind rotation loads (each load marks the calc's build dirty). (d) A core
+press seam (press_hooks) instead of wrapping LastEval: decision 0056 has
+no press hook, and one list is the smallest shared-file change. (e) The
+three rule wordings ("monsters have #% to {element} resistance", "...to
+all elemental resistances", "#% monster elemental resistances") are
+AshLight-authored and not yet checked against the cached mods snapshot's
+waystone pool (no cache access from the lane); a wording no waystone
+carries matches nothing, so the failure mode is no resist, never an
+invented one. Reverses if: a checked snapshot field marks pinnacle areas
+(then Pinnacle there), the snapshot check shows none of the wordings in
+the waystone pool (then reword from the pool), the 30 s hold delays the
+rotation players expect after a press, or a plug press hook ever gets the
+text outside the one per-press read.

@@ -49,3 +49,10 @@ boss element.
   the boss row is left out for the zone)
 - `Packs need the skill gem list: Settings, Checks.` (no gem snapshot, in
   place of the pack row; the Checks row is "skill gem list")
+
+## Situation note
+
+- `Enemy resistances from your last waystone check.` (TC-ROT-SITUATION,
+  decision 0100 item 6: the published `note` beside the rows, only in a
+  map whose enemy resistances came from a waystone press made at most 10
+  minutes before the map entry; not one of the 3 rows)

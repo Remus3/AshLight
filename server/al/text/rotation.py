@@ -28,6 +28,10 @@ PARTIAL = "Partial order: Path of Building stopped early."
 NO_SKILLS = "No keep-up or pack skill in this build."
 NO_TAGS = "Packs need the skill gem list: Settings, Checks."
 
+# situation note (TC-ROT-SITUATION, decision 0100 item 6): shown beside the
+# rows when a map's enemy resistances came from a waystone press
+WAYSTONE = "Enemy resistances from your last waystone check."
+
 
 def _ascii(text):
     return " ".join("".join(c for c in str(text) if 32 <= ord(c) < 127).split())

@@ -477,6 +477,10 @@ class Core:
         # ledger delete (revoking the consent) share ledger_lock
         self.ledger_wire = None
         self.ledger_lock = threading.Lock()
+        # TC-ROT-SITUATION (decision 0100 items 2 and 6): plug callables
+        # fn(text, at) told of each item press before it is scored (the
+        # rotation read is cancelled; a waystone's lines kept in memory)
+        self.press_hooks = []
         for name in TICK_ORDER:
             self.add_tick(name)
         plug.attach_all(self)
@@ -707,6 +711,7 @@ class Core:
             if doc is not None:
                 outcome = "build"
                 return doc
+            self._press_hooks(text, at)
             result = self.last_eval.run(text, slot, at=at)
             outcome = "item" if isinstance(result, dict) and result.get("ok") else "unscored"
             self._ledger_press(text)  # RUN-LEDGER-WIRE: a waystone's masked block
@@ -718,6 +723,15 @@ class Core:
             metrics.inc(f"press|{outcome}")
             metrics.timing("press_ms", ms)
             metrics.emit("press", outcome=outcome, ms=ms)
+
+    def _press_hooks(self, text, at):
+        """TC-ROT-SITUATION: hand the press text to each plug press hook;
+        a hook that fails is logged and never fails the press."""
+        for fn in list(self.press_hooks):
+            try:
+                fn(text, at)
+            except Exception:  # noqa: BLE001 - the press must still be answered
+                LOG.warning("a press hook failed")
 
     def _ledger_press(self, text):
         """RUN-LEDGER-WIRE (LIVE-WAYSTONE): the press text goes to the parse

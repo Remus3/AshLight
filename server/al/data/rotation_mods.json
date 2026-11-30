@@ -1,0 +1,14 @@
+{
+  "_README": "TC-ROT-SITUATION (decision 0100 item 6): AshLight's own rule table from waystone mod lines to Path of Building's enemy<Element>Resist inputs. Plain data, never run as code: `text` is the lower-cased mod line as the item check strips it (roll ranges and tags off, theorycraft/waystone.mod_lines), where `#` stands for one signed whole number (the value, read from the line) and `{element}` for one of fire, cold, lightning or chaos; a rule without `{element}` names its `elements`. Lines that match several rules add up per element; a total outside -200 to 200 is dropped; an unmapped line is ignored; nothing is invented. Every rule carries `src` and `checked`. Separate from the stat-id decisions 0037 and 0091.",
+  "schema": 1,
+  "rules": [
+    {"id": "monster_element_res", "text": "monsters have #% to {element} resistance",
+     "src": "AshLight rule (decision 0100 item 6)", "checked": "2026-11-29"},
+    {"id": "monster_all_elemental_res", "text": "monsters have #% to all elemental resistances",
+     "elements": ["Fire", "Cold", "Lightning"],
+     "src": "AshLight rule (decision 0100 item 6)", "checked": "2026-11-29"},
+    {"id": "monster_elemental_res", "text": "#% monster elemental resistances",
+     "elements": ["Fire", "Cold", "Lightning"],
+     "src": "AshLight rule (decision 0100 item 6)", "checked": "2026-11-29"}
+  ]
+}
