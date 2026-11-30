@@ -87,6 +87,13 @@ screen.
 No release yet: install from source (see [Download](download.md)).
 AshLight releases appear at github.com/Remus3/AshLight/releases.
 
+## Does an installed copy update itself?
+
+Yes, while web data is on. It downloads a new release while the game looks
+closed and switches a few hours after the release was published. With web
+data off it checks nothing. See the README's
+[Update](../../README.md#update) section.
+
 ## Does it cost anything?
 
 No. AshLight is free, has no paid tier, no ads and no donation gate.

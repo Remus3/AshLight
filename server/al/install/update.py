@@ -30,7 +30,7 @@ network, in this fixed order:
 5. self-test: selftest.run of the new version (its children hidden at
    below-normal priority, gated like step 1).
 6. stage: <home>/staged/<version>.json = {version, from, published_at,
-   apply_after = published_at + 24 h (on the release path minus the
+   apply_after = published_at + 2 h (on the release path minus the
    server's clock offset, REL-CLOCK-SKEW), hashes, python, electron,
    staged_at}, written and read back; a staged document of an older
    version is superseded (removed: it is re-made from its zip).
@@ -109,7 +109,7 @@ from . import switch as switchmod
 REPORT_NAME = "last-update.json"
 REPORT_SCHEMA = 1
 STAGED_SCHEMA = 1
-HOLD = timedelta(hours=24)        # apply_after = published_at + HOLD
+HOLD = timedelta(hours=2)         # apply_after = published_at + HOLD (0102 item 5)
 STEPS = ("gate", "verify", "runtimes", "extract", "selftest", "stage")
 BELOW_NORMAL = 0x00004000         # BELOW_NORMAL_PRIORITY_CLASS
 MAX_STAGED_BYTES = 64 * 1024
@@ -216,12 +216,13 @@ def _now(now):
 
 
 def apply_after(published_at, clock_offset=None):
-    """published_at + 24 h as a stamp (the hold of decision 0065).
+    """published_at + HOLD (2 h, decision 0102 item 5; 24 h under decision
+    0065) as a stamp.
     REL-CLOCK-SKEW (research 0066 F8): with the server's clock offset
     (GitHub's HTTP Date minus local now, updates.clean_offset) the stamp is
-    put on the local clock, published_at + 24 h - offset, so a PC clock a
-    day fast or a month slow still holds 24 h; None or an absurd offset
-    keeps published_at + 24 h."""
+    put on the local clock, published_at + HOLD - offset, so a PC clock a
+    day fast or a month slow still holds 2 h; None or an absurd offset
+    keeps published_at + HOLD."""
     offset = updates.clean_offset(clock_offset) or 0.0
     return homemod.now_text(parse_time(published_at) + HOLD - timedelta(seconds=offset))
 
@@ -807,7 +808,7 @@ def stage_from_release(home, release_doc, repo="", fetch=None, opener=None,
     Exit 0 also when there is nothing to stage (status 'current' or
     'skipped'); nothing is requested then. clock_offset: the server's
     clock offset kept with the answer (read_cached_offset; REL-CLOCK-SKEW),
-    used only for apply_after; None keeps published_at + 24 h."""
+    used only for apply_after; None keeps published_at + HOLD."""
     say = (lambda line: out.write(line + "\n")) if out is not None else (lambda line: None)
     try:
         home = homemod.check_home(home)

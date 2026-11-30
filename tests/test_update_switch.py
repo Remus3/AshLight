@@ -26,7 +26,7 @@ import pytest
 
 from server.al import keepalive as ka
 from server.al import paths
-from server.al.install import cli, switch
+from server.al.install import cli, switch, update
 from server.al.install import home as homemod
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,7 +134,7 @@ def _runtime(home, *names):
 def _stage(home, version, apply_after, python=PY_NEW, electron=EL):
     manifest = Path(home) / "app" / version / "MANIFEST.json"
     doc = {"schema": 1, "name": "AshLight", "version": version, "from": OLD,
-           "published_at": homemod.now_text(apply_after - timedelta(hours=24)),
+           "published_at": homemod.now_text(apply_after - update.HOLD),
            "apply_after": homemod.now_text(apply_after),
            "hashes": {"zip": "0" * 64,
                       "manifest": hashlib.sha256(manifest.read_bytes()).hexdigest()},
