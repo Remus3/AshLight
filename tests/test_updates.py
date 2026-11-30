@@ -943,3 +943,140 @@ def test_a_stored_absurd_offset_is_not_believed(tmp_path):
         assert client(Fake(), cache=tmp_path).state["clock_offset"] is None
     assert updates.clean_offset(-3600) == -3600.0
     assert updates.clean_offset(float("nan")) is None
+
+
+# REL-UPDATE-IDLE-APPLY (decision 0102 item 5): a due staged version applies
+# while the game is idle ------------------------------------------------------
+
+def _iso(epoch):
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _stage_due(home, now, version="9.0.0", apply_after=-60.0, staged_at=-2 * 3600.0):
+    """A staged document as the installer writes it; times relative to now."""
+    doc = {"version": version, "apply_after": _iso(now + apply_after),
+           "staged_at": _iso(now + staged_at)}
+    (home / "staged" / (version + ".json")).write_text(json.dumps(doc), encoding="ascii")
+
+
+def _asked(core):
+    path = _apply_request(core)
+    return json.loads(path.read_text(encoding="ascii")) if path.exists() else None
+
+
+def test_due_staged_version_applies_while_idle_once_per_version(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage_due(home, clock[0])
+    _run(core)
+    assert core.update_spawn.calls == []  # staged already: no installer run
+    assert _asked(core) == {"version": "9.0.0"}
+    _apply_request(core).unlink()  # the client takes it
+    for step in range(3):
+        _run(core, clock[0] + (step + 1) * 120)
+    assert _asked(core) is None  # once per version
+
+
+def test_busy_game_never_asks(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch, idle=False)
+    assert core.game_idle() is False
+    _stage_due(home, clock[0])
+    _run(core)
+    assert _asked(core) is None  # the next client start stays the fallback
+    core.state.set_tailer(consented=True, idle=True)
+    _run(core, clock[0] + 1)
+    assert _asked(core) == {"version": "9.0.0"}
+
+
+def test_a_held_press_or_calc_waits(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage_due(home, clock[0])
+    core._presses = 1  # a press in flight
+    _run(core)
+    assert _asked(core) is None
+    core._presses = 0
+    core._press_end = core_mod.time.monotonic()  # ended under PRESS_HOLD_S ago
+    _run(core, clock[0] + 1)
+    assert _asked(core) is None
+    core._press_end = core_mod.time.monotonic() - core_mod.calcwire.PRESS_HOLD_S - 1
+    monkeypatch.setattr(core.tc_provider, "held", lambda: True)  # the calc holds one
+    _run(core, clock[0] + 2)
+    assert _asked(core) is None
+    monkeypatch.setattr(core.tc_provider, "held", lambda: False)
+    _run(core, clock[0] + 3)
+    assert _asked(core) == {"version": "9.0.0"}
+
+
+def test_a_real_press_holds_the_apply(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage_due(home, clock[0])
+    core.eval_press("")  # an empty-clipboard press still counts as a press
+    assert core.press_held() is True
+    _run(core)
+    assert _asked(core) is None
+
+
+def test_click_only_never_asks(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch,
+                                         cfg=dict(ON, update_click_only=True))
+    _stage_due(home, clock[0])
+    for step in range(3):
+        _run(core, clock[0] + step * 120)
+    assert _asked(core) is None
+    assert core.tick_idle_apply(clock[0] + 600) is False
+
+
+def test_not_due_never_asks_until_due(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    _stage_due(home, now, apply_after=3600.0)  # the 2 h hold not passed yet
+    _run(core)
+    assert _asked(core) is None
+    _run(core, now + 30)  # inside IDLE_APPLY_EVERY_S: the files are not read again
+    assert _asked(core) is None
+    _run(core, now + 3601)
+    assert _asked(core) == {"version": "9.0.0"}
+
+
+def test_the_staged_floor_holds_a_fresh_stage(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    _stage_due(home, now, apply_after=-3600.0, staged_at=-600.0)  # staged 10 min ago
+    _run(core)
+    assert _asked(core) is None
+    _run(core, now + 3001)  # 1 h after staged_at
+    assert _asked(core) == {"version": "9.0.0"}
+
+
+def test_a_withdrawn_release_is_never_asked(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage_due(home, clock[0], version="9.1.0")  # the cached latest says 9.0.0: pulled
+    _run(core)
+    assert _asked(core) is None
+
+
+def test_a_checkout_never_asks(tmp_path, monkeypatch):
+    core, _, clock, _ = _trigger_core(tmp_path, monkeypatch, installed=False)
+    assert core.tick_idle_apply(clock[0]) is False
+    assert _asked(core) is None
+
+
+def test_staged_due_rule():
+    now = T0
+    assert updates.staged_due(None, None, now) is False
+    assert updates.staged_due(now - 1, None, now) is True
+    assert updates.staged_due(now + 1, None, now) is False
+    assert updates.staged_due(now - 1, now - 3599, now) is False  # the 1 h floor
+    assert updates.staged_due(now - 1, now - 3600, now) is True
+    far = now + updates.STAGED_FUTURE_MAX_S + 10  # staged_at written under a clock ahead
+    assert updates.staged_due(now - 1, far, now) is True
+    assert updates.staged_due(True, None, now) is False
+
+
+def test_withdrawn_by_rule():
+    assert updates.withdrawn_by({"tag": "v1.0.0"}, "1.1.0") is True
+    assert updates.withdrawn_by({"tag": "v1.1.0"}, "1.1.0") is False
+    assert updates.withdrawn_by({"tag": "v1.0.0", "prerelease": True}, "1.1.0") is False
+    assert updates.withdrawn_by({"tag": "v1.0.0"}, "1.1.0-rc.1") is False
+    assert updates.withdrawn_by(None, "1.1.0") is False
+    assert updates.withdrawn_by({"tag": "junk"}, "1.1.0") is False

@@ -137,6 +137,31 @@ def test_staged_version_gives_one_line(home, core):
                                              "next time you open AshLight.")
 
 
+def test_staged_facts_carry_both_installer_times(home, core):
+    """REL-UPDATE-IDLE-APPLY: the core's idle apply reads apply_after and
+    staged_at from the facts, as epoch seconds of the installer's stamps."""
+    marker(home, "0.4.0")
+    stage(home, "0.5.0", NOW + 2 * HOUR)
+    staged = core.diag_facts(NOW)["install"]["staged"]
+    assert staged == {"version": "0.5.0", "apply_after": NOW + 2 * HOUR,
+                      "staged_at": NOW - HOUR}
+
+
+def test_idle_apply_from_written_files_busy_then_idle(home, core):
+    """REL-UPDATE-IDLE-APPLY end to end on the installer's own staged file:
+    a busy game asks nothing, an idle one asks once."""
+    marker(home, "0.4.0")
+    stage(home, "0.5.0", NOW - 60)
+    core.updates.clock = lambda: NOW
+    request = core.runtime / "apply_now.request"
+    core.state.set_tailer(consented=True, idle=False)
+    assert core.tick_idle_apply(NOW) is False and not request.exists()
+    core.state.set_tailer(consented=True, idle=True)
+    assert core.tick_idle_apply(NOW) is True
+    assert json.loads(request.read_text(encoding="ascii")) == {"version": "0.5.0"}
+    assert core.tick_idle_apply(NOW + 600) is False  # once per version
+
+
 def test_a_version_due_for_72_h_says_how_to_finish(home, core):
     # REL-APPLY-WAITING-NOTE (research 0066 F16): apply-staged waits while a
     # core runs, so a player who only closes to the tray never applies it

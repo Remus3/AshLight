@@ -107,8 +107,16 @@ STARTED, RUNNING, OFF, CHECKOUT, CURRENT, STAGED, FAILED, WAITING = (
     "started", "running", "off", "checkout", "current", "staged", "failed", "waiting")
 # REL-UPDATE-APPLY-NOW: the core's ask, in its runtime dir, that the desktop
 # client applies the staged version now (app/client/launcher.js
-# takeApplyRequest / applyNow); written only after an 'Update now' click
+# takeApplyRequest / applyNow); written after an 'Update now' click, and
+# (REL-UPDATE-IDLE-APPLY, decision 0102 item 5) once per version when a due
+# staged version meets an idle game, click-only off and no press held
 APPLY_REQUEST = "apply_now.request"
+# REL-UPDATE-IDLE-APPLY: the installer's due rule (install/switch.py
+# STAGED_MIN, STAGED_FUTURE_MAX), mirrored in seconds because the core never
+# imports the installer; tests/test_update_switch.py holds the two equal
+STAGED_MIN_S = 3600.0
+STAGED_FUTURE_MAX_S = 8 * DAY_S
+IDLE_APPLY_EVERY_S = 60.0    # the core looks for a due staged version at most this often
 
 _REPO = re.compile(r"^(?!-)[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
 _SEMVER = re.compile(
@@ -227,6 +235,35 @@ def is_newer(latest, installed, latest_prerelease=False):
     if a is None or b is None or a[3] or latest_prerelease:
         return False
     return version_key(a) > version_key(b)
+
+
+def staged_due(apply_after, staged_at, now):
+    """REL-UPDATE-IDLE-APPLY: True when a staged version is due, by the
+    installer's own rule (switch.apply with if_due): apply_after reached
+    and, when staged_at is known and not more than STAGED_FUTURE_MAX_S
+    ahead, STAGED_MIN_S after staged_at too. All epoch seconds; an unknown
+    apply_after is never due."""
+    if not isinstance(apply_after, (int, float)) or isinstance(apply_after, bool):
+        return False
+    due = float(apply_after)
+    if isinstance(staged_at, (int, float)) and not isinstance(staged_at, bool):
+        floor = float(staged_at) + STAGED_MIN_S
+        if floor - now <= STAGED_FUTURE_MAX_S:
+            due = max(due, floor)
+    return now >= due
+
+
+def withdrawn_by(latest, version):
+    """REL-UPDATE-IDLE-APPLY: True when the cached releases/latest answer
+    (`latest`, the trimmed dict) names a stable release older than the
+    staged `version` (REL-UPDATE-WITHDRAW: the release was pulled). No
+    answer, a pre-release answer or an unreadable tag decides nothing."""
+    if not isinstance(latest, dict) or latest.get("prerelease") is True:
+        return False
+    a, b = parse_version(latest.get("tag")), parse_version(version)
+    if a is None or b is None or a[3] or b[3]:
+        return False
+    return version_key(a) < version_key(b)
 
 
 # -------------------------------------------------------------- changelog
@@ -500,6 +537,14 @@ class UpdateClient:
             return True
 
     # the updater start (REL-UPDATE-TRIGGER) -----------------------------
+
+    def cached_latest(self):
+        """REL-UPDATE-IDLE-APPLY: the cached trimmed latest answer (a copy),
+        or None while the repository constant is empty or nothing is cached.
+        No lock, as newer_version: tick() holds it over the request and the
+        loop thread must not wait on the network."""
+        latest = self.state["latest"] if self.repo else None
+        return dict(latest) if isinstance(latest, dict) else None
 
     def newer_version(self):
         """The X.Y.Z of the cached latest release when it is newer than the
