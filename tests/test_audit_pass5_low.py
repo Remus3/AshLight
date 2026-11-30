@@ -2,9 +2,11 @@
 "Pass 5"; ROADMAP AUDIT-P5-LOW). Synthetic files under tmp_path; no game,
 no network."""
 
+import datetime
 import json
 import os
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -14,6 +16,7 @@ from server.al.core import Core
 from server.al.theorycraft import lootfilter
 
 ROOT = Path(__file__).resolve().parents[1]
+DAY = datetime.date(2026, 11, 18)
 CASES = json.loads((ROOT / "app" / "test" / "hotkey_cases.json").read_text(encoding="utf-8"))
 
 
@@ -121,11 +124,39 @@ def test_p5_5_unterminated_section_is_refused():
         lootfilter.merge(b"\xef\xbb\xbf" + crlf, None)
 
 
-def test_p5_5_terminated_section_still_re_merges_once():
-    first = lootfilter.merge(b"Show\n    Rarity Unique\n", None)
-    again = lootfilter.merge(first, None)
+def _midnight_clock(monkeypatch):
+    """TEST-MERGE-DAY-PIN: lootfilter's datetime.date.today() moves on one
+    day per call, as a run across midnight would see. isinstance against
+    the real date class still holds, so a passed day is used as given."""
+    days = iter(datetime.date(2026, 11, 30) + datetime.timedelta(days=n)
+                for n in range(100))
+
+    class _Meta(type):
+        def __instancecheck__(cls, obj):
+            return isinstance(obj, _REAL_DATE)
+
+    class _Date(metaclass=_Meta):
+        today = staticmethod(lambda: next(days))
+
+    monkeypatch.setattr(lootfilter, "datetime", types.SimpleNamespace(date=_Date))
+
+
+_REAL_DATE = datetime.date
+
+
+def test_p5_5_terminated_section_still_re_merges_once(monkeypatch):
+    _midnight_clock(monkeypatch)  # a fixed day keeps both stamps equal
+    first = lootfilter.merge(b"Show\n    Rarity Unique\n", None, today=DAY)
+    again = lootfilter.merge(first, None, today=DAY)
     assert again == first
     assert again.count(lootfilter.MERGE_BEGIN.encode("ascii")) == 1
+
+
+def test_p5_5_midnight_clock_really_moves(monkeypatch):
+    # the clock above is real: unpinned calls would stamp two days
+    _midnight_clock(monkeypatch)
+    assert lootfilter.stamp(None) != lootfilter.stamp(None)
+    assert lootfilter.stamp(None, DAY) == "# Made on 2026-11-18."
 
 
 # P5-6: the current run's saved splits count: no "No finished acts saved

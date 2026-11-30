@@ -143,8 +143,12 @@ def test_section_header_carries_date_and_league(tmp_path):
         "# Made on 2026-11-18 for the Dawn LEAGUE."
     long = {"league": "L" * 300}
     assert len(lootfilter.stamp(long, DAY)) < 120
-    # the core passes no day: today's date
-    assert lootfilter.stamp(None) == "# Made on %s." % datetime.date.today().isoformat()
+    # the core passes no day: today's date (read on both sides of the call,
+    # so a run across midnight matches one of them; TEST-MERGE-DAY-PIN)
+    before = datetime.date.today()
+    got = lootfilter.stamp(None)
+    after = datetime.date.today()
+    assert got in {"# Made on %s." % d.isoformat() for d in (before, after)}
 
 
 def test_no_build_section_is_comments_only():
