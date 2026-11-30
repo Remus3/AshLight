@@ -1,5 +1,8 @@
-"""PLAY-TD-01B: the Play fit harness, red first (plan 03 section 11: G1, G2,
-G4, G5, G6, G7, G9).
+"""PLAY-TD-01B: the Play fit harness (plan 03 section 11: G1, G2, G4, G5,
+G6, G7, G9). It started red first, every region pending on the layout
+before PLAY-TD-09B-SKELETON; every region and tab has landed since, so
+tests/play_fit_pending/ is gone and every scope holds in every state and
+size (TEST-PLAY-FIT-RED-FIRST-OUT dropped the spent red-first proof).
 
 One headless Chrome and one page (app/test/cdp/play_fit.mjs) measure Play
 and the other tab panels in every state of tests/play_states.py at the 5
@@ -103,7 +106,6 @@ PLAY_STYLES_MAX = 9
 TAB_STYLES_MAX = 8
 STEP_TITLE, STEP_GLANCE, STEP_HERO = 1.25, 1.75, 2.0  # G9
 TIMER_RE = r"\d{1,2}:\d{2}(:\d{2})?"
-RED_FIRST_MIN_PX = 300  # plan 03 3.2: state c at 1280x760 is 380 px over today
 # web/app.js reads the fragment token as hex only; play_states.TOKEN ("p" x 48)
 # is not hex, so the page would never connect. The sweep swaps in a hex token
 # for its own stacks and puts the recipe token back afterwards.
@@ -395,17 +397,6 @@ def over_px(m):
     the worst element under the panel (today's columns scroll inside)."""
     play = m.get("play") or {}
     return max(m["doc"]["sh"] - m["doc"]["ch"], (play.get("scroll") or {}).get("overMax", 0))
-
-
-def today_layout(sweep):
-    """True while no measured page holds any Play region (the layout
-    before PLAY-TD-09B-SKELETON)."""
-    for st in sweep["states"].values():
-        for m in st["sizes"].values():
-            regions = (m.get("play") or {}).get("regions") or {}
-            if any(regions.get(r) for r in REGIONS):
-                return False
-    return True
 
 
 # -- the sweep ----------------------------------------------------------------------
@@ -874,20 +865,6 @@ def test_play_fits_or_is_pending(sweep):
     left = uncovered(fit_failures(sweep), pending)
     assert not left, ("budgets failed outside every pending marker "
                       f"(pending: {', '.join(sorted(pending)) or 'none'}):\n" + _report(left))
-
-
-def test_red_first_on_todays_layout(sweep):
-    """While no region has landed, state c at 1280x760 is far over the page
-    and deleting any pending marker turns the harness red."""
-    pending = read_pending()
-    if not today_layout(sweep) or not set(REGION_MARKERS) <= pending:
-        pytest.skip("a Play region has landed: the red-first proof is done")
-    over = over_px(sweep["states"]["c"]["sizes"]["1280x760"])
-    assert over > RED_FIRST_MIN_PX, f"state c at 1280x760 is only {over} px over"
-    fails = fit_failures(sweep)
-    for marker in sorted(pending):
-        left = uncovered(fails, pending - {marker})
-        assert left, f"deleting {marker} would leave the harness green"
 
 
 # -- PLAY-FEED-VERB-FIT: a feed trade row with a long item name ------------------
