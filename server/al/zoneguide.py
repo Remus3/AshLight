@@ -412,6 +412,18 @@ def _boss(z):
     return element if element in ELEMENTS else None
 
 
+def boss_for(doc, area_id, zone):
+    """TC-ROT-SITUATION (decision 0100 item 6): the boss element of the
+    guide's entry for a campaign zone, else None (no entry, a skipped
+    entry, no `boss`, or not a campaign area id). Read only."""
+    if not isinstance(doc, dict) or not isinstance(zone, str) or not zone.strip():
+        return None
+    info = acts_mod.act_of(area_id)
+    if info is None:
+        return None
+    return _boss(_zones(_act_table(doc, info["key"])).get(zone.strip()))
+
+
 def act_rewards(doc, key):
     """[(zone, [lasting optional...]), ...] for an act, in file order."""
     out = []

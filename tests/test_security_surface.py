@@ -87,6 +87,8 @@ ROUTES = {
     ("GET", "/api/ui/layout"): (HEADER, None),
     # PROGRESSION-VIEW: the plug route (server/al/plug/progression.py, decision 0092)
     ("GET", "/api/progression"): (HEADER, None),
+    # TC-ROT-SITUATION: the plug route (server/al/plug/rotation.py, decision 0100)
+    ("GET", "/api/rotation"): (HEADER, None),
     ("GET", "/events"): (QUERY, None),
     # token POST (count derived in the route table test)
     ("POST", "/api/consent"): (HEADER, 4096),
