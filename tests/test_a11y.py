@@ -148,7 +148,8 @@ def test_the_page_heading_is_a_hidden_name_beside_a_decorative_mark():
 SR_CLIP = ("position: absolute", "width: 1px", "height: 1px", "overflow: hidden",
            "clip: rect(0 0 0 0)")
 # The style keys that would show a .sr-only span if a header rule set them.
-SR_REVEAL = re.compile(r"\b(position|width|height|overflow|clip|clip-path|display|"
+# (?<![\w-]): line-height and min-width are not height and width.
+SR_REVEAL = re.compile(r"(?<![\w-])(position|width|height|overflow|clip|clip-path|display|"
                        r"visibility)\s*:")
 
 
@@ -164,14 +165,91 @@ def test_the_header_sr_only_name_stays_clipped():
     for part in SR_CLIP:
         assert part in body, part
     for path in sorted(srcpaths.WEB.rglob("*.css")):
-        text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="ascii"), flags=re.S)
-        for sel, decl in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
-            for one in sel.split(","):
-                one = one.strip()
-                if "sr-only" not in one:
-                    continue
-                if re.search(r"(^|[\s>+~])(header|h1)\b|\.brand\b", one):
-                    assert not SR_REVEAL.search(decl), (path.name, one)
+        for one, decl in sr_only_rules(path.read_text(encoding="ascii")):
+            if re.search(r"(^|[\s>+~])(header|h1)\b|\.brand\b", one):
+                assert not SR_REVEAL.search(decl), (path.name, one)
+
+
+# A11Y-SR-ONLY-RULES (DESIGN-NITS-OPEN-1 review F1 note): the .sr-only rules
+# that set a SR_REVEAL key on purpose, each with the keys it may set and the
+# reason. Any other .sr-only rule that sets one of those keys must keep the
+# hide: clip-path: inset(50%) and no position, width, display or visibility.
+SR_ALLOW = {
+    ".region-h.sr-only": ({"height", "overflow", "clip-path"},
+                          "Play region heading: a type-token line box clipped by "
+                          "inset(50%) so the play-fit guard stays strict "
+                          "(PLAY-TD-09C-BAR ruling)"),
+    "#settings-h.sr-only": ({"height", "overflow", "clip-path"},
+                            "Settings heading: the same inset(50%) line box as "
+                            ".region-h.sr-only"),
+    ".grid-card .sr-only": ({"height"},
+                            "card helper text: pinned top-left with a type-token "
+                            "line box inside the card; the base rule's absolute "
+                            "1 px width and rect clip still hide it"),
+    ".grid-card ul.sr-only li": ({"display"},
+                                 "items of a hidden list run inline inside the "
+                                 "clipped 1 px list box, so they add no height"),
+}
+SR_DROP_KEYS = {"position", "width", "display", "visibility"}
+
+
+def sr_only_rules(css):
+    """(selector, declarations) for every single selector holding .sr-only."""
+    text = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    for sel, decl in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+        for one in sel.split(","):
+            one = " ".join(one.split())
+            if ".sr-only" in one:
+                yield one, " ".join(decl.split())
+
+
+def sr_only_offenders(css):
+    """The .sr-only rules (other than the base rule) that set a SR_REVEAL key
+    and drop the hide, or step outside their allow-list keys."""
+    bad = []
+    for one, decl in sr_only_rules(css):
+        if one == ".sr-only":
+            continue
+        keys = {m.group(1) for m in SR_REVEAL.finditer(decl)}
+        if not keys:
+            continue
+        if one in SR_ALLOW:
+            if not keys <= SR_ALLOW[one][0]:
+                bad.append((one, sorted(keys - SR_ALLOW[one][0])))
+            continue
+        if "clip-path: inset(50%)" not in decl or keys & SR_DROP_KEYS:
+            bad.append((one, sorted(keys)))
+    return bad
+
+
+def test_every_sr_only_rule_keeps_the_hide():
+    """A11Y-SR-ONLY-RULES: every web/ CSS rule whose selector holds .sr-only
+    and sets a SR_REVEAL key keeps the hide (clip-path: inset(50%), no
+    position, width, display or visibility) unless SR_ALLOW names it with a
+    reason and the keys it may set; every allow entry is still in use."""
+    seen = set()
+    for path in sorted(srcpaths.WEB.rglob("*.css")):
+        css = path.read_text(encoding="ascii")
+        assert sr_only_offenders(css) == [], path.name
+        seen |= {one for one, _ in sr_only_rules(css)}
+    assert set(SR_ALLOW) <= seen, sorted(set(SR_ALLOW) - seen)
+    for sel, (keys, why) in SR_ALLOW.items():
+        assert keys and why, sel
+        assert not re.search(r"(^|[\s>+~])(header|h1)\b|\.brand\b", sel), sel
+
+
+def test_a_bare_sr_only_reveal_is_refused():
+    """Mutation cases: a new rule that unhides a .sr-only node reds, and an
+    allow-listed one that sets a key outside its list reds too."""
+    assert sr_only_offenders(".x .sr-only { position: static }") == [
+        (".x .sr-only", ["position"])]
+    assert sr_only_offenders(".x .sr-only { height: auto; overflow: visible }")
+    assert sr_only_offenders(".a .sr-only, .b { visibility: visible }")
+    assert sr_only_offenders(".grid-card .sr-only { height: auto; width: auto }") == [
+        (".grid-card .sr-only", ["width"])]
+    assert sr_only_offenders(".y.sr-only { height: auto; overflow: visible; "
+                             "clip-path: inset(50%) }") == []
+    assert sr_only_offenders(".x .sr-only { top: 0; line-height: 1; min-width: 0 }") == []
 
 
 def test_every_labelled_section_points_at_its_own_heading():
