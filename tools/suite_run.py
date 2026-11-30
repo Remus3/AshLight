@@ -37,6 +37,17 @@ Two phases, always both, in this order:
    prints live; the others are buffered and printed when all have ended.
 The exit code is the worst phase's. Children run at below-normal priority.
 
+I/O and memory priority (GATE-FOREIGN-REDS, 2026-11-30): before any phase
+the runner raises its own I/O priority to Normal and its memory priority
+to Normal when they are lower (Windows, stdlib ctypes; the children
+inherit both; CPU stays below-normal). The loop tick's scheduled task runs
+at Task Scheduler priority 7, which also sets Low I/O and memory
+priority; under it every fsync of an fsync-heavy test waited behind any
+other disk writer (test_newbie_hints' bounded store, 410 fsyncs, measured
+0.21 s alone and 24.5 s at Low I/O beside a writer), so lane gates went
+red on the slow-test budget for tests outside the lane diff. A failed
+query or set changes nothing and the run goes on.
+
 Order (TEST-XDIST-GROUP-RESTORE): FIRST_ENV names, comma-separated, the
 tests that tests/conftest.py moves to the front of the collection (FIRST:
 the about 24 s test_shots render, so it starts in the first wave of
@@ -82,6 +93,10 @@ CALC_B = ("tests/test_math_e2e_live.py::test_augment_stage_within_press_budget",
           "tests/test_math_perf.py", "tests/test_tc_press_staged.py")
 SPLIT_CALC = True  # SUITE-CALC-TIMING-CUT: the calc stream as two streams
 BELOW_NORMAL = 0x00004000  # BELOW_NORMAL_PRIORITY_CLASS
+PROCESS_IO_PRIORITY = 33  # NtQueryInformationProcess / NtSetInformationProcess class
+IO_NORMAL = 2  # IoPriorityNormal (0 very low, 1 low)
+PROCESS_MEMORY_PRIORITY = 0  # ProcessMemoryPriority (PROCESS_INFORMATION_CLASS)
+MEMORY_NORMAL = 5  # MEMORY_PRIORITY_NORMAL (1 very low .. 4 below normal)
 
 
 def gate_command(owner):
@@ -146,6 +161,68 @@ def is_timing(name):
     return name == "timing" or name.startswith("timing-")
 
 
+def _io_api():
+    """(ntdll, kernel32, current process pseudo handle) with typed calls."""
+    import ctypes
+    from ctypes import wintypes
+    nt, k32 = ctypes.WinDLL("ntdll"), ctypes.WinDLL("kernel32", use_last_error=True)
+    nt.NtQueryInformationProcess.argtypes = (wintypes.HANDLE, wintypes.ULONG, ctypes.c_void_p,
+                                             wintypes.ULONG, ctypes.c_void_p)
+    nt.NtQueryInformationProcess.restype = ctypes.c_long
+    nt.NtSetInformationProcess.argtypes = (wintypes.HANDLE, wintypes.ULONG, ctypes.c_void_p,
+                                           wintypes.ULONG)
+    nt.NtSetInformationProcess.restype = ctypes.c_long
+    for name in ("GetProcessInformation", "SetProcessInformation"):
+        fn = getattr(k32, name)
+        fn.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+        fn.restype = wintypes.BOOL
+    return nt, k32, wintypes.HANDLE(-1)
+
+
+def priorities():
+    """{"io": n, "memory": n} of this process (Windows), a missing key when
+    it cannot be read; {} elsewhere."""
+    if sys.platform != "win32":
+        return {}
+    import ctypes
+    out = {}
+    try:
+        nt, k32, me = _io_api()
+        v = ctypes.c_ulong(0)
+        if nt.NtQueryInformationProcess(me, PROCESS_IO_PRIORITY, ctypes.byref(v), 4, None) == 0:
+            out["io"] = v.value
+        m = ctypes.c_ulong(0)
+        if k32.GetProcessInformation(me, PROCESS_MEMORY_PRIORITY, ctypes.byref(m), 4):
+            out["memory"] = m.value
+    except (OSError, AttributeError):
+        pass
+    return out
+
+
+def normal_io():
+    """Raise this process's I/O and memory priority to Normal when lower,
+    so the phases (which inherit both) do not run at a scheduled task's Low
+    I/O priority. Returns the names raised; never raises."""
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    raised = []
+    try:
+        nt, k32, me = _io_api()
+        now = priorities()
+        if now.get("io", IO_NORMAL) < IO_NORMAL:
+            v = ctypes.c_ulong(IO_NORMAL)
+            if nt.NtSetInformationProcess(me, PROCESS_IO_PRIORITY, ctypes.byref(v), 4) == 0:
+                raised.append("io")
+        if now.get("memory", MEMORY_NORMAL) < MEMORY_NORMAL:
+            m = ctypes.c_ulong(MEMORY_NORMAL)
+            if k32.SetProcessInformation(me, PROCESS_MEMORY_PRIORITY, ctypes.byref(m), 4):
+                raised.append("memory")
+    except (OSError, AttributeError):
+        pass
+    return raised
+
+
 def _default_runner(argv, env, out=None):
     """Run one command; with out, its stdout and stderr go there instead
     of the console."""
@@ -164,8 +241,9 @@ def worst(codes):
     return max(codes) if codes else 0
 
 
-def run(environ=None, runner=None, xdist=None, out=None):
-    """Run both phases; return the worst exit code. Refuses outside the gate."""
+def run(environ=None, runner=None, xdist=None, out=None, raise_io=None):
+    """Run both phases; return the worst exit code. Refuses outside the gate.
+    raise_io (default normal_io) runs once before the first phase."""
     env = dict(os.environ if environ is None else environ)
     out = out or sys.stdout
     if not env.get(SLOT_ENV):
@@ -173,6 +251,10 @@ def run(environ=None, runner=None, xdist=None, out=None):
               + gate_command("<owner>"), file=out)
         return 2
     runner = runner or _default_runner
+    raised = (raise_io or normal_io)()
+    if raised:
+        print(f"suite_run: raised {' and '.join(raised)} priority to normal", file=out,
+              flush=True)
     if not env.get(T0_ENV):  # an outer runner's value is kept
         env[T0_ENV] = repr(time.time())
     env[FIRST_ENV] = ",".join(FIRST)

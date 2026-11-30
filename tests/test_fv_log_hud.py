@@ -162,7 +162,13 @@ def test_pace_empty_after_resume_only(demo):
 
 
 def test_run_history_current_run(demo):
-    rh = leveled(demo)["run_history"]
+    # the run history view is published by the core tick, not with the level
+    # line: wait for the view itself instead of assuming level 6 brings it
+    leveled(demo)
+    st = demo.wait_for(lambda: (lambda s: s if (s.get("run_history") or {}).get(
+        "deaths_by_zone") else None)(state(demo)))
+    assert st, "the run history view was never published"
+    rh = st["run_history"]
     assert rh["on"] is True
     zones = json.dumps(rh["deaths_by_zone"])
     assert "Clearfell" in zones and "The Grelwood" in zones

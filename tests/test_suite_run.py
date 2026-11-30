@@ -12,6 +12,7 @@ AshLight script runs pip.
 """
 import ast
 import io
+import json
 import os
 import re
 import subprocess
@@ -234,6 +235,52 @@ def test_both_phases_name_the_render_to_run_first(split):
     assert suite_run.FIRST == (want,)
     assert {e.get(suite_run.FIRST_ENV) for _argv, e in seen} == {want}
     assert suite_run.FIRST_ENV not in env, "the caller's mapping is not changed"
+
+
+def test_io_priority_is_raised_once_before_the_first_phase(split):
+    """GATE-FOREIGN-REDS: the loop tick's scheduled task (priority 7) runs at
+    Low I/O priority; the runner raises it before any phase starts."""
+    calls = []
+    seen, runner = _record([0, 0, 0])
+
+    def raise_io():
+        calls.append(len(seen))
+        return ["io", "memory"]
+    out = io.StringIO()
+    assert suite_run.run(dict(GATED), runner, xdist=False, out=out, raise_io=raise_io) == 0
+    assert calls == [0], "once, before the first phase"
+    assert "suite_run: raised io and memory priority to normal" in out.getvalue()
+    out = io.StringIO()
+    suite_run.run(dict(GATED), _record([0, 0, 0])[1], xdist=False, out=out,
+                  raise_io=lambda: [])
+    assert "priority" not in out.getvalue(), "nothing raised, nothing said"
+
+
+LOW_IO_CHILD = r"""
+import ctypes, json, sys
+sys.path.insert(0, sys.argv[1])
+import suite_run
+nt, k32, me = suite_run._io_api()
+v = ctypes.c_ulong(1)
+assert nt.NtSetInformationProcess(me, suite_run.PROCESS_IO_PRIORITY, ctypes.byref(v), 4) == 0
+m = ctypes.c_ulong(2)
+assert k32.SetProcessInformation(me, suite_run.PROCESS_MEMORY_PRIORITY, ctypes.byref(m), 4)
+before = suite_run.priorities()
+raised = suite_run.normal_io()
+print(json.dumps([before, raised, suite_run.priorities(), suite_run.normal_io()]))
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows I/O priority")
+def test_low_io_and_memory_priority_read_back_normal_after_the_raise():
+    r = subprocess.run([sys.executable, "-c", LOW_IO_CHILD, str(ROOT / "tools")],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    before, raised, after, again = json.loads(r.stdout)
+    assert before == {"io": 1, "memory": 2}
+    assert raised == ["io", "memory"]
+    assert after == {"io": suite_run.IO_NORMAL, "memory": suite_run.MEMORY_NORMAL}
+    assert again == [], "a normal process is left alone"
 
 
 @pytest.mark.slow  # one collect-only run of the whole tree
