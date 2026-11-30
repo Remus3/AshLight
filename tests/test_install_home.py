@@ -372,8 +372,33 @@ def test_status_in_an_install_prints_mode_version_previous(tmp_path, clean_env):
     assert code == 0
     assert text.splitlines() == [
         "mode: installed", "version: 0.1.1", "previous: 0.1.0", "channel: stable",
-        "pending_confirm: true", "start_attempts: 0", "old_versions: 1"]
+        "pending_confirm: true", "start_attempts: 0", "old_versions: 1",
+        "last_update: none"]
     _no_foreign_path(text, home)
+
+
+def test_status_prints_the_last_update_result_in_checks_words(tmp_path, clean_env):
+    """FIX-FV-UPDATE-INSTALL-1: the Checks row's words and the stamp, never
+    the free-text reason or a line; an unknown result reads none."""
+    from server.al.install import switch
+    home = tmp_path / "home"
+    make_versions(home, "0.1.0", "0.1.1")
+    first_marker(home)
+    homemod.switch_marker(home, "0.1.1", now=LATER)
+    switch.add_line(home, "rolled back, secret reason", "rollback", "rolled back",
+                    "0.1.0", "0.1.1", now=LATER)
+    code, text = _status({paths.HOME_ENV: str(home)})
+    assert code == 0
+    last = text.splitlines()[-1]
+    assert last == ("last_update: went back from 0.1.1 to 0.1.0, at "
+                    + homemod.now_text(LATER)), last
+    assert "secret" not in text
+    _no_foreign_path(text, home)
+    rep = switch.report_path(home)
+    doc = json.loads(rep.read_text(encoding="ascii"))
+    doc["switch"]["status"] = "weird/word"
+    rep.write_text(json.dumps(doc), encoding="ascii")
+    assert _status({paths.HOME_ENV: str(home)})[1].splitlines()[-1] == "last_update: none"
 
 
 def test_status_with_no_marker_or_a_refused_home_exits_1(tmp_path, clean_env):

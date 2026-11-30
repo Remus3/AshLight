@@ -98,12 +98,13 @@ def test_status_from_payload_reads_version_and_previous(installed, tmp_path):
     assert fields["previous"] == PREVIOUS
 
 
-@pytest.mark.xfail(strict=True, reason="FIX-FV-UPDATE-INSTALL-1: installer status "
-                   "prints no last update result")
 def test_status_from_payload_reads_the_last_update_result(installed, tmp_path):
     fields = _status(installed, tmp_path)
     last = fields.get("last_update", "")
     assert "switched" in last and VERSION in last and PREVIOUS in last
+    # FIX-FV-UPDATE-INSTALL-1: the Checks row's words plus the stamp only
+    assert last.startswith(f"switched from {PREVIOUS} to {VERSION}, at "), last
+    assert "waiting" not in last
 
 
 def _start_payload_demo(sidecar, payload):
@@ -159,7 +160,7 @@ def test_every_fail_names_a_filed_fix_row():
     import roadmap
     src = Path(__file__).read_text(encoding="ascii")
     ids = set(re.findall(r'reason="(FIX-FV-UPDATE-INSTALL-\d+):', src))
-    assert ids
+    # an empty set is fine once every filed fix has landed (its xfail gone)
     rows = {r["id"] for r in roadmap.load_rows(ROOT)} | roadmap.used_ids(ROOT)
     assert ids <= rows, sorted(ids - rows)
     for iid in ids:
