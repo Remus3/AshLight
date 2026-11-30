@@ -3,11 +3,15 @@
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0101
+package uses the number in its new_files entry. 0077 to 0102
 are taken. Numbers are reserved in the plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
 
+- 0102: AUTO-RELEASE: an interactive session publishes without the typed
+  phrase when every gate holds (feat minor, fix patch, one a day, kill
+  switch, never a lane); installed copies check every 6 h, hold 2 h and
+  apply while the game is idle (amends 0073, 0065, 0013).
 - 0101: REL-CI-RUNTIME-LEG: ci.yml test-runtime runs the ungated tests
   under the pinned embeddable CPython, fetched from www.python.org only
   and hash-checked before unpacking; read-only token, not required yet.

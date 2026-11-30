@@ -98,3 +98,18 @@ nothing in the repository, tags or releases, so item 3 holds. Full
 record: decision 0099.
 
 Reverses if: decision 0099 reverses.
+
+## Amendment 2026-11-29 (decision 0102, operator order)
+
+Decision: the operator's order of 2026-11-29 meets this decision's
+reverses-if. An interactive session may publish without the typed phrase
+through `release.py publish --auto` when stage PASS, ci_dry green, a
+whole green gated suite, clean main equal to origin/main, the operator
+identity, at least one feat or fix commit since the last tag and a
+mechanical notes file without STUB all hold; feat gives a minor bump,
+fix only a patch; at most one release a local day; NO_AUTO_RELEASE,
+"auto_release": false or HALT refuse. Lanes, ticks and inbox responders
+still never publish (the headless gate stays); a REL-PREP row is no
+longer required; 1.0.0 keeps the phrase. Full record: decision 0102.
+
+Reverses if: decision 0102 reverses.

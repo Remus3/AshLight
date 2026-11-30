@@ -263,3 +263,15 @@ command (the trap stays for the next manual apply).
 Reverses if: a supported path needs apply-staged from outside the home
 (then a marker field naming the count rule), or the guard refuses a
 launcher start in practice.
+
+## Amendment 2026-11-29 (decision 0102, operator order)
+
+Decision: the release check reads every 6 h (not 24 h); the hold is 2 h
+after published_at (not 24 h), the 1 h staged floor kept; a due staged
+version is applied while game_idle is true through the applyNow path,
+never while a press or calc is held or "update_click_only" is on, with
+the next client start as the fallback; withdrawal, rollback and confirm
+unchanged; the wording naming the 6 h check and the idle apply is
+acknowledged again before any new request. Full record: decision 0102.
+
+Reverses if: decision 0102 reverses.

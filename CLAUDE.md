@@ -397,8 +397,10 @@ checkout runs on the dev port.
 - No AI or bot attribution trailer (FLEET item 17; the commit-msg hook strips).
 - A release is published only by
   `python tools/release.py publish --version X.Y.Z --go "release X.Y.Z"`
-  in an interactive session after the operator typed that phrase; lanes,
-  loop ticks and inbox responders never tag or publish (decision 0073).
+  in an interactive session after the operator typed that phrase, or by
+  its `--auto` mode in an interactive session when every decision 0102
+  gate holds; lanes, loop ticks and inbox responders never tag or publish
+  (decisions 0073, 0102).
 
 ## Loop (headless lanes, copied from the fleet's lane pattern) - ARMED
 
@@ -1301,7 +1303,16 @@ of the HALT check.
   no-remote gate is kept and proven by the injected-git test (decision
   0073). Reverses if: the operator rules that milestones may publish
   themselves, or the remote is removed. Amended 2026-11-21: release.yml
-  scopes as in the 0064 entry (DEP-15).
+  scopes as in the 0064 entry (DEP-15). Amended 2026-11-29 (decision
+  0102, operator order): that ruling is given; an interactive session
+  publishes with `publish --auto`, no phrase, when stage PASS, ci_dry, a
+  gated green suite, clean main = origin/main, operator identity, a feat
+  or fix commit since the last tag and a STUB-free mechanical notes file
+  hold; feat = minor, fix = patch; one a local day; NO_AUTO_RELEASE,
+  "auto_release": false or HALT refuse; never a lane, tick or responder;
+  1.0.0 keeps the phrase; a REL-PREP row is optional. Reverses if: a bad
+  release publishes, the operator withdraws the order, or a headless
+  publish is wanted.
 - KINDLER: the build generator "Kindler" ranks AshLight-authored archetype
   templates (server/al/data/archetypes.json, JSON never run as code, src
   and checked, hot reloaded, nothing copied) scored only by Path of
@@ -1593,6 +1604,14 @@ of the HALT check.
   PermissionError about 10 s. Reverses if: the post-relaunch rollback drops
   a version that would have started, the 1 h floor delays an apply players
   expect, or the retry hides a lasting lock.
+  Amended 2026-11-29 (decision 0102, operator order): the check reads
+  every 6 h, the hold is 2 h after published_at (1 h staged floor kept),
+  a due version applies while game_idle is true through applyNow (never
+  under a press or calc hold or click-only; next start the fallback); the
+  wording naming both is acknowledged again first; the operator's own
+  installed copy has web data set on by a session (player copies default
+  OFF). Reverses if: a bad release auto-applies inside 2 h, an idle stop
+  cuts a press, or GitHub limits the 6 h read.
 - Install checks (REL-UPDATE-CHECKS, F-077, DEP-11): in an installed copy,
   Checks shows an "Installed copy" row with the version, the previous
   version and the last update result (its age written in from "at"). It

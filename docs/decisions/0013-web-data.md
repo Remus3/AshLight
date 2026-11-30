@@ -195,3 +195,11 @@ Ruled by the adjudicator agent (CLAUDE.md FLEET item 1).
   unwanted.
 - Tests: tests/test_webdata_sentence.py, app/test/tc_view.test.js,
   app/test/updates.test.js, app/test/panels.test.js.
+
+## Amendment 2026-11-29 (decision 0102, wording only)
+
+The sentence names the release check every 6 h and the apply while the
+game is idle; an opt-in given before that wording makes no update request
+until it is acknowledged once (Q-21 unchanged). The operator's own
+installed copy has web data set on by a session under the order of
+2026-11-29; player copies stay default OFF. Full record: decision 0102.
