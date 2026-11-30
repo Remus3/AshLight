@@ -84,6 +84,11 @@ SHOTS = tuple({"file": f"{tab}-{scheme}-{w}.png", "page": "/", "tab": tab,
      "height": OVERLAY_SIZE[1]}
     for scheme in SCHEMES)
 PENDING = ()
+# SHOTS-LIGHT-THEME: a dashboard shot sets the demo core's Theme choice to
+# its scheme first (set_theme), since the emulated scheme alone keeps the
+# dark default (decision 0075).
+THEME_PATH = "/api/theme"
+THEMES = ("dark", "light")
 
 URL_RE = re.compile(r"http://127\.0\.0\.1:(\d+)/#token=([0-9A-Za-z_\-]+)")
 SCRATCH_RE = re.compile(r"^demo mode: fixture .+; scratch (.+)$")
@@ -272,13 +277,22 @@ class DemoChild:
     def alive(self):
         return self.proc.poll() is None
 
-    def get(self, path):
+    def get(self, path, body=None):
+        """GET path, or POST body (a dict, as JSON) when body is given."""
         _, _, _, ports = _al()
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        headers = {"X-AL-Token": self.token}
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("ascii")
+            headers["Content-Type"] = "application/json"
         req = urllib.request.Request(f"http://{ports.LOOPBACK}:{self.port}{path}",
-                                     headers={"X-AL-Token": self.token})
+                                     data=data, headers=headers)
         with opener.open(req, timeout=10) as resp:
             return json.loads(resp.read().decode("utf-8"))
+
+    def post(self, path, body):
+        return self.get(path, body)
 
     def stop(self):
         """A clean stop through the scratch stop.request, else a kill."""
@@ -385,6 +399,22 @@ def run_capture(cmd, root):
     return r.returncode, doc
 
 
+def set_theme(child, scheme):
+    """SHOTS-LIGHT-THEME: the dashboard is dark by default (decision 0075),
+    so the emulated scheme alone leaves a light shot dark. Store the shot's
+    scheme as the demo core's own Theme choice (POST /api/theme; a demo
+    core keeps its config in its scratch folder, decision 0049) and read it
+    back; the page reads that choice when it wires (web/theme.js)."""
+    want = scheme if scheme in THEMES else "dark"
+    doc = child.post(THEME_PATH, {"theme": want})
+    if not isinstance(doc, dict) or doc.get("theme") != want:
+        raise Failed(f"the demo core did not take the {want} theme: {doc!r}")
+    back = child.get(THEME_PATH)
+    if not isinstance(back, dict) or back.get("theme") != want:
+        raise Failed(f"the demo core's theme reads {back!r}, not {want}")
+    return want
+
+
 def _replayed(doc):
     """True when a dashboard capture says its state frames went through the
     shot clock (capture.mjs dashReplayScript: "frames" a positive int)."""
@@ -427,9 +457,12 @@ def render(root=ROOT, fixture=None, out=None, *, start=DemoChild, capture=run_ca
         scratch = Path(tempfile.mkdtemp(prefix="shots-", dir=str(temp)))
         out.mkdir(parents=True, exist_ok=True)
         url = f"http://127.0.0.1:{port}/#token={child.token}"
+        theme = None
         for i, shot in enumerate(SHOTS):
             if not child.alive():
                 raise Refused("the demo core this run started has exited")
+            if shot["page"] != OVERLAY_PAGE and shot["scheme"] != theme:
+                theme = set_theme(child, shot["scheme"])
             cmd = capture_cmd(node, root, browser, scratch / f"profile-{i}", url,
                               out / shot["file"], shot)
             rc, doc = capture(cmd, root)
