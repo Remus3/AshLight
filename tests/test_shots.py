@@ -17,6 +17,10 @@
   demo core handed to --core) on a plain ground; PENDING is empty;
 - SHOTS-DASH-FIXED-CLOCK: render fails, with no manifest, when a dashboard
   capture does not report its state frames replayed on the shot clock;
+- SHOTS-LIGHT-THEME: each dashboard shot is taken with the demo core's
+  Theme choice set to its scheme (POST /api/theme, read back); a core that
+  does not take it fails the render; every committed light shot differs
+  from its dark twin;
 - with node and a browser present, one real render from a real demo core.
 """
 
@@ -70,13 +74,24 @@ class FakeChild:
         self.scratch = None
         self.log = str(log or Path(fixture) / "Client.txt")
         self.stopped = False
+        self.theme = "dark"
+        self.posts = []
+        FakeChild.last = self
 
     def alive(self):
         return not self.stopped
 
+    def post(self, path, body):
+        self.posts.append((path, body))
+        if path == "/api/theme" and body.get("theme") in ("dark", "system", "light"):
+            self.theme = body["theme"]
+        return {"theme": self.theme, "choices": ["dark", "system", "light"]}
+
     def get(self, path):
         if path == "/api/health":
             return {"ok": True, "port": self.port}
+        if path == "/api/theme":
+            return {"theme": self.theme, "choices": ["dark", "system", "light"]}
         return {"tailer": {"path": self.log, "reading": True, "consented": True,
                            "resume": {"recovered": ["zone", "level"]}}}
 
@@ -358,6 +373,64 @@ def test_every_dashboard_shot_is_replayed_and_the_overlay_needs_no_count(
                                      if s["page"] == shots.OVERLAY_PAGE])
 
 
+# ------------------------------------------------------------ light theme
+
+def test_each_dashboard_shot_is_taken_under_its_own_theme(tmp_path, fake_world):
+    # SHOTS-LIGHT-THEME: the dashboard is dark by default (decision 0075);
+    # the emulated scheme alone left the light shots dark, so render sets
+    # the demo core's Theme choice to the shot's scheme before each capture
+    seen = []
+
+    def themed(cmd, root):
+        Path(cmd[5]).write_bytes(PNG)
+        scheme = [c for c in cmd if c.startswith("--scheme=")][0].split("=", 1)[1]
+        if any(c.startswith("--tab=") for c in cmd):
+            seen.append((scheme, FakeChild.last.theme))
+            return 0, {"ok": True, "out": cmd[5], "frames": 1}
+        return 0, {"ok": True, "out": cmd[5]}
+
+    rc, _, said = _render(tmp_path / "o", capture=themed)
+    assert rc == 0, said
+    assert len(seen) == 16
+    assert all(scheme == theme for scheme, theme in seen), seen
+    assert {s for s, _ in seen} == {"dark", "light"}
+    posts = FakeChild.last.posts
+    assert {p for p, _ in posts} == {"/api/theme"}
+    # only a change of scheme posts, never more than one per dashboard shot
+    assert 2 <= len(posts) <= 16
+
+
+def test_a_core_that_refuses_the_theme_fails_with_no_manifest(tmp_path, fake_world):
+    class Stuck(FakeChild):
+        def post(self, path, body):
+            self.posts.append((path, body))
+            return {"theme": "dark"}
+
+    out = tmp_path / "o"
+    rc, _, said = _render(out, start=Stuck)
+    assert rc == shots.FAILED, said
+    assert "light theme" in said[-1]
+    assert not (out / shots.MANIFEST).exists()
+
+
+def _pixels_differ(a, b):
+    """True when two PNG files hold different images (bytes differ past the
+    header; the shots are deterministic, so equal images give equal
+    bytes)."""
+    return a.read_bytes() != b.read_bytes()
+
+
+def test_the_committed_light_shots_differ_from_their_dark_twins():
+    # SHOTS-LIGHT-THEME: README showed two identical theme shots
+    shots_dir = ROOT / shots.DEFAULT_OUT
+    pairs = [(s["file"], s["file"].replace("-light-", "-dark-"))
+             for s in shots.SHOTS if s["scheme"] == "light"]
+    assert pairs
+    same = [light for light, dark in pairs
+            if not _pixels_differ(shots_dir / light, shots_dir / dark)]
+    assert same == []
+
+
 # ------------------------------------------------------------ missing fixture log
 
 AUDIT = r'''
@@ -471,6 +544,10 @@ def test_real_render_from_a_real_demo_core(tmp_path, monkeypatch):
         data = (out / s["file"]).read_bytes()
         assert data[1:4] == b"PNG"
         assert int.from_bytes(data[16:20], "big") == s["width"]
+    for s in shots.SHOTS:  # SHOTS-LIGHT-THEME
+        if s["scheme"] == "light":
+            dark = out / s["file"].replace("-light-", "-dark-")
+            assert _pixels_differ(out / s["file"], dark), s["file"]
     fake_out = tmp_path / "fake"
     monkeypatch.setattr(hello, "verify", lambda port, token, **kw: token == TOKEN)
     assert _render(fake_out)[0] == 0
