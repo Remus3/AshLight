@@ -59,7 +59,10 @@ const CASES = {
   unreadable: { tailer: { consented: true, reading: false, path: "logs/Client.txt",
                           unreadable: true }, link: "open", status: "live" },
   link_down: { tailer: null, link: "error", everLive: false, status: "offline" },
-  link_token: { tailer: null, link: "notoken", everLive: false }
+  link_token: { tailer: null, link: "notoken", everLive: false },
+  // STATUS-WORD-RESTARTED: a 401 after a live feed; outranks every state
+  link_restarted: { tailer: { consented: false, reading: false, path: null },
+                    link: "restarted", everLive: true }
 };
 
 test("both JS copies equal the JSON source", () => {

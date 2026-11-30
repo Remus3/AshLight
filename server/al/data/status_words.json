@@ -1,5 +1,5 @@
 {
-  "_README": "F-131: the one status vocabulary. Every surface that names the reading or the connection state takes its words from this table: the dashboard bar (web/status.js barStatus, readingView, linkView), the overlay status slot (app/shared/render_gate.js), the Checks rows (server/al/diag.py through server/al/statuswords.py) and the strip's next step (web/status.js zoneNext). web/status.js and app/shared/render_gate.js hold a copy of this file without _README between their STATUS_WORDS marker lines; tests/test_status_words.py and app/test/statuswords.test.js fail when a copy differs. kit and glyph are the kit state vocabulary (ops/fleet_kit/tokens.json). rank: the bar shows the worse (higher) of the reading and the feed state; a tie goes to the reading state. overlay: at most overlay_beside_max characters beside the level text, or overlay_alone_max when overlay_alone (the HUD then shows no numbers). check_row: the Checks row that names the state; check: its detail. next: the player's one next act, empty when there is none. fault: the Checks row is a fix row (fix = next); a pending choice or a quiet log is never a fault. null: that surface never names the state. idle comes only from Client.txt staleness (decision 0029).",
+  "_README": "F-131: the one status vocabulary. Every surface that names the reading or the connection state takes its words from this table: the dashboard bar (web/status.js barStatus, readingView, linkView), the overlay status slot (app/shared/render_gate.js), the Checks rows (server/al/diag.py through server/al/statuswords.py) and the strip's next step (web/status.js zoneNext). web/status.js and app/shared/render_gate.js hold a copy of this file without _README between their STATUS_WORDS marker lines; tests/test_status_words.py and app/test/statuswords.test.js fail when a copy differs. kit and glyph are the kit state vocabulary (ops/fleet_kit/tokens.json). rank: the bar shows the worse (higher) of the reading and the feed state; a tie goes to the reading state. overlay: at most overlay_beside_max characters beside the level text, or overlay_alone_max when overlay_alone (the HUD then shows no numbers). check_row: the Checks row that names the state; check: its detail. next: the player's one next act, empty when there is none. fault: the Checks row is a fix row (fix = next); a pending choice or a quiet log is never a fault. null: that surface never names the state. idle comes only from Client.txt staleness (decision 0029). link_restarted (RUN-FEED-TRUTH): the dashboard's own word after the core restarted with a new token; never the overlay's.",
   "schema": 1,
   "overlay_beside_max": 15,
   "overlay_alone_max": 27,
@@ -93,6 +93,14 @@
       "overlay_alone": false,
       "check_row": null, "check": null,
       "next": "Use the AshLight window, or open the link AshLight showed at start.",
+      "fault": false
+    },
+    "link_restarted": {
+      "rank": 8, "kit": "failed", "glyph": "[x]",
+      "bar": "AshLight restarted. Open it again from the tray.", "overlay": null,
+      "overlay_alone": false,
+      "check_row": null, "check": null,
+      "next": "Open AshLight again from its tray icon.",
       "fault": false
     }
   }

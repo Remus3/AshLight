@@ -192,6 +192,18 @@
         "check": null,
         "next": "Use the AshLight window, or open the link AshLight showed at start.",
         "fault": false
+      },
+      "link_restarted": {
+        "rank": 8,
+        "kit": "failed",
+        "glyph": "[x]",
+        "bar": "AshLight restarted. Open it again from the tray.",
+        "overlay": null,
+        "overlay_alone": false,
+        "check_row": null,
+        "check": null,
+        "next": "Open AshLight again from its tray icon.",
+        "fault": false
       }
     }
   };
@@ -199,21 +211,7 @@
 
   var W = STATUS_WORDS.states;
 
-  /* RUN-FEED-TRUTH (F-175): the feed word after the core restarted with a
-     new token (a 401 from /api/health once the feed had been live). It is
-     the dashboard's own word, never the overlay's (the overlay page gets
-     its new token from the client), so it lives here beside the table and
-     outranks every state of it. */
-  var RESTARTED = {
-    rank: 8, kit: "failed", glyph: "[x]",
-    bar: "AshLight restarted. Open it again from the tray.",
-    next: "Open AshLight again from its tray icon."
-  };
-  var RESTARTED_WORD = RESTARTED.bar;
-
-  function stateOf(id) { return id === "link_restarted" ? RESTARTED : W[id]; }
-
-  function statePill(id) { var s = stateOf(id); return pill(s.kit, s.glyph, s.bar); }
+  function statePill(id) { var s = W[id]; return pill(s.kit, s.glyph, s.bar); }
 
   var IDLE_WORD = W.idle.bar;
 
@@ -231,6 +229,8 @@
      once on this page. A failure before that says what to do; one after
      it is a reconnect. "restarted" (RUN-FEED-TRUTH): the core answered
      401 after a live feed; the page stops retrying. */
+  /* link_restarted: the table's dashboard-only row, rank 8 (RUN-FEED-TRUTH,
+     STATUS-WORD-RESTARTED); its bar is exported as RESTARTED_WORD. */
   function linkState(event, everLive) {
     if (event === "restarted") { return "link_restarted"; }
     if (event === "notoken") { return "link_token"; }
@@ -268,10 +268,10 @@
   function barStatus(tailer, link, everLive) {
     var feed = linkState(link, everLive);
     var read = readingState(tailer, feed === "live");
-    var id = stateOf(feed).rank > W[read].rank ? feed : read;
+    var id = W[feed].rank > W[read].rank ? feed : read;
     var p = statePill(id);
     p.id = id;
-    p.next = stateOf(id).next;
+    p.next = W[id].next;
     return p;
   }
 
@@ -365,7 +365,7 @@
   return { linkView: linkView, readingView: readingView, kindOf: kindOf,
            linkState: linkState, readingState: readingState,
            barStatus: barStatus, zoneNext: zoneNext, STATUS_WORDS: STATUS_WORDS,
-           IDLE_WORD: IDLE_WORD, RESTARTED_WORD: RESTARTED_WORD, clockUntil: clockUntil,
+           IDLE_WORD: IDLE_WORD, RESTARTED_WORD: W.link_restarted.bar, clockUntil: clockUntil,
            emptyText: emptyText, eventsKey: eventsKey, sessionSub: sessionSub, countsView: countsView, tradeLine: tradeLine, cornerLabel: cornerLabel,
            dataCreditText: dataCreditText };
 }));

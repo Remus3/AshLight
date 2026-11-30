@@ -130,6 +130,26 @@ def test_idle_words_share_one_root_and_name_no_fixed_time():
         assert "20" not in w
 
 
+def test_restarted_feed_state_is_a_table_row_that_outranks_every_other():
+    # STATUS-WORD-RESTARTED (review FT-1, RUN-FEED-TRUTH): the dashboard's
+    # word after the core restarted with a new token is one table row, held
+    # equal in both JS copies like every other; web/status.js keeps no
+    # private object for it
+    s = states()["link_restarted"]
+    assert (s["kit"], s["glyph"]) == ("failed", "[x]")
+    assert s["bar"] == "AshLight restarted. Open it again from the tray."
+    assert s["next"] == "Open AshLight again from its tray icon."
+    # never the overlay's word (the overlay page gets its new token from
+    # the client) and never a Checks row
+    assert s["overlay"] is None and s["overlay_alone"] is False
+    assert s["check_row"] is None and s["check"] is None and s["fault"] is False
+    others = [o["rank"] for sid, o in states().items() if sid != "link_restarted"]
+    assert s["rank"] > max(others)
+    src = (ROOT / "web" / "status.js").read_text(encoding="ascii")
+    assert "var RESTARTED " not in src and "var RESTARTED=" not in src
+    assert '"link_restarted" ?' not in src
+
+
 def test_unreadable_state_is_one_word_for_bar_overlay_and_checks(monkeypatch):
     # RUN-UNREADABLE-WORD (review SRW-1): the file is there but can't be
     # read; the table names it once and diag.check_reading takes it from

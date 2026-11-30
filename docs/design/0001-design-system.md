@@ -524,6 +524,11 @@ file, never here. The states, by kit state:
   bar or overlay word of its own).
 - failed `[x]`: can't reach AshLight, or the page was opened without its
   link.
+  - `link_restarted` (rank 8, the highest; RUN-FEED-TRUTH): the core
+    restarted with a new token. Bar "AshLight restarted. Open it again
+    from the tray.", next "Open AshLight again from its tray icon.";
+    dashboard only, no overlay word (the overlay gets its new token from
+    the client).
 
 Tokens: running status-running, done status-ok, pending and idle
 status-idle, blocked status-warn, failed status-bad; the word and glyph
