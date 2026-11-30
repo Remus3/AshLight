@@ -6,7 +6,10 @@
      "[?] Old build", "[?] Wrong class", "[ ] No build"), then the build
      name and level (16 px, ellipsis, full text in title). While no build
      is loaded it carries the one button "Paste a build" (28 px).
-   - row 2 (16 px, muted): the source line or the one-line fix.
+   - row 2 (16 px, muted): the source line or the one-line fix; while a
+     chosen Kindler plan waits on data (build_source.waiting,
+     FIX-FV-KINDLER-1) the core's one waiting line, e.g. "Kindler plan
+     waits for tree data.", with "Use pasted build" as the switch.
 
    The words come composed from the core: this file reads snap.play.build
    only (server/al/playview.py build_view) and never builds Play wording

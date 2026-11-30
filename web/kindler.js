@@ -140,6 +140,13 @@
     pasted: "Use pasted build for Play",
     notSaved: "Not saved. Try again."
   };
+  /* FIX-FV-KINDLER-1: build_source.waiting names why a kept choice is not
+     in use yet; the click says that one line (the same words as
+     server/al/text/buildsource.py WAITING, checked by test). The chip
+     reads pressed while its tab's choice waits, so a second click undoes it. */
+  var WAITING = {
+    tree: "Plan waits for tree data. See Settings, Reading and web data."
+  };
 
   /* KINDLER-UI-RESULT (decision 0081 points 10 and 14 to 17): the plan
      card. Plan parts are pages of the card (design A: a card pages, never
@@ -1278,7 +1285,14 @@
   function sourceOf(snap) {
     var v = obj(snap) ? obj(snap.build_source) : null;
     return v ? { use: v.use === "kindler" ? "kindler" : "pasted", tab: str(v.tab),
-      offer: obj(v.offer) } : null;
+      offer: obj(v.offer),
+      waiting: Object.prototype.hasOwnProperty.call(WAITING, v.waiting) ? v.waiting : "" }
+      : null;
+  }
+
+  /* The shown tab's choice: in use, or kept and waiting on data. */
+  function chosenHere(src, tab) {
+    return !!(src && tab && src.tab === tab.id && (src.use === "kindler" || src.waiting));
   }
 
   function paintUse(s) {
@@ -1287,14 +1301,15 @@
     var tab = shownTab(s);
     var plan = $("kindler-use");
     if (plan) {
-      var mine = !!(src && tab && src.use === "kindler" && src.tab === tab.id);
-      plan.setAttribute("aria-pressed", mine ? "true" : "false");
+      plan.setAttribute("aria-pressed", chosenHere(src, tab) ? "true" : "false");
       hideKeepingPlace(s, plan, !src, USE_NEXT.plan);
     }
     var pasted = $("build-use");
     if (pasted) {
-      pasted.setAttribute("aria-pressed", src && src.use === "pasted" ? "true" : "false");
-      hideKeepingPlace(s, pasted, !(src && (src.use === "kindler" || src.offer)), USE_NEXT.pasted);
+      pasted.setAttribute("aria-pressed",
+        src && src.use === "pasted" && !src.waiting ? "true" : "false");
+      hideKeepingPlace(s, pasted, !(src && (src.use === "kindler" || src.offer || src.waiting)),
+        USE_NEXT.pasted);
     }
   }
 
@@ -1343,17 +1358,20 @@
     if (which === "kindler") {
       var tab = shownTab(s);
       if (!tab) { return Promise.resolve(false); }
-      body = src && src.use === "kindler" && src.tab === tab.id
-        ? { use: "pasted" } : { use: "kindler", id: tab.id };
+      body = chosenHere(src, tab) ? { use: "pasted" } : { use: "kindler", id: tab.id };
     } else {
-      if (src && src.use === "pasted") { return Promise.resolve(false); }
+      if (src && src.use === "pasted" && !src.waiting) { return Promise.resolve(false); }
       body = { use: "pasted" };
     }
     return s.ctl.request("POST", SOURCE_PATH, body).then(function (r) {
       if (r.status === 200 && r.body) {
         s.useSrc = sourceOf({ build_source: r.body });
         paintUse(s);
-        if (r.body.saved === false && s.ctl.say) { s.ctl.say(USE_WORDS.notSaved); }
+        if (r.body.saved === false && s.ctl.say) {
+          s.ctl.say(USE_WORDS.notSaved);
+        } else if (s.useSrc && s.useSrc.waiting && s.ctl.say) {
+          s.ctl.say(WAITING[s.useSrc.waiting]);
+        }
         return true;
       }
       var text = r.body && typeof r.body.error === "string" ? r.body.error : USE_WORDS.notSaved;

@@ -105,6 +105,8 @@ BUILD_SRC_PASTED = source_words.SRC_PASTED
 BUILD_USE_KINDLER = source_words.USE_KINDLER
 BUILD_USE_PASTED = source_words.USE_PASTED
 BUILD_PASTE_TOO = source_words.PASTE_TOO
+BUILD_WAITING = source_words.WAITING_ROW  # FIX-FV-KINDLER-1: the chosen plan waits
+BUILD_WAITING_OFF = source_words.WAITING_ROW_OFF  # the same, web data off
 
 EVENT_TAGS = {"death": "Death", "level": "Level", "zone": "Zone"}
 
@@ -586,6 +588,10 @@ def build_view(snap):
     src = _dict(snap.get("build_source"))
     kindler = src.get("use") == "kindler" and state != "none"
     offer = _dict(src.get("offer"))
+    # FIX-FV-KINDLER-1: the chosen plan waits on data; the pasted build
+    # (if any) stays in use and row 2 says why
+    wait = src.get("waiting")
+    waiting = not kindler and isinstance(wait, str) and wait in BUILD_WAITING
     row1 = ""
     if state != "none":
         name = _name(build.get("ascendancy")) or _name(build.get("class_name")) or "Build"
@@ -596,11 +602,15 @@ def build_view(snap):
     # ACTIVE-BUILD-PICK (decision 0096): one switch between the pasted
     # build and a Kindler plan, hidden when there is nothing to switch to
     switch = None
-    if kindler and src.get("pasted") is True:
+    if (kindler or (waiting and state != "none")) and src.get("pasted") is True:
         switch = {"label": BUILD_USE_PASTED, "use": "pasted", "id": None}
-    elif not kindler and isinstance(offer.get("id"), str):
+    elif not kindler and not waiting and isinstance(offer.get("id"), str):
         switch = {"label": BUILD_USE_KINDLER, "use": "kindler", "id": offer["id"]}
-    if state == "fits" and kindler:
+    # the waiting line yields to the old / wrong class fix (design review N4)
+    if waiting and state in ("fits", "none"):
+        web_off = _dict(_checks(snap).get("web_data")).get("status") == "off"
+        row2 = (BUILD_WAITING_OFF if web_off else BUILD_WAITING)[wait]
+    elif state == "fits" and kindler:
         row2 = BUILD_SRC_KINDLER
     elif state == "fits" and switch is not None:
         row2 = BUILD_SRC_PASTED

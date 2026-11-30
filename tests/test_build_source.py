@@ -242,6 +242,72 @@ def test_a_closed_tab_reads_as_the_pasted_build(tmp_path):
     assert core.state.snapshot()["build_source"]["use"] == "pasted"
 
 
+def test_no_tree_saves_the_choice_and_says_it_waits(tmp_path):
+    """FIX-FV-KINDLER-1: with no cached passive tree (web data off) the
+    choice is kept, Play keeps the pasted build, the view says why, and
+    the plan applies by itself once the tree lands."""
+    core, tab = _core(tmp_path)
+    full = _inputs()
+    core.kindler.sources._inputs = dict(full, tree=None, tree_version="")
+    code, doc = _post(core, {"use": "kindler", "id": tab})
+    assert code == 200 and doc["saved"] is True
+    assert doc["use"] == "pasted" and doc["waiting"] == "tree" and doc["tab"] == tab
+    assert doc["offer"] is None
+    assert core.builds.build.class_name == "Witch"
+    assert core.state.snapshot()["build_source"]["waiting"] == "tree"
+    v = playview.build_view({"build": {"loaded": True, "class_name": "Witch", "level": 90},
+                             "build_source": doc})
+    assert v["row2"] == playview.BUILD_WAITING["tree"]
+    assert v["switch"] == {"label": "Use pasted build", "use": "pasted", "id": None}
+    # web data off: row 2 names the fix (design review P3)
+    off = {"diag": {"checks": [{"id": "web_data", "status": "off"}]}}
+    v = playview.build_view(dict(off, build={"loaded": True, "class_name": "Witch",
+                                             "level": 90}, build_source=doc))
+    assert v["row2"] == playview.BUILD_WAITING_OFF["tree"]
+    # an old pasted build keeps its fix line (design review N4)
+    v = playview.build_view({"build": {"loaded": True, "class_name": "Witch", "level": 90},
+                             "build_alert": {"kind": "level"}, "build_source": doc})
+    assert v["row2"] == playview.build_fix({})
+    assert v["switch"] == {"label": "Use pasted build", "use": "pasted", "id": None}
+    # no pasted build: the wait is still said, the paste button stays
+    v = playview.build_view({"build": {"loaded": False},
+                             "build_source": dict(doc, pasted=False)})
+    assert v["row2"] == playview.BUILD_WAITING["tree"] and v["can_paste"] is True
+    # the tree lands: the plan applies with no click
+    core.kindler.sources._inputs = full
+    core.build_source.tick(force=True)
+    assert core.builds.build.class_name == "Warrior"
+    view = core.state.snapshot()["build_source"]
+    assert view["use"] == "kindler" and view["waiting"] is None
+    # going back drops the wait too
+    core.kindler.sources._inputs = dict(full, tree=None, tree_version="")
+    code, doc = _post(core, {"use": "pasted"})
+    assert doc["use"] == "pasted" and doc["waiting"] is None and doc["tab"] is None
+
+
+def test_the_waiting_words_fit_and_match_the_pages():
+    import re
+
+    import srcpaths
+    from server.al.text import buildsource as words
+    assert set(words.WAITING) == set(words.WAITING_ROW) == set(words.WAITING_ROW_OFF)
+    assert set(words.WAITING) == {"tree"}
+    for word in words.WAITING:
+        assert len(words.WAITING_ROW[word]) <= playview.CAP_BUILD_ROW
+        assert len(words.WAITING_ROW_OFF[word]) <= playview.CAP_BUILD_ROW
+        assert len(words.WAITING[word]) <= 120 and words.WAITING[word].isascii()
+        assert len(words.WAITING[word].split()) <= 12  # design 0001 N6
+    js = srcpaths.read("kindler.js")
+    m = re.search(r'var WAITING = \{([^}]*)\};', js)
+    assert m, "web/kindler.js WAITING"
+    assert dict(re.findall(r'(\w+): "([^"]*)"', m.group(1))) == words.WAITING
+    sheet = srcpaths.ROOT.joinpath("docs", "design", "copy", "buildsource.md").read_text(
+        encoding="ascii")
+    for text in (list(words.WAITING.values()) + list(words.WAITING_ROW.values())
+                 + list(words.WAITING_ROW_OFF.values())):
+        assert f"`{text}`" in sheet
+
+
 # --- the route -------------------------------------------------------------------
 
 @pytest.mark.parametrize("body", [{}, {"use": "x"}, {"use": "kindler"},
@@ -392,8 +458,8 @@ def test_source_of_reads_the_snapshot_view():
         "process.stdout.write(JSON.stringify(out));")
     got = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True,
                                     check=True, cwd=str(srcpaths.ROOT)).stdout)
-    assert got[0] == {"use": "kindler", "tab": "k1", "offer": None}
-    assert got[1] == {"use": "pasted", "tab": "", "offer": {"id": "k2"}}
+    assert got[0] == {"use": "kindler", "tab": "k1", "offer": None, "waiting": ""}
+    assert got[1] == {"use": "pasted", "tab": "", "offer": {"id": "k2"}, "waiting": ""}
     assert got[2] is None and got[3] == "Use this plan for Play"
 
 
