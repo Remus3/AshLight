@@ -16,6 +16,11 @@ DevTools protocol at 1440 px and reads Performance.getMetrics:
 The two task-time lines are timing budgets: under AL_CI=1 they skip with the
 measured value printed (decision 0080). Skips when Chrome (or Edge) or node
 is missing.
+
+The budget test carries the timing mark (TEST-DASH-PERF-TIMING-MARK, decision
+0060), so it runs in the serial timing-rest stream, not beside the xdist
+workers; it adds about 14.4 s to timing-rest (measured 2026-11-30), which runs
+beside the calc streams inside the 125 s gated-hold bound.
 """
 
 import http.client
@@ -141,6 +146,9 @@ def _push_blocks(s):
     return out
 
 
+# TEST-DASH-PERF-TIMING-MARK (decision 0060): task-time and heap budgets run
+# alone in timing-rest, never beside the phase 1 xdist workers
+@pytest.mark.timing
 def test_dashboard_elements_task_time_and_heap(stack, tmp_path):
     browser = find_browser()
     node = shutil.which("node")
@@ -394,3 +402,12 @@ def test_keep_alive_is_a_named_event(stack, monkeypatch, view):
     assert text.count("event: alive\n") >= 2, text[-500:]
     assert ": hb" not in text
     assert al_http.SSE_ALIVE_EVENT == "alive"
+
+
+def test_the_budget_test_runs_in_the_serial_timing_phase():
+    """TEST-DASH-PERF-TIMING-MARK (decision 0060): the task-time and heap
+    budget carries the timing mark, so tools/suite_run.py runs it in
+    timing-rest after phase 1, never beside the xdist workers."""
+    marks = {m.name for m in getattr(test_dashboard_elements_task_time_and_heap,
+                                     "pytestmark", [])}
+    assert "timing" in marks, marks

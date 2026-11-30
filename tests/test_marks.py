@@ -98,6 +98,8 @@ TIMING_TESTS = {
     "tests/test_tc_press_staged.py": {"test_first_card_and_reply_within_budget_with_a_slow_calc"},
     "tests/test_metrics.py": {"test_100000_updates_under_50_ms"},
     "tests/test_budget_log.py": {"test_sampler_cost_under_budget"},
+    # TEST-DASH-PERF-TIMING-MARK: the B14 task-time and heap budget
+    "tests/test_dash_perf.py": {"test_dashboard_elements_task_time_and_heap"},
     "tests/test_fullstack.py": {"test_fullstack_calc_on_leg"},
     # wave 30 ruling (decision 0060) narrowed by the wave 31 GATE-HOLD
     # ruling (option A): one timed proof per press budget; the untimed
