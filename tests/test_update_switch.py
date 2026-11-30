@@ -186,6 +186,33 @@ def _apply(home, fake, **kw):
     return switch.apply(home, runner=fake, **kw)
 
 
+def test_the_cores_idle_apply_due_rule_matches_apply_staged(home, fake):
+    """REL-UPDATE-IDLE-APPLY: the core asks for an idle apply only when the
+    installer's own --if-due rule would apply (updates.staged_due mirrors
+    switch's STAGED_MIN / STAGED_FUTURE_MAX; the core never imports the
+    installer). A core of this home 'runs' here, so a due version answers
+    BUSY and nothing switches."""
+    from server.al import updates
+    assert updates.STAGED_MIN_S == switch.STAGED_MIN.total_seconds()
+    assert updates.STAGED_FUTURE_MAX_S == switch.STAGED_FUTURE_MAX.total_seconds()
+    path = _stage(home, NEW, WHEN)
+    hour = timedelta(hours=1)
+    cases = [(-hour, -2 * hour), (hour, -2 * hour), (-hour, -0.5 * hour),
+             (-hour, -hour), (-3 * hour, timedelta(days=9)), (-hour, timedelta(days=7))]
+    for after, staged in cases:
+        doc = json.loads(path.read_text(encoding="ascii"))
+        doc.update(apply_after=homemod.now_text(WHEN + after),
+                   staged_at=homemod.now_text(WHEN + staged))
+        path.write_text(json.dumps(doc) + "\n", encoding="ascii")
+        code, result = _apply(home, fake, running=lambda _h: True)
+        installer_due = result["status"] == switch.BUSY
+        assert installer_due or result["status"] == switch.NOT_DUE, result
+        core_due = updates.staged_due((WHEN + after).timestamp(),
+                                      (WHEN + staged).timestamp(), WHEN.timestamp())
+        assert core_due == installer_due, (after, staged)
+    assert homemod.read_marker(home)["version"] == OLD
+
+
 def _report(home):
     path = home / "logs" / "reports" / "last-update.json"
     return json.loads(path.read_text(encoding="ascii")) if path.exists() else {}

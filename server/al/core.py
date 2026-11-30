@@ -367,6 +367,14 @@ class Core:
         self.update_spawn = None
         self._update_child_running = False
         self._apply_after_run = False  # REL-UPDATE-APPLY-NOW: an 'Update now' run
+        # REL-UPDATE-IDLE-APPLY (decision 0102 item 5): the version an idle
+        # apply was asked for (once per version), the next look (epoch s)
+        # and the item presses in flight / the last one's end (monotonic s)
+        self._idle_apply_asked = None
+        self._idle_apply_next = None
+        self._press_lock = threading.Lock()
+        self._presses = 0
+        self._press_end = None
         # DATA-PRICE-REFRESH-CORE: the loop's refresh gate and the last
         # /api/rates read (monotonic s; tick_prices / note_rates_read)
         self.price_gate, self.rates_read_at = pricerefresh.Gate(), None
@@ -698,6 +706,8 @@ class Core:
         milliseconds in the `press_ms` ring; never the item text."""
         t0 = time.monotonic()
         outcome = "error"
+        with self._press_lock:
+            self._presses += 1
         try:
             try:
                 self.tick_build()  # BUILD-LIVE: score against this character's build
@@ -719,6 +729,9 @@ class Core:
             self._watch_press(text, doc, at)
             return result
         finally:
+            with self._press_lock:
+                self._presses -= 1
+                self._press_end = time.monotonic()
             ms = round((time.monotonic() - t0) * 1000.0, 1)
             metrics.inc(f"press|{outcome}")
             metrics.timing("press_ms", ms)
@@ -1429,7 +1442,7 @@ class Core:
             self.publish_update()
         client = self.updates
         allowed = bool(client.repo) and key[0] and updates.ack_ok(ack)
-        self.tick_trigger(now, allowed=allowed)
+        self.tick_trigger(now, allowed=allowed, click_only=key[2])
         running = self._update_thread
         if running is not None and running.is_alive():
             return None
@@ -1448,7 +1461,7 @@ class Core:
         thread.start()
         return thread
 
-    def tick_trigger(self, now=None, allowed=None):
+    def tick_trigger(self, now=None, allowed=None, click_only=None):
         """REL-UPDATE-TRIGGER (F-077), ZERO-CLICK, from tick_update: with a
         newer release in the cached answer, the release check allowed (web
         data on, the wording acknowledged), the click-only switch off and
@@ -1458,7 +1471,9 @@ class Core:
         version, never beside a run still going, never in a checkout). The
         'update' block is published again when such a run ends (its staged
         version). True when a run started. `allowed`: the release check
-        gate as tick_update read it (None: ask the client)."""
+        gate as tick_update read it (None: ask the client); `click_only`:
+        the switch as tick_update read it (None: read the config).
+        REL-UPDATE-IDLE-APPLY: also tick_idle_apply() while no run goes."""
         client = self.updates
         alive = client.running()
         if self._update_child_running and not alive:
@@ -1470,9 +1485,12 @@ class Core:
                 self._apply_after_run = False
                 self._ask_apply()
         self._update_child_running = alive
-        if alive or not (client.allowed() if allowed is None else allowed):
+        if alive:
             return False
         when = float(client.clock() if now is None else now)
+        self.tick_idle_apply(when, click_only=click_only)
+        if not (client.allowed() if allowed is None else allowed):
+            return False
         started = client.maybe_start(when, self.game_idle(), spawn=self.update_spawn,
                                      staged=self._staged_version)
         if started:
@@ -1507,7 +1525,11 @@ class Core:
         staged already, else when the click's update run ends. True when
         the request was written; a failed write is logged, never raised
         (the version then applies at the next client start)."""
-        version = self._staged_version()
+        return self._write_apply_request(self._staged_version())
+
+    def _write_apply_request(self, version):
+        """<runtime>/apply_now.request ({"version": <version>}); True when
+        written, a failed write logged, never raised."""
         if not version:
             return False
         try:
@@ -1515,6 +1537,70 @@ class Core:
         except OSError as exc:
             LOG.warning("update: apply request not written (%s)", type(exc).__name__)
             return False
+        return True
+
+    def press_held(self):
+        """REL-UPDATE-IDLE-APPLY: True while an item press runs or ended
+        under calcwire.PRESS_HOLD_S ago, or the calc holds a press
+        (Provider.held: a call in flight or one that ended under
+        PRESS_HOLD_S ago, a press between two of its stages)."""
+        with self._press_lock:
+            if self._presses > 0:
+                return True
+            end = self._press_end
+        if end is not None and time.monotonic() - end < calcwire.PRESS_HOLD_S:
+            return True
+        try:
+            return bool(self.tc_provider.held())
+        except Exception:  # noqa: BLE001 - unknown reads as held
+            return True
+
+    def tick_idle_apply(self, now=None, click_only=None):
+        """REL-UPDATE-IDLE-APPLY (decision 0102 item 5), ZERO-CLICK, from
+        tick_trigger while no update run goes: when this installed copy's
+        newest staged version is due (updates.staged_due: the installer's
+        apply_after and staged floor rule) and not withdrawn by the cached
+        latest answer, game_idle is true (decision 0029, never a process
+        check), "update_click_only" is off and no press or calc is held
+        (press_held), write <runtime>/apply_now.request once per version so
+        the desktop client's applyNow stops the core, runs apply-staged and
+        relaunches. The cheap memory gates come first and the staged files
+        are read at most every updates.IDLE_APPLY_EVERY_S. A client that is
+        not running leaves the request to its next start, and the next
+        client start's own apply-staged --if-due stays the fallback;
+        rollback and confirm are the installer's, unchanged. True when the
+        request was written."""
+        when = float(self.updates.clock() if now is None else now)
+        try:
+            idle = self.game_idle()
+        except Exception:  # noqa: BLE001 - unknown reads as not idle
+            idle = False
+        if idle is not True:
+            return False
+        nxt = self._idle_apply_next
+        if nxt is not None and when < nxt and when > nxt - 2 * updates.IDLE_APPLY_EVERY_S:
+            return False
+        if (self.update_click_only() if click_only is None else click_only) is True:
+            return False
+        if self.press_held():
+            return False
+        self._idle_apply_next = when + updates.IDLE_APPLY_EVERY_S
+        facts = self._install_facts()
+        staged = facts.get("staged") if isinstance(facts, dict) else None
+        if not isinstance(staged, dict) or facts.get("pending_confirm") is True:
+            return False
+        version = staged.get("version")
+        if not version or version == self._idle_apply_asked:
+            return False
+        if not updates.staged_due(staged.get("apply_after"), staged.get("staged_at"), when):
+            return False
+        if updates.withdrawn_by(self.updates.cached_latest(), version):
+            return False
+        if not self._write_apply_request(version):
+            return False
+        self._idle_apply_asked = version
+        LOG.info("update: %s is due and the game is idle; asked the client to apply it",
+                 version)
         return True
 
     def _staged_version(self):
@@ -2111,7 +2197,7 @@ class Core:
         """REL-UPDATE-CHECKS: {"mode": "checkout"} in a checkout; in an
         installed copy also "version", "previous" and "pending_confirm"
         from the marker (paths.read_marker), "staged" ({"version",
-        "apply_after"} of the newest staged version above the marker's that
+        "apply_after", "staged_at"} of the newest staged version above the marker's that
         update_skip.json does not name, or None) and "last" ({"action",
         "status", "version", "from", "at"} of the last update report, or
         None). Plain reads of the home's own small files through jsonfile
@@ -2148,7 +2234,8 @@ class Core:
                                      max_bytes=self._STAGED_MAX_BYTES, kind=dict)
             if isinstance(doc, dict) and doc.get("version") == name:
                 out["staged"] = {"version": name,
-                                 "apply_after": self._install_time(doc.get("apply_after"))}
+                                 "apply_after": self._install_time(doc.get("apply_after")),
+                                 "staged_at": self._install_time(doc.get("staged_at"))}
                 break
         rep = jsonfile.read_json(home / "logs" / "reports" / "last-update.json",
                                  max_bytes=self._REPORT_MAX_BYTES, kind=dict)
