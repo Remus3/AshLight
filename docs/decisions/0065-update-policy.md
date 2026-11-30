@@ -237,3 +237,29 @@ Reverses if: a rollback after a failed relaunch drops a version that
 would have started on the next try in practice, the 1 h floor delays an
 apply players expect, or the retry hides a lasting lock (then fail fast
 and report).
+
+## Amendment 2026-11-29 (REL-APPLY-OWN-PAYLOAD, cut-over record)
+
+Decision: `installer apply-staged` refuses (exit 2, one line naming the
+home's own command, no path) when the code runs from a payload that is
+neither `<home>/app/<version>` nor `<home>/app/<previous>` of the marker
+and the marker would move (a staged file, or a confirm pending). With
+nothing staged and no confirm pending it answers as before. The launcher
+already runs it from its own payload, so no player path changes.
+
+Why: the 2026-11-29 cut-over ran the checkout's apply-staged against a
+0.2.0-rc.0 home. The checkout's switch wrote start_attempts 1 (FIRST_START,
+REL-CONFIRM-CLIENT), and the home's own rc.0 launcher, whose MAX_ATTEMPTS
+is 2, counted its first start as the second and rolled the switch back at
+once ("no health answer after 2 starts"; rc.2 went into
+update_skip.json). The start count only means something under the rules
+of the versions the home holds (docs/ops/cutover-record-2026-11-29.md).
+
+Alternatives: write start_attempts 0 again (breaks REL-CONFIRM-CLIENT's
+count for homes on the new rules); a marker schema bump that names the
+count rule (larger change, every reader moves); only fix the hand-off's
+command (the trap stays for the next manual apply).
+
+Reverses if: a supported path needs apply-staged from outside the home
+(then a marker field naming the count rule), or the guard refuses a
+launcher start in practice.

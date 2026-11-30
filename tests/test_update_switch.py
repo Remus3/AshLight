@@ -927,3 +927,48 @@ def test_extract_finishes_through_the_retried_rename():
     body = inspect.getsource(payload.extract)
     assert "replace_retry(partial, target)" in body
     assert "os.replace(" not in body
+
+
+# --- REL-APPLY-OWN-PAYLOAD ----------------------------------------------------------
+
+def test_apply_staged_from_a_foreign_payload_is_refused_while_something_would_move(home):
+    """Cut-over 2026-11-29: a checkout's apply-staged switched a home whose
+    launcher counted starts under older rules and rolled the switch back.
+    The command now runs only from the home's own active or previous
+    payload whenever the marker would move."""
+    from server.al.install import apply_staged
+    _stage(home, NEW, WHEN - timedelta(hours=1))
+    before = (home / "install.json").read_bytes()
+    out = io.StringIO()
+    code = apply_staged.main(["--home", str(home)], out=out,
+                             own_root=home.parent / "checkout")
+    assert code == switch.EXIT_USAGE
+    line = out.getvalue()
+    assert "refused" in line and ("app\\" + OLD + "\\boot.py") in line
+    assert str(home) not in line
+    assert (home / "install.json").read_bytes() == before
+    assert (home / "staged" / f"{NEW}.json").exists()
+    # the checkout this test runs from is foreign too (the default own root)
+    assert apply_staged.main(["--home", str(home)], out=io.StringIO()) == switch.EXIT_USAGE
+    assert (home / "install.json").read_bytes() == before
+
+
+def test_apply_staged_from_the_homes_own_payload_passes_the_guard(home):
+    from server.al.install import apply_staged
+    _stage(home, NEW, WHEN - timedelta(hours=1))
+    assert apply_staged.foreign_payload(home, home / "app" / OLD) is None
+    # a pending confirm: the previous version's launcher counts the start
+    marker = homemod.read_marker(home)
+    marker.update(version=NEW, previous=OLD, pending_confirm=True, start_attempts=1)
+    homemod.write_marker(home, marker)
+    assert apply_staged.foreign_payload(home, home / "app" / OLD) is None
+    assert apply_staged.foreign_payload(home, home / "app" / NEW) is None
+    assert apply_staged.foreign_payload(home, home.parent / "checkout") is not None
+
+
+def test_apply_staged_with_nothing_to_move_answers_from_any_payload(home):
+    from server.al.install import apply_staged
+    assert apply_staged.foreign_payload(home, home.parent / "checkout") is None
+    out = io.StringIO()
+    assert apply_staged.main(["--if-due", "--home", str(home)], out=out,
+                             own_root=home.parent / "checkout") == switch.EXIT_OK
