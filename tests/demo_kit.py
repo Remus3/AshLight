@@ -9,6 +9,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -200,8 +201,31 @@ def _inside(path, root):
 
 # ------------------------------------------------------------ the FV demo core
 
+AGED_S = 3 * 86400  # well past decision 0029's 20 min staleness
+
+
+def aged_fixture(fixture, dst):
+    """The demo fixture folder the FV core starts on, with a Client.txt
+    AGED_S old. Decision 0029 seeds game_idle from the log's mtime, and a
+    fresh checkout (a lane or gate worktree) stamps the tracked fixture with
+    the checkout time, so the tracked folder is copied to dst and the copy
+    aged; a caller's own folder outside the repo is aged in place. The
+    tracked fixture itself is never touched."""
+    fixture = Path(fixture)
+    if _inside(fixture, ROOT):
+        dst = Path(dst)
+        if not dst.is_dir():
+            shutil.copytree(fixture, dst)
+        fixture = dst
+    old = time.time() - AGED_S
+    os.utime(fixture / "Client.txt", (old, old))
+    return fixture
+
+
 class Demo:
     def __init__(self, sidecar, fixture=FIXTURE):
+        fixture = aged_fixture(fixture, Path(sidecar).parent / "demo-fixture")
+        self.fixture = fixture
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "server.al", "--demo", str(fixture), "--port", "0"],
             cwd=str(ROOT), env=_child_env(sidecar), stdin=subprocess.DEVNULL,
