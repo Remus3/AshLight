@@ -335,8 +335,6 @@ def test_play_zone_clock_frozen_after_idle(demo):
     assert first == second
 
 
-@pytest.mark.xfail(strict=True, reason="FIX-FV-DASHBOARD-1: the open act split keeps "
-                   "counting to now while the game is idle")
 def test_run_act_clock_frozen_after_idle(demo):
     """Like the zone and map clocks (decision 0029), the open act split must
     stop while the game is idle instead of counting the hours the game was
@@ -419,8 +417,8 @@ def test_every_xfail_names_a_filed_fix_row():
     sys.path.insert(0, str(ROOT / "tools"))
     import roadmap
     src = Path(__file__).read_text(encoding="ascii")
+    # FIX-FV-DASHBOARD-1 fixed the last xfail: none left is the goal
     ids = set(re.findall(r'reason="(FIX-FV-DASHBOARD-\d+):', src))
-    assert ids
     rows = {r["id"] for r in roadmap.load_rows(ROOT)} | roadmap.used_ids(ROOT)
     assert ids <= rows, sorted(ids - rows)
     for iid in ids:

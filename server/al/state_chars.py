@@ -277,7 +277,8 @@ class CharsMixin:
     def _char_view(self, name, fields, now, current):
         acts_v = acts_mod.view(fields["acts"], self.zone_table,
                                self.area_id if current else None,
-                               self.zone if current else None, now)
+                               self.zone if current else None,
+                               self._zone_until(now))  # FIX-FV-DASHBOARD-1
         return {"name": name, "current": current, "class": fields["char_class"],
                 "level": fields["level"], "deaths": fields["deaths"],
                 "level_ups": fields["level_ups"], "acts": acts_v,
