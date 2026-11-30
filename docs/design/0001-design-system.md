@@ -178,7 +178,7 @@ under 12px **after** zoom, so the smallest overlay size times the minimum
   fits its track), T 4px, N 8px, B 4px (`buildline.css`), I 12px, U 4px,
   or 2px in the compact class (`--pad-u`, so its label and one row, 2 + 4
   + 20 + 20 = 46px, fit the 52px track). G, C, T, B and U pad less than
-  the plan's 4 / 12 / 8 / 8 / 8 px so a fractional region top never eats
+  the plan's 4 / 12 / 6 / 8 / 8 px (plan 03 region tracks) so a fractional region top never eats
   the 2px slack minimum (fit check G4). 8px between regions, 12px between the two
   columns.
 - Play content (TD-10 to TD-16): the build alert is a state of region B;

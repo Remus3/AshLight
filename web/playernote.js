@@ -88,7 +88,7 @@
 
   /* The answer line, and (PN-A, fix round 1) the Save button's
      description and title too, so a screen reader hears the answer on the
-     focused button, as web/settingsio.js tell() does; no live region. */
+     focused button (the said-line pattern, no live region). */
   function tell(line) {
     setText(node("pn-said"), line);
     var btn = node("pn-save");

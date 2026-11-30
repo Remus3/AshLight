@@ -145,6 +145,35 @@ def test_the_page_heading_is_a_hidden_name_beside_a_decorative_mark():
     assert re.search(r"<title>AshLight</title>", HTML)
 
 
+SR_CLIP = ("position: absolute", "width: 1px", "height: 1px", "overflow: hidden",
+           "clip: rect(0 0 0 0)")
+# The style keys that would show a .sr-only span if a header rule set them.
+SR_REVEAL = re.compile(r"\b(position|width|height|overflow|clip|clip-path|display|"
+                       r"visibility)\s*:")
+
+
+def test_the_header_sr_only_name_stays_clipped():
+    """UH-2 (design review, UI-HEADER-TEXT): the h1's "AshLight" span in the
+    header is hidden only by the base .sr-only rule, and the play-fit sweep
+    counts .sr-only nodes inside #panel-play only. So the base rule keeps its
+    clip pattern and no stylesheet rule aimed at the header, the brand cell
+    or the h1 changes a .sr-only span's box or clip."""
+    base = re.search(r"(?m)^\.sr-only \{([^}]*)\}", CSS)
+    assert base, "base .sr-only rule missing from web/app.css"
+    body = " ".join(base.group(1).split())
+    for part in SR_CLIP:
+        assert part in body, part
+    for path in sorted(srcpaths.WEB.rglob("*.css")):
+        text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="ascii"), flags=re.S)
+        for sel, decl in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+            for one in sel.split(","):
+                one = one.strip()
+                if "sr-only" not in one:
+                    continue
+                if re.search(r"(^|[\s>+~])(header|h1)\b|\.brand\b", one):
+                    assert not SR_REVEAL.search(decl), (path.name, one)
+
+
 def test_every_labelled_section_points_at_its_own_heading():
     for s in nodes("section"):
         ref = s.attrs.get("aria-labelledby")
