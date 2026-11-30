@@ -214,3 +214,39 @@ def test_rearm_uses_the_row_depends_not_a_plan_doc(tmp_path):
     assert d.seen["launch"] == ["BETA"]
     assert any("BETA: re-armed" in s for s in doc["log"])
     assert items.get("BETA")["rearmed"] is True
+
+
+@pytest.mark.git
+def test_quoted_blocked_word_is_prose_and_only_the_own_tag_blocks(tmp_path):
+    """LOOP-BLOCKED-TAG-ONLY: a row that quotes the tag it files, inside
+    parentheses, backticks or double quotes, stays open and is dispatched;
+    a row carrying its own tag outside them is still listed, never sent."""
+    tag = "BLOCKED"
+    rm = ROADMAP + (
+        f"- [ ] QUOTE-P (build) Files REL-DUE-<YYYYMMDD> ({tag}: session) rows."
+        " ACCEPT: q.\n"
+        f"- [ ] QUOTE-B (build) Writes `{tag}: session` into its rows. ACCEPT: q.\n"
+        f"- [ ] QUOTE-Q (build) Renders \"{tag}: gate\" text. ACCEPT: q.\n"
+        f"- [ ] OWN-TAG (build) Waits ({tag}: x quoted) for a person. {tag}: session."
+        " ACCEPT: o.\n")
+    root = make_root(tmp_path, roadmap=rm, handoff="")
+    d = deps(root)
+    rows, work, skipped = al_loop.Tick(d).work_list()
+    plan = [w["id"] for w in work if w["kind"] == "plan"]
+    for iid in ("QUOTE-P", "QUOTE-B", "QUOTE-Q"):
+        assert iid in plan
+        assert not any(s["id"] == iid for s in skipped)
+    hit = next(s for s in skipped if s["id"] == "OWN-TAG")
+    assert hit["skip"] == "blocked" and hit["reason"] == "BLOCKED: session"
+    assert "OWN-TAG" not in plan
+    # the CLI loader agrees with the work list
+    tagged = {r["id"] for r in roadmap.load_rows(root) if roadmap.is_tagged(r)}
+    assert tagged == {"OWN-TAG"}
+    # the matcher itself: parentheses (nested), backticks and double quotes
+    rx = loop_roadmap.BLOCKED_RX
+    assert not rx.search(f"files ({tag}: session) rows")
+    assert not rx.search(f"files (a (b {tag}) c) rows")
+    assert not rx.search(f"writes `{tag}: s` and \"{tag}: g\"")
+    assert rx.search(f"waits. {tag}: session.")
+    assert rx.search(f"(quoted {tag}) then {tag} (operator plays once)")
+    assert len(rx.findall(f"({tag}: a) {tag}: b. `{tag}`")) == 1

@@ -147,7 +147,52 @@ SKIP_TAGS = (("operator", re.compile(r"^(OPERATOR\b|.*\(physical\))|\bphysical\b
              ("info", re.compile(r"^(NOTE|INFO)\s*[:(]", re.I)))
 # A ROADMAP row whose text carries the upper-case word BLOCKED waits for an
 # operator act (FLEET item 1); the tick lists it and never dispatches it.
-BLOCKED_RX = re.compile(r"\bBLOCKED\b")
+# LOOP-BLOCKED-TAG-ONLY: only the row's own tag counts - the word outside
+# parentheses (nested), backtick spans and double-quoted spans; a row that
+# quotes the tag it files, "(BLOCKED: session)", stays open.
+_BLOCKED_WORD_RX = re.compile(r"\bBLOCKED\b")
+
+
+def mask_quoted(text):
+    """text with every character inside parentheses, backticks or double
+    quotes (delimiters included) replaced by a space; same length, so match
+    positions map back to text. An unclosed opener masks to the end."""
+    out = []
+    depth = 0
+    quote = None
+    for ch in text:
+        if quote is not None:
+            out.append(" ")
+            if ch == quote:
+                quote = None
+            continue
+        if ch in "`\"":
+            quote = ch
+            out.append(" ")
+        elif ch == "(":
+            depth += 1
+            out.append(" ")
+        elif ch == ")" and depth:
+            depth -= 1
+            out.append(" ")
+        else:
+            out.append(" " if depth else ch)
+    return "".join(out)
+
+
+class _TagMatcher:
+    """re-like search / findall for the row's own BLOCKED tag (masked text)."""
+
+    pattern = _BLOCKED_WORD_RX.pattern
+
+    def search(self, text):
+        return _BLOCKED_WORD_RX.search(mask_quoted(text or ""))
+
+    def findall(self, text):
+        return _BLOCKED_WORD_RX.findall(mask_quoted(text or ""))
+
+
+BLOCKED_RX = _TagMatcher()
 STOP = {"the", "and", "for", "from", "with", "per", "via", "tab", "new", "plan", "into",
         "by", "of", "a", "an", "to", "in", "on", "vs"}
 # Plan 096: no pytest - the loop's cached gate run on the same tree is the

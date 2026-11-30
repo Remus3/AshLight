@@ -163,7 +163,9 @@ def waits(rows):
 
 
 def is_tagged(row):
-    """True when the row text carries the upper-case word BLOCKED."""
+    """True when the row text carries its own upper-case BLOCKED tag: the
+    word outside parentheses, backticks and double quotes (a quoted tag is
+    prose, LOOP-BLOCKED-TAG-ONLY)."""
     return bool(BLOCKED_RX.search(row.get("text", "")))
 
 
