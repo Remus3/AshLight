@@ -78,6 +78,33 @@ def test_work_list_shows_rows_filed_and_closed_by_files(tmp_path):
 
 
 @pytest.mark.git
+def test_filed_rel_due_row_is_a_session_row_never_dispatched(tmp_path):
+    """REL-DUE-ROW (decision 0102 item 4): the row the refresh source files
+    from its tracked template reaches the work list through its row file as a
+    blocked session row (on the checklist, never a lane item), and its done
+    file closes it."""
+    import watch_rows
+    root = make_root(tmp_path, roadmap=ROADMAP, handoff="")
+    table = watch_rows.load(ROOT)
+    rid, text = watch_rows.render(table, "reldue", {"VERSION": "0.3.0"}, "2026-11-21")
+    assert rid == "REL-DUE-20261121", text
+    _new(root, text + "\n")
+    d = deps(root)
+    rows, work, skipped = al_loop.Tick(d).work_list()
+    by_id = {r["id"]: r for r in rows}
+    assert by_id[rid]["open"] and by_id[rid]["source"] == "new"
+    assert rid not in [w["id"] for w in work]
+    hit = [s for s in skipped if s["id"] == rid]
+    assert hit and hit[0]["skip"] == "blocked" and "session" in hit[0]["reason"]
+    al_loop.tick(deps=d, no_push=True)
+    assert rid not in d.seen["launch"]
+    _done(root, rid)
+    rows2, _work2, skipped2 = al_loop.Tick(deps(root)).work_list()
+    assert not {r["id"]: r for r in rows2}[rid]["open"]
+    assert rid not in [s["id"] for s in skipped2]
+
+
+@pytest.mark.git
 def test_row_waits_on_depends_and_opens_when_the_gate_closes(tmp_path):
     rm = ROADMAP.replace("Second open row.", "Second open row. DEPENDS: ALPHA.")
     root = make_root(tmp_path, roadmap=rm, handoff="")

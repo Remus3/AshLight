@@ -8,9 +8,11 @@ the tree only, through three tools of the tree run as subprocesses:
 - `python tools/docs_fresh.py stale --today <date>` (AUTO-14): exit 1 with
   one line per dated PENDING / UNVERIFIED marker older than 30 days;
 - `python tools/shots.py check` (AUTO-15): exit 0 fresh, 1 stale;
-- `python tools/release.py notes --count` (AUTO-16): one line
-  '<n> <YYYY-MM-DD>', the rows merged since the last tag (or the root) and
-  the date of the oldest of them;
+- `python tools/release.py next-version --to origin/main`
+  (REL-AUTO-VERSION): exit 0 with the next SemVer when origin/main holds a
+  feat, fix or breaking commit since the last stable v* tag, exit 3 when
+  nothing is due;
+plus `git for-each-ref` over refs/tags/v* (the newest tag's creation time),
 plus ops/loop/control/wave_owned.json (LOOP-WAVE-HOLD, read through
 tools/loop_merge.read_wave_hold) and ROADMAP.md with the row files
 (tools/roadmap.py load_rows). A tool file that is absent, a runner that
@@ -21,21 +23,26 @@ Root: ctx["root"]; else this checkout, only when ctx["live"] is true; with
 neither the source reads nothing and finds nothing (hermetic loop tests).
 Runner: ctx["refresh_runner"](root, argv) -> (exit code, stdout) or None
 when given (tests); else a below-normal, windowless subprocess that starts
-only when ctx["live"] is true.
+only when ctx["live"] is true. Git: ctx["refresh_git"](root, args) ->
+(exit code, stdout) or None when given (tests); else a windowless `git`
+subprocess that starts only when ctx["live"] is true.
 
-Findings (templates in ops/loop/watch_rows/refresh.json; each kind queued at
-most once per 7 days, state["data"]["filed"][kind] = the local date):
+Findings (templates in ops/loop/watch_rows/refresh.json; docsfresh and shots
+queued at most once per 7 days, reldue at most once a day,
+state["data"]["filed"][kind] = the local date):
 - docsfresh (row DOCS-FRESH-<YYYYMMDD>, lane data): docs_fresh stale lists
   N >= 1 markers. Key "docs:<YYYYMMDD>", token N (capped at 9999).
 - shots (row SHOTS-<YYYYMMDD>, lane data): shots check has said stale on
   every daily run since a date at least 3 days ago (data["shots_since"],
   cleared by a fresh answer) and no live (non-stale) wave hold holds web/.
   Key "shots:<YYYYMMDD>", token SINCE (the first stale date).
-- reldue (row REL-DUE-<YYYYMMDD>, lane review, BLOCKED: session): at least
-  10 rows merged and the oldest of them at least 30 days old (so at least 30
-  days since the last tag), and no REL-PREP- or REL-DUE- row open. Key
-  "notes:<YYYYMMDD>", tokens N (capped at 9999) and D (days, capped at 999).
-  It never bumps, stages, tags or pushes.
+- reldue (row REL-DUE-<YYYYMMDD>, lane review, BLOCKED: session; REL-DUE-ROW,
+  decision 0102 item 4): next-version names a version for origin/main, no
+  v* tag was created in the last 24 h (a tag time that cannot be read, or
+  one in the future, reads as recent), and no REL-DUE- or REL-PREP- row is
+  open (ROADMAP.md plus the row files). Key "due:<YYYYMMDD>", token VERSION.
+  The row asks a session to run `release.py auto`; the source itself never
+  bumps, stages, tags or pushes.
 The frame queues a key once for all time; filing (and the HALT check before
 any commit) is tools/watch_file.py's job.
 """
@@ -55,24 +62,29 @@ KIND_DOCS = "docsfresh"
 KIND_SHOTS = "shots"
 KIND_REL = "reldue"
 KINDS = (KIND_DOCS, KIND_SHOTS, KIND_REL)
-KEY_PREFIX = {KIND_DOCS: "docs", KIND_SHOTS: "shots", KIND_REL: "notes"}
+KEY_PREFIX = {KIND_DOCS: "docs", KIND_SHOTS: "shots", KIND_REL: "due"}
 
 DOCS_TOOL = Path("tools/docs_fresh.py")
 SHOTS_TOOL = Path("tools/shots.py")
 NOTES_TOOL = Path("tools/release.py")
 
-REFILE_DAYS = 7          # each kind queued at most once per 7 days
+REFILE_DAYS = 7          # docsfresh and shots queued at most once per 7 days
+REFILE_DAYS_BY_KIND = {KIND_REL: 1}  # reldue: once a day, the open row gates it
 SHOTS_STALE_DAYS = 3     # stale manifest for this many days before a row
-REL_MIN_ROWS = 10
-REL_MIN_DAYS = 30
+DUE_REF = "origin/main"  # the commits a release would ship
+TAG_QUIET_S = 24 * 3600  # no release row within 24 h of a v* tag
+NOTHING_DUE = 3          # release.py next-version: no feat, fix or breaking commit
 N_MAX = 9999
-D_MAX = 999
 OUT_MAX = 256 * 1024
 RUNNER_TIMEOUT_S = 120
+GIT_TIMEOUT_S = 30
 WEB_PREFIX = "web"
 RELEASE_ROW_PREFIXES = ("REL-PREP-", "REL-DUE-")
+TAG_TIME_ARGS = ("for-each-ref", "--sort=-creatordate", "--count=1",
+                 "--format=%(creatordate:unix)", "refs/tags/v*")
 
-_COUNT_RX = re.compile(r"^(\d{1,6})(?:\s+(\d{4}-\d{2}-\d{2}))?$")
+_VERSION_RX = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
+_UNIX_RX = re.compile(r"^\d{1,12}$")
 
 
 def _root(ctx):
@@ -103,6 +115,26 @@ def _runner(ctx):
     if runner is not None:
         return runner
     return default_runner if ctx.get("live") else None
+
+
+def default_git(root, args):
+    """(exit code, stdout) of `git <args>` in root (no window, 30 s), or
+    None when it could not run."""
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+    try:
+        r = subprocess.run(["git", *args], cwd=str(root), capture_output=True,
+                           text=True, timeout=GIT_TIMEOUT_S, creationflags=flags,
+                           stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return r.returncode, r.stdout
+
+
+def _git(ctx):
+    git = ctx.get("refresh_git")
+    if git is not None:
+        return git
+    return default_git if ctx.get("live") else None
 
 
 def _run(root, runner, tool, args):
@@ -148,24 +180,50 @@ def shots_stale(root, runner):
     return {0: False, 1: True}.get(got[0])
 
 
-def merged_count(root, runner):
-    """(rows merged since the last tag, date of the oldest or None), or None."""
-    got = _run(root, runner, NOTES_TOOL, ["notes", "--count"])
-    if got is None or got[0] != 0:
+def due_version(root, runner):
+    """The next SemVer for origin/main ("X.Y.Z"), False when nothing is due,
+    None when unknown (tool absent, refused, or another output shape)."""
+    got = _run(root, runner, NOTES_TOOL, ["next-version", "--to", DUE_REF])
+    if got is None:
         return None
-    lines = [ln.strip() for ln in got[1].splitlines() if ln.strip()]
-    if len(lines) != 1:
+    rc, out = got
+    if rc == NOTHING_DUE:
+        return False
+    lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
+    if rc != 0 or len(lines) != 1 or not _VERSION_RX.match(lines[0]):
         return None
-    m = _COUNT_RX.match(lines[0])
-    if not m:
+    return lines[0]
+
+
+def newest_tag_time(root, git):
+    """Unix time the newest v* tag was created, 0 when there is no v* tag,
+    None when unknown."""
+    if git is None:
         return None
-    oldest = None
-    if m.group(2):
-        try:
-            oldest = _dt.date.fromisoformat(m.group(2))
-        except ValueError:
-            return None
-    return int(m.group(1)), oldest
+    try:
+        got = git(Path(root), list(TAG_TIME_ARGS))
+    except Exception:  # noqa: BLE001 - an unreadable tag time files nothing
+        return None
+    if not isinstance(got, (tuple, list)) or len(got) != 2:
+        return None
+    rc, out = got
+    if rc != 0 or not isinstance(out, str) or len(out) > OUT_MAX:
+        return None
+    lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
+    if not lines:
+        return 0
+    if len(lines) != 1 or not _UNIX_RX.match(lines[0]):
+        return None
+    return int(lines[0])
+
+
+def tag_quiet(root, git, now):
+    """True only when the newest v* tag is known and at least 24 h old (or
+    there is none); unknown and future times read as recent."""
+    t = newest_tag_time(root, git)
+    if t is None:
+        return False
+    return t == 0 or now - t >= TAG_QUIET_S
 
 
 def web_held(root, now):
@@ -206,7 +264,8 @@ def _date(text):
 
 def _may_file(filed, kind, today):
     last = _date(filed.get(kind))
-    return last is None or (today - last).days >= REFILE_DAYS
+    days = REFILE_DAYS_BY_KIND.get(kind, REFILE_DAYS)
+    return last is None or (today - last).days >= days
 
 
 def check(state, now, fetch, ctx):
@@ -245,11 +304,10 @@ def check(state, now, fetch, ctx):
             emit(KIND_SHOTS, {"SINCE": since.isoformat()})
 
     if _may_file(filed, KIND_REL, today):
-        got = merged_count(root, runner)
-        if got is not None and got[0] >= REL_MIN_ROWS and got[1] is not None:
-            days = (today - got[1]).days
-            if days >= REL_MIN_DAYS and not release_row_open(root):
-                emit(KIND_REL, {"N": str(min(got[0], N_MAX)), "D": str(min(days, D_MAX))})
+        version = due_version(root, runner)
+        if (version and tag_quiet(root, _git(ctx), now)
+                and not release_row_open(root)):
+            emit(KIND_REL, {"VERSION": version})
 
     data["filed"] = filed
     state["data"] = data

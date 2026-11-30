@@ -107,3 +107,27 @@ The idle apply of item 5 now needs a releases/latest answer read at or
 after the due time that still names the staged version; the core makes
 at most one confirming read per staged version for it, inside the web
 data opt-in. Full record: decision 0065 amendment 2026-11-30.
+
+## Amendment 2026-11-30 (REL-DUE-ROW)
+
+Item 4's row comes from the existing refresh watch source
+(tools/watch_sources/refresh.py, kind reldue, template
+ops/loop/watch_rows/refresh.json) and replaces its AUTO-17 rule (10 rows
+merged and 30 days since the last tag, asking for a REL-PREP row). The
+source queues REL-DUE-<YYYYMMDD> (lane review, BLOCKED: session, token
+VERSION) when `release.py next-version --to origin/main` names a version,
+the newest v* tag (git for-each-ref creatordate) is at least 24 h old or
+absent (an unreadable or future time reads as recent), and no REL-DUE- or
+REL-PREP- row is open in ROADMAP.md or the row files. It reads at most once
+a local day (the source's own day guard) and the kind may queue once a day,
+not once per 7 days, because the open row is the gate. Filing stays
+tools/watch_file.py's add-only path (rulings Q-12, Q-13): nothing filed
+while HALT, at most 3 row files a local day. The row asks a session to run
+`release.py auto`; the source never bumps, stages, tags or pushes.
+Alternatives: a new source module (rejected: two templates would mint the
+same REL-DUE id; the old rule asked for a REL-PREP row that item 4 no
+longer requires); keeping the 7-day refile (rejected: a release done
+inside the week would hold the next due row for days). Reverses if: the
+daily row proves noisy (a closed row refiled each day while the session
+declines), next-version changes its output, or REL-PREP rows return as
+the release trigger.
