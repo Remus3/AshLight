@@ -70,3 +70,11 @@ a new or changed price template is edited here, not in design 0001.
   uses the checked item's base, <base>.`) then `It matches base type and
   rarity only, not stats.`; link `Search the official trade site for
   rare <base> (<slot>)`
+- poe.ninja compare link (DATA-GUIDE-ONE-BLOCK, web/prices.js
+  `priceView` `ninjaLink`): the price card's second link row, shown only
+  on a trade-link price card (status `link`) when the core sends a
+  poe.ninja category page; link `Compare prices of
+  items like <item> on poe.ninja`, accessible name the same words plus
+  ` (opens in a new tab)`; it opens only on the player's click and the
+  app requests nothing for it (beside the trade link `Search the official
+  trade site for <item>`, same name rule)
