@@ -1,7 +1,8 @@
 """DEP-16: the release check client of the in-app update notice (decision 0065).
 
-One read of the project's GitHub `releases/latest` per 24 h, and only while
-all three hold:
+One read of the project's GitHub `releases/latest` every 6 h and at most 4
+in any 24 h (REL-UPDATE-CHECK-6H, decision 0102 item 5; was 24 h), and only
+while all three hold:
 
 - the web-data opt-in is on (`enabled`, a callable read at call time;
   decision 0013: nothing hits the network while it is off);
@@ -19,7 +20,8 @@ api.github.com, the truthful AshLight User-Agent (no contact value is sent
 to GitHub), never a cookie. A 304 against the cached ETag keeps the cached
 answer and parses nothing; a 403 / 429 rate-limit reset time and a
 Retry-After are honoured (the next read waits for the later of them and
-the daily slot). Every attempt, failed or not, uses the day's one read.
+the 6 h slot). Every attempt, failed or not, uses the slot's one read and
+counts toward the 4 a day.
 
 The trimmed answer (tag, flags, dates and the asset names, sizes, digests
 and download URLs) is cached under `cache_dir` for the installer process
@@ -59,9 +61,17 @@ from pathlib import Path
 from . import VERSION, jsonfile, paths, webfetch
 
 # the opt-in sentence that names the update check; 2 = UX-WEBDATA-SENTENCE-TRUE
-# (server/al/text/webdata.py: game data named, poe.ninja per copy kind)
-WORDING_VERSION = 2
+# (server/al/text/webdata.py: game data named, poe.ninja per copy kind);
+# 3 = REL-UPDATE-CHECK-6H (decision 0102 item 5: the 6 h check and the
+# apply while the player is not playing are named, so every earlier ack
+# makes no request until the new sentence is acknowledged once)
+WORDING_VERSION = 3
 DAY_S = 24 * 3600
+# REL-UPDATE-CHECK-6H (decision 0102 item 5): one read every 6 h, and never
+# more than MAX_READS_DAY reads in any 24 h (a rolling count kept in the
+# state file, so a clock that jumped or a stale next_at cannot add reads)
+CHECK_S = 6 * 3600
+MAX_READS_DAY = 4
 WAIT_MAX_S = 7 * DAY_S       # a reset or Retry-After further out is not believed
 # REL-46-P2 (research 0066 F8): no stored next_at is ever further ahead than
 # DAY_S + WAIT_MAX_S; one that is was written while the PC clock ran ahead,
@@ -359,10 +369,20 @@ def _num(value):
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
+def _clean_reads(value):
+    """The state file's recent read times: finite, non-negative numbers
+    only, the newest MAX_READS_DAY kept; anything else is dropped."""
+    if not isinstance(value, list):
+        return []
+    out = [n for n in (_num(v) for v in value[-64:])
+           if n is not None and math.isfinite(n) and n >= 0]
+    return out[-MAX_READS_DAY:]
+
+
 # ----------------------------------------------------------------- client
 
 class UpdateClient:
-    """The daily releases/latest read and its snapshot view.
+    """The 6-hourly releases/latest read and its snapshot view.
 
     enabled: callable -> the web-data opt-in (read at call time).
     acked: callable -> the acknowledged opt-in wording version.
@@ -403,7 +423,7 @@ class UpdateClient:
 
     def _load(self):
         st = {"checked_at": None, "next_at": None, "etag": None, "latest": None,
-              "error": None, "repo": self.repo, "clock_offset": None}
+              "error": None, "repo": self.repo, "clock_offset": None, "reads": []}
         f = self.state_file()
         if f is None:
             return st
@@ -419,6 +439,7 @@ class UpdateClient:
             st["etag"] = etag if isinstance(etag, str) and _ETAG.match(etag) else None
         st["error"] = _text(doc.get("error"))
         st["clock_offset"] = clean_offset(doc.get("clock_offset"))
+        st["reads"] = _clean_reads(doc.get("reads"))
         return st
 
     def _save(self):
@@ -429,7 +450,7 @@ class UpdateClient:
             f.parent.mkdir(parents=True, exist_ok=True)
             jsonfile.write_json(f, self.state)
         except OSError:
-            pass  # next_at stays in memory: still one read per 24 h this run
+            pass  # next_at stays in memory: still one read per 6 h this run
 
     # gate ---------------------------------------------------------------
 
@@ -438,9 +459,14 @@ class UpdateClient:
         return bool(self.repo) and bool(_call(self.enabled)) and ack_ok(_call(self.acked))
 
     def due(self, now):
+        # the rolling cap: a read under DAY_S ago (either way, so a clock
+        # set back cannot free the day) counts toward MAX_READS_DAY
+        recent = [t for t in self.state["reads"] if abs(now - t) < DAY_S]
+        if len(recent) >= MAX_READS_DAY:
+            return False
         nxt = self.state["next_at"]
         if nxt is None and self.state["checked_at"] is not None:
-            nxt = self.state["checked_at"] + DAY_S
+            nxt = self.state["checked_at"] + CHECK_S
         if nxt is not None and nxt - now > FUTURE_MAX_S:
             return True  # written under a clock that ran ahead (F8)
         return nxt is None or now >= nxt
@@ -451,7 +477,7 @@ class UpdateClient:
         return f"https://{API_HOST}/repos/{self.repo}/releases/latest"
 
     def tick(self, now=None):
-        """Make the day's one read when allowed and due. True when a request
+        """Make the slot's one read when allowed and due. True when a request
         was sent. Never raises on network or answer trouble."""
         with self._lock:
             if not self.allowed():
@@ -466,7 +492,8 @@ class UpdateClient:
                 headers["If-None-Match"] = self.state["etag"]
             st = self.state
             st["checked_at"] = now
-            st["next_at"] = now + DAY_S
+            st["next_at"] = now + CHECK_S
+            st["reads"] = (st["reads"] + [now])[-MAX_READS_DAY:]
             try:
                 fetch = self.fetch or webfetch.make_transport(MAX_BYTES)
                 status, rh, body = webfetch.request("GET", self.url(), headers, ALLOWED_HOSTS,
@@ -475,7 +502,7 @@ class UpdateClient:
                 st["error"] = _text(f"request failed: {type(e).__name__}") or "request failed"
                 self._save()
                 return True
-            st["next_at"] = now + max(float(DAY_S), _wait_s(rh, now))
+            st["next_at"] = now + max(float(CHECK_S), _wait_s(rh, now))
             # REL-CLOCK-SKEW: every answer refreshes the offset; one with no
             # usable Date header clears it (the local clock decides)
             st["clock_offset"] = clock_offset(rh, now)

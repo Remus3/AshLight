@@ -80,11 +80,11 @@ test("no update: the version, the up to date line, no mark, no ack", () => {
 test("a newer version: one line and the Settings tab mark, never a window", () => {
   const m = U.model(block({ latest: "0.5.0", newer: true }), true, HOSTS);
   assert.equal(m.state, "newer");
-  assert.equal(m.line, "AshLight 0.5.0 is out. It downloads while the game is closed, then installs.");
+  assert.equal(m.line, "AshLight 0.5.0 is out. It downloads and installs while you are not playing.");
   assert.equal(m.mark, "update");
   // UX-UPDATE-WORDS (review 2026-11-28 P2-7): "later start" made concrete
   assert.equal(U.model(block({ latest: "0.5.0", newer: true, staged: "0.5.0" }), true, HOSTS).line,
-    "AshLight 0.5.0 is downloaded. It installs when you next open AshLight, a day after release.");
+    "AshLight 0.5.0 is downloaded. It installs while you are not playing.");
   // P2-5: a checkout has no Update now, so its click-only line keeps GitHub
   assert.equal(U.model(block({ latest: "0.5.0", newer: true, click_only: true }), true, HOSTS).line,
     "AshLight 0.5.0 is out. See what changed on GitHub.");
@@ -101,7 +101,7 @@ test("a newer version: one line and the Settings tab mark, never a window", () =
   assert.deepEqual(tabs.marks, [["settings", "update"]]);
   assert.equal(doc.getElementById("update-box").hidden, false);
   assert.equal(doc.getElementById("update-line").textContent,
-    "AshLight 0.5.0 is out. It downloads while the game is closed, then installs.");
+    "AshLight 0.5.0 is out. It downloads and installs while you are not playing.");
   // a failing check keeps web/checks.js's "fix": no mark from here
   const t2 = fakeTabs();
   U.paint(fakeDoc(BOX_IDS), snapOf(block({ latest: "0.5.0", newer: true }), [], 1), { hosts: HOSTS, tabs: t2 });
@@ -279,8 +279,13 @@ test("the off lines name Settings, Reading and web data; no line says a later st
     "Update checks are off while web data is off. Turn it on in Settings, Reading and web data.");
   assert.equal(U.NOW_SAID.off, "Turn on web data in Settings, Reading and web data first.");
   assert.equal(U.TEXT.ack,
-    "Web data now also checks daily for a new AshLight and installs it when you next open " +
-    "AshLight.");
+    "Web data now checks for updates every 6 hours and installs them while you are " +
+    "not playing.");
+  assert.equal(U.TEXT.current, "AshLight is up to date. It checks every 6 hours.");
+  assert.equal(U.TEXT.first, "AshLight checks every 6 hours for a new version.");
+  for (const t of Object.values(U.TEXT)) {
+    assert.doesNotMatch(t, /once a day|daily|tomorrow/, t);
+  }
   for (const t of Object.values(U.TEXT).concat(Object.values(U.NOW_SAID))) {
     assert.doesNotMatch(t, /later start/, t);
   }
