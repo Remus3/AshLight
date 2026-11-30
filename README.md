@@ -79,7 +79,7 @@ How these promises are checked: [SECURITY.md](SECURITY.md) and
 ## Screenshots
 
 AshLight's own pages, rendered from an invented demo session (no game
-footage, no game art). They show the dark theme.
+footage, no game art). They follow your light or dark setting.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/shots/play-dark-1440.png">
