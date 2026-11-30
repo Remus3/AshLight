@@ -3,64 +3,14 @@
 Ephemeral port and tmp runtime only; a running AshLight is never touched.
 """
 
-import http.client
-import json
-import threading
-from pathlib import Path
-
 import pytest
 
-from server.al.core import Core
-from server.al.http import MAX_BUILD_BODY, serve
+from code_api_server import TOKEN, env, req  # noqa: F401  (pytest fixture)
+from server.al.http import MAX_BUILD_BODY
 from server.al.theorycraft import codec
 from tc_fixtures import FULL_XML, MINIMAL_XML
 
-ROOT = Path(__file__).resolve().parents[1]
-TOKEN = "b" * 48
-
 pytestmark = pytest.mark.server
-
-
-def _start(runtime, log):
-    core = Core(runtime=runtime, log_path=str(log), poll_s=0.05)
-    server = serve(core, TOKEN, port=0, web_root=ROOT / "web",
-                   tokens_css=ROOT / "ops" / "fleet_kit" / "tokens.css")
-    t = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05},
-                         daemon=True)
-    t.start()
-    return core, server
-
-
-@pytest.fixture
-def env(tmp_path):
-    log = tmp_path / "Client.txt"
-    log.write_bytes(b"")
-    started = []
-
-    def start():
-        core, server = _start(tmp_path / "rt", log)
-        started.append((core, server))
-        return server
-    yield start
-    for core, server in started:
-        server.stop()
-        core.close()
-
-
-def req(server, method, path, body=None, token=TOKEN, ctype="application/json"):
-    conn = http.client.HTTPConnection("127.0.0.1", server.port, timeout=5)
-    h = {"Host": f"127.0.0.1:{server.port}"}
-    if token:
-        h["X-AL-Token"] = token
-    if body is not None:
-        h["Content-Type"] = ctype
-        if not isinstance(body, bytes):
-            body = json.dumps(body).encode("ascii")
-    conn.request(method, path, body=body, headers=h)
-    r = conn.getresponse()
-    data = r.read()
-    conn.close()
-    return r.status, (json.loads(data) if data[:1] == b"{" else data)
 
 
 def test_build_endpoints_need_token(env):

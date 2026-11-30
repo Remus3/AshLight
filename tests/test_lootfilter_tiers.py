@@ -5,13 +5,14 @@ Divine Orbs; nothing is ever hidden."""
 
 from server.al import ninja
 from server.al.theorycraft import lootfilter
-from test_lootfilter import BUILD, check_grammar
-from test_price_book import Clock, FakeNet, _client
+from filter_grammar import check_grammar
+from lootfilter_fixtures import BUILD
+from ninja_fakes import Clock, FakeNet, make_client
 
 
 def _prices(tmp_path, on=True):
     net, clock = FakeNet(), Clock()
-    c, state = _client(tmp_path, net, clock)
+    c, state = make_client(tmp_path, net, clock)
     c.refresh()
     state["on"] = on
     n = len(net.calls)

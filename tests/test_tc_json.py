@@ -13,7 +13,7 @@ from server.al.theorycraft import charjson, codec, model, paste
 from server.al.theorycraft.store import BuildStore
 from tc_fixtures import (CHAR_JSON, CURRENT_SHAPE_JSON, FULL_XML, JSON_TWIN_XML,
                          OLD_SHAPE_JSON, SHAPES_WEAPON_TEXT)
-from test_tc_code_api import env, req  # noqa: F401  (pytest fixture reuse)
+from code_api_server import env, req  # noqa: F401  (pytest fixture reuse)
 
 
 def _text(doc=CHAR_JSON):
