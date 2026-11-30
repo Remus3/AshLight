@@ -1034,7 +1034,9 @@ def test_not_due_never_asks_until_due(tmp_path, monkeypatch):
     assert _asked(core) is None
     _run(core, now + 30)  # inside IDLE_APPLY_EVERY_S: the files are not read again
     assert _asked(core) is None
-    _run(core, now + 3601)
+    _run(core, now + 3601)  # due: the day's read is older, so one confirming read
+    assert _asked(core) is None
+    _run(core, now + 3602)  # it still names 9.0.0
     assert _asked(core) == {"version": "9.0.0"}
 
 
@@ -1044,7 +1046,8 @@ def test_the_staged_floor_holds_a_fresh_stage(tmp_path, monkeypatch):
     _stage_due(home, now, apply_after=-3600.0, staged_at=-600.0)  # staged 10 min ago
     _run(core)
     assert _asked(core) is None
-    _run(core, now + 3001)  # 1 h after staged_at
+    _run(core, now + 3001)  # 1 h after staged_at: one confirming read
+    _run(core, now + 3002)
     assert _asked(core) == {"version": "9.0.0"}
 
 
@@ -1053,6 +1056,118 @@ def test_a_withdrawn_release_is_never_asked(tmp_path, monkeypatch):
     _stage_due(home, clock[0], version="9.1.0")  # the cached latest says 9.0.0: pulled
     _run(core)
     assert _asked(core) is None
+
+
+# REL-WITHDRAW-RECHECK (research 0070 F1): one confirming read when due -------
+
+def _reads(core):
+    return [c for c in core.updates.fetch.calls if c[1].endswith("/releases/latest")]
+
+
+def test_pulled_after_staging_is_never_asked_and_read_once(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    _stage_due(home, now, apply_after=3600.0)  # staged after the day's read
+    assert len(_reads(core)) == 1
+    core.updates.fetch.answers.append((200, {"ETag": '"p"'}, release("v8.9.0")))
+    _run(core, now + 3601)  # due: one confirming read, the release was pulled
+    assert len(_reads(core)) == 2
+    assert _reads(core)[1][2]["User-Agent"] == _reads(core)[0][2]["User-Agent"]
+    assert core.updates.confirmation("9.0.0", now + 3600, now + 3601) == updates.PULLED
+    for step in range(4):
+        _run(core, now + 3700 + step * 120)
+    assert _asked(core) is None
+    assert len(_reads(core)) == 2  # at most one confirming read per staged version
+    # the state file keeps the answer and the used read across a restart, so
+    # the installer's withdraw check sees it (tests/test_update_switch.py)
+    doc = json.loads(core.updates.state_file().read_text(encoding="ascii"))
+    assert doc["latest"]["tag"] == "v8.9.0" and doc["confirm"] == "9.0.0"
+    again = updates.UpdateClient(lambda: True, lambda: updates.WORDING_VERSION, repo=REPO,
+                                 fetch=Fake(), cache_dir=core.updates.cache_dir)
+    assert again.confirmation("9.0.0", now + 3600, now + 4000) == updates.PULLED
+
+
+def test_still_latest_at_the_confirming_read_is_asked(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    _stage_due(home, now, apply_after=3600.0)
+    core.updates.fetch.answers.append((304, {}, b""))  # unchanged: still 9.0.0
+    thread = _run(core, now + 3601)
+    assert thread is not None and thread.name == "al-update-confirm"
+    assert len(_reads(core)) == 2
+    assert _reads(core)[1][2].get("If-None-Match") == '"e"'
+    assert core.updates.state["next_at"] == T0 + DAY  # the daily slot is untouched
+    _run(core, now + 3602)
+    assert _asked(core) == {"version": "9.0.0"}
+    assert len(_reads(core)) == 2
+
+
+def test_web_data_off_reads_nothing_and_the_idle_game_applies_nothing(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch, cfg={"web_data": False})
+    now = clock[0]
+    _stage_due(home, now, apply_after=3600.0)
+    for step in range(4):
+        _run(core, now + 3601 + step * 120)
+    assert len(_reads(core)) == 1  # only the day's read made while it was on
+    assert _asked(core) is None
+    # a read already made at or after the due time does not stand in either
+    core.updates.state["ok_at"] = now + 3601
+    _run(core, now + 4200)
+    assert _asked(core) is None
+
+
+def test_a_failed_confirming_read_is_not_repeated(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    _stage_due(home, now, apply_after=3600.0)
+    core.updates.fetch.answers.append((500, {}, b""))
+    _run(core, now + 3601)
+    for step in range(3):
+        _run(core, now + 3700 + step * 120)
+    assert len(_reads(core)) == 2 and _asked(core) is None
+    # the next regular read that still names it confirms it
+    core.updates.fetch.answers.append((200, {"ETag": '"e2"'}, release("v9.0.0")))
+    _run(core, T0 + DAY)
+    assert len(_reads(core)) == 3
+    _run(core, T0 + DAY + updates.IDLE_APPLY_EVERY_S)  # the next idle-apply look
+    assert _asked(core) == {"version": "9.0.0"}
+
+
+def test_a_server_wait_holds_the_confirming_read(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    now = clock[0]
+    core.updates.state["wait_until"] = now + 7200  # a Retry-After from the last read
+    _stage_due(home, now, apply_after=3600.0)
+    _run(core, now + 3601)
+    assert len(_reads(core)) == 1 and _asked(core) is None
+    _run(core, now + 7201)
+    _run(core, now + 7202)
+    assert len(_reads(core)) == 2 and _asked(core) == {"version": "9.0.0"}
+
+
+def test_a_404_at_the_confirming_read_counts_as_pulled():
+    fake = Fake((404, {}, b""))
+    c = client(fake)
+    c.state["latest"] = {"tag": "v9.0.0", "prerelease": False}
+    assert c.confirmation("9.0.0", T0, T0 + 1) == updates.NEED_READ
+    assert c.confirm("9.0.0", T0, T0 + 1) is True
+    assert c.confirmation("9.0.0", T0, T0 + 2) == updates.PULLED
+
+
+def test_a_retry_after_on_the_regular_read_is_kept_as_wait_until():
+    fake = Fake((429, {"Retry-After": "600"}, b""))
+    c = client(fake)
+    c.tick(T0)
+    assert c.state["wait_until"] == T0 + 600
+    assert c.confirmation("9.0.0", T0 - 1, T0 + 10) == updates.NO_READ
+
+
+def test_names_version_rule():
+    assert updates.names_version({"tag": "v1.2.0"}, "1.2.0") is True
+    assert updates.names_version({"tag": "v1.2.1"}, "1.2.0") is False
+    assert updates.names_version({"tag": "v1.2.0", "prerelease": True}, "1.2.0") is False
+    assert updates.names_version(None, "1.2.0") is False
+    assert updates.names_version({"tag": "v"}, "") is False
 
 
 def test_a_checkout_never_asks(tmp_path, monkeypatch):

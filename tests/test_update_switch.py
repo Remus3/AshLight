@@ -854,6 +854,63 @@ def test_the_withdraw_check_reads_the_cache_and_sends_nothing(home02):
         assert word not in body, word
 
 
+# --- REL-WITHDRAW-RECHECK (research 0070 F1): the core's confirming read ---------------
+
+def _confirm_into(home, tag, status=200, enabled=True):
+    """The core's UpdateClient on this home's cache, making its one
+    confirming read against a fake GitHub answer (no socket)."""
+    from server.al import updates
+    calls = []
+
+    def fetch(method, url, headers, body=None):
+        calls.append((method, url, dict(headers)))
+        doc = {"tag_name": tag, "prerelease": False, "draft": False,
+               "published_at": "2026-11-20T09:00:00Z", "html_url": None, "assets": []}
+        return status, {"ETag": '"c"'}, json.dumps(doc).encode()
+    client = updates.UpdateClient(lambda: enabled, lambda: updates.WORDING_VERSION,
+                                  repo=updates.load_repo(), fetch=fetch,
+                                  cache_dir=update.cache_path(home).parent)
+    due = (WHEN - timedelta(minutes=1)).timestamp()
+    now = time.time()
+    first = client.confirmation(NEW, due, now)
+    sent = client.confirm(NEW, due, now)
+    return client, first, sent, calls, due, now
+
+
+def test_a_release_pulled_after_staging_is_not_applied_and_its_file_drops(home, fake):
+    from server.al import updates
+    _stage(home, NEW, WHEN - timedelta(minutes=1))  # due: the 2 h hold is over
+    client, first, sent, calls, due, now = _confirm_into(home, "v" + OLD)
+    assert first == updates.NEED_READ and sent is True and len(calls) == 1
+    assert calls[0][1].endswith("/releases/latest")
+    assert calls[0][2]["User-Agent"].startswith("AshLight/")
+    assert client.confirmation(NEW, due, now) == updates.PULLED
+    assert client.confirm(NEW, due, now) is False and len(calls) == 1  # one per version
+    before = (home / "install.json").read_bytes()
+    code, res = _apply(home, fake, if_due=True)
+    assert (code, res["reason"]) == (switch.EXIT_OK, switch.WITHDRAWN), res
+    assert not (home / "staged" / f"{NEW}.json").exists()
+    assert (home / "install.json").read_bytes() == before
+
+
+def test_a_release_still_latest_at_the_confirming_read_applies(home, fake):
+    from server.al import updates
+    _stage(home, NEW, WHEN - timedelta(minutes=1))
+    client, first, sent, calls, due, now = _confirm_into(home, "v" + NEW)
+    assert first == updates.NEED_READ and sent is True and len(calls) == 1
+    assert client.confirmation(NEW, due, now) == updates.CONFIRMED
+    code, res = _apply(home, fake, if_due=True)
+    assert (code, res["status"]) == (switch.EXIT_SWITCHED, switch.SWITCHED), res
+
+
+def test_web_data_off_makes_no_confirming_read(home, fake):
+    from server.al import updates
+    _stage(home, NEW, WHEN - timedelta(minutes=1))
+    client, first, sent, calls, due, now = _confirm_into(home, "v" + OLD, enabled=False)
+    assert (first, sent, calls) == (updates.NO_READ, False, [])
+    assert not update.cache_path(home).exists()
+
+
 # --- REL-46-P2 (research 0066 F8): clock skew ------------------------------------------
 
 def _restage(home, version, apply_after, staged_at):

@@ -100,3 +100,10 @@ rate-limits or its terms bar the 6 h read, the re-acknowledgement proves
 too annoying, the operator withdraws the order or says it did not cover
 web data's other uses, NO_AUTO_RELEASE is set, or a headless publish
 becomes wanted (then a new ruling).
+
+## Amendment 2026-11-30 (REL-WITHDRAW-RECHECK)
+
+The idle apply of item 5 now needs a releases/latest answer read at or
+after the due time that still names the staged version; the core makes
+at most one confirming read per staged version for it, inside the web
+data opt-in. Full record: decision 0065 amendment 2026-11-30.
