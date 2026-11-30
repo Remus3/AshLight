@@ -298,6 +298,7 @@ function measure(args) {
         const cs = getComputedStyle(n);
         return { text: n.textContent, title: n.getAttribute("title"),
           sw: n.scrollWidth, cw: n.clientWidth, left: rr.left, right: rr.right,
+          top: rr.top, bottom: rr.bottom,
           fs: parseFloat(cs.fontSize), ellipsis: cs.textOverflow === "ellipsis" };
       };
       const item = part(".feed-item");
@@ -309,12 +310,20 @@ function measure(args) {
         range.selectNodeContents(verbNode);
         const vr = range.getBoundingClientRect();
         verb = { text: verbNode.nodeValue.trim(), left: vr.left, right: vr.right,
-          width: vr.width };
+          width: vr.width, top: vr.top, bottom: vr.bottom };
       }
       const lr = li.getBoundingClientRect();
+      // PLAY-FEED-FIT-FLOW: the feed list's content box (inside its border
+      // and padding), the edge price and Dismiss are judged against
+      const list = li.closest(".feed-rows") || li.parentElement;
+      const ur = list.getBoundingClientRect();
+      const us = getComputedStyle(list);
+      const boxLeft = ur.left + list.clientLeft + parseFloat(us.paddingLeft);
+      const box = { left: boxLeft, right: boxLeft + list.clientWidth
+        - parseFloat(us.paddingLeft) - parseFloat(us.paddingRight) };
       out.push({ buyer: part(".feed-buyer"), verb, item, price: part(".feed-price"),
         right: part(".feed-right"), dismiss: part(".feed-dismiss"),
-        row: { left: lr.left, right: lr.right, sw: li.scrollWidth, cw: li.clientWidth } });
+        row: { left: lr.left, right: lr.right, sw: li.scrollWidth, cw: li.clientWidth }, box });
     }
     return out;
   }

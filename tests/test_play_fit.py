@@ -897,6 +897,8 @@ def test_red_first_on_todays_layout(sweep):
 # the item gives way first down to its 3em floor (full name in its title),
 # then the right segment, and the buyer takes the ellipsis only after both;
 # the verb is never clipped and the row never runs past its box (web/feed.css).
+# In the 2 flow sizes rows wrap; price, Dismiss and the verb are judged
+# against the feed list's content box at every size (PLAY-FEED-FIT-FLOW).
 
 VERB_STATE = "c"
 VERB_SIZE = "1024x700"  # the narrowest cockpit size: the T region is 542 px wide
@@ -909,22 +911,35 @@ def _clipped(part):
     return part is not None and part["sw"] > part["cw"] + EDGE_PX
 
 
+def _one_line(a, b):
+    """True when two measured boxes share a line (flow rows wrap)."""
+    return a["top"] < b["bottom"] and b["top"] < a["bottom"]
+
+
 def trade_row_failures(rows):
-    """One line per broken feed trade row of one measured page."""
+    """One line per broken feed trade row of one measured page.
+
+    Price and Dismiss are judged against the feed list's content box
+    (PLAY-FEED-FIT-FLOW), not the row's own outer edge: a row that runs
+    past the list carries its parts out with it and would still read as
+    whole against itself."""
     out = []
     for i, r in enumerate(rows):
         name = f"trade row {i + 1}"
         row, verb, item, buyer = r["row"], r.get("verb"), r.get("item"), r.get("buyer")
+        box = r["box"]
         if row["sw"] > row["cw"] + EDGE_PX:
             out.append(f"{name} runs {row['sw'] - row['cw']} px past its box")
         for key in ("price", "dismiss"):
             p = r.get(key)
-            if p is not None and (p["right"] > row["right"] + EDGE_PX or _clipped(p)):
-                out.append(f"{name}: the {key} is cut or past the row")
+            if p is not None and (p["right"] > box["right"] + EDGE_PX
+                                  or p["left"] < box["left"] - EDGE_PX or _clipped(p)):
+                out.append(f"{name}: the {key} is cut or past the list")
         if not verb or verb["text"] != "wants" or verb["width"] <= 0:
             out.append(f"{name}: no whole verb 'wants'")
-        elif ((item is not None and verb["right"] > item["left"] + EDGE_PX)
-              or verb["left"] < row["left"] - EDGE_PX or verb["right"] > row["right"] + EDGE_PX):
+        elif ((item is not None and _one_line(verb, item)
+               and verb["right"] > item["left"] + EDGE_PX)
+              or verb["left"] < box["left"] - EDGE_PX or verb["right"] > box["right"] + EDGE_PX):
             out.append(f"{name}: the verb is clipped")
         if item is not None:
             if _clipped(item) and not item["ellipsis"]:
@@ -941,15 +956,20 @@ def trade_row_failures(rows):
 
 
 def _fake_trade_row(buyer=(90, 90), item=(187, 117), right=(40, 40), verb=(135, 187),
-                    item_left=191, row=(542, 542), title="Grim Bane Ruby Ring"):
-    part = lambda sw, cw, left: {"text": "x", "title": None, "sw": sw, "cw": cw,  # noqa: E731
-                                 "left": left, "right": left + cw, "fs": 20, "ellipsis": True}
-    it = part(item[0], item[1], item_left)
+                    item_left=191, row=(542, 542), title="Grim Bane Ruby Ring", item_top=10,
+                    dismiss_left=500, row_right=575, box=(29, 575)):
+    def part(sw, cw, left, top=10):
+        return {"text": "x", "title": None, "sw": sw, "cw": cw, "left": left,
+                "right": left + cw, "top": top, "bottom": top + 26, "fs": 20, "ellipsis": True}
+    it = part(item[0], item[1], item_left, item_top)
     it["title"] = title
     return {"buyer": part(buyer[0], buyer[1], 45), "item": it,
-            "verb": {"text": "wants", "left": verb[0], "right": verb[1], "width": verb[1] - verb[0]},
+            "verb": {"text": "wants", "left": verb[0], "right": verb[1],
+                     "width": verb[1] - verb[0], "top": 10, "bottom": 36},
             "price": part(90, 90, 320), "right": part(right[0], right[1], 420),
-            "dismiss": part(64, 64, 500), "row": {"left": 29, "right": 575, "sw": row[0], "cw": row[1]}}
+            "dismiss": part(64, 64, dismiss_left),
+            "row": {"left": 29, "right": row_right, "sw": row[0], "cw": row[1]},
+            "box": {"left": box[0], "right": box[1]}}
 
 
 def test_trade_row_failures_catch_each_cut_part():
@@ -974,10 +994,28 @@ def test_trade_row_failures_catch_each_cut_part():
     assert "no ellipsis" in trade_row_failures([flat])[0]
 
 
-def test_feed_trade_rows_fit_at_every_cockpit_size(sweep):
+def test_a_dismiss_past_the_list_content_box_fails_even_inside_its_row():
+    # the row itself runs wider than the list (its outer edge at 615), so
+    # Dismiss at 540..604 sits inside the row but past the list's 575 edge
+    wide = _fake_trade_row(dismiss_left=540, row_right=615)
+    fails = trade_row_failures([wide])
+    assert len(fails) == 1 and "dismiss is cut or past the list" in fails[0], fails
+    # the same Dismiss inside the content box is whole
+    assert trade_row_failures([_fake_trade_row(dismiss_left=500, row_right=615)]) == []
+
+
+def test_a_wrapped_item_on_the_next_line_does_not_read_as_a_clipped_verb():
+    # flow rows wrap: the item starts on line 2 at the list's left edge
+    wrapped = _fake_trade_row(item_left=29, item_top=42)
+    assert trade_row_failures([wrapped]) == []
+    # on the same line, the verb running into the item is still caught
+    assert "verb is clipped" in trade_row_failures([_fake_trade_row(item_left=150)])[0]
+
+
+def test_feed_trade_rows_fit_at_every_size(sweep):
     fails = []
     for state, st in sweep["states"].items():
-        for w, h in COCKPIT:
+        for w, h in SIZES:
             rows = st["sizes"][size_key(w, h)]["play"].get("trades") or []
             assert len(rows) == st.get("trades", 0), (state, w, h)
             fails += [f"{state} {w}x{h}: {f}" for f in trade_row_failures(rows)]
@@ -993,6 +1031,19 @@ def test_a_long_item_name_keeps_buyer_and_verb_whole_at_1024(sweep):
     item = row["item"]
     assert _clipped(item) and item["ellipsis"], item
     assert item["title"] == VERB_ITEM, item
+
+
+def test_flow_trade_rows_wrap_whole_inside_the_list(sweep):
+    # PLAY-FEED-FIT-FLOW: in the flow class a row wraps instead of cutting;
+    # every part stays whole and inside the feed list's content box
+    st = sweep["states"][VERB_STATE]
+    for w, h in FLOW:
+        rows = st["sizes"][size_key(w, h)]["play"]["trades"]
+        assert rows and len(rows) == st["trades"], (w, h)
+        assert trade_row_failures(rows) == [], (w, h)
+        for r in rows:
+            for key in ("buyer", "item", "price", "dismiss"):
+                assert r[key] is not None and not _clipped(r[key]), (w, h, key, r[key])
 
 
 def figures(sweep):
