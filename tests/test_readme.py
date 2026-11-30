@@ -152,7 +152,12 @@ def test_update_section():
     assert flat.startswith("## Update An installed copy updates itself while web data is on.")
     assert "once a day" in flat and "web data on" in flat
     assert "while the game looks closed" in flat
-    assert "24 hours" in flat and "SHA256SUMS.txt" in flat
+    # decision 0102 item 5: the hold is 2 h after publish, said as a few hours
+    assert "a few hours after the release was published" in flat
+    assert "24 hours" not in flat and "SHA256SUMS.txt" in flat
+    faq = _flat(_text(ROOT / "docs" / "guide" / "faq.md"))
+    assert "a few hours after the release was published" in faq
+    assert "24 hours" not in faq
     assert "Update now" in flat and "About and data" in flat
     assert "Update only when I click Update now" in flat
     assert "With web data off, AshLight checks nothing" in flat

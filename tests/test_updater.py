@@ -320,7 +320,7 @@ def test_staged_file_holds_version_published_at_hashes_and_apply_after(home, rel
     doc = json.loads((home / "staged" / (VER_N1 + ".json")).read_text(encoding="ascii"))
     assert doc["version"] == VER_N1 and doc["from"] == VER_N
     assert doc["published_at"] == "2026-11-19T10:00:00Z"
-    assert doc["apply_after"] == "2026-11-20T10:00:00Z"
+    assert doc["apply_after"] == "2026-11-19T12:00:00Z"   # 2 h hold, decision 0102
     zip_bytes = rel["zip"].read_bytes()
     assert doc["hashes"]["zip"] == hashlib.sha256(zip_bytes).hexdigest()
     assert doc["hashes"]["sums"] == hashlib.sha256(rel["sums"].read_bytes()).hexdigest()
@@ -339,13 +339,13 @@ def test_published_at_defaults_to_release_json_then_now(home, releases, tmp_path
     assert code == update.EXIT_OK
     doc = update.read_staged(home, VER_N1)
     assert doc["published_at"] == "2026-11-20T12:00:00Z"
-    assert doc["apply_after"] == "2026-11-21T12:00:00Z"
+    assert doc["apply_after"] == "2026-11-20T14:00:00Z"
     rdoc = _release_doc(VER_N2)
     rdoc["published_at"] = "2026-11-01T08:30:00Z"
     rel = _copy_release(releases, tmp_path, VER_N2, release_doc=rdoc)
     code, _r = _stage(home, rel)
     assert code == update.EXIT_OK
-    assert update.read_staged(home, VER_N2)["apply_after"] == "2026-11-02T08:30:00Z"
+    assert update.read_staged(home, VER_N2)["apply_after"] == "2026-11-01T10:30:00Z"
 
 
 def test_a_rerun_of_a_staged_version_changes_nothing(home, releases):
@@ -835,7 +835,7 @@ def test_the_update_line_is_the_players_click(home, releases, monkeypatch):
     code = update.main(["--zip", str(releases[VER_N1]["zip"]), "--home", str(home),
                         "--published-at", "2026-11-19T00:00:00Z"], out=out)
     assert code == update.EXIT_OK and seen == [True]
-    assert update.read_staged(home, VER_N1)["apply_after"] == "2026-11-20T00:00:00Z"
+    assert update.read_staged(home, VER_N1)["apply_after"] == "2026-11-19T02:00:00Z"
     assert out.getvalue().startswith("update: verify ok")
 
 
@@ -1088,13 +1088,19 @@ def test_a_size_sha256_or_digest_mismatch_stages_nothing(web_home, releases, gh,
     assert _report_doc(web_home)["status"] == "failed"
 
 
-def test_a_release_younger_than_24_h_is_staged_with_the_hold(web_home, releases, gh):
-    answer = _publish(gh, releases, VER_N1, published_at="2026-11-20T10:00:00Z")
+def test_the_hold_is_2_h_after_published_at():
+    # decision 0102 item 5: 2 h after publish (was 24 h, decision 0065)
+    assert update.HOLD == timedelta(hours=2)
+    assert update.apply_after("2026-11-20T10:00:00Z") == "2026-11-20T12:00:00Z"
+
+
+def test_a_release_younger_than_2_h_is_staged_with_the_hold(web_home, releases, gh):
+    answer = _publish(gh, releases, VER_N1, published_at="2026-11-20T11:00:00Z")
     code, report = _rstage(web_home, answer, gh)
     assert code == update.EXIT_OK, report
     doc = update.read_staged(web_home, VER_N1)
-    assert doc["published_at"] == "2026-11-20T10:00:00Z"
-    assert doc["apply_after"] == "2026-11-21T10:00:00Z"
+    assert doc["published_at"] == "2026-11-20T11:00:00Z"
+    assert doc["apply_after"] == "2026-11-20T13:00:00Z"
     assert update.parse_time(doc["apply_after"]) > STAMP  # not due yet
     assert homemod.read_marker(web_home)["version"] == VER_N
 
@@ -1320,7 +1326,7 @@ def test_the_yes_line_reads_the_cached_answer_and_stages(web_home, releases, gh,
     code = update.main(["--yes", "--home", str(web_home)], out=out, opener=opener)
     assert code == update.EXIT_OK, out.getvalue()
     assert seen == [True] and update.staged_versions(web_home) == [VER_N1]
-    assert update.read_staged(web_home, VER_N1)["apply_after"] == "2026-11-20T10:00:00Z"
+    assert update.read_staged(web_home, VER_N1)["apply_after"] == "2026-11-19T12:00:00Z"
     assert "staged " + VER_N1 in out.getvalue()
 
 
@@ -1426,34 +1432,34 @@ def _skew_offset(server_now, local_now):
 
 
 @pytest.mark.parametrize("skew_h", [24, -30 * 24, 0])
-def test_a_skewed_pc_clock_still_holds_24_h(web_home, releases, gh, skew_h):
+def test_a_skewed_pc_clock_still_holds_2_h(web_home, releases, gh, skew_h):
     published = datetime(2026, 11, 20, 11, 0, 0, tzinfo=timezone.utc)
-    server_now = published + timedelta(hours=1)          # staged an hour after
+    server_now = published + timedelta(minutes=30)       # staged 30 min after
     local_now = server_now + timedelta(hours=skew_h)     # the PC's clock
     offset = _skew_offset(server_now, local_now)
     answer = _publish(gh, releases, VER_N1, published_at="2026-11-20T11:00:00Z")
     code, report = _rstage(web_home, answer, gh, now=local_now, clock_offset=offset)
     assert code == update.EXIT_OK, report
     doc = update.read_staged(web_home, VER_N1)
-    # 24 h from publish = 23 h from this staging, on the PC's own clock
+    # 2 h from publish = 90 min from this staging, on the PC's own clock
     hold = update.parse_time(doc["apply_after"]) - local_now
-    assert abs(hold - timedelta(hours=23)) <= timedelta(hours=1)
-    # apply-staged on that same PC clock: not due 22 h after staging
-    early = local_now + timedelta(hours=22)
+    assert abs(hold - timedelta(minutes=90)) <= timedelta(minutes=1)
+    # apply-staged on that same PC clock: not due 80 min after staging
+    # (past the 1 h STAGED_MIN floor, so the 2 h hold is what refuses)
+    early = local_now + timedelta(minutes=80)
     _, res = switchmod.apply(web_home, now=early, if_due=True, out=io.StringIO())
     assert res["status"] == switchmod.NOT_DUE
     assert update.parse_time(res["apply_after"]) > early
-    assert update.parse_time(doc["apply_after"]) <= local_now + timedelta(hours=23, minutes=1)
 
 
 @pytest.mark.parametrize("offset", [None, 1e12, -1e12, float("nan"), "86400"])
-def test_a_missing_or_absurd_offset_keeps_published_plus_24_h(web_home, releases, gh,
-                                                               offset):
+def test_a_missing_or_absurd_offset_keeps_published_plus_2_h(web_home, releases, gh,
+                                                              offset):
     answer = _publish(gh, releases, VER_N1, published_at="2026-11-20T10:00:00Z")
     code, report = _rstage(web_home, answer, gh, clock_offset=offset)
     assert code == update.EXIT_OK, report
-    assert update.read_staged(web_home, VER_N1)["apply_after"] == "2026-11-21T10:00:00Z"
-    assert update.apply_after("2026-11-20T10:00:00Z", offset) == "2026-11-21T10:00:00Z"
+    assert update.read_staged(web_home, VER_N1)["apply_after"] == "2026-11-20T12:00:00Z"
+    assert update.apply_after("2026-11-20T10:00:00Z", offset) == "2026-11-20T12:00:00Z"
 
 
 def test_the_yes_line_reads_the_cached_offset(web_home, releases, gh, monkeypatch):
@@ -1470,7 +1476,7 @@ def test_the_yes_line_reads_the_cached_offset(web_home, releases, gh, monkeypatc
     code = update.main(["--yes", "--home", str(web_home)], out=io.StringIO(),
                        opener=gh.opener())
     assert code == update.EXIT_OK
-    assert update.read_staged(web_home, VER_N1)["apply_after"] == "2026-11-22T10:00:00Z"
+    assert update.read_staged(web_home, VER_N1)["apply_after"] == "2026-11-21T12:00:00Z"
     cache.write_text(json.dumps({"repo": REPO, "latest": answer,
                                  "clock_offset": 9e99}) + "\n", encoding="ascii")
     assert update.read_cached_offset(cache) is None

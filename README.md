@@ -317,7 +317,7 @@ looks for a newer release once a day and downloads it while the game looks
 closed. It checks
 the size and SHA-256 against the release's `SHA256SUMS.txt` and GitHub's
 own record of the file. It switches at the next start of AshLight, at least
-24 hours after the release was published. If the new version does not
+a few hours after the release was published. If the new version does not
 start, AshLight goes back to the previous one by itself. Test versions
 (pre-releases) are never offered. With web data off, AshLight checks
 nothing.
