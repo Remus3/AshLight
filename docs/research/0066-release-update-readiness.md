@@ -485,11 +485,27 @@ procedure. Also: what does `repos/<repo>/immutable-releases` return
 (field names) and does enabling it apply to releases published before
 it was turned on?
 
+Answered in part 2026-11-30 (gh read-back, docs/ops/release-readbacks-2026-11-30.md):
+`repos/<repo>/immutable-releases` returns the fields `enabled` and
+`enforced_by_owner`; here enabled true, enforced_by_owner false. Both
+published releases, v0.2.0-rc.2 (published before this read) and v0.2.0,
+carry `"immutable": true`, and releases/latest names v0.2.0, the newest
+stable one, not the pre-release rc.2. Still open: whether the owner can
+flip an immutable release to pre-release (not tried, it would pull the
+live release); runbook section 11 step 4 covers a refusal, and the first
+real pull is the proof.
+
 Q2 Release asset `digest` field: is `digest` ("sha256:<hex>") present on
 every asset of `GET /repos/{owner}/{repo}/releases/latest` for assets
 uploaded by `gh release upload` from a workflow, since when, and is it
 documented in the REST reference (field name, algorithm prefix)? If it
 is general, REL-DIGEST-PARTIAL can refuse "absent" too.
+
+Answered 2026-11-30 (gh read-back, same record): `digest` is present as
+"sha256:<64 hex>" on every asset of both releases, v0.2.0 6 of 6 and
+v0.2.0-rc.2 6 of 6, all uploaded by the release workflow. Two releases are a small sample and the REST
+reference was not read in this session, so REL-DIGEST-PARTIAL keeps
+"absent" allowed until a dive reads the reference.
 
 Q3 Release asset download hosts: which hosts does
 `https://github.com/<o>/<r>/releases/download/<tag>/<name>` redirect to
