@@ -56,3 +56,16 @@ boss element.
   decision 0100 item 6: the published `note` beside the rows, only in a
   map whose enemy resistances came from a waystone press made at most 10
   minutes before the map entry; not one of the 3 rows)
+
+## Holder words
+
+The page's own words for the Rotation holder (web/panels/rotation.js
+WORDS, PLAY-ROT-VIEW, decision 0100 item 7); the rows and the note above
+come from the core. tests/test_play_rotation.py
+(`test_the_holder_words_are_on_the_copy_sheet`) pins them.
+
+- `Rotation` (the holder's heading, also region I's heading while it
+  shows)
+- `In a map` (the situation word beside the heading in a map)
+- `Boss zone` (the same in a campaign zone with a guided boss)
+- `Item check` (the button that gives region I back to the item card)

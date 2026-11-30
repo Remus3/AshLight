@@ -383,9 +383,13 @@ def test_the_route_answers_the_whole_doc():
 
 
 def test_the_plug_is_discovered_with_its_route():
-    names = [m[1] for m in plug_pkg.modules()]
-    assert any(n.endswith("rotation") for n in names)
-    assert plug_pkg.route("GET", "/api/rotation") is plug.get_rotation
+    found = {m[1]: m[2] for m in plug_pkg.modules()}
+    mod = next(m for n, m in found.items() if n.endswith("rotation"))
+    # Compare against the module discovery imported: a plug_pkg.reset() in
+    # an earlier test of the same worker re-imports the plug modules, so
+    # the module object imported at the top of this file can be stale.
+    assert plug_pkg.route("GET", "/api/rotation") is mod.get_rotation
+    assert mod.__name__ == plug.__name__
 
 
 def test_the_core_runs_press_hooks_and_survives_a_failing_one():

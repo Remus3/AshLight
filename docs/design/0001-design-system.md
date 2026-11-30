@@ -629,6 +629,7 @@ Red (`status-bad`) is reserved for failures and deaths. Do not use red for
 | Empty clipboard on the press (OVL-COPY-FIRST) | status card "Copy the item first" | the same words in region I |
 | Item check from the same press | none on the overlay | Upgrade search under the item check (TC-UPGRADE) |
 | No card due, item key never pressed (OVL-KEY-HINT) | key hint line `<key>: check an item` in the empty slot, for the first 3 game sessions | the item-check help text |
+| Entering a map or a guided boss zone (PLAY-ROT-VIEW) | none on the overlay (decision 0100 item 7; OVL-ROT-LINE waits for a ruling) | the Rotation holder takes region I by itself (heading `Rotation`, at most 3 rows of 52 characters); an item check under 20 s old holds it, a new check, a town, hideout or plain zone, a later Next up move or its `Item check` button gives the region back |
 
 Progressive disclosure (source 9; TD-17): the overlay holds the 2-line
 HUD plus one card slot. Its holder is, first match: the press card (item

@@ -274,3 +274,38 @@ invented one. Reverses if: a checked snapshot field marks pinnacle areas
 the waystone pool (then reword from the pool), the 30 s hold delays the
 rotation players expect after a press, or a plug press hook ever gets the
 text outside the one per-press read.
+
+## Amendment 2026-11-29 (PLAY-ROT-VIEW landed)
+
+web/panels/rotation.js and rotation.css draw item 7's holder in Play
+region I from the snapshot's "rotation" view only (no route read): a
+heading `Rotation`, a situation word (`In a map`, `Boss zone`), the core's
+rows (at most 3) and the view's waystone note beside one `Item check`
+button. It takes the region by itself when the published zone_entered_at
+moves on and the view is a map or boss view with show true and rows; the
+entry stays armed until such a view arrives (the plug's tick may publish
+one push after the zone line), a town or no-zone view, or an item check.
+A map or boss view while the snapshot says in_hideout or in_town never
+takes it. An item check under 20 s old (Next up's HOLD_S) holds the swap
+until the first push after the hold; a new item check, a view that stops
+being a map or boss view, a Next up move made after the take, or the
+button gives the region back. The first paint and a hidden page's return
+never swap. Each push runs ALProgression.step first (idempotent per
+snapshot), so the order of the two push hooks does not matter; taking the
+region calls the new ALProgression.give(), which puts Next up back in its
+item mode. While it shows, #play-i[data-rot="on"] hides the item card,
+the Next up view and its offer button; the box sits inside the region
+like Next up's, so the fixed tracks and the no-scroll rule hold
+(tests/test_play_rotation.py measures every cockpit and flow size of
+tests/test_play_fit.py with 3 rows of 52 wide characters and the note).
+
+Choices: (a) rows at the body size and wrapping, not Next up's one-line
+title rows: a 52-character row cut at its end would hide the recast
+number (design 0001 rule 6; the design review measured it), and three
+wrapped rows still keep the region's slack at every size. (b) No offer
+button on the item card for the rotation: decision 0100 item 7 names only
+the zone-entry swap; a manual way in waits for a need seen in play. (c)
+A Next up move after the take wins (the newer move), as decision 0092's
+"a change gives the region" reads. Reverses if: players want to open the
+rotation by hand, wrapped rows read badly in play, or the swap misfires on
+the plug's one-push lag in a real log.

@@ -607,13 +607,22 @@
     paintCard(doc, snap);
   }
 
+  /* Another holder of region I (web/panels/rotation.js, PLAY-ROT-VIEW)
+     takes or gives back the region: Next up steps back to the item card
+     mode, with no pending move, and the heading follows. */
+  function give(doc) {
+    S.mode = "item";
+    S.pending = false;
+    flip(doc || S.doc);
+  }
+
   function reset() { S = fresh(); }
   function state() { return S; }
 
   return {
     NAME: NAME, WORDS: WORDS, HOLD_S: HOLD_S, MAX_FAILS: MAX_FAILS, decide: decide,
     hasContent: hasContent, levelWord: levelWord, gemLevel: gemLevel, paint: paint, wire: wire, step: step,
-    reset: reset, state: state, setOpen: setOpen,
+    reset: reset, state: state, setOpen: setOpen, give: give,
     spec: { name: NAME, region: REGION, paint: paint, wire: wire }
   };
 }));
