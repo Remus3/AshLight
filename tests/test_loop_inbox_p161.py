@@ -51,7 +51,7 @@ def test_attachment_beside_its_note_is_part_of_that_order(tmp_path):
     assert sp.calls == [] and batch == {} and not list(outbox.iterdir())
 
 
-def test_attachment_is_never_queued_even_when_offered_first_alone(tmp_path):
+def test_attachment_is_never_queued_even_when_it_comes_first_alone(tmp_path):
     root, inbox, outbox, sp, d = world(tmp_path)
     (inbox / f"{STEM}.png").write_bytes(b"\x89PNG\r\n")
     t = al_loop.Tick(d)
