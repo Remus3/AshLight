@@ -193,6 +193,18 @@
         "check": null,
         "next": "Use the AshLight window, or open the link AshLight showed at start.",
         "fault": false
+      },
+      "link_restarted": {
+        "rank": 8,
+        "kit": "failed",
+        "glyph": "[x]",
+        "bar": "AshLight restarted. Open it again from the tray.",
+        "overlay": null,
+        "overlay_alone": false,
+        "check_row": null,
+        "check": null,
+        "next": "Open AshLight again from its tray icon.",
+        "fault": false
       }
     }
   };
