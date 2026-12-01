@@ -109,3 +109,58 @@ unchanged.
 Reverses if: GitHub asks tools not to read wiki or raw pages
 automatically, a dive is seen reading a non-docs file through the raw
 host, or the operator limits dives to the API again.
+
+## Addendum 2026-11-30 (adjudicator ruling, operator order): one local extra dive host
+
+Decision: tools/webfetch.py reads one optional key, "dive_extra_hosts",
+from the gitignored config/local.json at call time (extra_hosts()); it is
+never read from a tracked file and the host is never named in one. The key
+is a list of at most 1 entry, set only by an interactive session for one
+research record (research 0071, a peer Path of Exile 2 tool review) and
+removed when that record is accepted. An entry is an exact lower-case
+hostname: no subdomain, wildcard, IP literal or port; https only. A value
+is dropped, with a note on stderr, when it is or ends with a GGG domain,
+contains a REFUSED_WORDS word, is a GitHub host, or is already on HOSTS;
+two entries drop the whole list. For that host allowed(url, extra) keeps
+every other rule: GET only, the web_data opt-in, the AshLight User-Agent
+and configured contact, no cookie, no login, no user info, no encoded or
+dot path segments, Retry-After kept and obeyed per host, each redirect hop
+re-checked (an off-host hop is refused), the 2 MB cap and a log line per
+hop in dive_fetch/hosts.log. A query is refused except one integer "page"
+parameter; a fragment is refused. Only text/html and text/plain responses
+are read; executables, archives and other binaries are refused by path
+extension before the request and by Content-Type after it. The key is
+ignored under AL_CI=1 and in any lane or headless spawn (the kit's spawn
+environment, FLEET_SUBAGENT_FIRST=off); only an interactive dive uses it,
+and the loop's own callers of allowed() never pass an extra host.
+tests/test_dive_fetch.py proves: no key means no change; each dropped
+value is refused; a second entry is refused; a subdomain is refused; an
+off-host redirect is refused; a non-pagination query is refused; binaries
+are refused; the key is ignored under CI and lanes; and
+config/local.example.json holds no value for the key. The research record
+calls the tool "peer tool B".
+
+Alternatives: refuse (rejected: the operator ordered the review and no
+floor item is touched); hard-code the host (rejected: the operator's
+no-naming rule and public-repo hygiene); an unbounded extra-hosts list
+(rejected: it would erase the single allow-list of this decision); pasted
+text only (kept as the fallback).
+
+Why: reading a public third-party page touches no GGG endpoint, no game
+process or file and no input to the game, so the Game ToS floor is
+unchanged; the allow-list stays one function in code, the extra host can
+only add one narrow shape and never loosens an existing rule, and the local
+key is bounded in count, shape and lifetime.
+
+First use (2026-11-30): the host's robots file disallows named AI training
+crawlers and allows every other agent except two sign-in and dashboard
+paths, with a content signal that permits AI input and refuses AI
+training. The dive read only public pages under the general group, as AI
+input for research, never the disallowed paths, and its download page
+redirect to another host was refused by the rule above.
+
+Reverses if: the operator withdraws the order, research 0071 is accepted
+(the key is removed), the site's terms or robots ask automated readers to
+stay away, the host serves login-gated or GGG-derived paid content or
+executables through the read path, a dive reads past the stated bounds, or
+a second host is wanted (a new ruling).

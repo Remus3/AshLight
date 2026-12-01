@@ -220,3 +220,107 @@ def test_dive_spawn_arguments_hold_no_free_web_tool():
     joined = " ".join(loop_base.DEEP_EXTRA)
     assert "WebFetch" not in joined and "WebSearch" not in joined
     assert loop_base.DIVE_FETCH_TOOL in joined
+
+
+# --- decision 0050 addendum 2026-11-30: one local extra dive host ---------
+
+EXTRA = "example.org"
+NO_ENV = {}
+
+
+def _extra(cfg, env=NO_ENV):
+    return divefetch.extra_hosts(cfg, env)
+
+
+def test_extra_host_absent_key_changes_nothing():
+    assert _extra({}) == ((), [])
+    assert _extra({"web_data": True}) == ((), [])
+    assert divefetch.allowed("https://" + EXTRA + "/")[0] is False
+    hosts, _ = _extra({})
+    assert divefetch.allowed("https://" + EXTRA + "/", hosts)[0] is False
+
+
+def test_extra_host_drops_ggg_wiki_poe2db_github_and_bad_shapes():
+    bad = ("www.pathofexile.com", "web.poecdn.com", "pathofexile2.com", "poewiki.net",
+           "poe2db.tw", "github.com", "gist.github.com", "raw.githubusercontent.com",
+           "api.github.com", "Example.org", "*.example.org", "1.2.3.4", "example.org:8080",
+           "localhost", "", 7, None)
+    for value in bad:
+        hosts, notes = _extra({divefetch.EXTRA_KEY: [value]})
+        assert hosts == () and len(notes) == 1, value
+    assert _extra({divefetch.EXTRA_KEY: EXTRA})[0] == ()  # not a list
+
+
+def test_extra_host_allows_at_most_one_entry():
+    assert _extra({divefetch.EXTRA_KEY: [EXTRA]})[0] == (EXTRA,)
+    hosts, notes = _extra({divefetch.EXTRA_KEY: [EXTRA, "example.net"]})
+    assert hosts == () and notes
+    assert divefetch.EXTRA_MAX == 1
+
+
+def test_extra_host_ignored_in_ci_lanes_and_headless_runs():
+    cfg = {divefetch.EXTRA_KEY: [EXTRA]}
+    assert _extra(cfg, {"AL_CI": "1"})[0] == ()
+    assert _extra(cfg, {"FLEET_SUBAGENT_FIRST": "off"})[0] == ()
+    assert _extra(cfg, {"AL_CI": "0"})[0] == (EXTRA,)
+
+
+def test_extra_host_url_shape():
+    extra = (EXTRA,)
+    ok = ("https://example.org/", "https://example.org/terms", "https://example.org/a/b",
+          "https://example.org/changelog?page=2")
+    refused = ("https://www.example.org/", "https://example.org.evil.net/",
+               "http://example.org/", "https://example.org:8443/",
+               "https://example.org/?q=1", "https://example.org/?page=x",
+               "https://example.org/?page=1&a=2", "https://example.org/x/../y",
+               "https://example.org/%2e%2e/y", "https://example.org/setup.exe",
+               "https://example.org/app.zip", "https://example.org/a.msi",
+               "https://example.org/#frag", "https://user@example.org/")
+    for url in ok:
+        assert divefetch.allowed(url, extra)[0] is True, url
+    for url in refused:
+        assert divefetch.allowed(url, extra)[0] is False, url
+    # the extra host never loosens a listed host's own rules
+    assert divefetch.allowed("https://github.com/someone/some-tool", extra)[0] is False
+    assert divefetch.allowed("https://www.pathofexile.com/forum/x", extra)[0] is False
+
+
+def test_extra_host_redirect_off_host_is_refused(tmp_path):
+    fake = FakeFetch([(302, {"Location": "https://downloads.example.net/setup"}, b"")])
+    with pytest.raises(webfetch.UrlNotAllowed):
+        divefetch.get("https://example.org/download", enabled=lambda: True, fetch=fake,
+                      logs=tmp_path / "logs", now=lambda: 1795000000.0, extra=(EXTRA,))
+    assert len(fake.calls) == 1
+    assert any("refused" in line and "downloads.example.net" in line for line in _log(tmp_path))
+
+
+def test_extra_host_reads_text_only(tmp_path):
+    fake = FakeFetch([(200, {"Content-Type": "application/octet-stream"}, b"MZ")])
+    with pytest.raises(webfetch.UrlNotAllowed):
+        divefetch.get("https://example.org/file", enabled=lambda: True, fetch=fake,
+                      logs=tmp_path / "logs", now=lambda: 1795000000.0, extra=(EXTRA,))
+    fake = FakeFetch()
+    status, _h, _b = divefetch.get("https://example.org/", enabled=lambda: True, fetch=fake,
+                                   logs=tmp_path / "logs", now=lambda: 1795000000.0,
+                                   extra=(EXTRA,))
+    assert status == 200
+    method, _url, headers = fake.calls[0]
+    assert method == "GET" and NAME in headers["User-Agent"] and "Cookie" not in headers
+
+
+def test_extra_host_needs_web_data_and_cli_reads_the_local_key(tmp_path):
+    with pytest.raises(webfetch.WebDataOff):
+        divefetch.get("https://example.org/", enabled=lambda: False, fetch=FakeFetch(),
+                      logs=tmp_path / "logs", extra=(EXTRA,))
+    out = io.StringIO()
+    rc = divefetch.main(["check", "https://example.org/"], config={divefetch.EXTRA_KEY: [EXTRA]},
+                        out=out, environ={})
+    assert rc == divefetch.EXIT_OK
+    rc = divefetch.main(["check", "https://example.org/"], config={divefetch.EXTRA_KEY: [EXTRA]},
+                        out=io.StringIO(), environ={"AL_CI": "1"})
+    assert rc == divefetch.EXIT_REFUSED
+
+
+def test_extra_host_key_has_no_tracked_value():
+    example = (ROOT / "config" / "local.example.json").read_text(encoding="ascii")
+    assert divefetch.EXTRA_KEY not in example

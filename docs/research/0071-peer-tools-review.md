@@ -9,20 +9,31 @@ tracked file). Their real addresses stay in untracked scratch notes under
 the AL sidecar.
 
 Verdict: peer tool A is an AI-agent and command-line engine with no
-overlay and no live log. Many of its features rest on reads our floor
-forbids: unauthenticated trade2 calls, browser impersonation for
-third-party hosts, a local Path of Building folder read and a filter write
-into the game folder. Seven ideas fit the floor and are proposed as rows
-below. The top three are a "config honesty" check of PoB's DPS, a per-slot
-gap between worn gear and the build plan, and a check of the player's own
-loot filter. Peer tool B could not be reached through the decision 0050
-fetch path, so it is not reviewed (section 3).
+overlay and no live log. Peer tool B is a closed-source, freemium Windows
+overlay suite with a companion website. Both lean on reads our floor
+forbids. Peer tool A makes unauthenticated trade2 calls, impersonates a
+browser on third-party hosts, reads the local Path of Building folder and
+writes filters into the game folder. Peer tool B makes trade searches,
+can use the player's Path of Exile session, processes screen regions,
+offers scroll-click input helpers, edits game filter files, uses
+interactive (focusable) overlays and charges for features built on game
+data. Eleven ideas fit the floor and are proposed as rows (section 5).
+The top three by value per effort are:
+
+1. a "config honesty" check of PoB's DPS;
+2. an unmet-requirement note on the item check;
+3. a per-slot gap between worn gear and the build plan.
+
+Peer tool B was reached through a narrow decision 0050 addendum
+(2026-11-30), with its host kept out of tracked files.
 
 ## 1. Method and sources
 
-- Every fetch went through tools/webfetch.py (decision 0050, addendum
-  2026-11-27): raw repository files ending in .md or .txt, and the
-  repository wiki path. No WebFetch, no WebSearch, no gh api content read,
+- Every fetch went through tools/webfetch.py. Peer tool A was read under
+  decision 0050's 2026-11-27 addendum: raw repository files ending in .md
+  or .txt, and the repository wiki path. Peer tool B was read under its
+  2026-11-30 addendum: one exact local extra host, text pages only
+  (section 3.1). No WebFetch, no WebSearch, no gh api content read,
   no source-code file, no GGG forum. The allow-list was not widened.
 - Nothing was copied. Every sentence below is AshLight's own wording.
   Numbers quoted from the peer's pages are cited as claims of that page and
@@ -338,39 +349,320 @@ impersonation and unauthenticated trade2 use.
 
 ## 3. Peer tool B
 
-Not reachable. The operator gave a name but no address. No host on the
-decision 0050 allow-list offers a search: github.com is read only at a
-known owner's wiki path, raw.githubusercontent.com only at a known
-owner/repository/ref path, and api.github.com only under /repos/<owner>/<repo>
-(and this order limited GitHub reads to wiki and raw pages anyway). Twelve
-guessed owner and repository spellings were tried on the raw host for a
-README on main and master; all answered HTTP 404 (2026-11-30, logged in
-the sidecar dive_fetch host log). No guess beyond that set was made, and
-the allow-list was not widened. Peer tool B's licence is unknown.
-To review it, a session needs its owner/repository (then its README and
-wiki go through the same path).
+### 3.1 Reaching it
 
-## 4. Ranked gaps (player value per effort)
+The operator gave peer tool B's home on 2026-11-30: a project website, not
+a code repository. The fetch tool refused the host, so the adjudicator was
+asked first. Its ruling, recorded as the decision 0050 addendum of
+2026-11-30, allows one exact extra host named only in the gitignored
+config/local.json. The dive then read only public text pages through
+tools/webfetch.py: https GET, the AshLight User-Agent, no cookie or login,
+no query string. The site's robots file disallows named AI training
+crawlers and allows every other agent except a sign-in path and a
+dashboard path, with a content signal that permits AI input and refuses AI
+training [B-ROBOTS]. The dive kept to the general group and never fetched
+either disallowed path. The download page redirects to a separate
+download host, and the tool refused that hop. No installer or binary was
+fetched or run.
 
-1. TC-CONFIG-HONEST. Value high: an inflated PoB config skews every DPS
-   number AshLight shows, including the item-check delta and Kindler's
-   ranking. Effort medium: rotxml.py already composes copies with
-   allow-listed Config edits; one extra load per build plus a few
-   per-condition loads.
-2. TC-WORN-GAP. Value high: answers "which slot do I upgrade first" from
-   what the player actually wears. Effort medium: worn gear (decision 0052)
-   and PoB swap deltas (decision 0024) both exist.
-3. UTIL-FILTER-CHECK. Value medium: a broken or stale player filter costs
-   loot silently. Effort low: the merge route already holds the bytes, and
-   base_items is cached.
-4. TC-SUPPORT-RANK. Value medium-high. Effort medium-high: many PoB loads,
-   needs the R7 budgets (decision 0024, 0028).
-5. UTIL-FILTER-CVD. Value low-medium (helps colour-blind players read
-   the snippet's highlights). Effort low.
-6. UTIL-SEARCHSTR-TABLET. Value medium for mappers. Effort medium: tablet
-   mod wording from the cached snapshot.
-7. TC-CALC-WHY. Value medium for theorycrafters. Effort high: a new bridge
-   read of PoB's breakdown tables.
+Source labels (all accessed 2026-11-30):
+
+- [B-HOME] peer tool B home page: the feature list (37 entries with their
+  tiers), the dashboard tile list, the service board summary and the FAQ
+  excerpt.
+- [B-FAQ] peer tool B FAQ page.
+- [B-TERMS] peer tool B terms of use (English part read in full, the
+  Polish part checked for the same clauses).
+- [B-PRIVACY] peer tool B privacy policy, read for the parts on the
+  desktop app, cookies and analytics.
+- [B-RULES] peer tool B community rules.
+- [B-LICENSES] peer tool B licences and notices page.
+- [B-PREMIUM] peer tool B premium tier comparison.
+- [B-CHANGELOG] peer tool B changelog (about 50 KB, searched by topic and
+  not read line by line).
+- [B-ECONOMY] peer tool B public currency price page.
+- [B-WEB] peer tool B web tool pages: the app hub, guides, build planner,
+  passive tree, atlas tree, atlas masters, community crafts, speedrun
+  leaderboard, trial of the sekhemas, expedition, vouchers, streamers and
+  service board. These are client-rendered, so the fetch returned only
+  their titles, one-line descriptions and navigation (13 pages, each about
+  1.5 KB).
+- [B-ROBOTS] peer tool B robots file.
+
+Not reached: the tools index (HTTP 404), the download page (its redirect
+leaves the allowed host and was refused as ruled), the app's in-app
+content and help (behind sign-in or in the desktop app), the Discord
+server, and the bodies of the client-rendered web pages. The website
+repository named on [B-LICENSES] has no address on the site, so it was not
+looked for.
+
+### 3.2 What it is
+
+A closed-source Windows 10 / 11 desktop app with many overlays, plus a
+companion website with web planners, guides and a community service board
+[B-HOME] [B-FAQ]. It is free to start, and three paid tiers ($3, $5 and $9
+a month through Patreon or Patronite) unlock further features [B-PREMIUM].
+Access tiers are checked through a Discord sign-in, and the updater binds
+access to a device fingerprint [B-FAQ] [B-PRIVACY]. The site's public pages
+can carry Google Analytics and a Meta Pixel, each only with the visitor's
+consent [B-PRIVACY]. The site states that the app is not affiliated with
+or endorsed by GGG [B-HOME].
+
+### 3.3 Licence and terms
+
+- The desktop app is proprietary. Its own terms of use cover it, and paid
+  features are tier-gated [B-TERMS] [B-PREMIUM].
+- [B-LICENSES] lists its upstream notices:
+  - the desktop project's licence file carries an MIT notice and credits
+    an MIT-licensed community overlay project;
+  - the website repository's licence file is GPL-3.0;
+  - the build planner carries the MIT notice of Path of Building Community
+    (PoE 2) code and data;
+  - an augment artwork package comes from another community tool under
+    MIT;
+  - the Windows app uses OpenCV and OpenCvSharp (Apache-2.0), plus an
+    FFmpeg video plugin (LGPL-2.1 or later).
+- The terms have no clause on automated reading of the public site
+  [B-TERMS].
+- For AshLight: ideas only. No code or text is taken, the app is closed,
+  and its website code is GPL-3.0.
+
+### 3.4 ToS posture against AshLight's floor
+
+- Client.txt: read by selected tools, for example the speedrun timer's
+  area and act splits and the Discord status [B-PRIVACY] [B-CHANGELOG].
+  This matches our floor (decision 0003, after the player's opt-in).
+- Clipboard: selected tools use it, and item checks start from a copied
+  item [B-PRIVACY] [B-HOME]. [B-CHANGELOG] notes that a hotkey can reopen
+  the last imported item "when the clipboard still contains it", which
+  reads as a check of the clipboard outside a fresh press. Our floor
+  allows a read only on each press of an AshLight key.
+- Screen: the app "processes screen regions for overlays" and ships
+  OpenCV [B-PRIVACY] [B-LICENSES]. The loot filter editor "scans loot",
+  the ritual overlay "detects" rewards, and inventory value runs a "scan"
+  [B-HOME] [B-CHANGELOG]. Whether each scan is one per press is not stated
+  on the public pages. Under our floor a screen read is allowed only once
+  per manual press, and any watcher or continuous capture is FORBIDDEN.
+- Input to the game: the app offers scroll-click and stash-tab scroll
+  behaviour [B-HOME] [B-PREMIUM]. The stash overlay can track Ctrl+left-click
+  transfers, and the keyboard layout overlay shows live keyboard and mouse
+  input [B-HOME] [B-CHANGELOG]. Synthesising clicks is FORBIDDEN by our
+  floor, and a global input watcher is outside it too (AshLight registers
+  only its own hotkeys, decision 0058).
+- trade2 and the exchange: the price checker, quick upgrade, exchange
+  offers and currency flipping send trade searches to GGG, and the
+  changelog speaks of request budgets and pacing [B-PRIVACY]
+  [B-CHANGELOG]. FORBIDDEN by our floor (decision 0017).
+- Path of Exile session: "If you sign into Path of Exile through the app's
+  browser, it can use the Path of Exile session" for connected features
+  [B-PRIVACY]. FORBIDDEN by our floor (never require or store a session
+  cookie). OAuth character linking also exists on the website
+  [B-PRIVACY]; AshLight's OAuth app is dormant (decision 0048).
+- Game files: the loot filter editor edits local filter files and reloads
+  them, and can reach the player's online filters [B-HOME] [B-CHANGELOG].
+  Out by decision 0031 (AshLight never writes a game folder).
+- Overlays: several are interactive, not click-through. The whiteboard
+  is drawn on with the mouse, the radial wheels take clicks, and notes
+  take text [B-HOME] [B-CHANGELOG]. AshLight's overlay must stay
+  transparent, click-through and non-focusable (CLAUDE.md floor).
+- Revenue: paid tiers gate features built on game data, for example the
+  economy overlay and compare item [B-PREMIUM]. Our floor bars any
+  commercial revenue from GGG intellectual property.
+- Uploads: speedrun checkpoints go to an online leaderboard, and the
+  current game area can go to Discord Rich Presence [B-PRIVACY]. AshLight
+  uploads nothing (decision 0067).
+
+### 3.5 Feature by feature
+
+Interaction cost is taken from [B-HOME] and [B-CHANGELOG] where stated.
+The tier is the one shown on [B-HOME] / [B-PREMIUM].
+
+Overlays (desktop app)
+
+1. Rune rewards overlay (Free): reviews rune rewards during play. Its data
+   source is not stated. AshLight: augment data and the what-if stage
+   (decisions 0091, 0093). Verdict: out-of-scope until the mechanism is
+   known. If it reads the screen continuously, it is forbidden-by-floor.
+2. Item info overlay (Free): item details in a compact overlay. AshLight:
+   the item info popover (decision 0083) and the overlay card on the item
+   press. Verdict: already-have.
+3. Selection wheel and class ascendancy picker (Free, default Shift+K):
+   radial launchers opened by a hotkey. Verdict: forbidden-by-floor as an
+   overlay (it takes focus and clicks). AshLight's companion window is the
+   place for menus.
+4. Whiteboard overlay (Free): draw over the game. Verdict:
+   forbidden-by-floor (the overlay must be click-through and
+   non-focusable).
+5. In-game notes overlay (Free, Ctrl+Shift+X): own notes and checklists
+   on top of the game. AshLight: player notes per zone and character,
+   shown on zone entry after the guide rows with no key (decision 0074).
+   Verdict: better-here (zone-keyed, zero clicks in play).
+6. Keyboard layout overlay (Free): live input view and hotkey editor.
+   Verdict: out-of-scope (a global input watcher); AshLight rebinds its own
+   keys in the app (decision 0058).
+7. Well of Souls overlay (Tier 1): crafting assistance. Verdict:
+   out-of-scope (decision 0004 item 1).
+8. Price checker (Free; Ctrl+E selects valuable modifiers, history of 10
+   checks, seven-day chart): trade search from a copied item [B-HOME]
+   [B-CHANGELOG]. Verdict: forbidden-by-floor for the trade search.
+   AshLight prices from poe.ninja and offers a trade link (decisions
+   0015 to 0017), with price watch history (decision 0036).
+9. Stash overlay (Free): stash information, optional Ctrl+click tracking.
+   Verdict: out-of-scope (input watching; no stash read is permitted
+   without OAuth account:stashes, which decision 0048 does not request).
+10. Add item trade link (Free): a direct trade link for an item. AshLight:
+    the trade link on the item press (decisions 0017, 0037). Verdict:
+    already-have.
+11. Custom trade links (Free): save, edit and delete own trade searches.
+    AshLight: none. Verdict: adopt-idea, low (row UTIL-SAVED-SEARCHES;
+    links open only through the player's click, decision 0041).
+12. Economy overlay (Tier 1) and Top 50 early league investment: league
+    currency values. AshLight: the price book and movers (decision 0026),
+    off in release builds until poe.ninja agrees (decision 0072). Verdict:
+    already-have within 0072. The investment list is out-of-scope (advice
+    beyond prices).
+13. Inventory value overlay (Tier 1): values a stash tab by scanning it.
+    Verdict: forbidden-by-floor as a scan. Out-of-scope through OAuth,
+    since account:stashes is not requested (decision 0048).
+14. poe.ninja heatmap (Tier 2) and currency flipping (Tier 3). Verdict:
+    out-of-scope (decision 0072) and forbidden-by-floor (exchange calls).
+15. Quick upgrade overlay (Tier 3): trade-aware upgrade search with
+    profiles, PoB weights from the equipped item of the imported build, and
+    "a better roll of the same unique" [B-CHANGELOG]. Verdict:
+    forbidden-by-floor for the trade calls. Already-have: our trade link
+    carries build-weighted stat filters (decision 0037). Adopt-idea: a
+    same-unique better-roll link, which is only a URL, so it fits the
+    floor (row UTIL-UNIQUE-REROLL-LINK).
+16. Compare item overlay (Tier 3): copy an item and see how swapping it
+    into the loaded build changes stats and requirements; it can insert
+    the item into the build [B-HOME] [B-CHANGELOG]. AshLight: the free item
+    check with PoB DPS / EHP deltas on one key press (decision 0024).
+    Verdict: better-here, except for requirements. A note when the swap
+    leaves an attribute requirement unmet is an adopt-idea; peer tool A
+    reports the same field (row TC-SWAP-REQS).
+17. Instilling and anoint calculator (Free; stash values Tier 1): which
+    emotions make which notable. AshLight: none. Verdict: out-of-scope
+    until a permitted data source for the recipe table is found (decision
+    0009 snapshots; nothing guessed).
+18. Loot filter editor (Free; master filter Tier 2, automatic tiers Tier
+    3, hourly): scan loot, change tiers, styles and sounds, reload the
+    local filter. AshLight: the build snippet with price tiers and the
+    merge into the player's filter (decisions 0031 to 0033). Verdict:
+    already-have for tiers. Editing and reloading game files is out by
+    decision 0031, and the loot scan is forbidden-by-floor if continuous.
+    Its exceptional-socket styling matches an idea already on peer tool
+    A's list.
+19. Ritual loot overlay (Tier 1): detects ritual rewards with icons and
+    values. Verdict: forbidden-by-floor as a detector. A per-press screen
+    read would be allowed, but it is out-of-scope (cost and OCR upkeep).
+20. Crafting simulator (Tier 2) and community crafts (Free browse, Tier 2
+    replay). Verdict: out-of-scope (decision 0004 item 1; uploads,
+    decision 0067).
+21. Regex overlay, regex builder and regex presets: searches for
+    waystones, tablets, relics, vendors and campaign items; the builders
+    for tablets, waystones and relics are Tier 1 [B-HOME] [B-PREMIUM].
+    AshLight: build-aware stash / vendor strings and the waystone risk
+    check, free, copied on a click (decision 0030, searchstr.py). Verdict:
+    already-have for waystones and vendors; adopt-idea for tablets and
+    relics (row UTIL-SEARCHSTR-TABLET, widened); presets folded into
+    UTIL-SAVED-SEARCHES.
+22. Speedrun timer overlay (Free): campaign, act and area times from
+    Client.txt, history, personal best and a world-record reference, with
+    an online leaderboard [B-CHANGELOG] [B-PRIVACY]. AshLight: act splits
+    and run history, 20 runs, local only (decisions 0020, 0023, 0036).
+    Gap: no personal-best delta. Verdict: already-have for splits;
+    adopt-idea for a local best-run delta (row RUN-SPLIT-PB); the
+    leaderboard upload is out-of-scope (decision 0067).
+23. Campaign overlay (Tier 1): routes, area context and progression.
+    AshLight: zone guide on HUD line 2, waypoints and quest tracker from
+    Client.txt, free and zone-triggered (decisions 0043, 0075). Verdict:
+    better-here (free, no click).
+24. GGG build planner and PoB import (Free): opens the official planner,
+    and imports PoB builds to inspect gear, gems, trees and calculations.
+    AshLight: paste, Build card, .build download (decisions 0007, 0014,
+    0034). Verdict: already-have.
+25. Service board, player card and trust, MT coins, community shop and
+    MTX hideout downloads: community and account features [B-HOME]
+    [B-RULES]. Verdict: out-of-scope (an account service; AshLight has no
+    accounts and uploads nothing).
+26. Tips, favourites, customise UI and workspace tabs. AshLight: the key
+    hint, card collapse and theme (OVL-KEY-HINT, decisions 0075, 0082).
+    Verdict: already-have in part; favourites are out-of-scope.
+27. Scroll click and stash-tab scroll (Free). Verdict: forbidden-by-floor
+    (input to the game).
+28. Discord rich presence with the current area [B-PRIVACY]. Verdict:
+    out-of-scope (an upload to a third party, decision 0067).
+29. Automatic updates through the updater, tier-bound [B-FAQ]. AshLight:
+    verified staged updates with rollback (decision 0065). Verdict:
+    already-have; better-here on verification. We never bind to a device
+    fingerprint.
+
+Website tools
+
+30. Passive tree planner with allocation order and notable priorities,
+    jewels, anoints and weapon sets; it imports PoB codes, .build files and
+    tree links, and shares by link [B-WEB] [B-CHANGELOG]. AshLight: the
+    Progression view draws the tree read-only from PoB or Kindler
+    (decision 0092). Verdict: out-of-scope as a planner (PoB is the
+    planner, decision 0004; no own order, decision 0097).
+31. Atlas tree planners (atlas, breach, delirium, ritual, expedition,
+    abyss, temple, genesis, atlas masters) [B-WEB]. Verdict: out-of-scope
+    (UTIL-ATLAS-PROGRESS is listed in research 0031 and waits on live 1.0
+    data).
+32. Guides with embedded builds, beginner lessons, expedition and
+    sekhemas references [B-WEB] [B-CHANGELOG]. AshLight: the zone guide in
+    its own words (decision 0043). Verdict: out-of-scope (an authored
+    content library).
+33. Public currency price page [B-ECONOMY]. AshLight: the price book.
+    Verdict: already-have (decision 0072 applies).
+
+### 3.6 Counts
+
+33 entries reviewed (some group several listed features), by main
+verdict:
+
+- already-have 10 (items 2, 10, 12, 18, 21, 22, 24, 26, 29, 33);
+- better-here 3 (items 5, 16, 23);
+- forbidden-by-floor 7 (items 3, 4, 8, 13, 14, 19, 27);
+- out-of-scope 12 (items 1, 6, 7, 9, 15, 17, 20, 25, 28, 30, 31, 32);
+- adopt-idea 1 (item 11).
+
+Item 15 is counted as out-of-scope for the trade search. Items 15, 16, 21
+and 22 also yield adopt-ideas, so peer tool B gives 5 in all. Section 3.4 adds the
+floor findings that are not features: screen-region processing, the
+Path of Exile session use and paid tiers on game-derived data.
+
+## 4. Ranked gaps across both tools (player value per effort)
+
+1. TC-CONFIG-HONEST (peer tool A). Value high: an inflated PoB config
+   skews every DPS number AshLight shows, including the item-check delta
+   and Kindler's ranking. Effort medium: rotxml.py already composes copies
+   with allow-listed Config edits.
+2. TC-SWAP-REQS (both tools). Value medium-high: while levelling, a swap
+   that leaves a requirement unmet is a common trap. Effort low: PoB's
+   Req* outputs are already read (health.py), and the swap calc already
+   runs on the press.
+3. TC-WORN-GAP (peer tool A). Value high: it answers "which slot do I
+   upgrade first" from what the player actually wears. Effort medium:
+   worn gear (decision 0052) and PoB swap deltas (decision 0024) both
+   exist.
+4. RUN-SPLIT-PB (peer tool B). Value medium for repeat levellers. Effort
+   low: the split events and the 20-run history are in place (decisions
+   0020, 0036).
+5. UTIL-FILTER-CHECK (peer tool A). Value medium: a broken or stale player
+   filter costs loot silently. Effort low: the merge route already holds
+   the bytes, and base_items is cached.
+6. UTIL-UNIQUE-REROLL-LINK (peer tool B). Value medium for traders. Effort
+   low: the decision 0037 ids and the link builder exist.
+7. TC-SUPPORT-RANK (peer tool A). Value medium-high. Effort medium-high:
+   many PoB loads under the R7 budgets (decisions 0024, 0028).
+8. UTIL-SEARCHSTR-TABLET (both tools). Value medium for mappers. Effort
+   medium: tablet and relic mod wording from the cached snapshot.
+9. UTIL-FILTER-CVD (peer tool A). Value low-medium: it helps colour-blind
+   players read the snippet's highlights. Effort low.
+10. TC-CALC-WHY (peer tool A). Value medium for theorycrafters. Effort
+    high: a new bridge read of PoB's breakdown tables.
+11. UTIL-SAVED-SEARCHES (peer tool B). Value low. Effort low.
 
 ## 5. Proposed rows
 
@@ -378,51 +670,86 @@ Proposals only. ROADMAP.md is not edited by this task. Each row keeps
 decision 0004 (PoB computes, AshLight never recomputes), the ToS floor and
 decision 0002 budgets.
 
-- TC-CONFIG-HONEST (build) With the calc on, load one composed copy of the
-  active build with PoB's enemy and self conditions cleared
-  (rotxml-style allow-listed Config Input edits, re-parsed, never a
-  guess), plus one copy per set condition (at most 8 loads, own worker,
-  never on the press path). The Build card then names the DPS with no
-  conditions and the two conditions that add the most. The item check is
-  unchanged until a decision amends 0024. ZERO-CLICK: runs by itself after
-  a build load or spec change, cached per build hash. A press cancels it.
-- TC-WORN-GAP (build) With worn gear filed (decision 0052) and the calc
+- TC-CONFIG-HONEST (build): with the calc on, load one composed copy of
+  the active build with PoB's enemy and self conditions cleared, plus one
+  copy per set condition.
+  - The copies use rotxml-style allow-listed Config Input edits, are
+    re-parsed, and never guess.
+  - At most 8 loads, on its own worker, never on the press path.
+  - The Build card names the DPS with no conditions and the two
+    conditions that add the most.
+  - The item check is unchanged until a decision amends 0024.
+  - ZERO-CLICK: runs by itself after a build load or spec change and is
+    cached per build hash. A press cancels it.
+- TC-SWAP-REQS (build): the item-check card adds one line when PoB's
+  ReqStr / ReqDex / ReqInt (or a gem requirement) is above the build's
+  attribute after the swap. It names the attribute and the shortfall,
+  using PoB's own numbers and no own table.
+  - ZERO-CLICK: it rides the existing press and its staged calc, with no
+    extra key.
+- TC-WORN-GAP (build): with worn gear filed (decision 0052) and the calc
   on, put each worn item into the active build's slot through the bridge.
-  A short "Biggest gap: <slot>, about N percent DPS / EHP behind the plan"
-  line then shows on the Build card and Play region I, with at most 3
-  slots ranked. ZERO-CLICK: recomputed when the worn gear, the build or
-  the level band changes, on the calc worker while no press holds it.
-- UTIL-FILTER-CHECK (build) The loot filter merge (decision 0033) also
-  checks the uploaded bytes and lists, by line number, BaseType names
-  missing from the cached base_items snapshot, unknown Class names and
-  lines AshLight's snippet grammar does not recognise. It only reports and
-  never rewrites the player's lines. No path, no file, no log. ZERO-CLICK:
-  the report rides the same merge the player already starts, with no extra
-  click.
-- TC-SUPPORT-RANK (build) For the main skill of the active build, rank
+  - A short line, "Biggest gap: <slot>, about N percent DPS / EHP behind
+    the plan", shows on the Build card and Play region I, with at most 3
+    slots ranked.
+  - ZERO-CLICK: recomputed when the worn gear, the build or the level band
+    changes, on the calc worker while no press holds it.
+- RUN-SPLIT-PB (build): each closed act split shows its delta against the
+  same character's fastest completed run of that act in run history
+  (decision 0036, local only), else the player's fastest run with any
+  character, labelled as such.
+  - The line appears on the overlay act card and in the Run tab.
+  - Nothing is uploaded and no leaderboard is involved.
+  - ZERO-CLICK: computed on the act split event from Client.txt.
+- UTIL-FILTER-CHECK (build): the loot filter merge (decision 0033) also
+  checks the uploaded bytes. By line number, it lists BaseType names
+  missing from the cached base_items snapshot, unknown Class names, and
+  lines AshLight's snippet grammar does not recognise.
+  - It reports only and never rewrites the player's lines. No path, no
+    file, no log.
+  - ZERO-CLICK: the report rides the same merge the player already
+    starts, with no extra click.
+- UTIL-UNIQUE-REROLL-LINK (data): on a unique item press, the trade link
+  gains a second link for the same unique with each rolled modifier at
+  least the pressed roll.
+  - The stat ids come from decision 0037; no trade2 call.
+  - It is a URL the player opens in their own browser (decision 0017).
+  - ZERO-CLICK: built on the same press; only the open is the player's.
+- TC-SUPPORT-RANK (build): for the main skill of the active build, rank
   the supports that KINDLER-SUPPORT-FIT marks as applying, by PoB delta
-  when swapped for the build's weakest support. At most delta.MAX_PROBES
-  loads and inside the R7 ceilings. Shows the top 3 on the Build card.
-  ZERO-CLICK: runs by itself on the calc worker after a build load while
-  game_idle is true, or when the calc is otherwise idle. Results are
-  cached per build hash.
-- UTIL-FILTER-CVD (build) The ashlight.filter snippet's colours become one
-  authored palette that a test proves distinguishable under protanopia,
-  deuteranopia and tritanopia simulation and at the design system's
-  contrast floor. ZERO-CLICK: it is the default palette, so no setting is
-  needed.
-- UTIL-SEARCHSTR-TABLET (data) Extend searchstr.py with precursor tablet
-  search strings built from the cached snapshot's tablet mod wording,
-  within the in-game box limit (decision 0030), using the same Copy button
-  as the waystone strings. ZERO-CLICK: the strings are rebuilt by
-  themselves on build load and snapshot refresh, and only the paste is the
-  player's.
-- TC-CALC-WHY (build) Clicking the DPS or EHP figure on the Build card
-  opens one read-only popover with PoB's own breakdown of that stat
-  (sources grouped as base / increased / more), read through a new
-  bridge.lua command under the current lockdown. ZERO-CLICK: not needed in
-  play. The breakdown is computed only on the click and cached per build
-  hash.
+  when swapped for the build's weakest support.
+  - At most delta.MAX_PROBES loads, inside the R7 ceilings.
+  - The top 3 show on the Build card.
+  - ZERO-CLICK: runs by itself on the calc worker after a build load while
+    game_idle is true or the calc is otherwise idle, and is cached per
+    build hash.
+- UTIL-SEARCHSTR-TABLET (data): extend searchstr.py with precursor tablet
+  and relic search strings built from the cached snapshot's mod wording.
+  - The strings stay within the in-game box limit (decision 0030) and use
+    the same Copy button as the waystone strings.
+  - ZERO-CLICK: rebuilt by themselves on build load and snapshot refresh;
+    only the paste is the player's.
+- UTIL-FILTER-CVD (build): the ashlight.filter snippet's colours become
+  one authored palette.
+  - A test proves the palette distinguishable under protanopia,
+    deuteranopia and tritanopia simulation and at the design system's
+    contrast floor.
+  - ZERO-CLICK: it is the default palette, so no setting is needed.
+- TC-CALC-WHY (build): clicking the DPS or EHP figure on the Build card
+  opens one read-only popover with PoB's own breakdown of that stat.
+  - The breakdown groups sources as base / increased / more and is read
+    through a new bridge.lua command under the current lockdown.
+  - ZERO-CLICK: not needed in play. It is computed only on the click and
+    cached per build hash.
+- UTIL-SAVED-SEARCHES (build): Settings keeps up to 20 player-made search
+  strings and trade links in one bounded file under ops/runtime
+  (decision 0036 bounds).
+  - Strings are copied and links opened only on the player's click
+    (decisions 0014, 0041). Links go only to the hosts of
+    config/link_hosts.json.
+  - The file is not exported unless picked.
+  - ZERO-CLICK: nothing runs in play; build-made strings stay first and
+    automatic.
 
 ## 6. Floor notes for future work
 

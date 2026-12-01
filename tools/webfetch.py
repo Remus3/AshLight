@@ -19,6 +19,12 @@ The allow-list (one function, `allowed`):
   other github.com path is refused), and
   https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path> ending in
   .md or .txt. Both GET only, no query string, GGG owners refused.
+- One optional local extra host (decision 0050 addendum 2026-11-30): the
+  gitignored config/local.json key "dive_extra_hosts" may name at most 1
+  exact hostname for one research record; https GET of text pages only, no
+  query but one integer "page", no executable or archive, never a GGG,
+  wiki, poe2db or GitHub host, and ignored under AL_CI=1 and in a lane or
+  headless spawn. The host is never named in a tracked file.
 - Nothing else: poe2db and every wiki host are refused by name, every other
   host by the list.
 
@@ -43,6 +49,7 @@ import email.utils
 import html.parser
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -76,6 +83,16 @@ LOG_DIR = "dive_fetch"
 LOG_NAME = "hosts.log"
 RATE_NAME = "ratelimit.json"
 
+EXTRA_KEY = "dive_extra_hosts"  # gitignored config/local.json only (0050 addendum 2026-11-30)
+EXTRA_MAX = 1
+EXTRA_OFF_ENV = (("AL_CI", "1"), ("FLEET_SUBAGENT_FIRST", "off"))  # CI, lanes / headless spawns
+EXTRA_HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+                           r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")
+EXTRA_TYPES = ("text/html", "text/plain")
+BINARY_SUFFIXES = (".exe", ".msi", ".msix", ".appx", ".dll", ".bat", ".cmd", ".ps1", ".scr",
+                   ".com", ".jar", ".zip", ".7z", ".rar", ".gz", ".tgz", ".tar", ".xz", ".bz2",
+                   ".iso", ".img", ".dmg", ".pkg", ".appimage", ".deb", ".rpm", ".bin", ".apk")
+
 EXIT_OK, EXIT_FETCH, EXIT_REFUSED, EXIT_OFF, EXIT_RATE = 0, 1, 2, 3, 4
 
 
@@ -87,9 +104,58 @@ def _is_ggg(host):
     return any(host == d or host.endswith("." + d) for d in GGG_DOMAINS)
 
 
-def allowed(url):
+def extra_hosts(cfg, environ=None):
+    """(hosts, notes): the checked "dive_extra_hosts" of a local config
+    (decision 0050 addendum 2026-11-30). Empty under AL_CI=1 or in a lane /
+    headless spawn, when the key is absent, or when it names more than
+    EXTRA_MAX hosts; a bad entry is dropped with a note, never guessed."""
+    environ = os.environ if environ is None else environ
+    raw = cfg.get(EXTRA_KEY) if isinstance(cfg, dict) else None
+    if raw is None:
+        return (), []
+    if any(environ.get(k) == v for k, v in EXTRA_OFF_ENV):
+        return (), [f"{EXTRA_KEY} ignored in CI, lanes and headless runs"]
+    if not isinstance(raw, list):
+        return (), [f"{EXTRA_KEY} must be a list"]
+    if len(raw) > EXTRA_MAX:
+        return (), [f"{EXTRA_KEY} holds more than {EXTRA_MAX} host; all ignored"]
+    hosts, notes = [], []
+    for h in raw:
+        if not isinstance(h, str) or not EXTRA_HOST_RE.match(h) \
+                or h.rsplit(".", 1)[-1].isdigit():  # no IP literal
+            notes.append(f"{EXTRA_KEY}: not an exact lower-case hostname, dropped")
+        elif (_is_ggg(h) or any(w in h for w in REFUSED_WORDS) or h in HOSTS
+              or h == "github.com" or h.endswith((".github.com", ".githubusercontent.com"))):
+            notes.append(f"{EXTRA_KEY}: a GGG, wiki, poe2db or GitHub host is never added, dropped")
+        else:
+            hosts.append(h)
+    return tuple(hosts), notes
+
+
+def _extra_allowed(url, extra):
+    """The addendum shape for a local extra host (exact match only)."""
+    try:
+        parts = webfetch.check_url(url, extra)
+    except webfetch.UrlNotAllowed as e:
+        return False, str(e)
+    path = parts.path or "/"
+    if path != urllib.parse.unquote(path) or "//" in path or "/." in path:
+        return False, "encoded or dot path segments are not fetched"
+    if path.lower().rstrip("/").endswith(BINARY_SUFFIXES):
+        return False, "executables, archives and binaries are never fetched"
+    if parts.query:
+        q = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
+        if len(q) != 1 or q[0][0] != "page" or not q[0][1].isdigit() or len(q[0][1]) > 4:
+            return False, "only one integer page= query is fetched on an extra host"
+    if parts.fragment:
+        return False, "a fragment is not fetched"
+    return True, "ok"
+
+
+def allowed(url, extra=()):
     """(True, "ok") when a dive may fetch url, else (False, reason). Sends
-    nothing. The one allow-list of decision 0050."""
+    nothing. The one allow-list of decision 0050; extra is the checked
+    local extra host list of its 2026-11-30 addendum (extra_hosts())."""
     try:
         parts = urllib.parse.urlsplit(url) if isinstance(url, str) else None
         host = (parts.hostname or "").lower().rstrip(".") if parts else ""
@@ -97,6 +163,8 @@ def allowed(url):
         host = ""
     if any(w in host for w in REFUSED_WORDS):
         return False, f"{host}: poe2db and wiki hosts are never read by a dive (decision 0050)"
+    if host and host in extra and not _is_ggg(host) and host not in HOSTS:
+        return _extra_allowed(url, extra)
     try:
         parts = webfetch.check_url(url, HOSTS)
     except webfetch.UrlNotAllowed as e:
@@ -212,7 +280,7 @@ def _retry_after(value, now):
 
 # --- fetch ----------------------------------------------------------------
 
-def get(url, enabled, contact=None, fetch=None, logs=None, now=time.time):
+def get(url, enabled, contact=None, fetch=None, logs=None, now=time.time, extra=()):
     """(status, headers, body) of one GET, every hop through allowed().
     Raises webfetch.WebDataOff, webfetch.UrlNotAllowed, RateLimited or
     webfetch.FetchError; never sends a request that allowed() refuses."""
@@ -223,7 +291,7 @@ def get(url, enabled, contact=None, fetch=None, logs=None, now=time.time):
                "Accept-Language": "en"}
     current = url
     for _hop in range(webfetch.MAX_REDIRECTS + 1):
-        ok, reason = allowed(current)
+        ok, reason = allowed(current, extra)
         if not ok:
             log_hop(logs, now(), current, ua, refused=reason)
             raise webfetch.UrlNotAllowed(reason)
@@ -232,7 +300,7 @@ def get(url, enabled, contact=None, fetch=None, logs=None, now=time.time):
         if isinstance(until, (int, float)) and until > now():
             log_hop(logs, now(), current, ua, refused=f"rate limited until {_iso(until)}")
             raise RateLimited(f"{host} rate limited until {_iso(until)}")
-        status, rh, data = _one_hop(current, headers, fetch)
+        status, rh, data = _one_hop(current, headers, fetch, extra)
         log_hop(logs, now(), current, ua, status=status)
         if status in (429, 503):
             t = now()
@@ -243,6 +311,12 @@ def get(url, enabled, contact=None, fetch=None, logs=None, now=time.time):
             _save_rate(logs, doc)
             raise RateLimited(f"HTTP {status} from {host}, waiting until {_iso(wait)}")
         if status not in webfetch.REDIRECT_CODES:
+            if host in extra:
+                ctype = (webfetch.header(rh, "Content-Type") or "").split(";")[0].strip().lower()
+                if ctype not in EXTRA_TYPES:
+                    log_hop(logs, now(), current, ua, refused=f"content type {ctype or '-'}")
+                    raise webfetch.UrlNotAllowed("only text/html and text/plain are read "
+                                                 "on an extra host")
             return status, rh, data
         location = webfetch.header(rh, "Location")
         if not location:
@@ -251,14 +325,14 @@ def get(url, enabled, contact=None, fetch=None, logs=None, now=time.time):
     raise webfetch.FetchError("too many redirects")
 
 
-def _one_hop(url, headers, fetch):
+def _one_hop(url, headers, fetch, extra=()):
     """One request, no redirect following (get() re-checks every hop
     against allowed(), which is narrower than a host list)."""
     if not webfetch.header(headers, "User-Agent"):
         raise webfetch.FetchError("a User-Agent is required")
     if webfetch.header(headers, "Cookie") is not None:
         raise webfetch.FetchError("cookies are never sent")
-    webfetch.check_url(url, HOSTS)
+    webfetch.check_url(url, HOSTS + tuple(extra))
     fetch = fetch or webfetch.make_transport(MAX_BYTES)
     status, rh, data = fetch("GET", url, dict(headers), None)
     if data is not None and len(data) > MAX_BYTES:
@@ -328,7 +402,7 @@ def describe():
             "every other github.com path, poe2db, wiki hosts, every other host\n")
 
 
-def main(argv=None, fetch=None, logs=None, config=None, out=None):
+def main(argv=None, fetch=None, logs=None, config=None, out=None, environ=None):
     ap = argparse.ArgumentParser(prog="webfetch", description="AshLight research-dive fetch "
                                  "(decision 0050)")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -343,14 +417,18 @@ def main(argv=None, fetch=None, logs=None, config=None, out=None):
     if args.cmd == "hosts":
         out.write(describe())
         return EXIT_OK
+    cfg = _config() if config is None else config
+    extra, notes = extra_hosts(cfg, environ)
+    for n in notes:
+        sys.stderr.write("webfetch: " + _ascii(n) + "\n")
     if args.cmd == "check":
-        ok, reason = allowed(args.url)
+        ok, reason = allowed(args.url, extra)
         out.write(("allowed: " if ok else "refused: ") + _ascii(reason) + "\n")
         return EXIT_OK if ok else EXIT_REFUSED
-    cfg = _config() if config is None else config
     try:
         status, rh, data = get(args.url, enabled=lambda: cfg.get("web_data") is True,
-                               contact=cfg.get(webfetch.CONTACT_KEY), fetch=fetch, logs=logs)
+                               contact=cfg.get(webfetch.CONTACT_KEY), fetch=fetch, logs=logs,
+                               extra=extra)
     except webfetch.WebDataOff as e:
         out.write(f"webfetch: {e}\n")
         return EXIT_OFF
