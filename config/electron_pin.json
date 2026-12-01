@@ -1,25 +1,25 @@
 {
   "_doc": "OVL-ELECTRON-PIN (F-044, research 0046 R4). Hash pin for the Electron runtime of the desktop client, fetched by tools/electron_pin.py (AshLight's own fetch code, AshLight User-Agent) instead of electron's install.js, and unpacked to app/node_modules/electron/dist. version must equal the electron entry of app/package.json. zip_sha256 was read from the release's SHASUMS256.txt and re-computed from the downloaded zip; exe_sha256 and exe_size were computed from electron.exe inside that zip, on the verified date. eol is the release line's tentative end of life from Electron's public release schedule (research 0046 S2). A missing or malformed value makes the tool refuse; never guess one. No absolute paths here.",
   "schema": 1,
-  "version": "45.4.1",
+  "version": "45.5.0",
   "eol": "2027-04-27",
-  "verified": "2026-11-24",
+  "verified": "2026-11-30",
   "arch": {
     "x64": {
-      "zip_name": "electron-v45.4.1-win32-x64.zip",
-      "zip_url": "https://github.com/electron/electron/releases/download/v45.4.1/electron-v45.4.1-win32-x64.zip",
-      "zip_sha256": "2ba6223afa9121f42831fefe92c434334907540165294fc56697449d12e7cfe9",
-      "zip_size": 158296013,
-      "exe_sha256": "a547b53fbee4dd4adca1a88e215270d06f7cb1e7d333ee402fb3dd677392a87a",
-      "exe_size": 249978368
+      "zip_name": "electron-v45.5.0-win32-x64.zip",
+      "zip_url": "https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-win32-x64.zip",
+      "zip_sha256": "20155c8b8aa5b1f575f3757bdf21490e0bac2f19a65a26ce9ba99bcf9f2c69bd",
+      "zip_size": 158528093,
+      "exe_sha256": "231ab12bb3b6dbe647855f969d282920a8544968510f6274311ba06da406a63d",
+      "exe_size": 250417152
     },
     "arm64": {
-      "zip_name": "electron-v45.4.1-win32-arm64.zip",
-      "zip_url": "https://github.com/electron/electron/releases/download/v45.4.1/electron-v45.4.1-win32-arm64.zip",
-      "zip_sha256": "5ad2f09093cba71ad7dc8ddb2ef7261978c9130aa07e492556efe802f6ca74e9",
-      "zip_size": 156110265,
-      "exe_sha256": "4bdff06279b3dc680157344fcae9200ac9956d67b30bd3122f465d25fd57c697",
-      "exe_size": 232261120
+      "zip_name": "electron-v45.5.0-win32-arm64.zip",
+      "zip_url": "https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-win32-arm64.zip",
+      "zip_sha256": "5b00f9a9fb4dff9ce448b7ff33eae14af9318b3207f7a66170254cd541becd48",
+      "zip_size": 156163109,
+      "exe_sha256": "7f107edd592e1747fc8801233133e1e36e118a1fd5cdd6732177232ceb398971",
+      "exe_size": 232330752
     }
   }
 }
