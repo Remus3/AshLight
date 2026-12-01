@@ -957,6 +957,13 @@ of the HALT check.
   asks tools not to read wiki or raw pages automatically, a dive reads a
   non-docs file through the raw host, or the operator limits dives to the
   API again.
+  Addendum 2026-11-30 (adjudicator ruling, operator order): one optional
+  extra dive host from the gitignored config/local.json key
+  dive_extra_hosts (at most 1 exact hostname, never named in a tracked
+  file, no GGG or GitHub host), every other allowed() rule kept, ignored
+  under AL_CI and in lanes and headless spawns. Reverses if: the operator
+  withdraws the order, research 0071 is accepted (the key is removed), the
+  site asks automated readers to stay away, or a second host is wanted.
 - Private runtime files: the core gives its runtime dir and config/local.json an
   explicit ACL (the player, SYSTEM, the local admins group (SID S-1-5-32-544);
   inheritance off) through System32 icacls by absolute path, setup.ps1 does the

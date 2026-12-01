@@ -666,7 +666,19 @@ Path of Exile session use and paid tiers on game-derived data.
 
 ## 5. Proposed rows
 
-Proposals only. ROADMAP.md is not edited by this task. Each row keeps
+Filed 2026-11-30 (PEER-ROWS, integrator): all 11 rows are in ROADMAP.md,
+none dropped, as each keeps the ToS floor and the settled list. Open for
+the lanes: TC-CONFIG-HONEST, TC-SWAP-REQS, TC-WORN-GAP (Build card only;
+Play region I waits on a decision 0092 amendment), RUN-SPLIT-PB,
+UTIL-FILTER-CHECK, UTIL-FILTER-CVD, UTIL-SAVED-SEARCHES (build lane) and
+UTIL-UNIQUE-REROLL-LINK (data lane). BLOCKED: TC-SUPPORT-RANK (design: its
+game_idle run window conflicts with TC-CALC-IDLE's idle stop, and decision
+0081's no-optimiser line needs a ruling), TC-CALC-WHY (design: a second
+popover kind beside decision 0082 and a new bridge command under 0022) and
+UTIL-SEARCHSTR-TABLET (gate: LIVE-SEARCHSTR-FIX, and mods.json is only an
+optional snapshot source until a decision 0009 amendment).
+
+The proposals as written follow. Each row keeps
 decision 0004 (PoB computes, AshLight never recomputes), the ToS floor and
 decision 0002 budgets.
 
