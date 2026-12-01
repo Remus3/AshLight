@@ -301,3 +301,7 @@ its code (license notes: 0006).
 - 0070 Deep dive 2026-11-30 (release readiness, requested) - offline run (web
   data off), no floor change; the 2 h hold outruns the withdraw path, two
   rows ([0070-deep-dive-20261130.md](0070-deep-dive-20261130.md))
+- 0071 Peer tools review (operator order, side task) - peer tool A walked
+  feature by feature (GPL-3.0-only, ideas only), peer tool B not reachable;
+  seven proposed rows, top: config honesty, worn-gear gap, filter check
+  ([0071-peer-tools-review.md](0071-peer-tools-review.md))
