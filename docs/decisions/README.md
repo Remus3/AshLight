@@ -3,11 +3,17 @@
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0102
+package uses the number in its new_files entry. 0077 to 0104
 are taken. Numbers are reserved in the plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
 
+- 0104: TC-CALC-WHY: the Build card's DPS and EHP figures open the
+  shared item info popover with PoB's own breakdown, read by the new
+  read-only bridge command calc_why on a click (amends 0022, 0082).
+- 0103: TC-SUPPORT-RANK: one PoB-scored single-swap support ranking per
+  build hash on the calc worker while the calc is up, never while the
+  game is idle; clarifies 0081's no-optimiser line.
 - 0102: AUTO-RELEASE: an interactive session publishes without the typed
   phrase when every gate holds (feat minor, fix patch, one a day, kill
   switch, never a lane); installed copies check every 6 h, hold 2 h and

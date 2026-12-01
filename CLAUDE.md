@@ -2156,3 +2156,39 @@ of the HALT check.
   CPython, the zip leaves www.python.org, a dev requirement stops being a
   pure-Python wheel, or the job runs green for two weeks (then it becomes
   required).
+- TC-SUPPORT-RANK (decision 0103, adjudicator ruling 2026-12-01): one
+  support ranking per build hash, started by the build load on the calc
+  daemon worker only while the calc is already up; it never starts,
+  restarts or holds the calc, runs nothing while game_idle is true, ends at
+  once when TC-CALC-IDLE reaps the calc, and a press cancels it before its
+  next call; partial labelled, never cached; at most delta.MAX_PROBES (24)
+  calls in total and 20 s inside R7 (0024, 0028); cached in memory per
+  build hash, PoB commit and gems snapshot sha256; main skill only, the
+  supports KINDLER-SUPPORT-FIT marks as applying, each probe one swap for
+  the weakest current support (least 0024 blend loss when removed), no
+  multi-swap or search, PoB numbers only, nonsense shows nothing; Build
+  card only, top 3, "PoB estimate, not advice", calc off shows nothing, no
+  overlay, region I, hotkey or route. Decision 0081's no-optimiser line
+  bars AshLight's own scoring or search, not a bounded PoB-scored
+  single-swap probe set. Reverses if: a press is delayed by the run, R7
+  breaches on the real bridge or the run is felt in play (then click-only
+  "Rank supports"), PoB changes effectList / supportList, players read it
+  as a best build, or the operator wants click-only or reads 0081 as
+  barring any unrequested ranking.
+- TC-CALC-WHY (decision 0104, adjudicator ruling 2026-12-01; amends 0022
+  and 0082): the Build card's DPS and EHP figures open the one shared item
+  info popover with a "breakdown" body kind, no second popover; bridge.lua
+  gains one read-only command calc_why {stat: dps|ehp} (others refused)
+  reading PoB's own calcs-tab breakdown table for the main skill; lines
+  are grouped base / increased / more only by PoB's own line labels, with
+  PoB's words and numbers, never recomputed or re-summed; unlabelled lines
+  and stats PoB did not break down are left out; caps 3 groups, 24 rows,
+  80-character labels, 16 KB, cut at a row boundary and marked partial;
+  lockdown unchanged; click only, calc worker, one at a time, one call,
+  R7 and TC-CALC-IDLE holds apply, cached per build hash (16 keys), build
+  change drops it, partial never cached, calc off says so; token-gated
+  plug route GET /api/calcwhy?stat=dps|ehp, words in
+  server/al/text/calcwhy.py. Reverses if: PoB reshapes or drops its
+  breakdown tables, the read needs a lockdown change, R7 breaches live,
+  the shared popover cannot host it without a layout regression, players
+  find the grouping misleading, or the operator rules otherwise.
