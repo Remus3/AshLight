@@ -124,7 +124,9 @@ RESOLVABLE = ("merge-conflict", "merge-refused", "refused", "lost", "paused", "n
 # one conflict line `<<<<<<< x` / `>>>>>>> x` left in a resolved file
 MARKER_RX = re.compile(r"^(<{7}|>{7})(\s|$)", re.M)
 DIRTY_WT_RX = re.compile(r"lane worktree (.+?) is dirty")
-LIMIT_RX = re.compile(r"usage limit|rate[ -]?limit|\b429\b|limit reached|overloaded", re.I)
+# LOOP-LIMIT-NOCOUNT: also the proxy's "Server is temporarily limiting requests"
+LIMIT_RX = re.compile(r"usage limit|rate[ -]?limit|\b429\b|limit reached|overloaded"
+                      r"|temporarily limiting requests", re.I)
 VERDICT_RX = re.compile(r"^\s*VERDICT:\s*(PASS|FAIL)\b", re.I | re.M)
 # AL ROADMAP rows (ROADMAP.md at the repo root): a bullet
 #   - [ ] ID (lane) title. ACCEPT: ...

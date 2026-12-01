@@ -109,3 +109,26 @@ visible, never silent.
 Reverses if: a row that is legitimately left open after a clean run (work
 done elsewhere, row not yet flipped) is retried often enough to waste runs,
 or the kit gains its own empty-run state.
+
+## Amendment 2026-12-01 (LOOP-LIMIT-NOCOUNT)
+
+Decision: a lane run that ends rc != 0 with a proxy or usage limit in its
+error or result text (loop_base.is_limit) gives its attempt back: the lane
+worker sets the backoff (backoff_hit, unchanged) and records the item
+"paused" with the error "paused: <lane error>" and attempts restored, the
+same way a pre-run pause (halt, backoff, runs cap, should_yield) does. The
+next tick re-dispatches it once the backoff ends. Any other failing run is
+recorded "ran" with its attempt counted, as before. LIMIT_RX also matches
+the proxy's "Server is temporarily limiting requests" (that phrase only).
+
+Alternatives: raise MAX_ATTEMPTS (rejected: real failures would burn more
+runs); a new state for limit failures (rejected: paused already carries
+the no-attempt retry); leave it and requeue by hand (rejected: six rows
+were requeued by hand on 2026-12-01 and more in session 56).
+
+Why: two proxy failures made healthy rows gave-up under MAX_ATTEMPTS. A
+limit is the account's state, not the row's.
+
+Reverses if: a row whose own work triggers the limit loops without bound
+(then count every Nth limit failure), or the kit gains its own limit
+retry for lanes.
