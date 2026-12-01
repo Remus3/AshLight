@@ -18,8 +18,7 @@ Next action: confirm the lane driver (pid 10024) is working the 8 open
 peer rows (TC-CONFIG-HONEST, TC-SWAP-REQS, TC-WORN-GAP ran 22:01-22:05 local
 2026-11-30 and failed rc 1 on a proxy rate limit, "not your usage limit",
 attempts 2; the driver was backing off); read their item records and act
-only on a gave-up (decision 0055). Then the CI-WATCH-ELECTRON-45-5-0
-acceptance check below. REL-OWN-COPY-REACK waits on the operator act below
+only on a gave-up (decision 0055). REL-OWN-COPY-REACK waits on the operator act below
 (the installed copy's core is down since the 14:04Z reboot, autostart off).
 OPERATOR ACT (batched ask, session 54): start the installed AshLight client
 from its Start Menu shortcut so the installed copy (0.2.0-rc.2) applies the
@@ -33,11 +32,9 @@ follows once it reads 0.3.0; REL-AUTO-E2E waits on that.
   then re-acknowledge web data: hello proof, POST /api/web-data with ack
   3, read back web_data true, acked true, ack_needed false. Record it in
   docs/ops.
-- CI-WATCH-ELECTRON-45-5-0 ACCEPTANCE (session 55): the bump is done and
-  pushed (194206e7, row archived); acceptance check: the al-watch key issue
-  closes on the next watch run (read it back with gh issue list --label
-  al-watch --state all and record it); if it stays open after the next
-  watch run, file a row.
+- CI-WATCH-ELECTRON-45-5-0 ACCEPTANCE: done session 56; issue #4 read back
+  CLOSED 2026-12-01T06:59:55Z by watch run 46594718761 (schedule, success),
+  recorded in docs/ops/ci-watch-readbacks-2026-12-01.md.
 Standing (operator order 2026-11-29, decision 0102): run QUIET and
 ORCHESTRATED through headless background lanes. The main session only
 dispatches (Agent / background commands) and reports one line per result.
