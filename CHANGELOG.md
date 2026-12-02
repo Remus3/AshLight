@@ -2,6 +2,20 @@
 
 Every AshLight version, newest first. Generated from docs/releases/<version>.md by `python tools/release.py notes --changelog`; edit those files, never this one.
 
+## [0.4.0] - 2026-12-01
+<!-- lead: hand-written, kept when the notes are regenerated -->
+This version fixes 3 problems.
+<!-- /lead -->
+
+### Fixed
+- Suite runs at normal I/O priority; fv_log_hud waits for run history
+- A proxy or usage limit failure gives the row its attempt back
+- Update now waits for the supervisor to leave before apply-staged
+
+Also: 46 internal changes.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
 ## [0.3.0] - 2026-11-30
 <!-- lead: hand-written, kept when the notes are regenerated -->
 This version adds 1 feature.
