@@ -36,6 +36,15 @@
    button(doc, name, level) asks for that level, else level 1). The words
    are the repoe-fork export's; a field the reply lacks is left out.
 
+   TC-CALC-WHY (decision 0104): the Build card's DPS and EHP figures are
+   buttons made with whyButton(doc, text, stat, title) (stat "dps" or
+   "ehp"); they open the same popover with a "breakdown" body: the
+   token-gated GET /api/calcwhy?stat=... (server/al/plug/calcwhy.py), which
+   runs Path of Building's own breakdown only on that click and answers the
+   title, PoB's lines under the Base / Increased and reduced / More and
+   less headings, a note and the credit, all worded by the core
+   (server/al/text/calcwhy.py). No poe2db line for a breakdown.
+
    Text goes in through textContent only; no timer, no clipboard, no live
    region, no storage. UMD like web/prices.js: CommonJS for node
    (tests/test_iteminfo_ui.py drives it there), window.ALItemInfo in the
@@ -85,6 +94,12 @@
   var COSTS = { Mana: "Mana", Life: "Life", Ward: "Ward", ManaPerMinute: "Mana a minute",
                 LifePerMinute: "Life a minute", WardPerMinute: "Ward a minute" };
   var LEVEL_MAX = 40;
+  /* TC-CALC-WHY: the breakdown body kind */
+  var WHY_PATH = "/api/calcwhy?stat=";
+  var WHY_STATS = ["dps", "ehp"];
+  /* page words: docs/design/copy/calcwhy.md "Page words" */
+  var WHY_READING = "Asking Path of Building for the breakdown.";
+  var WHY_FAILED = "Path of Building can't answer right now. Try again in a moment.";
 
   function prices() {
     if (root && root.ALPrices) { return root.ALPrices; }
@@ -276,6 +291,26 @@
     };
   }
 
+  /* TC-CALC-WHY: the popover's words for one /api/calcwhy reply {title,
+     groups [{title, rows [{label, value}]}], note, credit}; the same shape
+     as view() plus groups, with no poe2db line. A malformed row is left
+     out. */
+  function whyView(reply, asked) {
+    var r = reply && typeof reply === "object" ? reply : {};
+    var groups = (Array.isArray(r.groups) ? r.groups : []).map(function (g) {
+      var rows = (g && Array.isArray(g.rows) ? g.rows : []).filter(function (x) {
+        return x && str(x.label) && str(x.value);
+      }).map(function (x) { return { label: str(x.label), value: str(x.value) }; });
+      return { title: str(g && g.title), rows: rows };
+    }).filter(function (g) { return g.title && g.rows.length; });
+    var note = str(r.note);
+    var credit = str(r.credit);
+    return { name: str(r.title) || str(asked), empty: false, rows: [],
+             texts: note ? [{ cls: "iteminfo-note", text: note }] : [], gem: [],
+             groups: groups, where: null, credits: credit && groups.length ? [credit] : [],
+             more: null };
+  }
+
   /* Where the popover goes: below the button, flipped above when it does
      not fit below and does fit above; kept EDGE px inside the window.
      btn {top, bottom, left}, size {width, height}, win {width, height}. */
@@ -303,6 +338,19 @@
     if (isNum(level) && level >= 1 && level <= LEVEL_MAX && level === Math.floor(level)) {
       b.setAttribute("data-level", String(level));
     }
+    return b;
+  }
+
+  /* TC-CALC-WHY: a Build card figure (text, e.g. "123,457") as a button
+     that opens PoB's breakdown of stat ("dps" or "ehp"); title is the
+     popover's heading until the reply names it. */
+  function whyButton(doc, text, stat, title) {
+    var b = button(doc, text);
+    if (WHY_STATS.indexOf(stat) < 0) { return b; }
+    b.setAttribute("data-item", title || text);
+    b.setAttribute("data-why", stat);
+    b.setAttribute("aria-label", (title ? title + " " : "") + text +
+      ": show Path of Building's breakdown");
     return b;
   }
 
@@ -376,7 +424,7 @@
     var body = doc.getElementById("iteminfo-body");
     body.replaceChildren();
     if (failed) {
-      body.appendChild(el(doc, "p", "iteminfo-note", FAILED));
+      body.appendChild(el(doc, "p", "iteminfo-note", typeof failed === "string" ? failed : FAILED));
     } else if (v.empty) {
       body.appendChild(el(doc, "p", "iteminfo-note", EMPTY));
     }
@@ -394,6 +442,15 @@
       var gl = el(doc, "ul", "iteminfo-where iteminfo-gem");
       st.rows.forEach(function (t) { gl.appendChild(el(doc, "li", null, t)); });
       body.appendChild(gl);
+    });
+    (v.groups || []).forEach(function (g) {
+      body.appendChild(el(doc, "h3", "iteminfo-sub", g.title));
+      var gd = el(doc, "dl", "iteminfo-rows iteminfo-why");
+      g.rows.forEach(function (r) {
+        gd.appendChild(el(doc, "dt", null, r.label));
+        gd.appendChild(el(doc, "dd", null, r.value));
+      });
+      body.appendChild(gd);
     });
     if (v.where) {
       body.appendChild(el(doc, "h3", "iteminfo-sub", v.where.title));
@@ -433,6 +490,19 @@
     ctl.opener = btn;
     btn.setAttribute("aria-expanded", "true");
     var seq = ++ctl.seq;
+    var stat = btn.getAttribute("data-why") || "";
+    if (WHY_STATS.indexOf(stat) >= 0) {
+      show(ctl.pop);
+      fill(whyView({ note: WHY_READING }, name), false);
+      ctl.doc.getElementById("iteminfo-title").focus();
+      if (typeof ctl.api !== "function") { return; }
+      ctl.api("GET", WHY_PATH + stat).then(function (reply) {
+        if (seq === ctl.seq) { fill(whyView(reply, name), false); }
+      }, function () {
+        if (seq === ctl.seq) { fill(whyView(null, name), WHY_FAILED); }
+      });
+      return;
+    }
     var v = view(null, name);
     show(ctl.pop);
     fill({ name: v.name, empty: false, rows: [], texts: [], gem: [], where: null, credits: [],
@@ -519,6 +589,9 @@
            EMPTY: EMPTY, FAILED: FAILED, MORE_LINE: MORE_LINE, MORE_TEXT: MORE_TEXT,
            WHERE_TITLE: WHERE_TITLE, GONE: GONE, CREDITS: CREDITS,
            GEM_KINDS: GEM_KINDS, COSTS: COSTS, LEVEL_MAX: LEVEL_MAX,
-           view: view, gemView: gemView, place: place, poe2dbHref: poe2dbHref, button: button, parts: parts,
+           WHY_PATH: WHY_PATH, WHY_STATS: WHY_STATS, WHY_FAILED: WHY_FAILED,
+           WHY_READING: WHY_READING,
+           view: view, gemView: gemView, whyView: whyView, place: place,
+           poe2dbHref: poe2dbHref, button: button, whyButton: whyButton, parts: parts,
            attach: attach, sync: sync, close: close, isOpen: isOpen };
 }));

@@ -36,6 +36,10 @@
 }
 .iteminfo-pop .iteminfo-rows dt { color: var(--fk-text-muted); }
 .iteminfo-pop .iteminfo-rows dd { margin: 0; overflow-wrap: anywhere; }
+/* TC-CALC-WHY: a breakdown row's part label and PoB's line share the width */
+.iteminfo-pop .iteminfo-why { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+/* TC-CALC-WHY: a Build card figure button lines up with the plain figures */
+.card-kv dd .link.iteminfo-name { padding-left: 0; }
 .iteminfo-pop .iteminfo-desc, .iteminfo-pop .iteminfo-dir { white-space: pre-line; }
 .iteminfo-pop .iteminfo-flavour { font-style: italic; white-space: pre-line; }
 .iteminfo-pop .iteminfo-sub { margin: 0 0 var(--al-space-1); font-size: var(--al-fs-meta); }

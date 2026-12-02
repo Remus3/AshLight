@@ -13,7 +13,8 @@
 -- client ignores it). One ready frame with id 0 is sent after start.
 --
 -- Commands: "ping", "load_build" {xml}, "set_item" {text, slot?},
--- "outputs" {keys?}, "main_skill", "support_fit", "quit"; "probe_confinement" is for the
+-- "outputs" {keys?}, "main_skill", "support_fit", "calc_why" {stat}, "quit";
+-- "probe_confinement" is for the
 -- tests only.
 --
 -- This script reads only its stdin and PoB's own files; it runs no shell,
@@ -535,6 +536,75 @@ handlers["support_fit"] = function()
     end
   end
   return { skills = skills }
+end
+
+-- TC-CALC-WHY (decision 0104): PoB's own breakdown of the main skill's DPS or
+-- EHP, read from the table PoB fills on its calcs-tab pass
+-- (build.calcsTab.calcsEnv.player.breakdown; attack passes keep theirs under
+-- MainHand / OffHand). Only the named entries are read, and of those only
+-- the text lines PoB itself labels "(base)", "(increased/reduced)" or
+-- "(more/less)" (CalcBreakdown.lua); PoB's line is kept as written (colour
+-- codes taken out), never recomputed or re-summed. Read only: nothing is
+-- set, no recalculation beyond PoB's own frame.
+local WHY_ENTRIES = {
+  dps = { "TotalDPS", "AverageDamage", "AverageHit", "Speed", "Accuracy",
+          "CritChance", "CritMultiplier", "Physical", "Lightning", "Cold", "Fire",
+          "Chaos", "TotalDot" },
+  ehp = { "TotalEHP", "Life", "EnergyShield", "Ward", "Armour", "Evasion",
+          "FireResist", "ColdResist", "LightningResist", "ChaosResist" },
+}
+local WHY_LABELS = { { "(base)", "base" }, { "(increased/reduced)", "increased" },
+                     { "(more/less)", "more" } }
+local WHY_PASSES = { "", "MainHand", "OffHand" }
+local WHY_MAX_ROWS = 24
+local WHY_MAX_TEXT = 80
+
+local function why_plain(line)
+  line = line:gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", "")
+  return (line:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+handlers["calc_why"] = function(req)
+  local entries = WHY_ENTRIES[req.stat]
+  if not entries then error("stat must be dps or ehp", 0) end
+  local build = build_mode()
+  if not build or not build.calcsTab then error("no build loaded", 0) end
+  frame()
+  local env = build.calcsTab.calcsEnv
+  local top = type(env) == "table" and type(env.player) == "table" and env.player.breakdown
+  local groups = { base = {}, increased = {}, more = {} }
+  local partial = false
+  if type(top) ~= "table" then return { found = false, groups = groups, partial = false } end
+  for _, pass in ipairs(WHY_PASSES) do
+    local bd = top
+    if pass ~= "" then bd = top[pass] end
+    if type(bd) == "table" then
+      for _, name in ipairs(entries) do
+        local lines = bd[name]
+        if type(lines) == "table" then
+          for _, line in ipairs(lines) do
+            if type(line) == "string" then
+              local text = why_plain(line)
+              for _, lab in ipairs(WHY_LABELS) do
+                local tail = lab[1]
+                if #text > #tail and text:sub(-#tail) == tail then
+                  local rows = groups[lab[2]]
+                  if #rows >= WHY_MAX_ROWS or #text > WHY_MAX_TEXT then
+                    partial = true
+                  else
+                    rows[#rows + 1] = { part = name, hand = pass ~= "" and pass or nil,
+                                        text = text }
+                  end
+                  break
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  return { found = true, groups = groups, partial = partial }
 end
 
 -- TC-CALC-CONFINE-LUA: test-only (tests/test_tc_bridge.py); the core never

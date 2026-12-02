@@ -16,6 +16,7 @@ Inputs are only the user's pasted build XML and hotkey-read item text;
 nothing here touches the game (CLAUDE.md ToS floor).
 """
 
+import json
 import threading
 import time
 
@@ -55,6 +56,21 @@ WEAPON_SLOT_PREFIX = "Weapon "
 FIT_MAX_SKILLS = 64
 FIT_MAX_SUPPORTS = 16
 FIT_NAME_MAX = 80
+# TC-CALC-WHY (decision 0104): the calc_why reply's shape and caps. WHY_PARTS
+# are the breakdown entries bridge.lua reads (its WHY_ENTRIES), per stat.
+WHY_STATS = ("dps", "ehp")
+WHY_GROUPS = ("base", "increased", "more")
+WHY_PARTS_BY_STAT = {
+    "dps": ("TotalDPS", "AverageDamage", "AverageHit", "Speed", "Accuracy", "CritChance",
+            "CritMultiplier", "Physical", "Lightning", "Cold", "Fire", "Chaos", "TotalDot"),
+    "ehp": ("TotalEHP", "Life", "EnergyShield", "Ward", "Armour", "Evasion",
+            "FireResist", "ColdResist", "LightningResist", "ChaosResist"),
+}
+WHY_PARTS = frozenset(p for parts in WHY_PARTS_BY_STAT.values() for p in parts)
+WHY_HANDS = (None, "MainHand", "OffHand")
+WHY_MAX_ROWS = 24
+WHY_TEXT_MAX = 80
+WHY_MAX_BYTES = 16 * 1024
 
 
 class OutputError(RuntimeError):
@@ -150,9 +166,25 @@ def make_calc(get_bridge):
             out = dict(b.outputs(keys=list(keys)))
             return out, b.main_skill()
 
+    def why(build, stat):
+        """TC-CALC-WHY (decision 0104): PoB's own breakdown of the build's
+        DPS or EHP (calc_why() after loading its XML when it is not loaded)."""
+        if stat not in WHY_STATS:
+            raise ValueError("stat must be one of %s" % (WHY_STATS,))
+        xml = getattr(build, "raw_xml", None)
+        if not isinstance(xml, str) or not xml.strip():
+            raise OutputError("no build XML")
+        b = get_bridge()
+        with lock:
+            if state["dirty"] or state["xml"] != xml:
+                b.load_build(xml)
+                state["xml"], state["dirty"] = xml, False
+            return calc_why(b, stat)
+
     calc.raw = raw
     calc.fit = fit
     calc.load_read = load_read
+    calc.why = why
     return calc
 
 
@@ -216,6 +248,56 @@ def support_fit(bridge):
             if name is not None:
                 mine[name] = mine.get(name, False) or sup["applies"]
     return {k: v for k, v in out.items() if v}
+
+
+def _why_row(row):
+    """One checked breakdown row {part, hand, text}, or None."""
+    if not isinstance(row, dict):
+        return None
+    part, hand, text = row.get("part"), row.get("hand"), row.get("text")
+    if part not in WHY_PARTS or hand not in WHY_HANDS:
+        return None
+    if (not isinstance(text, str) or not text or len(text) > WHY_TEXT_MAX
+            or not all(" " <= c <= "~" for c in text)):
+        return None
+    return {"part": part, "hand": hand, "text": text}
+
+
+def why_reply(got):
+    """TC-CALC-WHY (decision 0104 item 2): the bridge's calc_why reply,
+    checked and bounded: {"found", "groups": {base, increased, more: [row]},
+    "partial"}. A malformed row is left out (never repaired); at most
+    WHY_MAX_ROWS rows a group, and the reply is cut at a row boundary (the
+    last row of the last group first) to WHY_MAX_BYTES; any cut marks it
+    partial. An empty Lua list arrives as {} and reads as no rows."""
+    if not isinstance(got, dict):
+        got = {}
+    groups = got.get("groups") if isinstance(got.get("groups"), dict) else {}
+    partial = got.get("partial") is True
+    out = {}
+    for name in WHY_GROUPS:
+        rows = groups.get(name)
+        rows = rows if isinstance(rows, list) else []
+        kept = [r for r in (_why_row(x) for x in rows) if r is not None]
+        if len(kept) > WHY_MAX_ROWS:
+            kept, partial = kept[:WHY_MAX_ROWS], True
+        out[name] = kept
+    doc = {"found": got.get("found") is True, "groups": out, "partial": partial}
+    while len(json.dumps(doc, separators=(",", ":")).encode("ascii")) > WHY_MAX_BYTES:
+        last = next((n for n in reversed(WHY_GROUPS) if out[n]), None)
+        if last is None:
+            break
+        out[last].pop()
+        doc["partial"] = True
+    return doc
+
+
+def calc_why(bridge, stat):
+    """TC-CALC-WHY: the loaded build's breakdown of `stat` ("dps" or "ehp")
+    from the bridge's one calc_why command, through why_reply()."""
+    if stat not in WHY_STATS:
+        raise ValueError("stat must be one of %s" % (WHY_STATS,))
+    return why_reply(bridge.request("calc_why", stat=stat))
 
 
 def build_fit(calc, build):
@@ -311,6 +393,8 @@ class Provider:
             tracked.fit = held(calc.fit)
         if callable(getattr(calc, "load_read", None)):  # TC-ROT-READ
             tracked.load_read = held(calc.load_read)
+        if callable(getattr(calc, "why", None)):  # TC-CALC-WHY
+            tracked.why = held(calc.why)
         return tracked
 
     def running(self):
