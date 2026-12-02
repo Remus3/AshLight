@@ -566,9 +566,12 @@ class RoundTripEffects:
         return [cache / sub for sub in RUNTIME_CACHE_SUBS]
 
     def runtimes(self, release):
+        """Link release.json's cached runtimes into the scratch runtime
+        folder, added to any placed before (N's and N-1's pins together)."""
         found = find_runtimes(release, self.cache_dirs())
         for name, src in found.items():
-            _link_or_copy(src, self.rtdir / name)
+            if not (self.rtdir / name).is_file():
+                _link_or_copy(src, self.rtdir / name)
         return sorted(found)
 
     def write_release(self, label, assets):
@@ -877,6 +880,13 @@ def step_roundtrip(ctx):
         prev, prev_assets = fx.previous(version)
         if rv.compare(prev, version) >= 0:
             raise StepFail("the N-1 build is %s, not below %s" % (prev, version))
+        # N-1 installs with its own pins: a runtime pin that moved since
+        # N-1 needs N-1's zip beside N's (the same cache, hash and size check)
+        try:
+            prev_release = json.loads(prev_assets[RELEASE_JSON].decode("utf-8"))
+        except (KeyError, ValueError, UnicodeDecodeError):
+            raise StepFail("the N-1 build made no readable %s" % RELEASE_JSON)
+        fx.runtimes(prev_release)
         new_dir = fx.write_release("new", staged)
         prev_dir = fx.write_release("prev", prev_assets)
 

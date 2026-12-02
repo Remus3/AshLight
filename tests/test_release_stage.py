@@ -481,6 +481,7 @@ def test_round_trip_steps_and_order(repo, tmp_path):
     assert fac.log == [
         ("runtimes", ["electron", "python"]),
         ("previous", PREV),
+        ("runtimes", ["electron", "python"]),
         ("install", PREV),
         ("installer", "update"),
         ("installer", "apply-staged"),
@@ -635,6 +636,98 @@ def test_round_trip_skips_cleanly_without_cached_runtimes(repo, tmp_path,
     # the default scratch folder under <sidecar>/Temp is removed again
     temp = tmp_path / "sidecar" / "Temp"
     assert not [p for p in temp.iterdir() if p.name.startswith(rs.RT_PREFIX)]
+
+
+class PinMoveEffects(FakeEffects):
+    """The real runtimes() over a tmp cache; N-1's release.json names an
+    older electron pin than N's (a pin moved between the releases)."""
+
+    def __init__(self, ctx, base, log, old_pin):
+        super().__init__(ctx, base, log)
+        self.old_pin = old_pin
+        self.placed = {}
+
+    def runtimes(self, release):
+        self.log.append(("runtimes", sorted(release["runtimes"])))
+        return rs.RoundTripEffects.runtimes(self, release)
+
+    def previous(self, version):
+        prev, assets = super().previous(version)
+        doc = json.loads(assets[rs.RELEASE_JSON].decode("utf-8"))
+        doc["runtimes"]["electron"] = self.old_pin
+        assets = dict(assets)
+        assets[rs.RELEASE_JSON] = json.dumps(doc).encode("ascii")
+        return prev, assets
+
+    def install(self, folder, version):
+        self.placed[version] = sorted(p.name for p in self.rtdir.iterdir())
+        return super().install(folder, version)
+
+
+def _pin_move_cache(tmp_path, with_old):
+    """A tmp runtime cache and N-1's older electron pin; the cache holds
+    that pin's zip only when asked (N's zips are stood in by find)."""
+    cache = tmp_path / "rtcache"
+    cache.mkdir()
+    old_data = b"older electron publisher zip"
+    old_pin = {"file": "electron-v0.0.1-win32-x64.zip", "size": len(old_data),
+               "sha256": hashlib.sha256(old_data).hexdigest(),
+               "url": "https://example.invalid/electron-v0.0.1-win32-x64.zip",
+               "version": "0.0.1"}
+    if with_old:
+        (cache / old_pin["file"]).write_bytes(old_data)
+    return cache, old_pin
+
+
+def test_round_trip_provides_previous_release_runtimes(repo, tmp_path,
+                                                        monkeypatch):
+    """Regression (0.4.0 stage): N-1 is installed with N-1's own runtime
+    pins, so an electron pin that moved between releases still installs
+    N-1 from the cache, and a missing N-1 zip fails with its name."""
+    real_find = rs.find_runtimes
+
+    def find(release, cache_dirs):
+        # N's pins come from the real config; stand them in by file name
+        out = {}
+        for key, pin in release["runtimes"].items():
+            name = rs.pin_file_name(pin)
+            cand = Path(cache_dirs[0]) / name
+            if pin.get("version") == "0.0.1":
+                out.update(real_find({"runtimes": {key: pin}}, cache_dirs))
+            else:
+                cand.write_bytes(b"N zip " + name.encode("ascii"))
+                out[name] = cand
+        return out
+    monkeypatch.setattr(rs, "find_runtimes", find)
+    for with_old in (True, False):
+        sub = tmp_path / ("old" if with_old else "none")
+        sub.mkdir()
+        cache, old_pin = _pin_move_cache(sub, with_old)
+        log, made = [], []
+
+        def factory(ctx, sub=sub, cache=cache, old_pin=old_pin, log=log,
+                    made=made):
+            ctx["runtime_cache"] = [cache]
+            base = sub / "sidecar" / "Temp" / "rt"
+            base.mkdir(parents=True)
+            fx = PinMoveEffects(ctx, base, log, old_pin)
+            made.append(fx)
+            return fx
+        rep, _run = _stage(repo, sub, roundtrip=factory)
+        if with_old:
+            assert rep["verdict"] == "PASS", rep["steps"]
+            # N-1's install saw both electron zips and N's python zip
+            placed = made[0].placed[PREV]
+            assert old_pin["file"] in placed
+            assert len(placed) == 3
+            # the cached N-1 zip is linked, never rewritten
+            assert (cache / old_pin["file"]).read_bytes() ==                 b"older electron publisher zip"
+        else:
+            assert rep["verdict"] == "FAIL"
+            detail = _detail(rep, "roundtrip")
+            assert detail.startswith("runtimes not cached: " + old_pin["file"])
+            assert ("install", PREV) not in log
+            assert log[-1] == ("cleanup",)
 
 
 def test_find_runtimes_matches_size_and_hash(tmp_path):
