@@ -51,3 +51,26 @@ check that its probe turns `ok`), or, until then, move the lanes to the
 config-dir account with the kit's `fleet_headless.py route set` (the kit is
 the only route writer). The loop resumes by itself at the next tick after
 the backoff ends.
+
+## After re-login (2026-12-01 about 20:35 local)
+
+Re-read after the operator signed in again on both accounts, read-only; no
+headless run was started.
+
+- Proxy status endpoint: HTTP 200, still the same process (up since
+  2026-11-30 08:06 local, not restarted). Its 5-minute probe at 20:31 local
+  reads `error`, `HTTP 429: Rate limited. Please try again later.` for BOTH
+  accounts; `rateLimitedUntil` / `pausedUntil` null, none disabled, usage
+  counters 0 requests on both. 7-day use 0.16 and 0.15: not a usage limit.
+- Kit proxy_probe (route entry 1, pinned proxy URL): `not-exhausted`, so the
+  armed fallback correctly does not move.
+- Reading: the re-login has not reached the proxy. It holds its own OAuth
+  tokens and was not restarted, so the upstream 429 persists.
+- Backoff: left as is (until 22:20:54 local). al_loop.py has no clear or
+  reset command; backoff_clear runs only after a successful spawn, and no
+  doc names a manual removal of backoff.json. With the probe still failing,
+  clearing it would only burn three more failed runs.
+
+Operator action (unchanged, narrowed): restart the proxy (or re-sign-in
+inside the proxy itself) and check that its probe turns `ok`; the loop
+resumes at the first tick after 22:20:54.
