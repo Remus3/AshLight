@@ -17,3 +17,11 @@ a new or changed overlaycard template is edited here, not in design 0001.
   slot order: connection, Client.txt state, trade count, under-level
   word (UTIL-UNDERLEVEL `N lv under`, at most 11 characters), AFK / DND,
   campaign hint word (UTIL-CAMPAIGN-CHECKS, at most 15 characters)
+- act card line 3 (OVL-ACT-CARD, RUN-SPLIT-PB): against the character's
+  own saved best `New best by <gap>`, `<gap> behind your best`, `Ties
+  your best`; when only this run of the character finished the act and
+  another character has a saved run of it, against the fastest of those
+  `<gap> ahead of any char` (ACT_ANY_FASTER), `<gap> behind any char`
+  (ACT_ANY_SLOWER), `Ties any char's best` (ACT_ANY_SAME); each
+  within CARD_LINE (26) with a `99:59:59` gap. Empty when no other
+  character has a saved run of the act.

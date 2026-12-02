@@ -35,6 +35,17 @@ change: tests/test_util_runs.py pins every sentence below word for word.
   this text once as the reason sentence, capitalised and with a full
   stop added, on the row's Full text page.
 
+## Run history card (Run tab)
+
+- An act this character has finished only in this run, with a saved run
+  of it by another character (RUN-SPLIT-PB, `any_best_text`, published
+  as the best row's `any_text`; the gap is to the fastest such run):
+  `<m:ss> slower than other chars` (ANY_SLOWER), `<m:ss> faster than
+  other chars` (ANY_FASTER), or `same as other chars' best` under one
+  second either way (ANY_SAME). web/history.js prints it after the row's
+  `best so far <m:ss> (this run)` with `; ` between. The same
+  character's own saved best always wins; local only, no leaderboard.
+
 ## Maps card (Run tab)
 
 - Empty state (MAPS_EMPTY_TEXT, `maps.empty_text`): `No maps yet. Map
