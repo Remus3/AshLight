@@ -445,13 +445,42 @@ function startCore(home, port, spawn, env, opts) {
   return pid;
 }
 
-/* Stop everything (scripts\stop.ps1: core, supervisor, overlay). */
-function stopAll(home, spawn, env) {
+/* REL-TRAY-QUIT-CORE: <data>/stop.request with the word stop.ps1 writes.
+   Only into an existing data dir (no folder is made for a core that never
+   ran). True when written; never throws. */
+function writeStopRequest(h, fsMod) {
+  const dir = h && typeof h.dataDir === "string" ? h.dataDir : "";
+  if (!dir) { return false; }
+  try {
+    if (!fsMod.statSync(dir).isDirectory()) { return false; }
+    fsMod.writeFileSync(path.join(dir, "stop.request"), "stop\n");
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/* Stop everything (scripts\stop.ps1: core, supervisor, overlay).
+   REL-TRAY-QUIT-CORE: tray Quit calls this and then app.quit() at once.
+   On Windows libuv puts a child spawned with detached false in its
+   kill-on-close job object, so the client's exit killed stop.ps1 before it
+   wrote anything (no stop line in run.log; core and supervisor ran on).
+   Now stop.request is written first, synchronously, into the resolved
+   home's data dir (<home>\data in an installed copy, ops\runtime in a
+   checkout; only when that folder exists): the core exits on it within a
+   second and the keepalive supervisor on its next poll, with or without
+   stop.ps1. stop.ps1 then runs detached (outside that job), so it outlives
+   the client and does the forced stop and its run.log lines.
+   opts (tests): {fs}. Returns the stop.ps1 pid or 0. */
+function stopAll(home, spawn, env, opts) {
   const run = spawn || childProcess.spawn;
-  const root = Home.asHome(home, env).root;
+  const f = (opts && opts.fs) || require("fs");
+  const h = resolvedHome(home, env, f);
+  const root = h.root;
+  writeStopRequest(h, f);
   try {
     const child = run(psExe(env), psArgs(path.join(root, "scripts", "stop.ps1")), {
-      cwd: root, env: Home.childEnv(env), detached: false, windowsHide: true, stdio: "ignore"
+      cwd: root, env: Home.childEnv(env), detached: true, windowsHide: true, stdio: "ignore"
     });
     if (child && typeof child.unref === "function") { child.unref(); }
     return (child && child.pid) || 0;
