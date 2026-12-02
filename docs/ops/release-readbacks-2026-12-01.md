@@ -140,3 +140,40 @@ Read back after:
 Next: the operator starts AshLight once from the Start Menu. That start
 confirms 0.3.0 (pending_confirm false); then the web-data re-ack of the
 REL-OWN-COPY step above (POST /api/web-data, ack 3) and its read-back.
+
+## REL-OWN-COPY-REACK (done; read 2026-12-02 04:43Z)
+
+The operator started AshLight once from the Start Menu after the manual
+apply above. Home under the AL sidecar Install folder.
+
+Read back:
+1. install.json: version 0.3.0, previous 0.2.0-rc.2, channel stable,
+   pending_confirm false, start_attempts 0, updated_at 04:42:47Z.
+2. data/client.alive: schema 1, version 0.3.0, at 04:42:43Z.
+3. logs/reports/last-update.json switch block: action confirm, status
+   confirmed, from 0.2.0-rc.2, version 0.3.0, at 04:42:48Z; line
+   "confirmed 0.3.0; removed 3 old folder(s)".
+4. Core on 127.0.0.1:8960: GET /api/health without a token HTTP 401;
+   with the token after the hello proof: ok true, version 0.3.0, build
+   0.3.0+8494d1911994, mode installed, port 8960.
+
+Re-ack:
+1. Hello proof (decision 0054): GET /api/hello with a fresh nonce and the
+   client proof; the answer named port 8960 and its server proof matched.
+   Only then was the token sent.
+2. Before: GET /api/web-data read web_data true, acked false, ack_needed
+   true, wording_version 3, blocked none.
+3. POST /api/web-data {"enabled": true, "ack": 3}: HTTP 200.
+4. Read back 2026-12-02 04:43Z, GET /api/web-data: web_data true, acked
+   true, ack_needed false, wording_version 3. data/local.json: web_data
+   true, web_data_ack 3.
+
+REL-OWN-COPY-WEBDATA's ACCEPT reads true again on wording 3.
+
+REL-AUTO-E2E facts: v0.3.0 published 2026-11-30T09:53:22Z, staged
+2026-12-01T07:54:34Z, applied by hand 2026-12-02T02:41:47Z (REL-APPLY-030,
+not by the idle apply), confirmed 2026-12-02T04:42:48Z. v0.3.0 therefore
+cannot prove the decision 0102 path (6 h check, 2 h hold, idle apply); the
+copy now runs those rules and is acknowledged, so the first release after
+v0.3.0 is the E2E candidate. v0.3.0 lacks 30c47058 (applyNow busy retry),
+so its idle apply may still hit the supervisor race on that next release.
