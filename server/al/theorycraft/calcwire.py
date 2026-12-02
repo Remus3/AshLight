@@ -26,7 +26,11 @@ from .. import num
 DPS_KEYS = ("FullDPS", "CombinedDPS", "TotalDPS", "TotalDotDPS")
 EHP_KEYS = ("TotalEHP",)
 EHP_PARTS = ("Life", "EnergyShield")
-OUTPUT_KEYS = DPS_KEYS + EHP_KEYS + EHP_PARTS
+# TC-SWAP-REQS: PoB's own attribute and requirement outputs (the names
+# theorycraft/health.py reads from the saved PlayerStats; PoB's ReqX holds
+# the gear and gem requirements), passed on as "attrs"
+ATTR_KEYS = ("Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt")
+OUTPUT_KEYS = DPS_KEYS + EHP_KEYS + EHP_PARTS + ATTR_KEYS
 RECHECK_S = 30.0
 # TC-CALC-IDLE (F-154): the calc process stops after this long without a
 # calc call (a press, a re-score, a build-view table), or as soon as the
@@ -62,7 +66,8 @@ _num = num.finite
 
 
 def map_outputs(out):
-    """{"dps", "ehp"} from PoB's output table. Raises OutputError."""
+    """{"dps", "ehp"} from PoB's output table, plus "attrs" (TC-SWAP-REQS:
+    PoB's finite ATTR_KEYS values) when PoB gave any. Raises OutputError."""
     out = out if isinstance(out, dict) else {}
     dps = next((n for n in (_num(out.get(k)) for k in DPS_KEYS) if n is not None), None)
     ehp = next((n for n in (_num(out.get(k)) for k in EHP_KEYS) if n is not None), None)
@@ -72,7 +77,11 @@ def map_outputs(out):
             ehp = sum(p for p in parts if p is not None)
     if dps is None or ehp is None:
         raise OutputError("PoB outputs carry no DPS or EHP figure")
-    return {"dps": dps, "ehp": ehp}
+    mapped = {"dps": dps, "ehp": ehp}
+    attrs = {k: n for k, n in ((k, _num(out.get(k))) for k in ATTR_KEYS) if n is not None}
+    if attrs:
+        mapped["attrs"] = attrs
+    return mapped
 
 
 def make_calc(get_bridge):
