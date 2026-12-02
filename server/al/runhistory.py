@@ -32,12 +32,20 @@ is a per-instance list of callables run after clear(), so a store a plug
 attaches (the Kindler tabs, plug/genbuilds.py) is emptied by the same
 Clear run history click. A hook that raises is logged and skipped; it
 never stops the clear or the hooks after it.
+
+RUN-SPLIT-PB (research 0071 section 5, gap 4): a split the current
+character has closed only in this run (no saved run of that act) carries
+the fastest saved run of that act with any other character (any_best_s,
+any_delta_s and the labelled any_text, words in text/runview.py); the
+same character's saved best always wins. Local only: nothing is uploaded
+and there is no leaderboard.
 """
 
 import logging
 from pathlib import Path
 
 from . import jsonfile, num
+from .text import runview
 
 log = logging.getLogger("al.runhistory")
 
@@ -197,6 +205,30 @@ def _fmt(s):
     return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
 
 
+def _any_best(runs):
+    """RUN-SPLIT-PB: {act key: fastest saved time} over `runs` (the other
+    characters' runs). Saved splits are closed, complete acts only
+    (state_chars._record_of), so each is a completed run of that act."""
+    out = {}
+    for r in runs:
+        for s in r["splits"]:
+            if s["key"] not in out or s["time_s"] < out[s["key"]]:
+                out[s["key"]] = s["time_s"]
+    return out
+
+
+def _add_any(row, any_s, cur_s):
+    """RUN-SPLIT-PB: a split only this run has closed for this character
+    is compared with the fastest run of that act with any character,
+    labelled as such (any_text). Nothing when no other character closed
+    the act or this run has no time for it."""
+    if any_s is None or cur_s is None:
+        return
+    delta = round(cur_s - any_s, 1)
+    row.update(any_best_s=any_s, any_best_text=_fmt(any_s), any_delta_s=delta,
+               any_text=runview.any_best_text(_fmt(abs(delta)), delta))
+
+
 class RunHistory:
     """The history file and its in-memory copy. Not thread-safe: the core
     calls it from its loop tick and the clear request under its lock."""
@@ -281,13 +313,15 @@ class RunHistory:
                                   "best_s": s["time_s"], "own": True}
         rows = []
         cur_times = {s["key"]: s["time_s"] for s in cur["splits"]} if cur else {}
-        for key, b in best.items():
+        any_best = _any_best(r for r in self.runs if char_key(r) != key)
+        for key_, b in best.items():
             own = b.pop("own", False)
             row = dict(b, best_text=_fmt(b["best_s"]), delta_s=None)
             if own:  # UX-REGRESSION-SWEEP: "best so far", not "not yet"
                 row["this_run"] = True
-            if key in cur_times and not own:
-                row["delta_s"] = round(cur_times[key] - b["best_s"], 1)
+                _add_any(row, any_best.get(key_), cur_times.get(key_))
+            if key_ in cur_times and not own:
+                row["delta_s"] = round(cur_times[key_] - b["best_s"], 1)
             rows.append(row)
         deaths = {}
         for r in others + ([cur] if cur else []):

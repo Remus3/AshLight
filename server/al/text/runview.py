@@ -29,6 +29,13 @@ ACT_NO_LEVELS_TEXT = ("Zone levels for {act} aren't downloaded yet. They "
                       "day, while web data is on.")
 PARTIAL_TEXT = "partial: counted from the first zone AshLight saw"
 
+# RUN-SPLIT-PB: the Run tab's line for an act this character has finished
+# only in this run, compared with the fastest saved run of that act with
+# any other of the player's characters (labelled as such; local only).
+ANY_FASTER = "{gap} faster than other chars"
+ANY_SLOWER = "{gap} slower than other chars"
+ANY_SAME = "same as other chars' best"
+
 MAPS_EMPTY_TEXT = ("No maps yet. Map times start by themselves when you "
                    "open a map.")
 DEATHS_EMPTY_TEXT = ("No deaths this session. Each one shows here with its "
@@ -42,6 +49,15 @@ def _plural(n, word):
 def act_no_levels_text(act):
     """The zone level note for an act label ('Act 5') the table lacks."""
     return ACT_NO_LEVELS_TEXT.format(act=act)
+
+
+def any_best_text(gap, delta_s):
+    """'1:40 slower than other chars' (this run against the fastest saved
+    run of the act by another character); delta_s under one second either
+    way reads ANY_SAME."""
+    if abs(delta_s) < 1:
+        return ANY_SAME
+    return (ANY_SLOWER if delta_s > 0 else ANY_FASTER).format(gap=gap)
 
 
 def avg_text(avg_clock, done):

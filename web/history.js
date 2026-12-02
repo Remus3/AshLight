@@ -77,9 +77,12 @@
   /* Display rows of the best-times table. */
   function bestRows(h) {
     return ((h && h.best) || []).map(function (b) {
-      return { label: b.label || b.key, best: b.best_text || duration(b.best_s),
+      var row = { label: b.label || b.key, best: b.best_text || duration(b.best_s),
         // UX-REGRESSION-SWEEP: the best time is this run's own act
         delta: b.this_run ? "best so far" : deltaText(b.delta_s), slower: typeof b.delta_s === "number" && b.delta_s >= 1 };
+      // RUN-SPLIT-PB: the core's words for the fastest run with any character
+      if (b.this_run && typeof b.any_text === "string" && b.any_text) { row.any = b.any_text; }
+      return row;
     });
   }
 
@@ -92,7 +95,9 @@
   /* One line of the Run history page per best act time: "Act 1: best
      20:00, this run 1:40 slower"; this run's own best reads "best so far". */
   function bestLine(r) {
-    if (r.delta === "best so far") { return r.label + ": best so far " + r.best + " (this run)"; }
+    if (r.delta === "best so far") {
+      return r.label + ": best so far " + r.best + " (this run)" + (r.any ? "; " + r.any : "");
+    }
     return r.label + ": best " + r.best + (r.delta ? ", this run " + r.delta : ", not reached this run");
   }
 
