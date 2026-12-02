@@ -472,6 +472,14 @@ const STOP_FILE = "stop.request";
 const CORE_ALIVE_FILE = "core.alive";
 const STOP_WAIT_MS = 20000;  // stop.ps1's clean-exit wait is 15 s
 const STOP_STEP_MS = 500;
+/* REL-APPLY-NOW-SUPERVISOR: the installer's "a core of this home runs"
+   exit (server/al/install/switch.py EXIT_BUSY). It also counts the keepalive
+   supervisor, which sees stop.request only on its next poll (keepalive.py
+   POLL_S, 5 s) after the core is gone; apply-staged is asked again until
+   BUSY_WAIT_MS (three polls) has passed. */
+const EXIT_BUSY = 3;
+const BUSY_WAIT_MS = 15000;
+const BUSY_STEP_MS = 1000;
 const VERSION_RE = /^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(-[0-9A-Za-z.-]{1,40})?$/;
 
 function takeApplyRequest(runtimeDir, fsMod) {
@@ -500,7 +508,11 @@ function takeApplyRequest(runtimeDir, fsMod) {
    2. wait (at most STOP_WAIT_MS) until o.check() (the hello health check)
       says the core is down and core.alive is gone;
    3. run 'installer apply-staged --home <home>' (no --if-due: the click
-      skips the 24 h hold, switch.apply's "Update now" case);
+      skips the 24 h hold, switch.apply's "Update now" case); while it
+      answers EXIT_BUSY (the supervisor has not yet seen stop.request and
+      left) it is run again every BUSY_STEP_MS for at most BUSY_WAIT_MS
+      (REL-APPLY-NOW-SUPERVISOR: without the wait the restart's run.ps1
+      removed stop.request, the supervisor stayed and no click applied);
    4. exit 10 and a relaunch from the marker's version: this process exits
       ("switched"); anything else: startCore() as at a normal start
       (run.ps1 removes stop.request), "restarted", or "busy" when the core
@@ -509,7 +521,8 @@ function takeApplyRequest(runtimeDir, fsMod) {
    A switch whose relaunch did not start is rolled back at once
    (rollbackStuck) before the restart: "rolled-back".
    o (tests): {check, exec, spawn, fs, env, exit, log, sleep, now, waitMs,
-   stepMs, argv}. Resolves one fixed word; never rejects. */
+   stepMs, busyWaitMs, busyStepMs, argv}. Resolves one fixed word; never
+   rejects. */
 function applyNow(home, port, opts) {
   const o = opts || {};
   const f = o.fs || require("fs");
@@ -548,12 +561,21 @@ function applyNow(home, port, opts) {
       return Promise.resolve(pause(stepMs)).then(round);
     });
   }
+  const busyWaitMs = typeof o.busyWaitMs === "number" ? o.busyWaitMs : BUSY_WAIT_MS;
+  const busyStepMs = typeof o.busyStepMs === "number" ? o.busyStepMs : BUSY_STEP_MS;
+  function applyWhenFree(busyEnd) {
+    const res = applyStaged(h, o.exec, env, false);
+    if (!res || res.code !== EXIT_BUSY || clock() >= busyEnd) { return Promise.resolve(res); }
+    return Promise.resolve(pause(busyStepMs)).then(() => applyWhenFree(busyEnd));
+  }
   return round().then((down) => {
     if (!down) {
       say("update: the core did not stop; the update applies at the next start");
       return restart("busy");
     }
-    const res = applyStaged(h, o.exec, env, false);
+    return applyWhenFree(clock() + busyWaitMs);
+  }).then((res) => {
+    if (typeof res === "string") { return res; }
     if (res && res.line) { say("update: " + res.line); }
     if (res && res.code === EXIT_SWITCHED && handOver(h, o.spawn, env, f, res, o.argv)) {
       (typeof o.exit === "function" ? o.exit : exitNow)();
@@ -676,7 +698,7 @@ function readGiveUp(runtimeDir, fsMod) {
 
 module.exports = { resolveSidecar, startCore, stopAll, psArgs, psExe, whichAbs, setAutostart,
                    readAutostart, AUTOSTART_FILE, setupCalc, CALC_SETUP_PS1,
-                   applyStaged, relaunch, startConfirm, EXIT_SWITCHED,
+                   applyStaged, relaunch, startConfirm, EXIT_SWITCHED, EXIT_BUSY,
                    trayStart, TRAY_FLAG, rollbackStuck,
                    ownVersion, handOver, handOverAtReady, startCounted, COUNTED_ENV,
                    applyNow, takeApplyRequest, APPLY_REQUEST_FILE,

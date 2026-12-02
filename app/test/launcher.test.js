@@ -365,9 +365,68 @@ test("45-client-alive: ready writes the heartbeat, quit removes only its own", (
 function applyOpts(r, events, extra) {
   return Object.assign({
     exec: r.exec, spawn: r.spawn, fs: fs, env: ENV, log: () => {},
-    exit: () => events.push("exit"), sleep: () => Promise.resolve(), waitMs: 1000, stepMs: 1
+    exit: () => events.push("exit"), sleep: () => Promise.resolve(), waitMs: 1000, stepMs: 1,
+    busyWaitMs: 0
   }, extra || {});
 }
+
+/* REL-APPLY-NOW-SUPERVISOR (operator report 2026-12-01): the core is gone
+   but the keepalive supervisor sees stop.request only on its next 5 s poll,
+   so apply-staged first answers EXIT_BUSY. applyNow asks again until it is
+   free; before the fix the first busy answer restarted the core through
+   run.ps1, which removed stop.request, the supervisor stayed and no Update
+   now click ever applied. */
+test("applyNow: a supervisor still leaving (busy) is waited for, then the switch runs", async (t) => {
+  const l = installed(tmp(t));
+  const events = [];
+  let busy = 2; // the supervisor leaves after two more answers
+  const calls = [];
+  const exec = (exe, args, opts) => {
+    calls.push({ kind: "exec", exe, args, opts });
+    const err = new Error("exit");
+    if (busy > 0) {
+      busy -= 1;
+      events.push("apply:busy");
+      err.status = Launcher.EXIT_BUSY;
+      err.stdout = "apply-staged: a core of this home runs; not switched\n";
+      throw err;
+    }
+    events.push("apply:switched");
+    setMarker(l.home, { version: "0.3.0", previous: "0.2.0", pending_confirm: true });
+    err.status = Launcher.EXIT_SWITCHED;
+    err.stdout = "apply-staged: switched 0.2.0 to 0.3.0\n";
+    throw err;
+  };
+  const spawn = (exe, args, opts) => {
+    calls.push({ kind: "spawn", exe, args, opts });
+    return { pid: 100 + calls.length, unref() {}, on() {} };
+  };
+  let clock = 0;
+  const word = await Launcher.applyNow(l.h, 8960, applyOpts({ exec, spawn }, events, {
+    check: () => Promise.resolve(false), now: () => clock, busyWaitMs: 15000, busyStepMs: 1000,
+    sleep: (ms) => { events.push("sleep:" + ms); clock += ms; return Promise.resolve(); }
+  }));
+  assert.equal(word, "switched");
+  assert.deepEqual(events, ["apply:busy", "sleep:1000", "apply:busy", "sleep:1000",
+                            "apply:switched", "exit"]);
+  assert.ok(!calls.some(isRunPs1), "no restart of the old core");
+  assert.equal(calls[calls.length - 1].args[0], path.join(l.home, "app", "0.3.0", "app"));
+});
+
+test("applyNow: a supervisor that never leaves ends in one restart within the busy wait", async (t) => {
+  const l = installed(tmp(t));
+  const events = [];
+  const r = recorder(Launcher.EXIT_BUSY, "apply-staged: a core of this home runs; not switched\n");
+  let clock = 0;
+  const word = await Launcher.applyNow(l.h, 8960, applyOpts(r, events, {
+    check: () => Promise.resolve(false), now: () => clock, busyWaitMs: 15000, busyStepMs: 1000,
+    sleep: (ms) => { clock += ms; return Promise.resolve(); }
+  }));
+  assert.equal(word, "restarted");
+  assert.equal(r.calls.filter((c) => c.kind === "exec" && !c.args.includes("--if-due")).length, 16);
+  assert.equal(r.calls.filter(isRunPs1).length, 1);
+  assert.ok(!events.includes("exit"));
+});
 
 test("applyNow: stop.request first, apply-staged only once the core is gone, then relaunch", async (t) => {
   const l = installed(tmp(t));
