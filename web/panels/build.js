@@ -110,6 +110,23 @@
   }
 
   var KEY_STATS_SHOWN = 6; // plan 03 section 4: key stats (6)
+  var SWAP_LINES_MAX = 4; // TC-SUPPORT-RANK: the head and 3 swaps
+
+  /* TC-SUPPORT-RANK (decision 0103): the snapshot's "support_rank" rows,
+     worded by the core (server/al/text/supportrank.py): the head and the
+     swaps, then the partial note in the muted "off" row style; [] when
+     absent */
+  function rankLines(s) {
+    var r = s && s.support_rank;
+    var lines = r && Array.isArray(r.lines) ? r.lines : [];
+    var rows = lines.filter(function (x) { return typeof x === "string" && x; })
+      .slice(0, SWAP_LINES_MAX).map(function (x) { return { text: x }; });
+    if (rows.length && r && typeof r.note === "string" && r.note) {
+      rows.push({ text: r.note, off: true });
+    }
+    return rows;
+  }
+  var rankKey = null;
 
   /* PLAY-TD-19E-ITEM-TEXT: a gear row's whole text for the Full text page
      (3 lines of 47 characters): the item text's own lines, minus what the
@@ -171,6 +188,7 @@
       full: function (r) { return r.full || r.text; }
     });
     var gems = [];
+    var swaps = rankLines(getSnap());
     v.skills.forEach(function (g) {
       var head = g.label + (g.main ? " (main skill)" : "") + (g.enabled ? "" : " (off)");
       g.gems.forEach(function (m) {
@@ -178,6 +196,12 @@
           off: !g.enabled || !m.enabled, link: m.links[0] || null, linkName: m.name });
       });
       if (!g.gems.length) { gems.push({ text: head, off: !g.enabled }); }
+      // TC-SUPPORT-RANK (decision 0103): PoB's support swaps for the main
+      // skill, right after its gems; the core words the lines
+      if (g.main) {
+        swaps.forEach(function (row) { gems.push(row); });
+        swaps = [];
+      }
     });
     linkPager("build-skills", "skills and gems", { full: 8, compact: 6 }, {
       rows: gems.length ? gems : [{ text: "No skills in this build." }],
@@ -421,6 +445,9 @@
     if (pobEval !== null) { pobEvalId = pobEval; }
     var newCalc = !!(s.build && s.build.calc_rev && s.build.calc_rev !== calcRev);
     if (s.build) { calcRev = s.build.calc_rev || null; }
+    var newRank = rankLines(s).map(function (r) { return r.text; }).join("\n");
+    var rankMoved = newRank !== rankKey;
+    rankKey = newRank;
     if (s.build && s.build.rev !== buildRev) {
       buildRev = s.build.rev;
       loadBuild();
@@ -428,6 +455,8 @@
       loadBuild();
     } else if (newWeights && buildDoc) {
       loadBuild();
+    } else if (rankMoved && buildDoc) {
+      renderBuild(); // the support swap lines moved: no fetch, the snap holds them
     } else {
       renderBuildYou();
     }
