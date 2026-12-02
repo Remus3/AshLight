@@ -425,6 +425,7 @@
     var t = price.text;
     var href = price.status === "link" ? tradeLink(price.url) : "";
     var ninja = price.status === "link" ? ninjaLink(price.ninja_url) : "";
+    var reroll = price.status === "link" ? tradeLink(price.reroll_url) : "";
     var name = t.item || "this item";
     var listings = Array.isArray(price.listings) ? price.listings : [];
     var rows = (t.rows || []).map(function (text, i) {
@@ -444,6 +445,12 @@
       link: href ? { href: href, text: "Search the official trade site for " + name,
                      label: "Search the official trade site for " + name +
                             " (opens in a new tab)" } : null,
+      /* UTIL-UNIQUE-REROLL-LINK: the same unique with each modifier that has
+         a trade stat id at least this roll (the others are left out, and
+         the words say so); only on a unique press */
+      rerollLink: reroll ? { href: reroll, text: "Find " + name + " with at least these rolls (some mods left out)",
+                             label: "Find " + name + " with at least these rolls (some mods left out)" +
+                                    " on the official trade site (opens in a new tab)" } : null,
       ninjaLink: ninja ? { href: ninja, text: "Compare prices of items like " + name + " on poe.ninja",
                            label: "Compare prices of items like " + name + " on poe.ninja" +
                                   " (opens in a new tab)" } : null,

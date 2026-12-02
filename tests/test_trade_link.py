@@ -226,3 +226,53 @@ def test_webfetch_refuses_a_redirect_into_the_trade_site():
 def test_webfetch_still_allows_other_ggg_paths():
     assert webfetch.check_url("https://www.pathofexile.com/developer/docs",
                               ("www.pathofexile.com",))
+
+
+# -- UTIL-UNIQUE-REROLL-LINK: second link, each roll at least the pressed one --
+
+from server.al import price  # noqa: E402
+
+IDS = {"#% increased physical damage": "explicit.stat_1509134228"}
+
+
+def test_reroll_link_has_min_filter_per_known_stat():
+    it = item_mod.parse(UNIQUE_STAFF)
+    stats = price.reroll_stats(it, IDS)
+    assert stats == [("explicit.stat_1509134228", 80)]
+    url = trade.reroll_link(it, "Standard", stats)
+    league, q = _decode(url)
+    assert league == "Standard"
+    assert q["query"]["name"] == "Example Unique"
+    assert q["query"]["stats"] == [{"type": "and", "filters": [
+        {"id": "explicit.stat_1509134228", "value": {"min": 80}, "disabled": False}]}]
+    assert trade.is_search_link(url)
+
+
+def test_reroll_missing_id_means_no_filter_and_no_link():
+    it = item_mod.parse(UNIQUE_STAFF)
+    assert price.reroll_stats(it, {}) == []
+    assert price.reroll_stats(it, None) == []
+    with pytest.raises(ValueError, match="^no stat filters$"):
+        trade.reroll_query(it, [])
+
+
+def test_reroll_refuses_a_non_unique_and_bad_pairs():
+    ring = item_mod.parse(ADVANCED_RING)
+    with pytest.raises(ValueError, match="^not a unique$"):
+        trade.reroll_query(ring, [("explicit.stat_1", 5)])
+    it = item_mod.parse(UNIQUE_STAFF)
+    for bad in ([("rune.stat_1", 5)], [("explicit.stat_1", 0)],
+                [("explicit.stat_1", float("nan"))], [("explicit.stat_x", 3)]):
+        with pytest.raises(ValueError, match="^no stat filters$"):
+            trade.reroll_query(it, bad)
+
+
+def test_price_press_carries_reroll_url_only_for_a_unique_with_ids():
+    pc = price.PriceChecker(trade_ids=lambda: IDS)
+    doc = pc.request(UNIQUE_STAFF, at=1)
+    assert trade.is_search_link(doc["reroll_url"]) and doc["reroll_url"] != doc["url"]
+    assert price.card_of(doc)["reroll_url"] == doc["reroll_url"]
+    assert pc.request(ADVANCED_RING, at=2)["reroll_url"] is None
+    off = price.PriceChecker(trade_ids=lambda: {}).request(UNIQUE_STAFF, at=3)
+    assert off["reroll_url"] is None and trade.is_search_link(off["url"])
+    assert price.card_of(off)["reroll_url"] is None

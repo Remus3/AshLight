@@ -159,6 +159,13 @@
         rows.push({ text: v.link.text, link: { href: v.link.href, label: "Trade site" },
           linkName: v.item || "this item" });
       }
+      // UTIL-UNIQUE-REROLL-LINK: same trade search, each rolled modifier at
+      // least the pressed roll; the player's click opens it
+      if (v.rerollLink) {
+        rows.push({ text: v.rerollLink.text,
+          link: { href: v.rerollLink.href, label: "Trade site (rolls)", aria: v.rerollLink.label },
+          linkName: v.item || "this item" });
+      }
       // DATA-PRICE-NINJA-LINK: the poe.ninja category page, opened only by
       // the player's click in their browser; AshLight requests nothing
       if (v.ninjaLink) {

@@ -70,6 +70,15 @@ a new or changed price template is edited here, not in design 0001.
   uses the checked item's base, <base>.`) then `It matches base type and
   rarity only, not stats.`; link `Search the official trade site for
   rare <base> (<slot>)`
+- Unique reroll link (UTIL-UNIQUE-REROLL-LINK, web/prices.js `priceView`
+  `rerollLink`): a second trade-site link row on a trade-link price card
+  (status `link`), shown only when the core sends a reroll_url (a unique
+  press with at least one modifier that has a trade stat id); link
+  `Find <item> with at least these rolls (some mods left out)`, visible
+  label `Trade site (rolls)`, accessible name the same words plus ` on the
+  official trade site (opens in a new tab)`; it opens only on the player's
+  click and the app requests nothing for it (pinned in
+  app/test/prices.test.js)
 - poe.ninja compare link (DATA-GUIDE-ONE-BLOCK, web/prices.js
   `priceView` `ninjaLink`): the price card's second link row, shown only
   on a trade-link price card (status `link`) when the core sends a
