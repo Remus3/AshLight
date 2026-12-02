@@ -109,3 +109,34 @@ Open question (not chased): the client quit at 02:34:23Z
 (client-exit.json reason quit) left no stop line in run.log and the core
 kept running; tray Quit should run stop.ps1. A start after a quit that
 really stops the core would have applied 0.3.0 through startCore.
+
+## REL-APPLY-030 (manual apply; 2026-12-02 02:41Z)
+
+Before: no installed-copy Electron client ran (processes matched by the
+home path). The home's supervisor (started 2026-11-30) and core (started
+02:36:39Z) still ran after the operator's tray Quit, confirming the open
+question above. install.json read 0.2.0-rc.2, previous 0.2.0-rc.0.
+
+Stop: data/stop.request written with 'stop' (the file stop.ps1 and
+applyNow of the 0.2.0-rc.2 payload write; the runtime dir of an installed
+copy is data/) at 02:41:36Z. Read back at 02:41:38Z: supervisor and core
+gone, 8960 not answering, core.alive removed. The home's stop.ps1 was not
+needed. The checkout's dev core on 8961 was not touched.
+
+Apply: runtime/python-3.14.10/python.exe app/0.2.0-rc.2/boot.py
+server.al.install apply-staged --home <home> (no --if-due) printed
+'switched 0.2.0-rc.2 to 0.3.0', exit 10, at 02:41:47Z.
+
+Read back after:
+1. install.json: version 0.3.0, previous 0.2.0-rc.2, channel stable,
+   pending_confirm true, start_attempts 0, updated_at 02:41:44Z.
+2. staged/ is empty. last-update.json switch block: action apply,
+   status switched, from 0.2.0-rc.2, version 0.3.0.
+3. Start Menu and Desktop AshLight.lnk: electron-45.4.1 electron.exe,
+   arguments app/0.3.0/app --client, working dir app/0.3.0/app.
+4. No installed-copy process runs; the client was not started.
+   data/stop.request stays (run.ps1 removes it at the next start).
+
+Next: the operator starts AshLight once from the Start Menu. That start
+confirms 0.3.0 (pending_confirm false); then the web-data re-ack of the
+REL-OWN-COPY step above (POST /api/web-data, ack 3) and its read-back.
