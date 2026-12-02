@@ -144,13 +144,23 @@
     setLine($("build-name"), v.title);
     renderBuildYou();
     var dl = document.createDocumentFragment();
+    // TC-CALC-WHY (decision 0104): a DPS or EHP figure opens Path of
+    // Building's own breakdown in the shared item info popover
+    var I = window.ALItemInfo;
     v.stats.slice(0, KEY_STATS_SHOWN).forEach(function (s) {
       var row = el("div", "");
       row.appendChild(el("dt", "", s.label));
-      row.appendChild(el("dd", "mono", s.value));
+      if (s.why && I && typeof I.whyButton === "function") {
+        var dd = el("dd", "mono");
+        dd.appendChild(I.whyButton(document, s.value, s.why, s.label));
+        row.appendChild(dd);
+      } else {
+        row.appendChild(el("dd", "mono", s.value));
+      }
       dl.appendChild(row);
     });
     $("build-stats").replaceChildren(dl);
+    if (I && typeof I.sync === "function") { I.sync(); }
     $("build-stats-empty").hidden = v.stats.length > 0;
     setLine($("build-copy-status"), "");
     $("build-copy").setAttribute("aria-label", "Copy the build code for Path of Building");
