@@ -8,7 +8,10 @@ A copy differs from the build only in:
 - `<Input>` lines of the active config set for `enemyIsBoss`,
   `enemy<Element>Resist` and `conditionEnemy<Element>Exposure` (which
   exposure options PoB flag-gates is decided by the caller, decision 0100
-  item 4; this module only writes the lines it is given).
+  item 4; this module only writes the lines it is given);
+- TC-CONFIG-HONEST (decision 0105): a PoB condition check box, an Input
+  named `condition<Name>` (CONDITION_RE) set to a boolean. set_conditions()
+  lists the ones the build's active config set ticks.
 
 Every other byte is kept. The copy is then re-parsed and compared element
 by element with the build plus exactly those edits (the decision 0089
@@ -31,6 +34,17 @@ BOSS_INPUT = "enemyIsBoss"
 RESIST_INPUTS = tuple("enemy%sResist" % e for e in RESIST_ELEMENTS)
 EXPOSURE_INPUTS = tuple("conditionEnemy%sExposure" % e for e in EXPOSURE_ELEMENTS)
 INPUT_NAMES = (BOSS_INPUT,) + RESIST_INPUTS + EXPOSURE_INPUTS
+# TC-CONFIG-HONEST: PoB's condition check boxes (ConfigOptions.lua vars
+# "condition..."); an exposure name outside EXPOSURE_INPUTS stays refused
+CONDITION_RE = re.compile(r"^condition[A-Z][A-Za-z0-9]{1,60}$")
+_EXPOSURE_RE = re.compile(r"^conditionEnemy[A-Za-z]+Exposure$")
+
+
+def is_condition(name):
+    """True for a PoB condition check box name this module may write."""
+    if not isinstance(name, str) or not CONDITION_RE.match(name):
+        return False
+    return not _EXPOSURE_RE.match(name) or name in EXPOSURE_INPUTS
 
 
 def _tag_re(name):
@@ -59,11 +73,36 @@ def input_attr(name, value):
         if _is_int(value) and RESIST_MIN <= value <= RESIST_MAX:
             return ("number", str(value))
         return None
-    if name in EXPOSURE_INPUTS:
+    if name in EXPOSURE_INPUTS or is_condition(name):
         if isinstance(value, bool):
             return ("boolean", "true" if value else "false")
         return None
     return None
+
+
+def set_conditions(xml):
+    """The condition check boxes (is_condition) the build's active config
+    set ticks: Input lines holding exactly a name and boolean="true", in
+    file order, each name once. () with no config; None when `xml` is not
+    a build."""
+    if not isinstance(xml, str):
+        return None
+    try:
+        model.parse(xml)
+        root = model._root(xml)
+    except (model.BuildError, model.ET.ParseError):
+        return None
+    cfg = root.find("Config")
+    if cfg is None:
+        return ()
+    holder = model._active_set(cfg, "ConfigSet", "activeConfigSet")
+    out = []
+    for el in holder.findall("Input") if holder is not None else ():
+        name = el.get("name")
+        if (set(el.attrib) == {"name", "boolean"} and el.get("boolean") == "true"
+                and is_condition(name) and name not in out):
+            out.append(name)
+    return tuple(out)
 
 
 def _attrs(tag):

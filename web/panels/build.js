@@ -413,7 +413,31 @@
     }
   }
 
+  /* TC-CONFIG-HONEST (decision 0105): the core's rows naming the DPS with
+     no PoB conditions and the two that add the most (snapshot
+     "config_honest", words from server/al/text/confighonest.py); painted
+     only when the core's key moves. */
+  var configKey; // undefined until the first paint
+  function renderConfig(s) {
+    var v = s && s.config_honest;
+    var rows = v && Array.isArray(v.rows) ? v.rows.filter(function (r) {
+      return typeof r === "string" && r;
+    }).slice(0, 2) : [];
+    var key = rows.length ? String(v.key) + "|" + rows.join("|") : null;
+    if (key === configKey) { return; }
+    configKey = key;
+    var box = $("build-config");
+    box.replaceChildren();
+    rows.forEach(function (r) {
+      var p = el("p", "row-meta one-line muted", r);
+      p.setAttribute("title", r);
+      box.appendChild(p);
+    });
+    box.hidden = !rows.length;
+  }
+
   function paint(s) {
+    renderConfig(s);
     // MATH-NEXT-LOOK: a new PoB-scored item check may add PoB stat weights
     // for a slot, so the build view is read again (no click)
     var pobEval = s.eval && s.eval.calc && s.eval.calc.source === "pob" ? s.eval.id : null;
