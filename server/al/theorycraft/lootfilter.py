@@ -28,7 +28,7 @@ request, web data on only), in Divine Orbs. Conservative: a unique base is
 tiered by the CHEAPEST well-listed unique on it (the filter cannot tell
 uniques of one base apart), thin markets are left out, and a name the
 filter grammar cannot carry as it is is left out rather than changed.
-Tiers: top (TOP_DIVINE and up: big text, red beam, star icon), worth
+Tiers: top (TOP_DIVINE and up: big text, orange beam, star icon), worth
 picking up (PICK_DIVINE and up: larger text, white beam), and everything
 else gets no block at all, so the player's own filter decides. AshLight
 never writes a Hide block.
@@ -144,6 +144,33 @@ def stamp(prices=None, today=None):
     return f"# Made on {day}."
 
 
+# UTIL-FILTER-CVD: the one authored palette of the snippet. Three roles:
+# top value, worth picking up, and the build's own bases. The border
+# colours stay at least CIEDE2000 20 apart under protanopia, deuteranopia
+# and tritanopia simulation, and each meets the design system's non-text
+# floor (3:1, SC 1.4.11) against LABEL_BACKGROUND over a white scene
+# (tests/test_lootfilter_cvd.py). Beam colour words and icon shapes differ
+# per role too, so colour is never the only cue. Orange against sky blue
+# keeps the blue-yellow axis that red-green colour blindness leaves intact;
+# white differs from both by lightness, which tritanopia leaves intact.
+PALETTE = {
+    "top": {"border": (240, 100, 20), "effect": "Orange", "icon": "0 Orange Star"},
+    "pick": {"border": (255, 255, 255), "effect": "White", "icon": "1 White Circle"},
+    "build": {"border": (80, 170, 255), "effect": "Blue", "icon": "1 Blue Diamond"},
+}
+# the label background every AshLight block sets (black, alpha 240), so
+# the border contrast is a measured fact, not the game's default
+LABEL_BACKGROUND = (0, 0, 0, 240)
+
+
+def _style(role):
+    p = PALETTE[role]
+    return ["    SetBorderColor " + " ".join(str(c) for c in p["border"]),
+            "    SetBackgroundColor " + " ".join(str(c) for c in LABEL_BACKGROUND),
+            "    PlayEffect " + p["effect"],
+            "    MinimapIcon " + p["icon"]]
+
+
 def _quoted(names):
     return " ".join(f'"{n}"' for n in names)
 
@@ -154,22 +181,18 @@ def _tier_lines(t):
     lines = [f"# Value tiers from poe.ninja prices: {TOP_DIVINE:g} Divine Orb or more, and",
              f"# {PICK_DIVINE:g} Divine Orb or more. Nothing is hidden: cheaper items keep",
              "# the look your own filter gives them."]
-    blocks = (("stack_top", None, 45, "255 60 60", "Red", "0 Red Star"),
-              ("unique_top", "Unique", 45, "255 60 60", "Red", "0 Red Star"),
-              ("stack_pick", None, 40, "255 255 255", "White", "1 White Circle"),
-              ("unique_pick", "Unique", 40, "255 255 255", "White", "1 White Circle"))
-    for key, rarity, size, colour, effect, icon in blocks:
+    blocks = (("stack_top", None, 45, "top"),
+              ("unique_top", "Unique", 45, "top"),
+              ("stack_pick", None, 40, "pick"),
+              ("unique_pick", "Unique", 40, "pick"))
+    for key, rarity, size, role in blocks:
         if not t[key]:
             continue
         lines.append("Show")
         if rarity:
             lines.append("    Rarity " + rarity)
         lines += ["    BaseType == " + _quoted(t[key]),
-                  f"    SetFontSize {size}",
-                  "    SetBorderColor " + colour,
-                  "    PlayEffect " + effect,
-                  "    MinimapIcon " + icon,
-                  ""]
+                  f"    SetFontSize {size}"] + _style(role) + [""]
     return lines
 
 
@@ -212,10 +235,7 @@ def _body_lines(build, base_names=None, prices=None):
               "Show",
               "    Rarity Rare",
               "    BaseType == " + " ".join(f'"{n}"' for n in names),
-              "    SetFontSize 40",
-              "    SetBorderColor 255 190 60",
-              "    PlayEffect Yellow",
-              "    MinimapIcon 1 Yellow Diamond"]
+              "    SetFontSize 40"] + _style("build")
     return lines
 
 
