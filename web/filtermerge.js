@@ -9,7 +9,10 @@
    nothing runs without the player picking a file. No timers.
    TC-FILTER-ONE-CONTROL (F-158): this file pick is the card's one primary
    filter control; the plain ashlight.filter download is a small link beside
-   it, and the core dates AshLight's section and names its prices' league. */
+   it, and the core dates AshLight's section and names its prices' league.
+   UTIL-FILTER-CHECK (decision 0033 amendment 2026-12-02): the same answer carries the core's
+   report on the picked file (header X-AL-Filter-Check, JSON with one plain
+   "said" sentence); its sentence follows the saved line. Report only. */
 (function (root, factory) {
   "use strict";
   var api = factory();
@@ -44,6 +47,19 @@
     return FAILED;
   }
 
+  var CHECK_HEADER = "X-AL-Filter-Check";
+  var MAX_SAID = 1500;
+
+  /* The report sentence from the header, or "" when there is none or it is
+     not one plain printable ASCII line (shown as text, never markup). */
+  function checkText(raw) {
+    var doc;
+    try { doc = JSON.parse(String(raw || "")); } catch (e) { return ""; }
+    var said = doc && typeof doc.said === "string" ? doc.said : "";
+    if (!said || said.length > MAX_SAID || !/^[\x20-\x7e]+$/.test(said)) { return ""; }
+    return said;
+  }
+
   function savedText(name) {
     return "Saved " + name + " to your downloads. Your own filter is unchanged. Move the " +
       "new file to the game's filter folder.";
@@ -75,7 +91,8 @@
       var name = fileName(r.headers.get("Content-Disposition"));
       return r.blob().then(function (blob) {
         env.save(blob, name);
-        env.tell(savedText(name));
+        var report = checkText(r.headers.get(CHECK_HEADER));
+        env.tell(savedText(name) + (report ? " " + report : ""));
       });
     }).catch(function () {
       env.tell(sent ? OFFLINE : FAILED);
@@ -83,5 +100,6 @@
   }
 
   return { run: run, fileName: fileName, refusedText: refusedText, savedText: savedText,
+           checkText: checkText, CHECK_HEADER: CHECK_HEADER,
            MAX_BYTES: MAX_BYTES, TOO_BIG: TOO_BIG, FAILED: FAILED, OFFLINE: OFFLINE };
 }));
