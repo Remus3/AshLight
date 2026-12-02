@@ -45,3 +45,67 @@ wording_version 3.
 REL-AUTO-E2E facts (the row stays open): v0.3.0 staged
 2026-12-01T07:54:34Z; applied and confirmed: none yet. v0.2.0 was
 superseded by the 0.3.0 staging and never applied.
+
+## REL-NOUPDATE (operator report; read 2026-12-02 02:35Z to 02:50Z)
+
+Report: the installed copy (home under the AL sidecar Install folder,
+-InstallDir) stayed on 0.2.0-rc.2 after a Start Menu start, an Update now
+click and a second Start Menu start, with 0.3.0 staged and due.
+
+Read back:
+1. install.json: version 0.2.0-rc.2, previous 0.2.0-rc.0, pending_confirm
+   false, start_attempts 0 (unchanged at 02:50Z).
+2. staged/0.3.0.json: apply_after 2026-12-01T09:53:22Z, staged_at
+   2026-12-01T07:54:34Z; app/0.3.0 is laid out; runtimes match the pin.
+3. logs/reports/last-update.json: status staged, selftest passed,
+   at 2026-12-01T07:54:34Z; no apply line written since (a busy answer
+   writes none). update_skip.json holds only 0.2.0-rc.2.
+4. data/local.json keys: web_data true, web_data_ack 2 (not a cause:
+   apply-staged reads no ack). No apply_now.request and no client.alive
+   (0.2.0-rc.2 has no client heartbeat).
+5. Start Menu shortcut: electron-45.4.1 electron.exe with app/0.2.0-rc.2/app
+   --client (correct for the active version).
+6. Processes of the home: keepalive supervisor running since
+   2026-11-30T22:43Z (never exited), core restarted at 02:33:50Z and again
+   at 02:36:39Z, client started 02:34:37Z by the operator.
+7. core.log / run.log / keepalive.log: 02:33:48Z core "stop requested
+   (stop.request)"; 02:33:50Z run.ps1 "keepalive supervisor already
+   running (no-op)", new core; keepalive "watching core pid <new>", no
+   "user stop" line. The same at 02:36:38Z (a second Update now).
+
+Root cause:
+(a) Start: the 0.2.0-rc.2 client runs apply-staged --if-due only inside
+    startCore (app/client/launcher.js:272 of that payload), and
+    connect() calls startCore only when the core does not answer
+    (app/client/window.js:461-466). Quit left the core and supervisor
+    running, so no start ever ran the update step. Main covers this case
+    by the idle apply (decision 0102, commit 9fe4b1e2), which uses applyNow.
+(b) Update now: applyNow waited only for the core (health and core.alive,
+    launcher.js:369-386 of that payload), then ran apply-staged once. The
+    supervisor sees stop.request only on its next 5 s poll
+    (server/al/keepalive.py POLL_S), so switch.core_running (supervisor
+    lock) answered EXIT_BUSY (switch.py apply, "a core of this home
+    runs"); applyNow restarted through run.ps1, which removes stop.request
+    (scripts/run.ps1:304-305), and the supervisor stayed. Current main had
+    the same applyNow, so the idle apply would have failed the same way.
+
+Fix on main: 30c47058 (applyNow asks apply-staged again every 1 s while it
+answers busy, at most 15 s; regression tests in app/test/launcher.test.js).
+
+Side note: the installed client writes no overlay.log (main.js opens the
+log only under AL_SIDECAR_ROOT, which a Start Menu start does not set).
+
+Manual apply: not run. The operator's installed client was running
+(started 02:34:37Z); this session does not stop a client the operator
+started. Marker read back after the check: 0.2.0-rc.2.
+
+Next: the operator quits AshLight from the tray, then runs the manual
+apply-staged route of the hand-off (or a session does it once the client
+is gone), then starts from the Start Menu once. v0.3.0 carries the idle
+apply (9fe4b1e2) but not 30c47058, so its Update now and idle apply keep
+the busy race until the next release ships the fix.
+
+Open question (not chased): the client quit at 02:34:23Z
+(client-exit.json reason quit) left no stop line in run.log and the core
+kept running; tray Quit should run stop.ps1. A start after a quit that
+really stops the core would have applied 0.3.0 through startCore.
