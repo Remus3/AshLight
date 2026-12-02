@@ -32,6 +32,7 @@ MAX_WORDS = 12
 SNAPSHOT, ADVANCED, SHAPE, AS_IS = "snapshot", "advanced", "shape", "as-is"
 EXPLICIT_SECTIONS = ("explicit", "desecrated", "fractured")
 _OF_RE = re.compile(r"\s+of\s+", re.I)
+_CLASS_SPLIT = re.compile(r"(?<=[a-z])(?=[A-Z])")  # iteminfo._CLASS_SPLIT
 
 
 def load_names(path):
@@ -67,6 +68,37 @@ def names_from_doc(doc):
         if len(name.split()) <= MAX_WORDS:
             out.setdefault(name.lower(), name)
     return out
+
+
+def classes_from_doc(doc):
+    """UTIL-FILTER-CHECK: the lower-case class words ("body armour") of the
+    released bases of a parsed base_items document; repoe-fork's ids are
+    put in words the way iteminfo.class_words does. Not an object gives
+    an empty set."""
+    if not isinstance(doc, dict):
+        return set()
+    out = set()
+    for entry in doc.values():
+        if not isinstance(entry, dict) or entry.get("release_state") == "unreleased":
+            continue
+        cls = entry.get("item_class")
+        if not isinstance(cls, str) or not cls.strip() or len(cls) > 60:
+            continue
+        out.add(" ".join(_CLASS_SPLIT.sub(" ", cls.strip()).split()).lower())
+    return out
+
+
+def load_classes(path):
+    """classes_from_doc of a cached base_items.json; missing, oversized or
+    malformed gives an empty set."""
+    try:
+        p = Path(path)
+        if p.stat().st_size > MAX_BYTES:
+            return set()
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return set()
+    return classes_from_doc(doc)
 
 
 def default_path(environ=None):
