@@ -107,6 +107,32 @@
     setLine($("build-you"), v.you);
     $("build-you").hidden = !v.you;
     setLine($("build-source"), sourceLine(buildDoc));
+    renderGap(getSnap());
+  }
+
+  /* TC-WORN-GAP (decision 0105): the snapshot's "worn_gap" rows, composed
+     by the core (server/al/text/worngap.py), one line each, the biggest gap
+     first; nothing while the read runs or when there is no gap. Painted
+     only when the rows change. */
+  var gapKey = null;
+
+  function renderGap(s) {
+    var v = s && s.worn_gap;
+    var rows = v && Array.isArray(v.rows) ? v.rows.filter(function (r) {
+      return typeof r === "string" && r;
+    }).slice(0, 3) : [];
+    var key = rows.join("\n");
+    if (key === gapKey) { return; }
+    gapKey = key;
+    var box = $("build-gap");
+    var frag = document.createDocumentFragment();
+    rows.forEach(function (r, i) {
+      var p = el("p", i ? "row-meta one-line muted" : "row-body one-line", r);
+      p.setAttribute("title", r);
+      frag.appendChild(p);
+    });
+    box.replaceChildren(frag);
+    box.hidden = rows.length === 0;
   }
 
   var KEY_STATS_SHOWN = 6; // plan 03 section 4: key stats (6)
