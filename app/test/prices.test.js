@@ -212,6 +212,23 @@ test("poe.ninja link: shown only for an https poe.ninja economy URL", () => {
   assert.equal(p.ninjaLink("https://poe.ninja/"), "");
 });
 
+/* UTIL-UNIQUE-REROLL-LINK: the second trade link of a unique press. */
+test("reroll link: shown only for a trade2 search URL on a link card", () => {
+  const card = { id: 9, status: "link", url: LINK, reroll_url: LINK + "2", at: 1, listings: [],
+    text: { item: "Doom Grip", sentence: "x", rows: [] } };
+  const v = p.priceView(card, RATES, null);
+  assert.equal(v.rerollLink.href, LINK + "2");
+  assert.equal(v.rerollLink.text, "Find Doom Grip with at least these rolls (some mods left out)");
+  assert.equal(v.rerollLink.label, v.rerollLink.text +
+    " on the official trade site (opens in a new tab)");
+  for (const bad of [undefined, null, "", 7, "https://evil.example/x?q=1"]) {
+    assert.equal(p.priceView(Object.assign({}, card, { reroll_url: bad }), RATES, null).rerollLink,
+      null, String(bad));
+  }
+  const err = p.priceView(Object.assign({}, card, { status: "error", error: "x" }), RATES, null);
+  assert.equal(err.rerollLink, null);
+});
+
 /* TC-UPGRADE (decision 0017 item 3): the item check's upgrade-search link. */
 const UP_URL = "https://www.pathofexile.com/trade2/search/poe2/Standard?q=%7B%22query%22%3A%7B%7D%7D";
 

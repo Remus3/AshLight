@@ -384,7 +384,9 @@ class Core:
         # the core never opens the link.
         self.price = price.PriceChecker(league=self.trade_league,
                                         card=self.state.set_price,
-                                        lookup=self.rates.lookup)
+                                        lookup=self.rates.lookup,
+                                        trade_ids=lambda: (self.trade_ids.get()
+                                                           if self.web_data_enabled() else {}))
         # UTIL-RUN-HISTORY (decision 0036): finished act splits and deaths
         # per zone across runs, one bounded file under the runtime dir.
         self.history = runhistory.RunHistory(self.runtime / runhistory.FILE_NAME)

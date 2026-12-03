@@ -2251,3 +2251,16 @@ of the HALT check.
   line before any calc start (then start the calc, as the rotation read does),
   Play region I gets a 0092 amendment for it, or decision 0103's run window is
   withdrawn.
+- UTIL-UNIQUE-REROLL-LINK (decision 0107, amends 0017 and 0037): a press of a
+  unique item adds a second offline trade link (reroll_url) beside the price
+  link: the same name and base search plus one "and" stat group whose minimum
+  is the pressed roll, so it finds copies rolled at least as high;
+  trade.reroll_query / reroll_link build it and price.reroll_stats picks the
+  modifiers. Stat ids come only from the decision 0037 index (cached
+  repoe-fork, web_data on); a missing id means no filter, and a modifier with
+  several numbers, a value that is not positive, a "(Local)" twin, an
+  implicit, rune or enchant line, or past 12 modifiers is left out, never
+  guessed; with no usable filter there is no second link. URL only: the player
+  opens it in their own browser, no trade2 call (decision 0017). Reverses if:
+  GGG documents trade endpoints or bars the ?q= form (0017), the omitted-mods
+  wording misleads players, or a reroll search proves to over-filter in play.
