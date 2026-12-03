@@ -904,11 +904,12 @@ class Core:
 
     def search_hosts(self):
         """UTIL-SAVED-SEARCHES: the link hosts a saved link may name (the
-        store's copy of config/link_hosts.json, else read once now)."""
+        store's copy of config/link_hosts.json, else a lazy copy read on
+        the first link check)."""
         store = getattr(self, "saved_searches", None)
         if store is not None:
             return store.hosts
-        return savedsearches.load_hosts()
+        return savedsearches.LazyHosts()
 
     def export_saved_searches(self, doc):
         """UTIL-SAVED-SEARCHES (decision 0036 amendment 2026-12-02): doc

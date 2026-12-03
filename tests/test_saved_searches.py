@@ -371,3 +371,48 @@ def test_modules_are_stdlib_ascii_lf():
         text = raw.decode("ascii")
         for bad in ("subprocess", "socket", "urlopen", "requests", "clipboard"):
             assert bad not in text, (mod.__name__, bad)
+
+
+def test_attaching_a_core_opens_no_link_hosts_file(tmp_path, monkeypatch):
+    """Decision 0049 / 0036 amendment 2026-12-02: the host list is read on
+    the first link check, never when a core attaches, so a demo or isolated
+    core opens nothing outside its own folders."""
+    import builtins
+    import io
+    import os
+    seen = []
+    real_open, real_os_open = io.open, os.open
+
+    def open_spy(f, mode="r", *a, **k):
+        if isinstance(f, (str, os.PathLike)):
+            seen.append(os.fspath(f))
+        return real_open(f, mode, *a, **k)
+
+    def os_open_spy(p, flags, *a, **k):
+        seen.append(os.fspath(p))
+        return real_os_open(p, flags, *a, **k)
+
+    loads = []
+    real_load = savedsearches.load_hosts
+    monkeypatch.setattr(savedsearches, "load_hosts",
+                        lambda path=None: loads.append(1) or real_load(path))
+    log = tmp_path / "Client.txt"
+    log.write_bytes(b"")
+    monkeypatch.setattr(builtins, "open", open_spy)
+    monkeypatch.setattr(io, "open", open_spy)
+    monkeypatch.setattr(os, "open", os_open_spy)
+    core = Core(runtime=tmp_path / "rt", log_path=str(log), tail=False, poll_s=0.05,
+                config_path=tmp_path / "local.json")
+    try:
+        store = core.saved_searches
+        assert isinstance(store, savedsearches.SavedSearches)
+        assert not [p for p in seen if p.endswith(savedsearches.HOSTS_FILE)]
+        assert loads == []
+        store.add("search", "maps", "delirium")  # a search string reads no host list
+        assert loads == []
+        store.add("link", "ninja", "https://poe.ninja/poe2/builds")
+        assert loads == [1]  # read on the first link check, then kept
+        store.add("link", "trade", TRADE)
+        assert loads == [1]
+    finally:
+        core.close()

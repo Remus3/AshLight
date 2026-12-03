@@ -78,6 +78,26 @@ def load_hosts(path=None):
     return tuple(h for h in hosts if isinstance(h, str) and _HOST.match(h))
 
 
+class LazyHosts:
+    """The load_hosts() tuple, read on the first iteration and then kept:
+    config/link_hosts.json is opened only when a link is checked, never
+    when a core attaches (decision 0049)."""
+
+    def __init__(self, loader=None):
+        self._loader = loader or load_hosts
+        self._hosts = None
+        self._lock = threading.Lock()
+
+    def get(self):
+        with self._lock:
+            if self._hosts is None:
+                self._hosts = tuple(self._loader())
+            return self._hosts
+
+    def __iter__(self):
+        return iter(self.get())
+
+
 def link_ok(url, hosts):
     """True for an https URL to a listed host or its subdomain, with no
     port, user part, space or control character, at most MAX_LINK long."""
@@ -190,11 +210,26 @@ class SavedSearches:
 
     def __init__(self, path, hosts=None):
         self.path = Path(path)
-        self.hosts = tuple(hosts) if hosts is not None else load_hosts()
-        self._lock = threading.Lock()
-        self._rows = clean(jsonfile.read_json(
-            self.path, max_bytes=MAX_BYTES, kind=dict, default=None, backup=True),
-            self.hosts)
+        # UTIL-SAVED-SEARCHES (decision 0036 amendment 2026-12-02): nothing is
+        # read at attach; the file on first use, the host list on the first
+        # link check (decision 0049: an isolated core opens no config file)
+        self.hosts = tuple(hosts) if hosts is not None else LazyHosts()
+        self._lock = threading.RLock()
+        self._loaded = None
+
+    @property
+    def _rows(self):
+        with self._lock:
+            if self._loaded is None:
+                self._loaded = clean(jsonfile.read_json(
+                    self.path, max_bytes=MAX_BYTES, kind=dict, default=None,
+                    backup=True), self.hosts)
+            return self._loaded
+
+    @_rows.setter
+    def _rows(self, rows):
+        with self._lock:
+            self._loaded = rows
 
     def view(self):
         with self._lock:

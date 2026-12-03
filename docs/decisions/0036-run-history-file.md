@@ -152,7 +152,11 @@ while web data is off.
   and retried by a jsonfile.Saver ("searches", plug/stores.py names it).
 - A link is kept only when it is https, with no port or user part, to a
   host of config/link_hosts.json or its subdomain (the companion's own
-  link rule, decision 0041); a missing host file refuses every link. The
+  link rule, decision 0041); a missing host file refuses every link.
+  The host list is read lazily, on the first link check, and the saved
+  file on its first use, never when a core attaches, so a demo or other
+  isolated core opens nothing outside its own folders (decision 0049;
+  tests/test_saved_searches.py spies on every open at attach). The
   core stores text and sends nothing; the dashboard copies a string only
   inside its Copy click (decision 0014) and a link opens only on its click
   in the player's browser, where the client checks the host again.
