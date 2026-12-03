@@ -801,11 +801,28 @@ _WATCHED = ("open", "os.mkdir", "os.remove", "os.rename", "os.rmdir", "os.listdi
             "os.scandir", "os.truncate", "shutil.copyfile", "shutil.rmtree")
 
 
+_FINDER_FILE = "<frozen importlib._bootstrap_external>"
+
+
+def _import_finder_listing():
+    """True when the os.listdir being audited is Python's own import
+    system refilling a path finder's directory cache (FileFinder._fill_cache
+    lists a sys.path entry, the repo root among them, on the first import
+    after that folder's mtime moved; another xdist worker writing in the
+    root moves it). That listing is the interpreter's, not the recipe's
+    (TEST-RECIPE-ROOT-LISTING). Only that exact caller is exempt."""
+    f = sys._getframe(2)  # 0 this, 1 _hook, 2 the caller of os.listdir
+    code = f.f_code
+    return code.co_name == "_fill_cache" and code.co_filename == _FINDER_FILE
+
+
 def _hook(event, args):
     rec = _AUDIT["rec"]
     if rec is None or event not in _WATCHED:
         return
     if threading.get_ident() in rec["skip"]:
+        return
+    if event == "os.listdir" and _import_finder_listing():
         return
     path = args[0] if args else None
     mode = args[1] if event == "open" and len(args) > 1 else None
