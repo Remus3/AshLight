@@ -24,6 +24,7 @@ from server.al import core as core_mod
 from server.al import http as al_http
 from server.al import plug
 from server.al.core import Core
+from plug_folder import plug_folder
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "p" * 48
@@ -92,16 +93,26 @@ ROUTES = {("GET", "/zzq-out"): _fn, ("GET", "/web/zzq.js"): _fn, ("GET", "/event
 @pytest.fixture
 def plugs(tmp_path):
     """A plug folder under tmp_path in place of the real one."""
-    folder = tmp_path / "plugs"
-    folder.mkdir()
-    saved = list(plug.__path__)
-    plug.__path__[:] = [str(folder)]
-    plug.reset()
-    try:
+    with plug_folder(tmp_path) as folder:
         yield folder
-    finally:
-        plug.__path__[:] = saved
-        plug.reset()
+
+
+def test_a_swapped_plug_folder_gives_back_the_same_plug_modules(tmp_path):
+    # TEST-WORN-GAP-HOLDER-FLAKE: plug.reset() drops server.al.plug.* from
+    # sys.modules, so a later discovery imported fresh copies and a test
+    # module's top-level 'from server.al.plug import worngap' no longer
+    # named the class a real Core attached.
+    from server.al.plug import worngap
+    plug.modules()
+    with plug_folder(tmp_path) as folder:
+        _write(folder, "x_probe", "ORDER = 1\n")
+        assert [m[1] for m in plug.modules()] == ["x_probe"]
+    found = {name: mod for _, name, mod in plug.modules()}
+    assert found["worngap"] is worngap
+    assert sys.modules["server.al.plug.worngap"] is worngap
+    assert plug.worngap is worngap
+    assert "server.al.plug.x_probe" not in sys.modules
+    assert not hasattr(plug, "x_probe")
 
 
 def _write(folder, name, text):
