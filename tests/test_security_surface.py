@@ -85,6 +85,9 @@ ROUTES = {
     ("GET", "/api/iteminfo"): (HEADER, None),
     # UI-CARD-COLLAPSE: the plug route (server/al/plug/uilayout.py, decision 0082)
     ("GET", "/api/ui/layout"): (HEADER, None),
+    # UTIL-SAVED-SEARCHES: the plug route (server/al/plug/savedsearches.py,
+    # decision 0036 amendment 2026-12-02)
+    ("GET", "/api/saved-searches"): (HEADER, None),
     # PROGRESSION-VIEW: the plug route (server/al/plug/progression.py, decision 0092)
     ("GET", "/api/progression"): (HEADER, None),
     # TC-ROT-SITUATION: the plug route (server/al/plug/rotation.py, decision 0100)
@@ -113,6 +116,7 @@ ROUTES = {
     ("POST", "/api/update-now"): (HEADER, 4096),  # REL-UPDATE-TRIGGER: an empty body
     ("POST", "/api/theme"): (HEADER, 4096),  # PLAY-TD-04B-THEME-CHOICE
     ("POST", "/api/player-note"): (HEADER, 4096),  # PLAY-F-186A: text/plain
+    ("POST", "/api/saved-searches"): (HEADER, 4096),  # UTIL-SAVED-SEARCHES plug route
     # token PUT (count derived in the route table test)
     ("PUT", "/api/weights"): (HEADER, 64 * 1024),
     ("PUT", "/api/ui/layout"): (HEADER, 4096),  # UI-CARD-COLLAPSE plug route

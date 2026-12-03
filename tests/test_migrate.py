@@ -39,6 +39,8 @@ def checkout(tmp_path):
     _write(rt / "price_watch.json", json.dumps({"items": [{"name": "Chaos Orb"}]}) + "\n")
     _write(rt / "zone_visits.json", json.dumps({"Ash": ["G1_1"]}) + "\n")
     _write(rt / "gen_builds.json", json.dumps({"tabs": []}) + "\n")
+    _write(rt / "saved_searches.json", json.dumps({"schema": 1, "entries": [
+        {"id": "s1", "kind": "search", "label": "rings", "text": "ring life"}]}) + "\n")
     _write(rt / "theorycraft" / "weights.json", json.dumps({"life": 1.0}) + "\n")
     _write(rt / "build" / "last-code.txt", "eNoLcode\n")
     _write(rt / "build" / "chars" / "c-Ash-12345678.txt", "eNoAshcode\n")
@@ -102,7 +104,8 @@ def test_player_data_reads_the_same_in_the_home(tmp_path):
     migrate.run(migrate.plan(rt, cfg, home), home=home)
     data = home / "data"
     for rel in ("consent.json", "run_history.json", "price_watch.json", "zone_visits.json",
-                "gen_builds.json", "theorycraft/weights.json", "build/last-code.txt",
+                "gen_builds.json", "saved_searches.json",  # UTIL-SAVED-SEARCHES
+                "theorycraft/weights.json", "build/last-code.txt",
                 "build/chars/c-Ash-12345678.txt", "build/active-character.txt"):
         assert (data / rel).read_bytes() == (rt / rel).read_bytes(), rel
     # consent reads the same through the reader the core uses

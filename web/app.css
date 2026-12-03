@@ -909,6 +909,12 @@ button.btn-32 { min-height: 2rem; padding: 0 var(--al-space-3); line-height: var
   font-size: var(--al-fs-meta); line-height: var(--al-lh-meta); }
 .al-row-ctl .al-row-lbl { color: var(--fk-text-muted); }
 .al-row-ctl .al-row-txt { font-family: var(--al-font-mono); font-size: var(--al-fs-meta); }
+/* UTIL-SAVED-SEARCHES: one line a saved entry; the whole text is its title */
+.saved-row .al-row-lbl { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.saved-row > button, .saved-row > a.out { flex: none; }
+.saved-row .al-row-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
 .al-pager { display: flex; align-items: center; justify-content: flex-end; gap: var(--al-space-1);
   min-height: 1.75rem; margin-top: auto; }
 .al-pager-count { margin-right: auto; font-size: var(--al-fs-meta); line-height: var(--al-lh-meta);

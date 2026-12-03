@@ -176,3 +176,43 @@ def test_core_import_failed_write_keeps_tabs_and_marks_saver(core, tmp_path, mon
     assert genbuilds.tick(core) is True
     saved = json.loads((Path(core.runtime) / genstore.FILE_NAME).read_text(encoding="ascii"))
     assert [t["label"] for t in saved["tabs"]] == ["file0", "file1"]
+
+
+# -- UTIL-SAVED-SEARCHES (decision 0036 amendment 2026-12-02) -----------------
+
+SEARCH_HOSTS = ("poe.ninja", "www.pathofexile.com")
+
+
+def _searches(n):
+    return {"entries": [{"kind": "search", "label": f"n{i}", "text": f"t{i}"}
+                        for i in range(n)]}
+
+
+def test_saved_searches_block_is_separate_and_round_trips():
+    doc = settingsio.with_saved_searches(_base(), _searches(2), SEARCH_HOSTS)
+    assert settingsio.SEARCHES_KEY not in doc["settings"]
+    assert settingsio.SEARCHES_KEY not in settingsio.ALLOWED
+    back = json.loads(json.dumps(doc))
+    rows = settingsio.saved_searches_of(back, SEARCH_HOSTS)
+    assert [r["label"] for r in rows] == ["n0", "n1"]
+    # the block carries no setting: an import never turns web data on
+    update, report = settingsio.parse_import(back, {"web_data": False})
+    assert settingsio.SEARCHES_KEY not in update and report["web_data_offered"] is False
+
+
+def test_saved_searches_absent_or_invalid_block_left_out():
+    base = _base()
+    assert settingsio.with_saved_searches(base, None, SEARCH_HOSTS) == base
+    assert settingsio.with_saved_searches(base, {"entries": "x"}, SEARCH_HOSTS) == base
+    assert settingsio.saved_searches_of(base, SEARCH_HOSTS) is None
+
+
+def test_saved_searches_bad_import_block_refuses_the_file():
+    for bad in ({"entries": [{"kind": "link", "label": "x", "text": "https://example.org/"}]},
+                {"entries": [{"kind": "search", "label": "x", "text": "a", "id": "s1"}]},
+                _searches(21), {"entries": []} | {"more": 1}, [],
+                {"entries": [{"kind": "search", "label": "a", "text": "same"},
+                             {"kind": "search", "label": "b", "text": "same"}]}):
+        with pytest.raises(settingsio.SettingsError):
+            settingsio.saved_searches_of(dict(_base(), **{settingsio.SEARCHES_KEY: bad}),
+                                         SEARCH_HOSTS)

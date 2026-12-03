@@ -36,6 +36,7 @@
 <script src="/web/iteminfo.js" defer></script>
 <script src="/web/kindler.js" defer></script>
 <script src="/web/settingsio.js" defer></script>
+<script src="/web/savedsearch.js" defer></script>
 <script src="/web/hotkeys.js" defer></script>
 <script src="/web/overlayparts.js" defer></script>
 <script src="/web/hints.js" defer></script>
@@ -990,7 +991,43 @@
         type="checkbox" aria-describedby="settings-notes-help"> Include my zone notes</label></p>
       <p id="settings-notes-help" class="muted small">Your notes carry your character
         names. Leave this off to keep them on this computer.</p>
+      <!-- UTIL-SAVED-SEARCHES (decision 0036 amendment 2026-12-02): the saved
+           searches join the backup only while this is ticked
+           (GET /api/settings-export?searches=1); off on every page load -->
+      <p class="tool-row"><label class="check" for="settings-searches"><input id="settings-searches"
+        type="checkbox"> Include my saved searches</label></p>
       <p id="settings-said" class="muted"></p>
+    </div>
+    </div>
+    <div class="rail-block">
+    <!-- UTIL-SAVED-SEARCHES (decision 0036 amendment 2026-12-02): up to 20
+         of the player's own search strings and trade links
+         (web/savedsearch.js, GET / POST /api/saved-searches). A string is
+         copied only on its Copy click, a link opens only on its click, to
+         the hosts of config/link_hosts.json. The answer line is not a live
+         region; the buttons point at it. -->
+    <div id="saved-box" class="tool saved-searches" role="group" aria-labelledby="saved-title">
+      <h4 id="saved-title" class="sub-h">Saved searches</h4>
+      <p id="saved-help" class="muted small">Keep up to 20 of your own search strings and
+        trade links. AshLight's own search strings stay on the Search strings card.</p>
+      <ul id="saved-list" class="al-pager-list saved-list"></ul>
+      <div id="saved-pager" class="al-pager" hidden>
+        <span id="saved-count" class="al-pager-count"></span>
+        <button id="saved-prev" type="button" class="al-pager-btn" aria-label="Previous page of saved searches">Prev</button>
+        <button id="saved-next" type="button" class="al-pager-btn" aria-label="Next page of saved searches">Next</button>
+      </div>
+      <p class="set-row"><label for="saved-kind">Kind</label>
+        <select id="saved-kind">
+          <option id="saved-kind-search" value="search" selected>Search string</option>
+          <option id="saved-kind-link" value="link">Trade link</option>
+        </select>
+        <label for="saved-label">Name</label>
+        <input id="saved-label" type="text" maxlength="40" autocomplete="off" spellcheck="false"></p>
+      <p class="set-row"><label for="saved-text">Text or link</label>
+        <input id="saved-text" type="text" maxlength="2000" autocomplete="off" spellcheck="false"
+          aria-describedby="saved-help saved-said">
+        <button id="saved-add" type="button" aria-describedby="saved-said">Save</button></p>
+      <p id="saved-said" class="muted"></p>
     </div>
     </div>
     <div class="rail-block">

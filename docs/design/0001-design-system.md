@@ -761,6 +761,7 @@ Generation rules:
    - runview: [`docs/design/copy/runview.md`](copy/runview.md)
    - swapreqs: [`docs/design/copy/swapreqs.md`](copy/swapreqs.md)
    - filtercheck: [`docs/design/copy/filtercheck.md`](copy/filtercheck.md)
+   - savedsearch: [`docs/design/copy/savedsearch.md`](copy/savedsearch.md)
 3. **Player text is quoted, never rewritten.** Whisper bodies and names
    are shown verbatim (textContent only, never innerHTML), clipped with
    "..." at the line limit.

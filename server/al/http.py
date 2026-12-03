@@ -530,6 +530,10 @@ class Handler(BaseHTTPRequestHandler):
         doc = self.server.core.export_settings()
         if query.get("notes") == ["1"]:
             doc = settingsio.with_notes(doc, self.server.core.player_notes.book())
+        # UTIL-SAVED-SEARCHES (decision 0036 amendment 2026-12-02):
+        # ?searches=1, sent only while "Include my saved searches" is ticked
+        if query.get("searches") == ["1"]:
+            doc = self.server.core.export_saved_searches(doc)
         text = json.dumps(doc, indent=2, ensure_ascii=True) + "\n"
         return self._send(200, text, "application/json; charset=utf-8", hdr)
 

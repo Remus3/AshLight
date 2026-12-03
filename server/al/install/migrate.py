@@ -59,6 +59,7 @@ RUNTIME_FILES = (
     "worn_gear.json",          # decision 0052
     "gen_builds.json",         # decision 0081 (Kindler tabs)
     "ui_layout.json",          # decision 0082 amendment
+    "saved_searches.json",     # decision 0036 amendment (UTIL-SAVED-SEARCHES)
     "theorycraft/weights.json",  # TC-EVAL stat weights
 )
 # folders copied file by file, recursively (plain files only, no links)

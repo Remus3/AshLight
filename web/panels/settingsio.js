@@ -67,6 +67,12 @@
       window.ALOverlayParts.wire(document, api);
       onConnect(function () { window.ALOverlayParts.load(document, api); });
     }
+    // UTIL-SAVED-SEARCHES: the player's saved searches (GET / POST
+    // /api/saved-searches); copy and open only on the player's click
+    if (window.ALSavedSearch) {
+      window.ALSavedSearch.wire(document, { fetch: function (url, opts) { return fetch(url, opts); },
+        token: token, nav: navigator });
+    }
     if (!window.ALSettingsIO) { return; }
     window.ALSettingsIO.wire(document, {
       fetch: function (url, opts) { return fetch(url, opts); },
