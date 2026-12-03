@@ -1,4 +1,4 @@
-"""Worn gear gap words (TC-WORN-GAP, decision 0105).
+"""Worn gear gap words (TC-WORN-GAP, decision 0106).
 
 The rows of the Build card's gap line, built from theorycraft/worngap.rank().
 Copy sheet: docs/design/copy/worngap.md. At most 3 rows of at most

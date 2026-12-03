@@ -2214,3 +2214,21 @@ of the HALT check.
   breach R7 (0024, 0028) on the real bridge, a press is delayed by the run in
   play, the two rows break the Build card's measured slack, players read the
   base as advice, or a decision amends 0024 to rank items against the base.
+- TC-WORN-GAP (decision 0106): with worn gear filed (decision 0052), the calc
+  already up and a PoB delta, the Build card's main page shows 'Biggest gap:
+  <slot>, about <n> percent DPS / <m> percent EHP behind the plan', at most 3
+  slots, ranked by the 0024 blend past its 1 percent band; each worn item is
+  swapped into the plan's slot through the bridge (delta.item_delta), PoB
+  numbers only, never recomputed; one plug tick (server/al/plug/worngap.py)
+  keyed by build XML, worn pairs, 10-level band and PoB pin, on its own daemon
+  worker, at most delta.MAX_PROBES calls and 12 s, never within 30 s of a
+  press (a press cancels it), never while game_idle is true; it never starts
+  the calc and ends when TC-CALC-IDLE reaps it (decision 0103 window); final
+  reads cached in memory (8 keys), partial and failed reads never cached; calc
+  off shows nothing; published as the snapshot "worn_gap" view, words in
+  server/al/text/worngap.py; Play region I is not used (needs a decision 0092
+  amendment). Reverses if: the rows mislead in play (a worn item PoB scores
+  oddly), three rows break the Build card's measured slack, players want the
+  line before any calc start (then start the calc, as the rotation read does),
+  Play region I gets a 0092 amendment for it, or decision 0103's run window is
+  withdrawn.

@@ -1,4 +1,4 @@
-"""TC-WORN-GAP (decision 0105): the worn gear gap on the Build card,
+"""TC-WORN-GAP (decision 0106): the worn gear gap on the Build card,
 through the plug seam (decision 0056).
 
 attach(core) makes one Holder (core.worn_gap), adds the "worn_gap" tick and

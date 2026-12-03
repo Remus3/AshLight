@@ -1,4 +1,4 @@
-"""TC-WORN-GAP (decision 0105): the worn gear against the plan, per slot.
+"""TC-WORN-GAP (decision 0106): the worn gear against the plan, per slot.
 
 Each worn item (decision 0052) is swapped into the active build's slot
 through the calc and ranked by the decision 0024 blend; the Build card shows

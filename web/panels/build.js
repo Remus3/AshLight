@@ -110,7 +110,7 @@
     renderGap(getSnap());
   }
 
-  /* TC-WORN-GAP (decision 0105): the snapshot's "worn_gap" rows, composed
+  /* TC-WORN-GAP (decision 0106): the snapshot's "worn_gap" rows, composed
      by the core (server/al/text/worngap.py), one line each, the biggest gap
      first; nothing while the read runs or when there is no gap. Painted
      only when the rows change. */

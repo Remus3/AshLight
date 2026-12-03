@@ -1,4 +1,4 @@
-# 0105 - Worn gear gap on the Build card (TC-WORN-GAP)
+# 0106 - Worn gear gap on the Build card (TC-WORN-GAP)
 
 Date: 2026-12-02. Source: ROADMAP row TC-WORN-GAP (research 0071 section
 5, gap 3). Builds on decisions 0004 (PoB computes), 0024 (blend, 1 percent

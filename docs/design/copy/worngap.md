@@ -2,7 +2,7 @@
 
 Templates of the worn gear gap line: `server/al/text/worngap.py` (`rows`,
 `figures` and the constants beside them), built from
-`server/al/theorycraft/worngap.py` `rank()` (TC-WORN-GAP, decision 0105).
+`server/al/theorycraft/worngap.py` `rank()` (TC-WORN-GAP, decision 0106).
 The rules that bind every template stay in design 0001 section 9
 ([0001-design-system.md](../0001-design-system.md)). This sheet holds the
 templates only; a new or changed template is edited here and in the module
