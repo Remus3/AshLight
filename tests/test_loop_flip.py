@@ -15,6 +15,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import al_loop  # noqa: E402
+import commit_subject  # noqa: E402
+import loop_review  # noqa: E402
 import roadmap  # noqa: E402
 
 from al_loopkit import (  # noqa: E402
@@ -292,9 +294,31 @@ def test_refused_lane_commit_is_salvaged_and_merged_in_main(tmp_path):
     assert rec["state"] == "merged" and "leak-sweep" in rec["error"]
     assert (root / "feature.txt").exists() and keep_refs(root) == ""
     assert git(wt, "status", "--porcelain") == ""  # lane index usable again
-    assert "refute-rounds: 0/3" in git(root, "log", "-1", "--format=%B", rec["commit"])
+    body = git(root, "log", "-1", "--format=%B", rec["commit"])
+    assert "refute-rounds: 0/3" in body
+    # LOOP-SALVAGE-SUBJECT: the typed subject is kept, the salvage fact is body
+    subject = git(root, "log", "-1", "--format=%s", rec["commit"])
+    assert commit_subject.parse(subject) is not None
+    assert commit_subject.check(subject + "\n") is None
+    assert "salvaged" not in subject
+    assert body.splitlines()[2] == loop_review.SALVAGE_LINE
     assert _done_line(root, A) is not None
     assert (root / "ROADMAP.md").read_text() == RM
+
+
+@pytest.mark.parametrize("msg", [
+    "feat(plan-grind-012): Grind spot\n\nplan GRIND-012\n\nrefute-rounds: 0/3\n",
+    "chore(plan-x): WIP (gates failed, not merged) x\n\nlabel\n",
+    "fix(plan-y): y",
+])
+def test_salvage_message_keeps_the_typed_subject(msg):
+    out = loop_review.salvage_message(msg)
+    subject = out.splitlines()[0]
+    assert subject == msg.splitlines()[0]
+    assert commit_subject.check(out) is None
+    assert out.splitlines()[1:3] == ["", loop_review.SALVAGE_LINE]
+    for line in msg.splitlines()[1:]:
+        assert line in out.splitlines()
 
 
 def _main_commit_refused(root):

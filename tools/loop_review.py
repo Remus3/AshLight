@@ -15,10 +15,22 @@ from loop_base import (
 from loop_gatefail import foreign_only, gate_unknown
 from loop_inbox import missing_ordered
 from loop_prompts import fix_prompt, verify_prompt
-from loop_roadmap import commit_body, commit_subject, is_duplicate, plan_titles
+from loop_roadmap import commit_body, commit_subject, is_duplicate, plan_titles, result_line
 
 ROUND_LOG_CAP = 2000  # plan 129: chars kept per finding in a round_log entry
 ROUND_LOG_MAX_FINDINGS = 10
+
+
+SALVAGE_LINE = "salvaged: lane commit refused by hook"
+
+
+def salvage_message(msg):
+    """LOOP-SALVAGE-SUBJECT: the salvage commit keeps the lane commit's typed
+    subject (tools/commit_subject.py) and carries the salvage fact as the
+    first body line, so a salvaged row merges with no subject retype."""
+    head, _, rest = (msg or "").partition("\n")
+    body = rest.lstrip("\n")
+    return f"{head}\n\n{SALVAGE_LINE}\n" + (f"\n{body}" if body else "")
 
 
 # ---------------------------------------------------------------- review and commit
@@ -138,6 +150,9 @@ class ReviewMixin:
             lane_samples.finish(self.d.main_tree, sampled, rec["id"])
             if not line:
                 return
+            n = self.log_denied(rec, rounds, line)
+            if n:
+                self.step(f"{rec['id']}: fix round {rounds} had {n} denied call(s)")
         rec["rounds"] = rounds
         self.commit(rec, wt, ok)
 
@@ -201,6 +216,25 @@ class ReviewMixin:
         if rec.get("rounds", 0) >= MAX_ROUNDS:
             entry["final"] = True  # the review-only pass after fix round 3
         rec.setdefault("round_log", []).append(entry)
+
+    @classmethod
+    def log_denied(cls, rec, rnd, line):
+        """LANE-PY-DENIED: a lane or fix-round run's refused tool calls
+        (al_lane.denied_tools) go on the round log as source "denied", so a
+        'no change' after a denied probe reads as such; returns their count."""
+        denied = al_lane.denied_tools(line)
+        if denied:
+            cls.log_round(rec, rnd, "denied", denied, always=True)
+        return len(denied)
+
+    @classmethod
+    def record_ran(cls, rec, line, finished):
+        """The lane worker's record of one finished lane run (state ran), its
+        refused tool calls on the round log (LANE-PY-DENIED)."""
+        rec.update(state="ran", worktree=line.get("worktree"), rc=line.get("rc"),
+                   error=line.get("error"), finished=finished,
+                   result=result_line(line.get("result")))
+        cls.log_denied(rec, 0, line)
 
     def row_still_open(self, rec):
         """LOOP-NOCHANGE-OPEN: True when rec is a plan item whose ROADMAP row
@@ -377,7 +411,7 @@ class ReviewMixin:
         if mh.returncode == 0 and mh.stdout.strip():
             parents += ["-p", mh.stdout.strip()]
         c = g(["commit-tree", tree.stdout.strip(), *parents, "-F", "-"], wt,
-              input="salvaged (lane commit refused by hook): " + msg)
+              input=salvage_message(msg))
         if c.returncode != 0:
             return False
         rec["commit"] = c.stdout.strip()

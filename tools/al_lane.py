@@ -60,9 +60,13 @@ SEED_FRESH = ("ops/runtime/watch/live1_report.json",)
 # plus the gate commands below; commits and merges are done by the main session.
 # LOOP-NOCHANGE-OPEN: tools/docs_fresh.py makes no request and writes nothing
 # (DOCS-FRESH); tools/electron_pin.py fetches and writes, so it stays out.
+# LANE-PY-DENIED: tools/test_select.py reads the tree and git and writes
+# nothing; the gate prompt orders it, so it is granted by name. No free
+# python -c or python <script>.py: a lane probes through a pytest file
+# (loop_prompts.LANE_SHELL), and a denied call is logged on the item.
 GATE_TOOLS = ("Bash(python -m pytest:*),Bash(npm test:*),Bash(node --test:*),"
               "Bash(python tools/leak_sweep.py:*),Bash(python tools/shots.py:*),"
-              "Bash(python tools/docs_fresh.py:*)")
+              "Bash(python tools/docs_fresh.py:*),Bash(python tools/test_select.py:*)")
 # A dependency-bump item needs npm and git add of a regenerated lockfile.
 # Dependabot bumps are re-applied in the main checkout by
 # tools/dependabot_reapply.py, so no gh is granted to a lane.
@@ -171,6 +175,30 @@ def sidecar_temp_env(environ=None, temp=None):
                 env.pop(k, None)
             else:
                 env[k] = v
+
+
+DENIED_MAX = 5  # denied calls named per run
+DENIED_CAP = 120  # characters kept per denied call
+
+
+def denied_tools(line):
+    """LANE-PY-DENIED: the tool calls a headless run was refused (the kit
+    line's result receipt, claude -p "permission_denials"), each as one ASCII
+    line 'denied <tool>: <command or path>', at most DENIED_MAX; [] when none
+    or the receipt has no list."""
+    receipt = (line or {}).get("receipt")
+    rows = receipt.get("permission_denials") if isinstance(receipt, dict) else None
+    out = []
+    for d in rows if isinstance(rows, list) else []:
+        if not isinstance(d, dict):
+            continue
+        inp = d.get("tool_input") if isinstance(d.get("tool_input"), dict) else {}
+        what = inp.get("command") or inp.get("file_path") or inp.get("path") or ""
+        text = f"denied {d.get('tool_name') or 'tool'}: {' '.join(str(what).split())}"
+        out.append("".join(c if 32 <= ord(c) < 127 else "?" for c in text)[:DENIED_CAP])
+        if len(out) >= DENIED_MAX:
+            break
+    return out
 
 
 def check_lane(lane):

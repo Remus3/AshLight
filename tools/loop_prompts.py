@@ -18,6 +18,20 @@ DESIGN_RULE = ("Design review: if your change touches web/, app/overlay/, app/sh
                "WITH FINDINGS|FAIL> S1=<n> S2=<n> S3=<n> S4=<n> | <row id> | "
                "audit=<docs/design file or ->'.")
 
+# LANE-PY-DENIED: a headless lane runs only al_lane.CODE_EXTRA's allow list
+# plus .claude/settings.json; any other shell call is denied with no prompt.
+# {task} is filled by GATES.format.
+LANE_SHELL = ("Shell commands: only these run in a lane, and any other is denied with "
+              "no prompt (python -c, python <script>.py, gh and git commit included): "
+              "python -m pytest, python tools/test_select.py, python tools/leak_sweep.py, "
+              "python tools/shots.py, python tools/docs_fresh.py, python tools/eta.py, "
+              "npm test, node --test, npm ci, npm install, npm ls, npm view, "
+              "npm outdated, npm audit, git add, git status, git diff, git log. To probe "
+              "code, write the probe as a pytest test in tests/test_{task}_probe.py and "
+              "run it with `python -m pytest -q tests/test_{task}_probe.py`; delete that "
+              "file before you finish unless you keep it as a real test. A denied call is "
+              "logged on your item; never report 'no change' because a command was denied. ")
+
 # Plan 096: producers run touched tests only; the loop runs the authoritative
 # gates (ops/loop/gates.txt, whole suite included) once on the finished tree.
 # Plan 101: a headless lane works inline (nested background agents only added
@@ -46,9 +60,8 @@ GATES = ("Gates before you finish: the test files your change touched or added g
          "\"checklist\": [{{\"id\", \"task\", \"state\", \"eta_s\"}}, ...] - "
          "remaining steps only, ASCII, updated after each step. Work inline in this "
          "run: do not start background sub-agents or background shell commands and "
-         "wait on them; run each step in the foreground. Name any helper or scratch "
-         "script after your task ({task}_*.py), never a generic name like prog.py. "
-         + DESIGN_RULE)
+         "wait on them; run each step in the foreground. "
+         + LANE_SHELL + DESIGN_RULE)
 
 
 NO_ROADMAP = ("Do NOT edit ROADMAP.md: the loop flips your row in main when "

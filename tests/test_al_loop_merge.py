@@ -360,10 +360,12 @@ def test_plan_and_handoff_prompts_keep_lanes_off_roadmap_and_name_the_leak_sweep
 
 
 def test_lane_prompts_give_scratch_scripts_a_task_unique_name():
-    # session 9: two agents' generic prog.py clobbered each other's progress file
+    # session 9: two agents' generic prog.py clobbered each other's progress file;
+    # LANE-PY-DENIED: a probe is a task-named pytest file, never a bare script
     item = {"id": "012", "title": "t", "text": "x"}
-    assert "(p012-build_*.py)" in al_loop.plan_prompt(item)
-    assert "(012_*.py)" in al_loop.handoff_prompt(item)
+    assert "tests/test_p012-build_probe.py" in al_loop.plan_prompt(item)
+    assert "tests/test_012_probe.py" in al_loop.handoff_prompt(item)
+    assert "prog.py" not in al_loop.plan_prompt(item)
 
 
 @pytest.mark.git

@@ -296,3 +296,81 @@ def test_cli_item_and_checklist_file(tmp_path, monkeypatch):
     assert al_lane.main(["run", "build", "--prompt-file", str(pf), "--item", "nocolon"]) == 64
     with pytest.raises(ValueError):
         al_lane.parse_items(["A:"])
+
+
+# ---------------------------------------------------------------- LANE-PY-DENIED
+
+LANE_GRANTS = (
+    "Bash(python -m pytest:*)", "Bash(npm test:*)", "Bash(node --test:*)",
+    "Bash(python tools/leak_sweep.py:*)", "Bash(python tools/shots.py:*)",
+    "Bash(python tools/docs_fresh.py:*)", "Bash(python tools/test_select.py:*)",
+    "Bash(npm install:*)", "Bash(npm ci:*)", "Bash(npm ls:*)", "Bash(npm view:*)",
+    "Bash(npm outdated:*)", "Bash(npm audit:*)",
+    "Bash(git add:*)", "Bash(git status:*)", "Bash(git diff:*)")
+
+
+def _granted():
+    extra = al_lane.CODE_EXTRA
+    return extra[extra.index("--allowedTools") + 1].split(",")
+
+
+def test_lane_grant_list_is_pinned_and_has_no_free_python():
+    assert tuple(_granted()) == LANE_GRANTS
+    for t in _granted():
+        cmd = t[len("Bash("):-len(":*)")]
+        # every python grant names one module or one tools/ script, never a
+        # bare interpreter, -c, -I or a scratch path
+        if cmd.startswith("python"):
+            assert cmd == "python -m pytest" or (
+                cmd.startswith("python tools/") and cmd.endswith(".py")), t
+
+
+def test_gate_prompt_names_the_allow_list_and_the_probe_rule():
+    import al_loop
+    for p in (al_loop.plan_prompt({"id": "X-ROW", "title": "t"}),
+              al_loop.fix_prompt({"label": "plan X-ROW"}, 1, ["f"])):
+        assert "only these run in a lane, and any other is denied with no prompt" in p
+        assert "python -c, python <script>.py" in p
+        assert "tests/test_pX-ROW-build_probe.py" in p or "tests/test_fix_probe.py" in p
+        assert "delete that file before you finish" in p
+        assert "{task}" not in p
+        for t in _granted():
+            assert t[len("Bash("):-len(":*)")] in p, t
+
+
+def test_denied_tools_reads_the_receipt():
+    assert al_lane.denied_tools({}) == []
+    assert al_lane.denied_tools({"receipt": None}) == []
+    assert al_lane.denied_tools({"receipt": {"permission_denials": "x"}}) == []
+    line = {"receipt": {"permission_denials": [
+        {"tool_name": "Bash", "tool_use_id": "t1",
+         "tool_input": {"command": "python   fix_probe.py\n--x"}},
+        {"tool_name": "Write", "tool_input": {"file_path": "a/b.py"}},
+        "junk",
+        {"tool_name": "Bash", "tool_input": {"command": "python -c '" + chr(233) + "" + "x" * 300 + "'"}},
+    ]}}
+    out = al_lane.denied_tools(line)
+    assert out[:2] == ["denied Bash: python fix_probe.py --x", "denied Write: a/b.py"]
+    assert len(out) == 3 and len(out[2]) == al_lane.DENIED_CAP and out[2].isascii()
+    many = {"receipt": {"permission_denials": [{"tool_name": "Bash"}] * 9}}
+    assert len(al_lane.denied_tools(many)) == al_lane.DENIED_MAX
+
+
+def test_lane_worker_logs_denied_calls_on_the_round_log(tmp_path):
+    import al_loop
+    from al_loopkit import deps, make_root
+    root = make_root(tmp_path)
+    items = al_loop.Items(root)
+    items.put({"id": "012", "kind": "plan", "state": "dispatched", "lane": "data",
+               "prompt": "p", "title": "t", "label": "l", "attempts": 1})
+
+    def run_lane(lane, prompt, **kw):
+        return {"rc": 0, "error": None, "worktree": "wt", "result": "no change",
+                "receipt": {"permission_denials": [
+                    {"tool_name": "Bash", "tool_input": {"command": "python p.py"}}]}}
+
+    assert al_loop.lane_worker("012", deps=deps(root), run_lane=run_lane) == 0
+    rec = items.get("012")
+    assert rec["state"] == "ran"
+    assert rec["round_log"] == [{"round": 0, "source": "denied",
+                                 "findings": ["denied Bash: python p.py"]}]

@@ -82,4 +82,8 @@ def test_lane_and_merge_commits_name_the_result(tmp_path):
 def test_lane_worker_records_the_result_line(tmp_path):
     src = (ROOT / "tools" / "al_loop.py").read_text(encoding="ascii")
     worker = src.split("def lane_worker(", 1)[1].split("\ndef ", 1)[0]
-    assert 'result=result_line(line.get("result"))' in worker
+    # LANE-PY-DENIED: the ran record moved to loop_review ReviewMixin.record_ran
+    assert "ReviewMixin.record_ran(rec, line," in worker
+    review = (ROOT / "tools" / "loop_review.py").read_text(encoding="ascii")
+    ran = review.split("def record_ran(", 1)[1].split("\n    def ", 1)[0]
+    assert 'result=result_line(line.get("result"))' in ran

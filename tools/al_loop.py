@@ -1176,8 +1176,7 @@ def lane_worker(iid, deps=None, run_lane=None):
     if line.get("rc") != 0 and is_limit(text):
         backoff_hit(d.root, d.clock(), text)  # LOOP-LIMIT-NOCOUNT: not the row's fault
         return pause(ascii_text(line.get("error") or "usage limit", 200))
-    rec.update(state="ran", worktree=line.get("worktree"), rc=line.get("rc"),
-               error=line.get("error"), finished=iso(d.clock()), result=result_line(line.get("result")))
+    ReviewMixin.record_ran(rec, line, iso(d.clock()))  # LANE-PY-DENIED: logs denials
     items.put(rec)
     return 0
 
