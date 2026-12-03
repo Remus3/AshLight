@@ -65,6 +65,17 @@ player's own while there is room and never overwrites one
 block carries no web_data and no other setting, so it never turns web
 data on. The core wiring (Core.export_settings / import_settings) is a
 follow-up row (ruling 2026-11-23, KINDLER-STORE option C).
+
+UTIL-SAVED-SEARCHES (decision 0036 amendment 2026-12-02): the player's
+saved search strings and trade links leave the computer only when the
+player ticks "Include my saved searches" beside the export (GET
+/api/settings-export?searches=1): a separate top-level "saved_searches"
+block, {"entries": [entry without id]}, never a key of ALLOWED, as many as
+fit MAX_BYTES ("saved_searches_left_out" counts the rest). An import checks
+the block strictly (savedsearches.check_block: a link only to a host of
+config/link_hosts.json) before anything applies, then adds the file's
+entries after the player's own while there is room and never replaces
+one; a file without the block leaves them alone.
 """
 
 import json
@@ -73,6 +84,7 @@ import re
 from . import hotkeys
 from . import layout as layout_mod
 from . import playernotes
+from . import savedsearches
 from .theorycraft import genstore
 from .theorycraft import weights as weights_mod
 
@@ -95,6 +107,11 @@ NOTE_FIELDS = ("character", "area_id", "text")
 # KINDLER-STORE: the optional Kindler tabs block (decision 0081 point 7)
 GEN_KEY = "gen_builds"
 GEN_LABEL = "Kindler tabs"
+# UTIL-SAVED-SEARCHES: the optional saved searches block (decision 0036
+# amendment 2026-12-02), only when the player ticks it (?searches=1)
+SEARCHES_KEY = "saved_searches"
+SEARCHES_LEFT_OUT = "saved_searches_left_out"
+SEARCHES_LABEL = "saved searches"
 
 _NAME = re.compile(r"^[^\x00-\x1f\x7f]{0,64}$")
 
@@ -403,3 +420,52 @@ def merge_gen_builds(store, tabs):
     caller's (the tabs stay in memory)."""
     added, full = store.import_tabs(tabs or [])
     return {"gen_tabs_added": added, "gen_tabs_full": full}
+
+
+# -- UTIL-SAVED-SEARCHES: the saved searches block (decision 0036 amendment) --
+
+def with_saved_searches(doc, block, hosts):
+    """doc plus the player's saved searches (SavedSearches.export_block()),
+    only called when the player ticked "Include my saved searches": as many
+    entries as keep the file within MAX_BYTES, in the player's order;
+    SEARCHES_LEFT_OUT counts the rest (only when some did not fit). doc
+    unchanged when block is None or does not validate."""
+    if block is None:
+        return doc
+    try:
+        rows = savedsearches.check_block(block, hosts)
+    except savedsearches.SearchError:
+        return doc
+    probe = dict(doc, **{SEARCHES_KEY: {"entries": []}, SEARCHES_LEFT_OUT: len(rows)})
+    left = 0
+    for row in rows:
+        probe[SEARCHES_KEY]["entries"].append(row)
+        if len(_text(probe).encode("ascii")) > MAX_BYTES:
+            probe[SEARCHES_KEY]["entries"].pop()
+            left += 1
+    out = dict(doc, **{SEARCHES_KEY: probe[SEARCHES_KEY]})
+    if left:
+        out[SEARCHES_LEFT_OUT] = left
+    return out
+
+
+def saved_searches_of(doc, hosts):
+    """The checked saved searches of an imported file ([entry without id]),
+    or None when the file has none. Raises SettingsError (nothing applied)
+    for a block the store would not keep (a link to an unlisted host
+    included)."""
+    if not isinstance(doc, dict) or SEARCHES_KEY not in doc:
+        return None
+    try:
+        return savedsearches.check_block(doc[SEARCHES_KEY], hosts)
+    except savedsearches.SearchError:
+        raise SettingsError(f"The {SEARCHES_LABEL} in that file are not valid.") from None
+
+
+def merge_saved_searches(store, rows):
+    """Add imported entries after the player's own while there is room;
+    one already saved is kept. The report part: {"searches_added",
+    "searches_full"}. An OSError from the write is the caller's (the
+    entries stay in memory)."""
+    added, full = store.import_rows(rows or [])
+    return {"searches_added": added, "searches_full": full}

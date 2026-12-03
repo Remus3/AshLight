@@ -766,6 +766,18 @@ of the HALT check.
   whose block would pass it leaves the block out. Reverses if: the weights
   store changes its file form, players expect an import to keep their own
   weight changes, or a real export drops its block at the cap.
+  Amended 2026-12-02 (UTIL-SAVED-SEARCHES, adjudicator ruling): up to 20
+  player-made search strings and trade links in
+  ops/runtime/saved_searches.json (0036 bounds, one .bak, Saver retry,
+  cut-over migrate table entry; not emptied by Clear run history, it is the
+  player's own tool); links only https to config/link_hosts.json hosts, no
+  port or user part; hosts read lazily, never at attach (demo and isolated
+  cores open nothing outside their dirs, decision 0049); strings copied and
+  links opened only on the player's click; token-gated /api/saved-searches;
+  exported only when the player ticks 'Include my saved searches', imports
+  merge and never replace. Reverses if: the operator rules local search files
+  unwanted, GGG restricts the saved strings or links, a saved entry reaches a
+  report or export unasked, or config/link_hosts.json moves.
 - UTIL-MULTICHAR: level, deaths, pace, act splits and run history are keyed
   by the character name in the player's own Client.txt. A switch happens
   only on the first level-up / death after a game start with no join / leave

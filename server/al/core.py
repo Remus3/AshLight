@@ -52,6 +52,7 @@ from . import jsonfile  # RUN-DURABLE-STORES (F-014): .bak, Saver
 from . import overlayview  # OVL-CARD-SLOT (F-118)
 from . import playernotes  # PLAY-F-186A (decision 0074)
 from . import plug  # RUN-SEAMS (decision 0056)
+from . import savedsearches  # UTIL-SAVED-SEARCHES (decision 0036 amendment)
 from .text import webdata as webdata_text  # UX-WEBDATA-SENTENCE-TRUE
 from . import diag_data, leagues  # DATA-DIAG-SEAM, DATA-LEAGUE-PICKER-API
 from . import pricerefresh  # DATA-PRICE-REFRESH-CORE (F-036)
@@ -888,6 +889,7 @@ class Core:
         update, report = settingsio.parse_import(doc, self._config())
         weights = settingsio.weights_of(doc)
         gen_tabs = settingsio.gen_builds_of(doc)  # checked before anything applies
+        searches = settingsio.saved_searches_of(doc, self.search_hosts())
         if update:
             self._write_config(update)
             self.state.set_overlay_layout(layout.load(self.config_path))
@@ -896,7 +898,45 @@ class Core:
             self.last_eval.rerun()  # TC-EVAL-UI: re-score at once
         if gen_tabs is not None:
             report.update(self._import_gen_builds(gen_tabs))
+        if searches is not None:
+            report.update(self._import_saved_searches(searches))
         return report
+
+    def search_hosts(self):
+        """UTIL-SAVED-SEARCHES: the link hosts a saved link may name (the
+        store's copy of config/link_hosts.json, else a lazy copy read on
+        the first link check)."""
+        store = getattr(self, "saved_searches", None)
+        if store is not None:
+            return store.hosts
+        return savedsearches.LazyHosts()
+
+    def export_saved_searches(self, doc):
+        """UTIL-SAVED-SEARCHES (decision 0036 amendment 2026-12-02): doc
+        plus the saved searches block; called only when the player ticked
+        "Include my saved searches". No store or nothing saved: doc."""
+        store = getattr(self, "saved_searches", None)
+        if store is None:
+            return doc
+        return settingsio.with_saved_searches(doc, store.export_block(), store.hosts)
+
+    def _import_saved_searches(self, rows):
+        """UTIL-SAVED-SEARCHES: add imported entries after the player's own
+        while there is room (never replacing one). A failed write keeps them
+        in memory and marks the store's Saver (RUN-DURABLE-STORES)."""
+        store = getattr(self, "saved_searches", None)
+        if store is None:
+            return {"searches_added": 0, "searches_full": len(rows)}
+        have = len(store.view()["entries"])
+        try:
+            return settingsio.merge_saved_searches(store, rows)
+        except OSError as exc:
+            LOG.warning("imported saved searches not saved yet: %s", type(exc).__name__)
+            saver = getattr(self, "savers", {}).get("searches")
+            if saver is not None:
+                saver.mark()
+            added = len(store.view()["entries"]) - have
+            return {"searches_added": added, "searches_full": 0}
 
     def _import_gen_builds(self, tabs):
         """KINDLER-STORE-EXPORT-WIRE (decision 0081 point 7): add imported

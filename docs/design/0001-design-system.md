@@ -765,6 +765,7 @@ Generation rules:
    - confighonest: [`docs/design/copy/confighonest.md`](copy/confighonest.md)
    - worngap: [`docs/design/copy/worngap.md`](copy/worngap.md)
    - supportrank: [`docs/design/copy/supportrank.md`](copy/supportrank.md)
+   - savedsearch: [`docs/design/copy/savedsearch.md`](copy/savedsearch.md)
 3. **Player text is quoted, never rewritten.** Whisper bodies and names
    are shown verbatim (textContent only, never innerHTML), clipped with
    "..." at the line limit.

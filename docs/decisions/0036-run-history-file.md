@@ -137,3 +137,56 @@ while web data is off.
   expect the import to keep their own weight changes, or a real export
   drops its weights block at the 16 KB cap (then raise the cap with its
   security surface pin).
+
+## Amendment 2026-12-02 (UTIL-SAVED-SEARCHES, research 0071 section 5 gap 11)
+
+- Decision: Settings > Appearance and tools keeps up to 20 of the
+  player's own search strings and trade links in one bounded file,
+  ops/runtime/saved_searches.json (server/al/savedsearches.py, schema 1,
+  entries {id, kind search | link, label, text}). Bounds in the 0036
+  style: at most 20 entries, a label of 1 to 40 characters, a search
+  string of 1 to 250 characters (GGG's search box limit, decision 0030),
+  a link of at most 2000 characters; no control characters; a bad row, an
+  unknown field or a repeated id or text is dropped on read. One .bak per
+  save, a damaged file restored from it, and a failed save kept in memory
+  and retried by a jsonfile.Saver ("searches", plug/stores.py names it).
+- A link is kept only when it is https, with no port or user part, to a
+  host of config/link_hosts.json or its subdomain (the companion's own
+  link rule, decision 0041); a missing host file refuses every link.
+  The host list is read lazily, on the first link check, and the saved
+  file on its first use, never when a core attaches, so a demo or other
+  isolated core opens nothing outside its own folders (decision 0049;
+  tests/test_saved_searches.py spies on every open at attach). The
+  core stores text and sends nothing; the dashboard copies a string only
+  inside its Copy click (decision 0014) and a link opens only on its click
+  in the player's browser, where the client checks the host again.
+- Routes: token-gated plug routes GET / POST /api/saved-searches
+  (server/al/plug/savedsearches.py, decision 0056; POST takes op add or
+  remove, body capped at 4096). Words in server/al/text/savedsearch.py,
+  copy sheet docs/design/copy/savedsearch.md.
+- Settings backup: a separate top-level "saved_searches" block, only when
+  the player ticks "Include my saved searches" (GET
+  /api/settings-export?searches=1); as many as fit the 16 KB cap, the
+  rest counted in "saved_searches_left_out". An import checks the block
+  strictly before anything applies (a bad block refuses the whole file),
+  then adds the file's entries after the player's own while there is room
+  and never replaces one; a file without the block leaves them alone.
+- Not emptied by Clear run history: it is the player's own tool, not a
+  record of play. It joins the cut-over migrate table
+  (server/al/install/migrate.py RUNTIME_FILES).
+- ZERO-CLICK: nothing runs in play. The build-made strings of the Search
+  strings card stay first and automatic and are not changed; the saved
+  list is a separate Settings block.
+- Alternatives: append the saved strings under the build-made ones on the
+  Search strings card (rejected for now: that card is a fixed grid card
+  measured for its slack, and the row asks for a Settings home); keep the
+  list in the browser's localStorage (rejected: decision 0082's no
+  localStorage rule and the installed copy's data folder); allow any https
+  host (rejected: the client would refuse the click anyway, and decision
+  0041 keeps one host list); export by default (rejected: a link can carry
+  a league or account-like query the player may not want to move, so it
+  is picked like the zone notes).
+- Reverses if: players want the saved strings on the Search strings card
+  next to the build ones, 20 entries prove too few, the host list must
+  widen for player links (then a decision 0041 amendment), or the operator
+  rules local player-made files unwanted.

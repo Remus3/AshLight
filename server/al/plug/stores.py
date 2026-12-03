@@ -35,6 +35,7 @@ UNSAVED_WORDS = {
     "genbuilds": "Kindler tabs",  # KINDLER-STORE (plug/genbuilds.py)
     "uilayout": "card layout",  # UI-CARD-COLLAPSE (plug/uilayout.py)
     "buildsource": "build choice",  # ACTIVE-BUILD-PICK (plug/buildsource.py)
+    "searches": "saved searches",  # UTIL-SAVED-SEARCHES (plug/savedsearches.py)
 }
 
 # file name -> (noun phrase, plural) for the restore note; the config file
@@ -52,6 +53,7 @@ RESTORED_WORDS = {
     "worn_gear.json": ("worn gear", False),
     "gen_builds.json": ("Kindler tabs", True),  # KINDLER-STORE
     "ui_layout.json": ("the card layout", False),  # UI-CARD-COLLAPSE
+    "saved_searches.json": ("saved searches", True),  # UTIL-SAVED-SEARCHES
 }
 OTHER_FILE = ("a saved file", False)
 

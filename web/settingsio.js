@@ -17,7 +17,12 @@
    (#settings-notes) is ticked (GET /api/settings-export?notes=1); an
    import adds notes for new zones and never replaces a note this computer
    already has (notes_added, notes_kept, notes_full in the report). The
-   tests of the notes parts are in app/test/playernote.test.js. */
+   tests of the notes parts are in app/test/playernote.test.js.
+   UTIL-SAVED-SEARCHES (decision 0036 amendment 2026-12-02): the player's
+   saved searches join only while "Include my saved searches"
+   (#settings-searches) is ticked (?searches=1); an import adds them after
+   the player's own and never replaces one (searches_added, searches_full).
+   Tests in app/test/savedsearch.test.js. */
 (function (root, factory) {
   "use strict";
   var api = factory();
@@ -57,6 +62,9 @@
 
   var MAX_ZONES = 300;      /* server/al/playernotes.py MAX_ZONES */
   var MAX_CHARACTERS = 12;  /* server/al/playernotes.py MAX_CHARACTERS */
+  /* UTIL-SAVED-SEARCHES (decision 0036 amendment 2026-12-02) */
+  var MAX_SEARCHES = 20;    /* server/al/savedsearches.py MAX_ENTRIES */
+  var SEARCHES_IN = " Your saved searches are in it too.";
 
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
@@ -108,6 +116,7 @@
         " that AshLight doesn't take from a file.";
     }
     text += notesText(report);
+    text += searchesImportText(report);
     if (report.web_data_offered) { text += WEB_OFFER; }
     if (report.tc_calc_offered) { text += CALC_OFFER; }
     return text;
@@ -155,29 +164,64 @@
     });
   }
 
-  /* The export URL: the notes block only when the player ticked it. */
-  function exportUrl(notes) {
-    return notes === true ? "/api/settings-export?notes=1" : "/api/settings-export";
+  /* The export URL: the notes block only when the player ticked it, and
+     (UTIL-SAVED-SEARCHES) the saved searches block only when ticked. */
+  function exportUrl(notes, searches) {
+    var q = [];
+    if (notes === true) { q.push("notes=1"); }
+    if (searches === true) { q.push("searches=1"); }
+    return "/api/settings-export" + (q.length ? "?" + q.join("&") : "");
+  }
+
+  /* The export sentence's tail for the saved searches ("" when not
+     picked); left: the count that did not fit the 16 KB backup. */
+  function searchesText(picked, left) {
+    if (!picked) { return ""; }
+    var text = SEARCHES_IN;
+    if (left > 0) {
+      text += " " + plural(left, "saved search", "saved searches") +
+        " didn't fit in the backup and stayed only on this computer.";
+    }
+    return text;
+  }
+
+  /* The import sentence for the saved searches ("" when the file had none). */
+  function searchesImportText(report) {
+    if (typeof report.searches_added !== "number") { return ""; }
+    var added = report.searches_added, full = report.searches_full || 0;
+    var text = added ? " Added " + plural(added, "saved search", "saved searches") + "." : "";
+    if (full) {
+      text += " Left out " + plural(full, "saved search", "saved searches") +
+        ": AshLight keeps at most " + MAX_SEARCHES + ".";
+    }
+    if (!text) { text = " Your saved searches were already here."; }
+    return text;
   }
 
   /* One export. env: {fetch, token, save(blob, name), tell(text),
-     notes() optional: true while "Include my zone notes" is ticked}. */
+     notes() optional: true while "Include my zone notes" is ticked,
+     searches() optional: true while "Include my saved searches" is ticked}. */
   function runExport(env) {
     env.tell("");
     var notes = typeof env.notes === "function" && env.notes() === true;
-    return env.fetch(exportUrl(notes), {
+    var searches = typeof env.searches === "function" && env.searches() === true;
+    return env.fetch(exportUrl(notes, searches), {
       headers: { "X-AL-Token": env.token }, cache: "no-store"
     }).then(function (r) {
       if (!r.ok) { env.tell(FAILED); return null; }
       return r.blob().then(function (blob) {
         env.save(blob, FILE_NAME);
-        if (!notes) { env.tell(SAVED); return null; }
+        if (!notes && !searches) { env.tell(SAVED); return null; }
+        var head = notes ? SAVED_NOTES : SAVED;
         var read = typeof blob.text === "function" ? blob.text() : Promise.resolve("");
         return read.then(function (t) {
-          var left = 0;
-          try { left = JSON.parse(t).notes_left_out; } catch (e) { left = 0; }
-          env.tell(SAVED_NOTES + leftOutText(typeof left === "number" ? left : 0));
-        }, function () { env.tell(SAVED_NOTES); });
+          var doc = null;
+          try { doc = JSON.parse(t); } catch (e) { doc = null; }
+          var left = doc && typeof doc.notes_left_out === "number" ? doc.notes_left_out : 0;
+          var sleft = doc && typeof doc.saved_searches_left_out === "number" ?
+            doc.saved_searches_left_out : 0;
+          env.tell(head + (notes ? leftOutText(left) : "") + searchesText(searches, sleft));
+        }, function () { env.tell(head + searchesText(searches, 0)); });
       });
     }).catch(function () { env.tell(OFFLINE); });
   }
@@ -190,8 +234,10 @@
     /* No live region (the page keeps its 12): as for the loot filter
        merge, the focused control's name carries the answer too. */
     var notesBox = doc.getElementById("settings-notes");
+    var searchesBox = doc.getElementById("settings-searches");
     var e = { fetch: env.fetch, token: env.token, save: env.save,
       notes: function () { return !!(notesBox && notesBox.checked); },
+      searches: function () { return !!(searchesBox && searchesBox.checked); },
       tell: function (text) {
         said.textContent = text;
         [btn, input].forEach(function (el) {
@@ -212,7 +258,9 @@
 
   return { runImport: runImport, runExport: runExport, importedText: importedText,
     refusedText: refusedText, wire: wire, exportUrl: exportUrl, notesText: notesText,
-    leftOutText: leftOutText, SAVED_NOTES: SAVED_NOTES, MAX_ZONES: MAX_ZONES,
+    leftOutText: leftOutText, searchesText: searchesText,
+    searchesImportText: searchesImportText, MAX_SEARCHES: MAX_SEARCHES,
+    SEARCHES_IN: SEARCHES_IN, SAVED_NOTES: SAVED_NOTES, MAX_ZONES: MAX_ZONES,
     MAX_CHARACTERS: MAX_CHARACTERS, MAX_BYTES: MAX_BYTES, TOO_BIG: TOO_BIG,
     NOT_JSON: NOT_JSON, FAILED: FAILED, OFFLINE: OFFLINE, SAVED: SAVED,
     WEB_OFFER: WEB_OFFER, CALC_OFFER: CALC_OFFER, WEIGHTS_NOTE: WEIGHTS_NOTE };
