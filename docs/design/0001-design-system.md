@@ -759,6 +759,10 @@ Generation rules:
    - webdata: [`docs/design/copy/webdata.md`](copy/webdata.md)
    - rotation: [`docs/design/copy/rotation.md`](copy/rotation.md)
    - runview: [`docs/design/copy/runview.md`](copy/runview.md)
+   - swapreqs: [`docs/design/copy/swapreqs.md`](copy/swapreqs.md)
+   - filtercheck: [`docs/design/copy/filtercheck.md`](copy/filtercheck.md)
+   - calcwhy: [`docs/design/copy/calcwhy.md`](copy/calcwhy.md)
+   - confighonest: [`docs/design/copy/confighonest.md`](copy/confighonest.md)
    - worngap: [`docs/design/copy/worngap.md`](copy/worngap.md)
 3. **Player text is quoted, never rewritten.** Whisper bodies and names
    are shown verbatim (textContent only, never innerHTML), clipped with

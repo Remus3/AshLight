@@ -174,6 +174,18 @@ const HIST = { on: true, runs: 3, text: "Run history is on.", empty_text: "", de
     { key: "G3", label: "Act 3", best_s: 800, best_text: "13:20", delta_s: null, this_run: true }],
   deaths_by_zone: [{ zone: "Ogham", deaths: 4 }, { zone: "Grelwood", deaths: 1 }] };
 
+test("run history page: a first finish names the fastest run with any character (RUN-SPLIT-PB)", () => {
+  const any = { on: true, runs: 2, deaths_by_zone: [], deaths_empty_text: "",
+    best: [{ key: "G1", label: "Act 1", best_s: 860, best_text: "14:20", delta_s: null, this_run: true,
+      any_best_s: 800, any_best_text: "13:20", any_delta_s: 60,
+      any_text: "1:00 slower than other chars" },
+    { key: "G2", label: "Act 2", best_s: 900, best_text: "15:00", delta_s: 10,
+      any_text: "ignored: the character's own best wins" }] };
+  assert.deepEqual(h.listRows(any).map((r) => r.text), [
+    "Act 1: best so far 14:20 (this run); 1:00 slower than other chars",
+    "Act 2: best 15:00, this run 0:10 slower"]);
+});
+
 test("run history page: best times, then the zones of most deaths, one line each", () => {
   assert.deepEqual(h.listRows(HIST).map((r) => r.text), [
     "Act 1: best 20:00, this run 1:40 slower",

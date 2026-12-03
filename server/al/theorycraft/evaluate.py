@@ -253,6 +253,9 @@ def _pob_comp(row, new_stats, table, side):
     else:
         c.update(score_delta=_clean(d["score_delta"]),
                  verdict=delta_mod.verdict(d["score_delta"]), dps=d["dps"], ehp=d["ehp"])
+        if d.get("reqs"):
+            # TC-SWAP-REQS: PoB's requirement shortfall after this swap
+            c["reqs"] = [dict(r) for r in d["reqs"]]
     return c
 
 

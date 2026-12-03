@@ -140,6 +140,11 @@ ACT_TIME_PARTIAL = "Act time {time}, partial"
 ACT_FASTER = "New best by {gap}"
 ACT_SLOWER = "{gap} behind your best"
 ACT_SAME = "Ties your best"
+# RUN-SPLIT-PB: no saved run of this act for this character; the gap is to
+# the fastest saved run of it with any character, labelled as such.
+ACT_ANY_FASTER = "{gap} ahead of any char"
+ACT_ANY_SLOWER = "{gap} behind any char"
+ACT_ANY_SAME = "Ties any char's best"
 
 _LEVELS = re.compile(r"\D*(\d+)")
 

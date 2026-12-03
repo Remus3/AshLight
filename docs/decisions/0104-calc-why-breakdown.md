@@ -40,6 +40,39 @@ TC-CALC-WHY.
    fails if the pinned PoB stops filling its breakdown table;
    tests/test_iteminfo_ui.py covers the breakdown body.
 
+## Amendment 2026-12-02 (TC-CALC-WHY landed; lane ruling)
+
+1. Entries read. bridge.lua reads a fixed list of breakdown entries per
+   stat (WHY_ENTRIES; calcwire.WHY_PARTS_BY_STAT holds the same list, a
+   test keeps them equal): for DPS TotalDPS, AverageDamage, AverageHit,
+   Speed, Accuracy, CritChance, CritMultiplier, the five damage types and
+   TotalDot; for EHP TotalEHP, Life, EnergyShield, Ward, Armour, Evasion
+   and the four resistances; top level first, then the MainHand and
+   OffHand attack passes. A line counts only when it ends in PoB's own
+   "(base)", "(increased/reduced)" or "(more/less)" label (colour codes
+   taken out). Measured on the pinned PoB: the per-type hit damage
+   breakdown is a column table, not labelled lines, so it is left out; a
+   DPS breakdown shows speed, accuracy and crit lines, and a build whose
+   main skill deals no hit damage can answer "none". Alternative: read the
+   damage columns. Rejected: that needs AshLight's own reading of PoB's
+   table layout, which item 2 bars. A line over 80 characters is left out
+   and marks the answer partial (never cut mid-number); the row caps keep
+   a full answer near 9 KB, under the 16 KB cap that stays as a guard.
+2. Run. The route waits up to 10 s for the click's read (one daemon
+   thread of the plug, one read at a time, the calc's own lock serialising
+   it against the item check), then answers "still working, click again";
+   the next click picks up the finished read. Alternative: the page polls.
+   Rejected: web/iteminfo.js keeps its no-timer rule. Measured: a warm
+   calc_why call takes about 1 ms on the reference build.
+3. Build card. TotalEHP joins the key stats as "Effective health" after
+   Total DPS; Total DPS, Combined DPS and Effective health are the figure
+   buttons. With six stats shown, a build that has Life, Energy shield,
+   Mana, Spirit, Total DPS and Effective health no longer shows Combined
+   DPS there. Alternative: show 7 stats. Rejected: it changes the measured
+   card fit; Combined DPS opens the same breakdown as Total DPS.
+   Reverses if: players miss Combined DPS on the card, or a pin labels the
+   damage lines (then add them to WHY_ENTRIES).
+
 ## Alternatives
 
 - Drop the row. Kept as the fallback if the read cannot stay inside the

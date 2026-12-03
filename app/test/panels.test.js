@@ -302,6 +302,26 @@ test("TC-WORN-GAP: the core's gap rows show under the source line, biggest first
   assert.equal(box.hidden, true);
 });
 
+test("the Build card shows the core's no-conditions rows by themselves (TC-CONFIG-HONEST)", () => {
+  const p = fakePage({ buildDoc: DOC });
+  p.reg.start();
+  const box = p.$("build-config");
+  p.reg.render({ build: { rev: 1 } }, {});
+  assert.equal(box.hidden, true);
+  const rows = ["DPS with PoB conditions off: 1,000", "Biggest DPS gains: enemy shocked +30%"];
+  p.reg.render({ build: { rev: 1 }, config_honest: { key: "k|final", state: "final", rows } }, {});
+  assert.equal(box.hidden, false);
+  assert.deepEqual(box.kids.map((k) => k.textContent), rows);
+  assert.deepEqual(box.kids.map((k) => k.attrs.title), rows);
+  // the same view paints nothing again; a gone view hides the rows
+  const before = box.kids;
+  p.reg.render({ build: { rev: 1 }, config_honest: { key: "k|final", state: "final", rows } }, {});
+  assert.equal(box.kids, before);
+  p.reg.render({ build: { rev: 1 }, config_honest: null }, {});
+  assert.equal(box.hidden, true);
+  assert.equal(box.kids.length, 0);
+});
+
 test("Copy code writes the clipboard only on the click", async () => {
   const p = fakePage({ buildDoc: DOC });
   p.reg.start();

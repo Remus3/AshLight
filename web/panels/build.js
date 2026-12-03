@@ -170,13 +170,23 @@
     setLine($("build-name"), v.title);
     renderBuildYou();
     var dl = document.createDocumentFragment();
+    // TC-CALC-WHY (decision 0104): a DPS or EHP figure opens Path of
+    // Building's own breakdown in the shared item info popover
+    var I = window.ALItemInfo;
     v.stats.slice(0, KEY_STATS_SHOWN).forEach(function (s) {
       var row = el("div", "");
       row.appendChild(el("dt", "", s.label));
-      row.appendChild(el("dd", "mono", s.value));
+      if (s.why && I && typeof I.whyButton === "function") {
+        var dd = el("dd", "mono");
+        dd.appendChild(I.whyButton(document, s.value, s.why, s.label));
+        row.appendChild(dd);
+      } else {
+        row.appendChild(el("dd", "mono", s.value));
+      }
       dl.appendChild(row);
     });
     $("build-stats").replaceChildren(dl);
+    if (I && typeof I.sync === "function") { I.sync(); }
     $("build-stats-empty").hidden = v.stats.length > 0;
     setLine($("build-copy-status"), "");
     $("build-copy").setAttribute("aria-label", "Copy the build code for Path of Building");
@@ -439,7 +449,31 @@
     }
   }
 
+  /* TC-CONFIG-HONEST (decision 0105): the core's rows naming the DPS with
+     no PoB conditions and the two that add the most (snapshot
+     "config_honest", words from server/al/text/confighonest.py); painted
+     only when the core's key moves. */
+  var configKey; // undefined until the first paint
+  function renderConfig(s) {
+    var v = s && s.config_honest;
+    var rows = v && Array.isArray(v.rows) ? v.rows.filter(function (r) {
+      return typeof r === "string" && r;
+    }).slice(0, 2) : [];
+    var key = rows.length ? String(v.key) + "|" + rows.join("|") : null;
+    if (key === configKey) { return; }
+    configKey = key;
+    var box = $("build-config");
+    box.replaceChildren();
+    rows.forEach(function (r) {
+      var p = el("p", "row-meta one-line muted", r);
+      p.setAttribute("title", r);
+      box.appendChild(p);
+    });
+    box.hidden = !rows.length;
+  }
+
   function paint(s) {
+    renderConfig(s);
     // MATH-NEXT-LOOK: a new PoB-scored item check may add PoB stat weights
     // for a slot, so the build view is read again (no click)
     var pobEval = s.eval && s.eval.calc && s.eval.calc.source === "pob" ? s.eval.id : null;
