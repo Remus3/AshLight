@@ -1,1 +1,0 @@
- -- done 2026-12-02 (session 59; grant test_select, pytest-file probes, denied calls logged)
