@@ -3,13 +3,14 @@
 // tests/test_dash_perf.py against a synthetic test core on a temp runtime;
 // not a node --test file on its own.
 //
-//   node dash_perf.mjs <chrome.exe> <profile dir> <dashboard url> <test log> <pushes.json>
+//   node dash_perf.mjs <chrome.exe> <profile dir> <dashboard url> <test log> <pushes.json> [<idle ms/s budget>]
 //
 // <test log> is the test's own temp Client.txt (never the game's); this
 // script appends each text block of <pushes.json> to it, one every
 // PUSH_GAP_MS, so the core pushes one state frame per block.
 // Prints one JSON line {"live", "elements", "idle_ms_per_s", "idle_pushes",
-// "push_task_ms", "pushes", "task_ms_per_push", "heap_bytes", "issues"}.
+// "push_task_ms", "pushes", "task_ms_per_push", "heap_bytes", "settle_slices",
+// "issues"}.
 // Node's global WebSocket (Node 22+) is the only client; no npm package.
 import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, rmSync } from "node:fs";
@@ -23,6 +24,15 @@ const CI = process.env.AL_CI === "1";
 const IDLE_MS = 5000;     // the idle window (B14: task time per idle second)
 const PUSH_GAP_MS = 600;  // above the feed's 4 frames a second (B8)
 const SETTLE_MS = 1500;   // after the page is live, before any window
+// TEST-DASH-PERF-LOAD-FLAKE: the first second after the settle carried the
+// page's load residue (2.6 to 4.5 ms of other task time, 0.4 to 1.3 later),
+// more of it on a loaded box, and tipped the idle line over budget. Quiet
+// slices of 1 s (at most QUIET_MAX) run until one is within the idle budget
+// (argv 7, the test's MAX_IDLE_MS_PER_S); the 5 s window starts there. A
+// page that never goes quiet is still measured, so a steady idle cost fails.
+const QUIET_SLICE_MS = 1000;
+const QUIET_MAX = 5;
+const quietBudget = Number(process.argv[7]) > 0 ? Number(process.argv[7]) : 3.0;
 // TEST-CDP-OS-PORT: the OS picks the DevTools port (--remote-debugging-port=0,
 // read back from this profile's DevToolsActivePort, as play_fit.mjs does).
 // A random port of a range shared with dash_console.mjs let two drivers of a
@@ -131,6 +141,19 @@ await sleep(SETTLE_MS);
 // Elements: the whole document as the player sees it on load.
 const elements = await value("document.getElementsByTagName('*').length");
 
+// Quiet: drain the load residue before the idle window (see QUIET_SLICE_MS).
+const settleSlices = [];
+let mq = await metrics();
+for (let k = 0; k < QUIET_MAX; k++) {
+  const tq = Date.now();
+  await sleep(QUIET_SLICE_MS);
+  const mk = await metrics();
+  const perS = ((mk.TaskDuration - mq.TaskDuration) * 1000) / ((Date.now() - tq) / 1000);
+  settleSlices.push(Number(perS.toFixed(2)));
+  mq = mk;
+  if (perS <= quietBudget) { break; }
+}
+
 // Idle: no log line, the page's own timers only.
 let p0 = await value("window.__alPushes");
 let m0 = await metrics();
@@ -163,7 +186,7 @@ const heap = (await metrics()).JSHeapUsedSize;
 console.log(JSON.stringify({
   live, elements, idle_ms_per_s: idleMsPerS, idle_pushes: idlePushes,
   push_task_ms: pushTaskMs, pushes, task_ms_per_push: pushes ? pushTaskMs / pushes : null,
-  heap_bytes: heap, issues,
+  heap_bytes: heap, settle_slices: settleSlices, issues,
 }));
 clearTimeout(killer);
 ws.close();
