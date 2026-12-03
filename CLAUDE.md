@@ -2192,3 +2192,25 @@ of the HALT check.
   breakdown tables, the read needs a lockdown change, R7 breaches live,
   the shared popover cannot host it without a layout regression, players
   find the grouping misleading, or the operator rules otherwise.
+- TC-CONFIG-HONEST (decision 0105): with the calc on,
+  theorycraft/confighonest.py loads composed copies of the active build's PoB
+  XML on its own daemon worker (al-config-honest): one with every ticked PoB
+  condition check box (an Input named condition<Name>, boolean) set false, and
+  one per condition setting only that one back to true; rotxml.compose and
+  rotxml.set_conditions make them by text edits of the active config set only,
+  re-parsed, None on any other change, never a guess; buffs, charges and
+  multipliers stay as the build sets them and no own "inflating" list exists.
+  At most 8 loads and 8 s a read, never on the press path, a press cancels it
+  and the plug asks nothing for 30 s after a press, more than 7 ticked
+  conditions give a labelled partial never cached, final reads cached in
+  memory per build XML sha256 and PoB pin (8 keys). Only PoB's own DPS output
+  is kept; the Build card (plug/confighonest.py, snapshot view config_honest,
+  no route, words in server/al/text/confighonest.py) names the DPS with no
+  conditions and the two conditions adding the most, with decision 0024's
+  percent change; nothing shows with the calc off, while the read runs, after
+  a failed read or with no ticked condition. The item check and Kindler are
+  unchanged (0024 not amended). Reverses if: PoB renames its condition vars
+  away from the condition prefix or moves config out of Input lines, the loads
+  breach R7 (0024, 0028) on the real bridge, a press is delayed by the run in
+  play, the two rows break the Build card's measured slack, players read the
+  base as advice, or a decision amends 0024 to rank items against the base.
