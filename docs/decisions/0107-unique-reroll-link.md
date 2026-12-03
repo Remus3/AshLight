@@ -1,4 +1,4 @@
-# 0105 - Unique reroll link (UTIL-UNIQUE-REROLL-LINK)
+# 0107 - Unique reroll link (UTIL-UNIQUE-REROLL-LINK)
 
 Date: 2026-12-02. Amends 0017 and 0037 (adds a second offline link, no new id source).
 
