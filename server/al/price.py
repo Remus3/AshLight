@@ -37,8 +37,9 @@ their own browser; the app requests nothing for it.
 import threading
 import time
 
-from . import ninjalink, trade
+from . import ninjalink, trade, tradestats
 from .theorycraft import item as item_mod
+from .theorycraft import weights as weights_mod
 
 DEFAULT_LEAGUE = trade.DEFAULT_LEAGUE
 
@@ -60,7 +61,9 @@ def card_of(doc):
     status = doc.get("status")
     card = {"status": "error", "wait_s": None, "item": item, "league": doc.get("league"),
             "count": None, "listings": [], "error": None, "url": None,
-            "ninja": ninja_of(doc.get("ninja")), "ninja_url": None}
+            "ninja": ninja_of(doc.get("ninja")), "ninja_url": None, "reroll_url": None}
+    if status == "link" and trade.is_search_link(doc.get("reroll_url")):
+        card["reroll_url"] = doc["reroll_url"]
     if ninjalink.is_page_url(doc.get("ninja_url")):
         card["ninja_url"] = doc["ninja_url"]
     if status == "link" and trade.is_search_link(doc.get("url")):
@@ -94,6 +97,37 @@ def ninja_of(found):
     return {k: found.get(k) for k in NINJA_KEYS}
 
 
+MAX_REROLL_STATS = 12
+
+
+def reroll_stats(parsed, ids):
+    """UTIL-UNIQUE-REROLL-LINK: [(explicit trade id, rolled value)] for the
+    explicit one-number modifiers of a parsed unique that have a trade id in
+    the decision 0037 index `ids` (tradestats.load_index). Never guesses: a
+    modifier with no id, no or several numbers, a value that is not positive
+    (a "reduced" line reads negative), or a "(Local)" twin (the slot is not
+    known here, so the global id could be the wrong stat) gets no filter."""
+    out = []
+    if not ids or not getattr(parsed, "is_item", False):
+        return out
+    for mod in parsed.mods:
+        if mod.section != "explicit" or len(mod.values) != 1:
+            continue
+        key, value = weights_mod.stat_key(mod.text)
+        v = mod.values[0]
+        if (key is None or isinstance(v, bool) or not isinstance(v, (int, float))
+                or v <= 0 or value != v):
+            continue
+        if tradestats.lookup(ids, key + tradestats.LOCAL_SUFFIX) is not None:
+            continue
+        tid = tradestats.lookup(ids, key)
+        if tid is not None and all(tid != t for t, _ in out):
+            out.append((tid, v))
+        if len(out) >= MAX_REROLL_STATS:
+            break
+    return out
+
+
 class PriceChecker:
     """One per core. league: a callable read at call time (the configured
     league or None). publish(doc): receives every decision 0015 doc
@@ -101,8 +135,9 @@ class PriceChecker:
     0016 card (the core passes SessionState.set_price)."""
 
     def __init__(self, league=lambda: None, publish=None, card=None, clock=time.time,
-                 lookup=None):
+                 lookup=None, trade_ids=None):
         self.league = league
+        self.trade_ids = trade_ids  # callable: the decision 0037 id index, or None
         self.lookup = lookup  # cached poe.ninja price for a parsed item, or None
         self.publish = publish or (lambda doc: None)
         self.card = card or (lambda card, at=None, keep_time=False: None)
@@ -149,7 +184,20 @@ class PriceChecker:
         found = ninja_of(hit)
         page = ninjalink.url_for(hit.get("type"), hit.get("league")) if found else None
         return self._new_doc("link", press, item=item, league=league, url=url,
-                             ninja=found, ninja_url=page)
+                             ninja=found, ninja_url=page,
+                             reroll_url=self._reroll(parsed, league))
+
+    def _reroll(self, parsed, league):
+        """The second link of a unique press (each modifier at least the
+        pressed roll), or None: another rarity, no id index, no modifier
+        with an id. Offline text only (decision 0017)."""
+        if (parsed.rarity or "").upper() != "UNIQUE" or not callable(self.trade_ids):
+            return None
+        try:
+            return trade.reroll_link(parsed, league,
+                                     reroll_stats(parsed, self.trade_ids()))
+        except Exception:  # noqa: BLE001 - the second link never breaks the first
+            return None
 
     def _hit(self, parsed):
         if not callable(self.lookup):

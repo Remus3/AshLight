@@ -1,0 +1,1 @@
+ -- done 2026-12-02 (loop; refute 2/3 RULED)

@@ -119,6 +119,48 @@ def upgrade_query(base, stats=None):
     return search
 
 
+def _min_group(stats):
+    """One trade "and" stat group of minimum filters from [(trade id, min)]
+    pairs (UTIL-UNIQUE-REROLL-LINK, decision 0037 ids): ids of the form
+    explicit.stat_<n>, minimums finite and > 0, first id wins on a repeat;
+    None when no pair is usable."""
+    filters, seen = [], set()
+    for pair in stats or ():
+        try:
+            tid, v = pair
+        except (TypeError, ValueError):
+            continue
+        if not (isinstance(tid, str) and tid.startswith("explicit.stat_")
+                and tid[len("explicit.stat_"):].isascii()
+                and tid[len("explicit.stat_"):].isdigit()) or tid in seen:
+            continue
+        if (isinstance(v, bool) or not isinstance(v, (int, float))
+                or not math.isfinite(v) or v <= 0):
+            continue
+        seen.add(tid)
+        filters.append({"id": tid, "value": {"min": v}, "disabled": False})
+    return {"type": "and", "filters": filters} if filters else None
+
+
+def reroll_query(item, stats):
+    """UTIL-UNIQUE-REROLL-LINK: build_query of a unique plus one "and" group
+    with a minimum per [(explicit trade id, rolled value)] pair, so each
+    listed modifier is at least the pressed roll. Raises ValueError like
+    build_query, "not a unique" for another rarity, "no stat filters" when no
+    pair is usable (a missing id means no filter, so there is nothing to
+    add), "too complex" past MAX_COMPLEXITY."""
+    search = build_query(item)
+    if (item.rarity or "").upper() != "UNIQUE":
+        raise ValueError("not a unique")
+    group = _min_group(stats)
+    if group is None:
+        raise ValueError("no stat filters")
+    search["query"]["stats"] = [group]
+    if complexity(search) > MAX_COMPLEXITY:
+        raise ValueError("too complex")
+    return search
+
+
 def league_or_default(league):
     """The configured league text, else DEFAULT_LEAGUE (nothing is fetched)."""
     if isinstance(league, str) and league.strip():
@@ -138,6 +180,12 @@ def search_link(item, league=None):
     """The trade2 search URL for a parsed item in `league` (else Standard).
     Pure: builds text only. Raises ValueError like build_query."""
     return link_for(build_query(item), league)
+
+
+def reroll_link(item, league=None, stats=None):
+    """The trade2 search URL for the same unique with each modifier at
+    least the pressed roll. Pure. Raises ValueError like reroll_query."""
+    return link_for(reroll_query(item, stats), league)
 
 
 def upgrade_link(base, league=None, stats=None):

@@ -22,6 +22,7 @@ const MARKER_MAX_BYTES = 64 * 1024;
 const APP_FOLDER = "app";
 const DATA_DIR = "data";
 const CACHE_DIR = "cache";
+const LOGS_DIR = "logs";
 const RUNTIME_FOLDER = "runtime";
 const BOOT_NAME = "boot.py";
 const REFUSED_COMPONENTS = ["steamapps", "path of exile 2"];
@@ -87,9 +88,14 @@ function runtimeFolder(home, name) {
   return path.join(home, RUNTIME_FOLDER, name);
 }
 
-function sidecarCache(env) {
+function sidecarRoot(env) {
   const raw = String((env && env[SIDECAR_ENV]) || "").trim().replace(/^"+|"+$/g, "");
-  return raw ? path.join(path.resolve(raw), "Cache") : null;
+  return raw ? path.resolve(raw) : null;
+}
+
+function sidecarCache(env) {
+  const root = sidecarRoot(env);
+  return root ? path.join(root, "Cache") : null;
 }
 
 /* The checkout layout of a repository root: today's constants. */
@@ -162,6 +168,19 @@ function profileDir(home, env) {
   return path.join(h.dataDir, "overlay-profile");
 }
 
+/* REL-CLIENT-LOG-INSTALLED: the folder of overlay.log. <sidecar>/Logs when
+   AL_SIDECAR_ROOT is set (run.ps1, or the checkout client's own sidecar
+   read; it wins, as in paths.py), else <home>/logs in an install (a Start
+   Menu start sets no sidecar; paths.INSTALLED_SUBDIRS Logs -> logs), else
+   null: a checkout with no sidecar known opens no file. */
+function logDir(home, env) {
+  const h = asHome(home, env);
+  const side = sidecarRoot(env || process.env);
+  if (side) { return path.join(side, "Logs"); }
+  if (h.mode === "installed" && h.home) { return path.join(h.home, LOGS_DIR); }
+  return null;
+}
+
 /* The command for a Python child (paths.python_cmd): {exe, args}. A
    checkout keeps the "-m" form and exe null (the launcher looks python up
    in an absolute PATH entry); an install prefers the marker's private
@@ -200,8 +219,8 @@ function childEnv(env) {
 }
 
 module.exports = {
-  resolve, asHome, checkout, profileDir, pythonCmd, childEnv, homeRefusal, HomeRefused,
+  resolve, asHome, checkout, profileDir, logDir, pythonCmd, childEnv, homeRefusal, HomeRefused,
   refusalNotice,
-  HOME_ENV, SIDECAR_ENV, MARKER_NAME, MARKER_MAX_BYTES, APP_FOLDER, DATA_DIR, CACHE_DIR,
+  HOME_ENV, SIDECAR_ENV, MARKER_NAME, MARKER_MAX_BYTES, APP_FOLDER, DATA_DIR, CACHE_DIR, LOGS_DIR,
   RUNTIME_FOLDER, BOOT_NAME, REFUSED_COMPONENTS, DROPPED_ENV
 };

@@ -332,6 +332,46 @@ out.row = { cls: li.className, kids: li.children[0].children.map((c) => [c.tagNa
   fire(doc, "click", { target: btn });
   await new Promise((r) => setImmediate(r));
   out.failedBody = body.children.map((c) => c.textContent);
+  // TC-CALC-WHY: a Build card figure opens the breakdown body in the same popover
+  I.close(false);
+  const WHY = { stat: "ehp", state: "ready", title: "Effective health (EHP)",
+    groups: [{ title: "Base", rows: [{ label: "Life", value: "1700 (base)" }, { label: "", value: "x" }] },
+             { title: "Increased and reduced", rows: [{ label: "Life", value: "x 1.11 (increased/reduced)" }] },
+             { title: "More and less", rows: [] }],
+    note: null, partial: false, credit: "Path of Building's own numbers for your build." };
+  let whyReply = WHY;
+  const whyCalls = [];
+  I.attach(doc, { api: (m, p) => { whyCalls.push([m, p]); return Promise.resolve(whyReply); } });
+  const fig = I.whyButton(doc, "7,000", "ehp", "Effective health");
+  doc.list.appendChild(fig);
+  out.whyButton = { tag: fig.tagName, cls: fig.className, text: fig.textContent, attrs: fig.attrs };
+  out.whyPlain = I.whyButton(doc, "5", "life", "Life").attrs;
+  fire(doc, "click", { target: btn });
+  fire(doc, "click", { target: fig });
+  out.whyOpen = { open: doc.pop.open, first: btn.getAttribute("aria-expanded"),
+    expanded: fig.getAttribute("aria-expanded"), title: doc.byId["iteminfo-title"].textContent,
+    focus: doc.activeElement && doc.activeElement.attrs.id };
+  out.whyReading = body.children.map((c) => [c.tagName, c.className, c.textContent]);
+  await new Promise((r) => setImmediate(r));
+  out.whyCalls = whyCalls.slice();
+  out.whyTitle = doc.byId["iteminfo-title"].textContent;
+  out.whyBody = body.children.map((c) => [c.tagName, c.className, c.children.length ? texts(c) : c.textContent]);
+  out.whyMore = { more: doc.byId["iteminfo-more"].hidden, link: doc.byId["iteminfo-poe2db"].hidden };
+  fire(doc, "keydown", { key: "Escape" });
+  out.whyEscape = { open: doc.pop.open, focusBack: doc.activeElement === fig };
+  whyReply = { stat: "dps", state: "off", title: "Damage per second (DPS)", groups: [],
+    note: "Turn on the Path of Building calc in Settings, Checks to see this breakdown.",
+    credit: null };
+  fire(doc, "click", { target: fig });
+  await new Promise((r) => setImmediate(r));
+  out.whyNote = body.children.map((c) => [c.tagName, c.textContent]);
+  I.close(false);
+  I.attach(doc, { api: bad });
+  fire(doc, "click", { target: fig });
+  await new Promise((r) => setImmediate(r));
+  out.whyFailed = body.children.map((c) => c.textContent);
+  out.whyView = I.whyView({ title: "T", groups: [{ title: "", rows: [{ label: "a", value: "b" }] }],
+    note: "", credit: "C" }, "asked");
   console.log(JSON.stringify(out));
 })();
 """
@@ -451,3 +491,52 @@ def test_popover_opens_fills_and_closes_by_the_rules(run):
     assert run["tabOut"] is False
     assert run["emptyBody"] == ["No saved info for this item yet"]
     assert run["failedBody"] == ["AshLight can't read item info right now. Try again in a moment."]
+
+
+# --- TC-CALC-WHY: the breakdown body (decision 0104) ------------------------
+
+def test_breakdown_reads_only_its_route_through_the_token_api():
+    code = _code(JS)
+    assert '"/api/calcwhy?stat="' in code
+    assert 'ctl.api("GET", WHY_PATH + stat)' in code
+    assert 'var WHY_STATS = ["dps", "ehp"];' in code
+
+
+def test_figure_button_is_a_link_like_button_for_one_stat(run):
+    b = run["whyButton"]
+    assert b["tag"] == "BUTTON" and b["cls"] == "link iteminfo-name" and b["text"] == "7,000"
+    assert b["attrs"]["data-why"] == "ehp"
+    assert b["attrs"]["data-item"] == "Effective health"
+    assert b["attrs"]["aria-controls"] == "iteminfo-pop"
+    assert b["attrs"]["aria-label"] == ("Effective health 7,000: show Path of Building's "
+                                        "breakdown")
+    # an unknown stat makes a plain item name button, no breakdown
+    assert "data-why" not in run["whyPlain"]
+
+
+def test_breakdown_body_opens_in_the_one_popover(run):
+    # one open: the figure takes the popover over from an item name
+    assert run["whyOpen"] == {"open": True, "first": "false", "expanded": "true",
+                              "title": "Effective health", "focus": "iteminfo-title"}
+    # the first paint says the read is running (the route may wait up to 10 s)
+    assert run["whyReading"] == [["P", "iteminfo-note", "Asking Path of Building for the breakdown."]]
+    assert run["whyCalls"] == [["GET", "/api/iteminfo?name=Mjolner"],
+                               ["GET", "/api/calcwhy?stat=ehp"]]
+    assert run["whyTitle"] == "Effective health (EHP)"
+    # grouped base / increased / more: PoB's lines as given, an empty group
+    # and a malformed row left out, the credit last
+    assert run["whyBody"] == [
+        ["H3", "iteminfo-sub", "Base"],
+        ["DL", "iteminfo-rows iteminfo-why", ["Life", "1700 (base)"]],
+        ["H3", "iteminfo-sub", "Increased and reduced"],
+        ["DL", "iteminfo-rows iteminfo-why", ["Life", "x 1.11 (increased/reduced)"]],
+        ["P", "iteminfo-credit", "Path of Building's own numbers for your build."],
+    ]
+    # no poe2db line for a breakdown
+    assert run["whyMore"] == {"more": True, "link": True}
+    assert run["whyEscape"] == {"open": False, "focusBack": True}
+    assert run["whyNote"] == [
+        ["P", "Turn on the Path of Building calc in Settings, Checks to see this breakdown."]]
+    assert run["whyFailed"] == ["Path of Building can't answer right now. Try again in a moment."]
+    v = run["whyView"]
+    assert v["name"] == "T" and v["groups"] == [] and v["credits"] == [] and v["more"] is None

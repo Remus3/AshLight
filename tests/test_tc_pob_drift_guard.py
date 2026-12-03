@@ -82,6 +82,20 @@ SHAPE = [
     ("Classes/CalcsTab.lua", r"function\s+CalcsTabClass:BuildOutput\s*\(",
      "CalcsTab:BuildOutput()", "BuildOutput"),
     ("Classes/CalcsTab.lua", r"self\.mainOutput\s*=", "calcsTab.mainOutput", "mainOutput"),
+    # TC-CALC-WHY (decision 0104): calc_why reads the breakdown table PoB
+    # fills on its calcs-tab pass, its attack passes and its own line labels
+    ("Classes/CalcsTab.lua", r"self\.calcsEnv\s*=\s*self\.calcs\.buildOutput\([^)]*\"CALCS\"\)",
+     "calcsTab.calcsEnv (the CALCS pass)", "calcsEnv"),
+    ("Modules/CalcPerform.lua",
+     r"env\.mode\s*==\s*\"CALCS\"[\s\S]{0,300}env\.player\.breakdown\s*=\s*breakdown",
+     "env.player.breakdown filled on the CALCS pass", "env.player.breakdown"),
+    ("Modules/CalcOffence.lua", r"breakdown\.MainHand\s*=",
+     "the attack pass breakdown under MainHand / OffHand", '"MainHand"'),
+    ("Modules/CalcBreakdown.lua", r"\^8\(base\)", "PoB's \"(base)\" line label", '"(base)"'),
+    ("Modules/CalcBreakdown.lua", r"\^8\(increased/reduced\)",
+     "PoB's \"(increased/reduced)\" line label", '"(increased/reduced)"'),
+    ("Modules/CalcBreakdown.lua", r"\^8\(more/less\)", "PoB's \"(more/less)\" line label",
+     '"(more/less)"'),
     ("Classes/Item.lua", r"function\s+ItemClass:NormaliseQuality\s*\(",
      "Item:NormaliseQuality()", "NormaliseQuality"),
     ("Classes/Item.lua", r"function\s+ItemClass:GetPrimarySlot\s*\(",
@@ -269,6 +283,29 @@ def test_live_launch_object_and_output_keys(warm_bridge):
     mapped = calcwire.map_outputs(out)
     assert mapped["dps"] == pytest.approx(ref["outputs"]["FullDPS"], rel=1e-3)
     assert mapped["ehp"] == pytest.approx(ref["outputs"]["TotalEHP"], rel=1e-3)
+
+
+@LIVE_CALC
+@LIVE_REF
+@pytest.mark.slow
+def test_live_calc_why_reads_pobs_breakdown(warm_bridge):
+    """TC-CALC-WHY (decision 0104): the pinned PoB still fills its breakdown
+    table on the calcs-tab pass, with lines carrying its own labels: the
+    reference build's EHP has labelled Life lines."""
+    _, xml = reference()
+    b = warm_bridge
+    b.load_build(xml)
+    got = b.request("calc_why", stat="ehp")
+    assert got.get("found") is True, (
+        f"PoB breakdown drift: calcsTab.calcsEnv.player.breakdown is gone. {FIX_HINT}")
+    out = calcwire.why_reply(got)
+    rows = [r for g in calcwire.WHY_GROUPS for r in out["groups"][g]]
+    assert rows, (f"PoB breakdown drift: no (base) / (increased/reduced) / (more/less) "
+                  f"line for EHP on the reference build. {FIX_HINT}")
+    assert any(r["part"] == "Life" for r in out["groups"]["base"])
+    assert calcwire.why_reply(b.request("calc_why", stat="dps"))["found"] is True
+    with pytest.raises(bridge.BridgeError):
+        b.request("calc_why", stat="life")
 
 
 # MATH-TRADESTAT-POB (decision 0037 amendment): the trade stat id fallback
