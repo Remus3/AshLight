@@ -113,9 +113,11 @@ let overlayStarted = false; // the overlay window was built at least once
 let overlayGotEmpty = false; // al:config last answered the overlay without a token
 
 function openLog() {
-  // run.ps1 sets AL_SIDECAR_ROOT from server.al.paths (the one resolver).
-  const root = process.env.AL_SIDECAR_ROOT;
-  if (root) { log.open(path.join(root, "Logs")); }
+  // REL-CLIENT-LOG-INSTALLED: the sidecar Logs folder when AL_SIDECAR_ROOT is
+  // set (run.ps1, or the checkout client's own sidecar read), else <home>/logs
+  // in an install (a Start Menu start sets no sidecar), via the one resolver.
+  const dir = Home.logDir(HOME, process.env);
+  if (dir) { log.open(dir); }
 }
 
 function readJson(file) {

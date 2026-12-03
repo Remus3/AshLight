@@ -298,6 +298,82 @@ def test_input_names_are_the_decision_list():
         "conditionEnemyLightningExposure")
 
 
+# -- TC-CONFIG-HONEST (decision 0105): PoB condition check boxes
+
+
+def _with_conditions(lines):
+    return build_xml().replace(
+        '\t\t\t<Placeholder name="enemyLevel" number="80"/>\n',
+        '\t\t\t<Placeholder name="enemyLevel" number="80"/>\n'
+        + "".join("\t\t\t%s\n" % line for line in lines))
+
+
+def test_set_conditions_lists_the_ticked_boxes_of_the_active_set():
+    xml = _with_conditions([
+        '<Input name="conditionEnemyShocked" boolean="true"/>',
+        '<Input name="conditionFullLife" boolean="true"/>',
+        '<Input name="conditionLowLife" boolean="false"/>',
+        '<Input name="conditionEnemyShocked" boolean="true"/>',
+        '<Input name="conditionShockEffect" number="30"/>',
+        '<Input name="buffOnslaught" boolean="true"/>',
+        '<Input name="conditionEnemyChaosExposure" boolean="true"/>',
+        '<Input name="conditionEnemyFireExposure" boolean="true"/>',
+    ])
+    assert rotxml.set_conditions(xml) == (
+        "conditionEnemyShocked", "conditionFullLife", "conditionEnemyFireExposure")
+    # the other config set's ticks do not count
+    other = xml.replace('activeConfigSet="1"', 'activeConfigSet="2"')
+    assert rotxml.set_conditions(other) == ()
+
+
+@pytest.mark.parametrize("xml,want", [
+    (None, None), ("", None), ("<Other/>", None),
+])
+def test_set_conditions_of_no_build(xml, want):
+    assert rotxml.set_conditions(xml) is want
+
+
+def test_set_conditions_with_no_config():
+    xml = build_xml(config="")
+    assert rotxml.set_conditions(xml) == ()
+
+
+def test_conditions_cleared_and_one_set_change_only_those_lines():
+    xml = _with_conditions(['<Input name="conditionEnemyShocked" boolean="true"/>',
+                            '<Input name="conditionFullLife" boolean="true"/>'])
+    out = rotxml.compose(xml, inputs={"conditionEnemyShocked": False,
+                                      "conditionFullLife": True})
+    assert out == xml.replace('"conditionEnemyShocked" boolean="true"',
+                              '"conditionEnemyShocked" boolean="false"')
+    assert rotxml.set_conditions(out) == ("conditionFullLife",)
+    cleared = rotxml.compose(xml, inputs={"conditionEnemyShocked": False,
+                                          "conditionFullLife": False})
+    assert rotxml.set_conditions(cleared) == ()
+    assert model.parse(cleared).skills == model.parse(xml).skills
+
+
+@pytest.mark.parametrize("inputs", [
+    {"conditionEnemyShocked": 1},
+    {"conditionEnemyShocked": "true"},
+    {"condition": True},
+    {"conditionlowercase": True},
+    {"conditionEnemyChaosExposure": False},
+    {"buffOnslaught": False},
+    {"multiplierRage": 0},
+])
+def test_bad_condition_inputs_are_none(inputs):
+    assert rotxml.compose(build_xml(), inputs=inputs) is None
+
+
+def test_is_condition():
+    assert rotxml.is_condition("conditionEnemyShocked")
+    assert rotxml.is_condition("conditionEnemyColdExposure")
+    assert not rotxml.is_condition("conditionEnemyChaosExposure")
+    assert not rotxml.is_condition("enemyIsBoss")
+    assert not rotxml.is_condition(None)
+    assert not rotxml.is_condition("condition" + "A" * 62)
+
+
 def test_module_runs_nothing_and_fetches_nothing():
     import inspect
     text = inspect.getsource(rotxml)

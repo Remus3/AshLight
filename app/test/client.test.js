@@ -337,7 +337,9 @@ test("launcher runs the repo's own scripts, hidden, never detached", () => {
   assert.match(stop.args[stop.args.indexOf("-File") + 1], /scripts[\\/]stop\.ps1$/);
   for (const c of calls) {
     assert.equal(c.opts.windowsHide, true);
-    assert.equal(c.opts.detached, false);
+    // REL-TRAY-QUIT-CORE: stop.ps1 runs detached so the client's exit
+    // (libuv's kill-on-close job) does not kill it
+    assert.equal(c.opts.detached, c === stop);
     assert.equal(c.opts.stdio, "ignore");
     assert.ok(c.args.includes("Hidden"));
   }

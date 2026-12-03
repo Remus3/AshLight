@@ -15,11 +15,14 @@
   "use strict";
 
   /* PoB PlayerStat names shown as key stats, in this order. Others stay in
-     Path of Building (the view is a summary, not a calculator). */
+     Path of Building (the view is a summary, not a calculator). A fourth
+     entry (TC-CALC-WHY, decision 0104) names the PoB breakdown the figure
+     opens: "dps" or "ehp". */
   var KEY_STATS = [
     ["Life", "Life", ""], ["EnergyShield", "Energy shield", ""], ["Mana", "Mana", ""],
-    ["Spirit", "Spirit", ""], ["TotalDPS", "Total DPS", ""],
-    ["CombinedDPS", "Combined DPS", ""], ["Armour", "Armour", ""],
+    ["Spirit", "Spirit", ""], ["TotalDPS", "Total DPS", "", "dps"],
+    ["TotalEHP", "Effective health", "", "ehp"],
+    ["CombinedDPS", "Combined DPS", "", "dps"], ["Armour", "Armour", ""],
     ["Evasion", "Evasion", ""], ["FireResist", "Fire resistance", "%"],
     ["ColdResist", "Cold resistance", "%"], ["LightningResist", "Lightning resistance", "%"],
     ["ChaosResist", "Chaos resistance", "%"], ["EffectiveMovementSpeedMod", "Movement speed", "x"]
@@ -88,7 +91,9 @@
       var v = (b.stats || {})[k[0]];
       var t = num(v);
       if (t === null) { return; }
-      stats.push({ label: k[1], value: k[2] === "x" ? t + "x" : t + k[2] });
+      var row = { label: k[1], value: k[2] === "x" ? t + "x" : t + k[2] };
+      if (k[3]) { row.why = k[3]; }
+      stats.push(row);
     });
     var gear = [];
     var slots = Object.keys(b.gear || {});

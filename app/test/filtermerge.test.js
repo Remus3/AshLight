@@ -100,6 +100,28 @@ test("one primary filter control: the file pick; the download is a link", () => 
   assert.match(fold, /dated blocks at the top/);
 });
 
+test("the core's filter check sentence follows the saved line (UTIL-FILTER-CHECK)", async () => {
+  const said = "AshLight checked your filter and changed nothing in it: 1 line it can't read (line 6).";
+  const e = env(() => Promise.resolve({
+    ok: true, status: 200,
+    headers: { get: (k) => (k === "Content-Disposition" ? 'attachment; filename="a-ashlight.filter"'
+      : k === m.CHECK_HEADER ? JSON.stringify({ said: said, grammar: [6] }) : null) },
+    blob: () => Promise.resolve("BLOB")
+  }));
+  await m.run(file("a.filter", 4), e.env);
+  assert.equal(e.told.at(-1), m.savedText("a-ashlight.filter") + " " + said);
+  /* no header, bad JSON, markup or a newline: the saved line alone */
+  assert.equal(m.checkText(null), "");
+  assert.equal(m.checkText("{nope"), "");
+  assert.equal(m.checkText(JSON.stringify({ said: "a\nb" })), "");
+  assert.equal(m.checkText(JSON.stringify({ said: 5 })), "");
+  assert.equal(m.checkText(JSON.stringify({ said: "x".repeat(1501) })), "");
+  assert.equal(m.checkText(JSON.stringify({ said: "Caf" + String.fromCharCode(0xe9) })), "");
+  const plain = env(() => response(200, undefined, 'attachment; filename="b-ashlight.filter"'));
+  await m.run(file("b.filter", 4), plain.env);
+  assert.equal(plain.told.at(-1), m.savedText("b-ashlight.filter"));
+});
+
 test("file name: only the core's safe name, else a fallback", () => {
   assert.equal(m.fileName('attachment; filename="a b-ashlight.filter"'), "a b-ashlight.filter");
   assert.equal(m.fileName('attachment; filename="../x"'), "filter-ashlight.filter");

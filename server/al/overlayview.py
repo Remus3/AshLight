@@ -25,7 +25,10 @@ CARD_HOLDERS: the first holder with a card wins.
   module's split the area generation just ended) shows for MOMENT_CARD_S:
   line 1 '<act> done', line 2 the split time, line 3 the gap to the best
   saved run of the run history view while run history is on (decision
-  0036), else empty (no best, a partial split, history off). Only
+  0036); RUN-SPLIT-PB: with no saved run of the act for this character,
+  the gap to the fastest saved run of it with any character, labelled
+  as such (the view's any_best_s); else empty (no best, a partial split,
+  history off). Only
   parts.moment turns it off. It holds the slot over the zone card of the
   same entry (the scene line after the closing generation): that zone
   card is dropped, never queued, and the zone counts as seen. Like the
@@ -87,7 +90,8 @@ from .text.overlaycard import (  # noqa: F401 - OVL-ZONE-CARD card copy, re-expo
     BONUS_TEXT, BOSS_LINE, CLEAR_LINE, FIT_LINE, MOMENT_CARD_S, NEXT_TEXT,
     PUSH_LINE, _LEVELS, _lv, _plain, clip, clip_words, zone_lines)
 from .text.overlaycard import (  # noqa: F401 - OVL-ACT-CARD card copy, re-exported
-    ACT_FASTER, ACT_HEAD, ACT_SAME, ACT_SLOWER, ACT_TIME, ACT_TIME_PARTIAL)
+    ACT_ANY_FASTER, ACT_ANY_SAME, ACT_ANY_SLOWER, ACT_FASTER, ACT_HEAD, ACT_SAME,
+    ACT_SLOWER, ACT_TIME, ACT_TIME_PARTIAL)
 
 GEM_CARD_S = EVAL_CARD_S  # the default card time (layout.CARD_S[0], decision 0014)
 
@@ -179,8 +183,9 @@ def _closed_split(state, now):
 
 def _gap_line(state, split):
     """Line 3 of the act card: the gap to the saved best of this act in
-    the run history view, or "" (history off, no saved best, a partial
-    split, a best that is this run's own)."""
+    the run history view, else (RUN-SPLIT-PB) to the fastest saved run of
+    it with any character, or "" (history off, no saved best, a partial
+    split, a best that is this run's own with no other character's)."""
     if split["partial"]:
         return ""
     view = getattr(state, "run_history", None)
@@ -189,16 +194,21 @@ def _gap_line(state, split):
     for row in view.get("best") or ():
         if not isinstance(row, dict) or row.get("key") != split["key"]:
             continue
+        words = (ACT_FASTER, ACT_SLOWER, ACT_SAME)
         best = row.get("best_s")
-        if (row.get("this_run") or isinstance(best, bool)
+        if row.get("this_run"):
+            # RUN-SPLIT-PB: this character's first finish of the act
+            best = row.get("any_best_s")
+            words = (ACT_ANY_FASTER, ACT_ANY_SLOWER, ACT_ANY_SAME)
+        if (isinstance(best, bool)
                 or not isinstance(best, (int, float)) or not 0 <= best < 1e7):
             return ""
         gap = int(round(split["time_s"])) - int(round(best))
         if gap < 0:
-            return clip(ACT_FASTER.format(gap=_clock_text(-gap)))
+            return clip(words[0].format(gap=_clock_text(-gap)))
         if gap > 0:
-            return clip(ACT_SLOWER.format(gap=_clock_text(gap)))
-        return ACT_SAME
+            return clip(words[1].format(gap=_clock_text(gap)))
+        return words[2]
     return ""
 
 
