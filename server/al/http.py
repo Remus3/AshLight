@@ -66,6 +66,7 @@ from . import (DISCLAIMER, NAME, VERSION, buildinfo, gfx, hello, layout, metrics
 from .text import playernotes as note_words
 from .theorycraft import codec as build_codec
 from .theorycraft import datacredit
+from .theorycraft import basetypes, filtercheck
 from .theorycraft import lootfilter
 from .theorycraft import model as build_model
 from .theorycraft import paste as build_paste
@@ -809,6 +810,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": str(exc), "reason": exc.reason})
         name = lootfilter.out_name((query.get("name") or [""])[0])
         hdr = {"Content-Disposition": f'attachment; filename="{name}"'}
+        # UTIL-FILTER-CHECK (decision 0033 amendment 2026-12-02): a report on the player's bytes
+        # rides the same answer; report only, the merged bytes never depend
+        # on it. The class words come from one read of the cached base list
+        # on this click only (no tick cost, nothing kept).
+        bases_path = getattr(getattr(core, "base_names", None), "path", None)
+        classes = basetypes.load_classes(bases_path) if bases_path is not None else set()
+        hdr[filtercheck.HEADER] = filtercheck.header(filtercheck.check(raw, names, classes))
         return self._send(200, out, "application/octet-stream", hdr)
 
     def _layout_doc(self):

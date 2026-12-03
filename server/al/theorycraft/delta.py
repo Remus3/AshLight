@@ -26,9 +26,15 @@ card says so.
 
 import math
 
+from .. import num
+from . import health
 from . import weights as weights_mod
 
 OUTPUTS = ("dps", "ehp")
+# TC-SWAP-REQS: PoB's Str / Dex / Int and ReqStr / ReqDex / ReqInt outputs
+# (calcwire's "attrs"), the names health.ATTRS reads; no own table
+ATTRS = "attrs"
+ATTR_NAMES = tuple(k for _aid, have, need, _name in health.ATTRS for k in (have, need))
 SOURCE_POB, SOURCE_WEIGHTS = "pob", "weights"
 NOTICE_OFF, NOTICE_FAILED = "off", "failed"
 NOTICE_IMPLAUSIBLE = "implausible"  # MATH-DPS-SANITY (decision 0032)
@@ -83,6 +89,12 @@ def outputs(calc, build, swaps=None):
     if not isinstance(raw, dict):
         raise CalcError("calc answer is not an object")
     out = {k: _number(raw.get(k), k) for k in OUTPUTS}
+    attrs = raw.get(ATTRS)
+    if isinstance(attrs, dict):
+        kept = {k: num.finite(attrs.get(k)) for k in ATTR_NAMES}
+        kept = {k: v for k, v in kept.items() if v is not None}
+        if kept:
+            out[ATTRS] = kept
     unusable = raw.get(WEAPON_UNUSABLE)
     if isinstance(unusable, dict):
         out[WEAPON_UNUSABLE] = dict(unusable)
@@ -160,7 +172,23 @@ def item_delta(calc, build, slot, item_text, blend=None, base=None):
     _swap_sane(base, new)
     out = {k: change(base[k], new[k]) for k in OUTPUTS}
     out["score_delta"] = round(combined({k: out[k]["pct"] for k in OUTPUTS}, blend), 4)
+    reqs = swap_reqs(base, new)
+    if reqs:
+        out["reqs"] = reqs
     return out
+
+
+def swap_reqs(base, new):
+    """TC-SWAP-REQS: [{"attr", "name", "have", "need"}] for each attribute
+    whose PoB requirement is above PoB's attribute after the swap (PoB's own
+    warning condition, health.attr_gaps) by more than before it, biggest
+    shortfall first; [] when the calc gave no attribute numbers."""
+    after = new.get(ATTRS) if isinstance(new.get(ATTRS), dict) else {}
+    before = base.get(ATTRS) if isinstance(base.get(ATTRS), dict) else {}
+    was = {aid: need - have for aid, have, need, _name in health.attr_gaps(before)}
+    return [{"attr": aid, "name": name, "have": _clean(have), "need": _clean(need)}
+            for aid, have, need, name in health.attr_gaps(after)
+            if need - have > was.get(aid, 0)]
 
 
 def probe_line(key, value=PROBE_VALUE):

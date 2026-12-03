@@ -192,7 +192,9 @@ test("main.js keeps one require of applog.js and no log file code of its own", (
   assert.ok(!/function log\(/.test(main));
   assert.ok(!/createWriteStream/.test(main));
   assert.ok(!/overlay\.log/.test(main));
-  assert.match(main, /log\.open\(path\.join\(root, "Logs"\)\)/);
+  // REL-CLIENT-LOG-INSTALLED: the folder comes from the one resolver
+  assert.match(main, /log\.open\(dir\)/);
+  assert.match(main, /Home\.logDir\(HOME, process\.env\)/);
   // the module reads AshLight's own files only: no spawn, no network
   const mod = code(fs.readFileSync(path.join(__dirname, "..", "applog.js"), "utf8"));
   for (const word of ["child_process", "require(\"http", "require(\"https", "require(\"net",

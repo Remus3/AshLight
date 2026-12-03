@@ -43,11 +43,22 @@ test("build view: header, live level, key stats in order", () => {
   assert.equal(m.you, "You are level 64 in Clearfell.");
   assert.deepEqual(m.stats, [
     { label: "Life", value: "2,410" }, { label: "Energy shield", value: "1,831" },
-    { label: "Total DPS", value: "123,457" }, { label: "Fire resistance", value: "75%" }]);
+    { label: "Total DPS", value: "123,457", why: "dps" },
+    { label: "Fire resistance", value: "75%" }]);
   assert.equal(m.notes, "Some notes");
   assert.equal(m.code, "eNabc");
   assert.equal(v.buildView(BUILD, null).you, "");
   assert.equal(v.buildView(BUILD, { level: null, zone: "Clearfell" }).you, "You are in Clearfell.");
+});
+
+test("TC-CALC-WHY: DPS and EHP rows name their PoB breakdown, EHP after Total DPS", () => {
+  const doc = { loaded: true, build: { stats: { Life: 10, TotalDPS: 5, TotalEHP: 7000, CombinedDPS: 6 },
+    gear: {}, skills: [] } };
+  const m = v.buildView(doc, null);
+  assert.deepEqual(m.stats, [
+    { label: "Life", value: "10" }, { label: "Total DPS", value: "5", why: "dps" },
+    { label: "Effective health", value: "7,000", why: "ehp" },
+    { label: "Combined DPS", value: "6", why: "dps" }]);
 });
 
 test("build view: gear in slot order, links only for uniques", () => {
