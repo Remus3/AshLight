@@ -126,6 +126,34 @@ def test_watch_opens_sees_threads_started_inside(tmp_path):
     assert len(events) == before
 
 
+def test_import_finder_refill_is_not_a_recipe_listing(tmp_path):
+    # TEST-RECIPE-ROOT-LISTING: the import system lists a sys.path folder
+    # (the repo root is one) on the first import after its mtime moved,
+    # e.g. when another xdist worker wrote in the root. That listing is not
+    # the recipe's; a plain os.listdir of the same folder still is.
+    import importlib
+    import sys
+    d = tmp_path.parent / (tmp_path.name + "-pathdir")
+    d.mkdir()
+    sys.path.insert(0, str(d))
+    try:
+        importlib.invalidate_caches()
+        with pytest.raises(ImportError):
+            importlib.import_module("al_recipe_probe_missing_one")
+        (d / "new.txt").write_text("x", encoding="ascii")
+        t = os.stat(d).st_mtime + 5
+        os.utime(d, (t, t))
+        with ps.watch_opens() as events:
+            with pytest.raises(ImportError):
+                importlib.import_module("al_recipe_probe_missing_two")
+        assert ps.outside(events, tmp_path) == []
+        with ps.watch_opens() as events:
+            os.listdir(d)
+        assert [b[0] for b in ps.outside(events, tmp_path)] == ["os.listdir"]
+    finally:
+        sys.path.remove(str(d))
+
+
 def test_port_8960_is_refused(tmp_path):
     with pytest.raises(ps.RecipeError):
         ps.PlayStack(tmp_path / "s", port=ports.AL_PORT)
