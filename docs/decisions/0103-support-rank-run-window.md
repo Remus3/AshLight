@@ -63,3 +63,42 @@ A press is delayed by the run, the run breaches R7 on the real bridge or
 is felt in play, PoB changes how effectList / supportList mark a support
 as applying, players read the list as a best build, or the operator wants
 click-only or reads decision 0081 as barring any unrequested ranking.
+
+## Amendment 2026-12-02 (TC-SUPPORT-RANK landed)
+
+Decision: the candidate pool is the support gems the build itself holds
+(gems switched off in the main group, then the other groups of the active
+skill set, by name, once each) that are not already on in the main group;
+each is ranked only when PoB's support_fit, read from the same load as
+its probe, marks it as applying to the main skill. The run lives in
+server/al/theorycraft/supportrank.py on its own daemon worker
+(al-support-rank, the rotread pattern) and reaches the calc only through
+calcwire's new quiet load_fit (Provider.quiet): one load answers outputs,
+main_skill and support_fit, every bridge command is sent only while the
+process is already running (else CalcDown), and the call never makes a
+calc, stamps last_used, counts as busy or adopts a reaped calc, so
+TC-CALC-IDLE's reap is unchanged. It shares make_calc's lock, so it never
+runs beside a press call, and it marks the loaded XML dirty so the next
+calc reloads the build. A run stopped by a press, an idle game or a reap
+is tried again on a later tick (never within 30 s of a press); a run
+capped by calls or time is kept as partial for that key. Any nonsense PoB
+answer (decision 0032: negative DPS, EHP not above 0, a probe or
+ablation at 0 DPS from a DPS build, the main skill missing or disabled)
+fails the whole run, so nothing shows. Display: the snapshot's
+"support_rank" view (no route) feeds the Build card's skills and gems
+list, after the main skill's gems; words in server/al/text/supportrank.py
+(copy sheet docs/design/copy/supportrank.md).
+
+Alternatives: candidates from the whole gems snapshot (hundreds of
+supports, far past MAX_PROBES, and a pre-filter would be AshLight's own
+rule); a support_fit probe build listing every snapshot support (PoB
+answers fit only for socketed gems, and the pool still needs a filter);
+running on the item-check worker (it would delay presses).
+
+Why: PoB's support_fit answers only for supports socketed in the loaded
+build, so the build's own spare supports are the one pool PoB can mark as
+applying without an AshLight rule, and players keep alternates there.
+
+Reverses if: players expect supports they do not hold to be ranked (then
+a bounded snapshot pool with a ruling on its filter), the quiet call is
+seen restarting a reaped calc, or a run is seen delaying a press.
