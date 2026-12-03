@@ -77,6 +77,12 @@ class OutputError(RuntimeError):
     """PoB's output table had no usable DPS or EHP figure."""
 
 
+class CalcDown(RuntimeError):
+    """TC-SUPPORT-RANK (decision 0103 item 1): a quiet call found the calc
+    process not running (never started, or reaped by TC-CALC-IDLE); the
+    quiet call never starts or restarts it."""
+
+
 # AREA-TEST batch 6: math.isfinite of a huge int raised OverflowError here
 _num = num.finite
 
@@ -166,6 +172,34 @@ def make_calc(get_bridge):
             out = dict(b.outputs(keys=list(keys)))
             return out, b.main_skill()
 
+    def load_fit(xml, keys, only_running=False):
+        """TC-SUPPORT-RANK (decision 0103): load one composed copy of a
+        build and answer (PoB outputs of the named keys, main_skill state,
+        support_fit()) from that one load. `only_running`: every bridge
+        command is sent only while the bridge process is already up (a
+        bridge without running() counts as up), else CalcDown, so the call
+        never starts or restarts the calc. The next calc reloads its own
+        XML, as after load_read."""
+        if not isinstance(xml, str) or not xml.strip():
+            raise OutputError("no build XML")
+        b = get_bridge()
+
+        def up():
+            alive = getattr(b, "running", None)
+            if only_running and callable(alive) and not alive():
+                raise CalcDown("calc not running")
+
+        with lock:
+            up()
+            state["dirty"] = True
+            b.load_build(xml)
+            up()
+            out = dict(b.outputs(keys=list(keys)))
+            up()
+            skill = b.main_skill()
+            up()
+            return out, skill, support_fit(b)
+
     def why(build, stat):
         """TC-CALC-WHY (decision 0104): PoB's own breakdown of the build's
         DPS or EHP (calc_why() after loading its XML when it is not loaded)."""
@@ -184,6 +218,7 @@ def make_calc(get_bridge):
     calc.raw = raw
     calc.fit = fit
     calc.load_read = load_read
+    calc.load_fit = load_fit
     calc.why = why
     return calc
 
@@ -393,9 +428,30 @@ class Provider:
             tracked.fit = held(calc.fit)
         if callable(getattr(calc, "load_read", None)):  # TC-ROT-READ
             tracked.load_read = held(calc.load_read)
+        if callable(getattr(calc, "load_fit", None)):  # TC-SUPPORT-RANK
+            inner = calc.load_fit
+
+            def quiet_load_fit(xml, keys):
+                # no busy count, no last_used stamp, no adoption: a quiet
+                # call never holds the calc (decision 0103 item 1)
+                if self._calc is not tracked:
+                    raise CalcDown("calc reaped")
+                return inner(xml, keys, only_running=True)
+            tracked.quiet_load_fit = quiet_load_fit
         if callable(getattr(calc, "why", None)):  # TC-CALC-WHY
             tracked.why = held(calc.why)
         return tracked
+
+    def quiet(self):
+        """TC-SUPPORT-RANK (decision 0103 item 1): the held calc's
+        quiet_load_fit, or None while this provider holds no calc. It never
+        makes a calc (unlike __call__), never stamps last_used and never
+        counts as busy, so TC-CALC-IDLE's reap is unchanged by it; a call
+        after a reap, or while the process is down, raises CalcDown."""
+        with self._lock:
+            calc = self._calc
+        fn = getattr(calc, "quiet_load_fit", None) if calc is not None else None
+        return fn if callable(fn) else None
 
     def running(self):
         """True while this provider holds a calc (the process may be up)."""

@@ -2175,6 +2175,25 @@ of the HALT check.
   "Rank supports"), PoB changes effectList / supportList, players read it
   as a best build, or the operator wants click-only or reads 0081 as
   barring any unrequested ranking.
+  Amended 2026-12-02 (TC-SUPPORT-RANK landed): the candidate pool is the
+  support gems the build itself holds (switched off in the main group, then
+  the other groups of the active skill set, by name, once each) that are not
+  on in the main group, each ranked only when PoB's support_fit, read from the
+  same load as its probe, marks it as applying to the main skill (no AshLight
+  rule, no snapshot pool). The run is server/al/theorycraft/supportrank.py on
+  its own daemon worker (al-support-rank) and reaches the calc only through
+  calcwire's quiet load_fit (Provider.quiet): every bridge command is sent
+  only while the process is already running (else CalcDown), and it never
+  makes a calc, stamps last_used, counts as busy or adopts a reaped calc, so
+  TC-CALC-IDLE's reap is unchanged. It shares make_calc's lock, so it never
+  runs beside a press call. A run stopped by a press, an idle game or a reap
+  is retried on a later tick, never within 30 s of a press; a run capped by
+  calls or time is kept as partial for that key. A nonsense PoB answer
+  (decision 0032) fails the whole run and nothing shows. Display: the snapshot
+  "support_rank" view, no route, feeding the Build card's skills and gems
+  list. Reverses if: players expect supports they do not hold to be ranked
+  (then a bounded snapshot pool with a ruling on its filter), the quiet call
+  is seen restarting a reaped calc, or a run is seen delaying a press.
 - TC-CALC-WHY (decision 0104, adjudicator ruling 2026-12-01; amends 0022
   and 0082): the Build card's DPS and EHP figures open the one shared item
   info popover with a "breakdown" body kind, no second popover; bridge.lua
@@ -2192,3 +2211,43 @@ of the HALT check.
   breakdown tables, the read needs a lockdown change, R7 breaches live,
   the shared popover cannot host it without a layout regression, players
   find the grouping misleading, or the operator rules otherwise.
+- TC-CONFIG-HONEST (decision 0105): with the calc on,
+  theorycraft/confighonest.py loads composed copies of the active build's PoB
+  XML on its own daemon worker (al-config-honest): one with every ticked PoB
+  condition check box (an Input named condition<Name>, boolean) set false, and
+  one per condition setting only that one back to true; rotxml.compose and
+  rotxml.set_conditions make them by text edits of the active config set only,
+  re-parsed, None on any other change, never a guess; buffs, charges and
+  multipliers stay as the build sets them and no own "inflating" list exists.
+  At most 8 loads and 8 s a read, never on the press path, a press cancels it
+  and the plug asks nothing for 30 s after a press, more than 7 ticked
+  conditions give a labelled partial never cached, final reads cached in
+  memory per build XML sha256 and PoB pin (8 keys). Only PoB's own DPS output
+  is kept; the Build card (plug/confighonest.py, snapshot view config_honest,
+  no route, words in server/al/text/confighonest.py) names the DPS with no
+  conditions and the two conditions adding the most, with decision 0024's
+  percent change; nothing shows with the calc off, while the read runs, after
+  a failed read or with no ticked condition. The item check and Kindler are
+  unchanged (0024 not amended). Reverses if: PoB renames its condition vars
+  away from the condition prefix or moves config out of Input lines, the loads
+  breach R7 (0024, 0028) on the real bridge, a press is delayed by the run in
+  play, the two rows break the Build card's measured slack, players read the
+  base as advice, or a decision amends 0024 to rank items against the base.
+- TC-WORN-GAP (decision 0106): with worn gear filed (decision 0052), the calc
+  already up and a PoB delta, the Build card's main page shows 'Biggest gap:
+  <slot>, about <n> percent DPS / <m> percent EHP behind the plan', at most 3
+  slots, ranked by the 0024 blend past its 1 percent band; each worn item is
+  swapped into the plan's slot through the bridge (delta.item_delta), PoB
+  numbers only, never recomputed; one plug tick (server/al/plug/worngap.py)
+  keyed by build XML, worn pairs, 10-level band and PoB pin, on its own daemon
+  worker, at most delta.MAX_PROBES calls and 12 s, never within 30 s of a
+  press (a press cancels it), never while game_idle is true; it never starts
+  the calc and ends when TC-CALC-IDLE reaps it (decision 0103 window); final
+  reads cached in memory (8 keys), partial and failed reads never cached; calc
+  off shows nothing; published as the snapshot "worn_gap" view, words in
+  server/al/text/worngap.py; Play region I is not used (needs a decision 0092
+  amendment). Reverses if: the rows mislead in play (a worn item PoB scores
+  oddly), three rows break the Build card's measured slack, players want the
+  line before any calc start (then start the calc, as the rotation read does),
+  Play region I gets a 0092 amendment for it, or decision 0103's run window is
+  withdrawn.

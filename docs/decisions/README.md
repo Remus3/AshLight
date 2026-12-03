@@ -4,6 +4,7 @@ One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
 package uses the number in its new_files entry. 0077 to 0105
+package uses the number in its new_files entry. 0077 to 0106
 are taken. Numbers are reserved in the plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
@@ -11,6 +12,12 @@ wave starts; the wave integrator adds the index line. 0035 stays unused.
 - 0105: UTIL-UNIQUE-REROLL-LINK: a unique press adds a second offline
   trade link with each modifier that has a decision 0037 id at least the
   pressed roll; the others are left out and the words say so.
+- 0106: TC-WORN-GAP: each worn item swapped into the active build's slot
+  through the calc; the Build card names up to 3 slots behind the plan
+  by the 0024 blend, PoB numbers only, read only while the calc is up.
+- 0105: TC-CONFIG-HONEST: the Build card names PoB's DPS with every
+  ticked condition check box cleared and the two conditions that add the
+  most, from composed copies on their own worker (at most 8 loads).
 - 0104: TC-CALC-WHY: the Build card's DPS and EHP figures open the
   shared item info popover with PoB's own breakdown, read by the new
   read-only bridge command calc_why on a click (amends 0022, 0082).

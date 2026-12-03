@@ -242,7 +242,7 @@ function fakePage(opts) {
     Blob: function Blob(parts) { this.parts = parts; }
   };
   runPanel(BUILD_SRC, sandbox);
-  return { reg, els: els, $, calls };
+  return { reg, els: els, $, calls, snap };
 }
 
 const DOC = {
@@ -273,6 +273,53 @@ test("the panel wires the build's clicks and loads the build on a new revision",
   // the same revision reads nothing again
   p.reg.render({ build: { rev: 1 } }, {});
   assert.equal(p.calls.api.length, 1);
+});
+
+test("TC-WORN-GAP: the core's gap rows show under the source line, biggest first", async () => {
+  const p = fakePage({ buildDoc: DOC });
+  p.reg.start();
+  p.reg.render({ build: { rev: 1 } }, {});
+  await tickOver();
+  assert.equal(p.$("build-gap").hidden, true); // no worn_gap view: nothing
+  p.snap.worn_gap = { state: "final", rows: [
+    "Biggest gap: Ring 2, about 32 percent EHP behind the plan",
+    "Then: Boots, about 12 percent DPS / 4 percent EHP behind",
+    "Then: Belt, about 3 percent DPS behind", "a fourth row is never shown"] };
+  p.reg.render({ build: { rev: 1 } }, {});
+  const box = p.$("build-gap");
+  assert.equal(box.hidden, false);
+  const rows = box.kids[0].kids;
+  assert.deepEqual(rows.map((r) => r.textContent), p.snap.worn_gap.rows.slice(0, 3));
+  assert.equal(rows[0].className, "row-body one-line");
+  assert.equal(rows[1].className, "row-meta one-line muted");
+  assert.equal(rows[0].getAttribute("title"), rows[0].textContent);
+  // the same rows paint nothing again; a pending read with no rows hides it
+  const kids = box.kids;
+  p.reg.render({ build: { rev: 1 } }, {});
+  assert.equal(box.kids, kids);
+  p.snap.worn_gap = { state: "pending", rows: [] };
+  p.reg.render({ build: { rev: 1 } }, {});
+  assert.equal(box.hidden, true);
+});
+
+test("the Build card shows the core's no-conditions rows by themselves (TC-CONFIG-HONEST)", () => {
+  const p = fakePage({ buildDoc: DOC });
+  p.reg.start();
+  const box = p.$("build-config");
+  p.reg.render({ build: { rev: 1 } }, {});
+  assert.equal(box.hidden, true);
+  const rows = ["DPS with PoB conditions off: 1,000", "Biggest DPS gains: enemy shocked +30%"];
+  p.reg.render({ build: { rev: 1 }, config_honest: { key: "k|final", state: "final", rows } }, {});
+  assert.equal(box.hidden, false);
+  assert.deepEqual(box.kids.map((k) => k.textContent), rows);
+  assert.deepEqual(box.kids.map((k) => k.attrs.title), rows);
+  // the same view paints nothing again; a gone view hides the rows
+  const before = box.kids;
+  p.reg.render({ build: { rev: 1 }, config_honest: { key: "k|final", state: "final", rows } }, {});
+  assert.equal(box.kids, before);
+  p.reg.render({ build: { rev: 1 }, config_honest: null }, {});
+  assert.equal(box.hidden, true);
+  assert.equal(box.kids.length, 0);
 });
 
 test("Copy code writes the clipboard only on the click", async () => {
