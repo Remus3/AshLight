@@ -319,10 +319,10 @@ test("the window and tray use the brand icon files", () => {
   assert.match(WIN_SRC, /return Brand\.trayImage\(nativeImage\);/);
 });
 
-test("launcher runs the repo's own scripts, hidden, never detached", () => {
+test("launcher runs the repo's own scripts, hidden, never detached", async () => {
   const calls = [];
   const fake = (exe, args, opts) => { calls.push({ exe, args, opts }); return { pid: 42, unref() {} }; };
-  assert.equal(Launcher.startCore("R", 8961, fake), 42);
+  assert.equal(await Launcher.startCore("R", 8961, fake), 42);
   assert.equal(Launcher.stopAll("R", fake), 42);
   const [run, stop] = calls;
   // OVL-LAUNCH-ENV: never a bare name (it would be looked up in the repo)
@@ -343,19 +343,19 @@ test("launcher runs the repo's own scripts, hidden, never detached", () => {
     assert.equal(c.opts.stdio, "ignore");
     assert.ok(c.args.includes("Hidden"));
   }
-  assert.equal(Launcher.startCore("R", 0, () => { throw new Error("no ps"); }), 0);
+  assert.equal(await Launcher.startCore("R", 0, () => { throw new Error("no ps"); }), 0);
 });
 
 /* REL-CLIENT-HOME (F-049): the launcher takes its script path, cwd, Python
    command and child environment from app/client/home.js. */
-test("launcher follows the Home: scripts and cwd under its root, env from childEnv", () => {
+test("launcher follows the Home: scripts and cwd under its root, env from childEnv", async () => {
   const Home = require("../client/home.js");
   const calls = [];
   const fake = (exe, args, opts) => { calls.push({ exe, args, opts }); return { pid: 7, unref() {} }; };
   const root = path.join(path.parse(__dirname).root, "H", "app", "0.1.1");
   const home = { mode: "installed", root: root, home: path.dirname(path.dirname(root)), pythonDir: null };
   const env = { SystemRoot: "C" + ":" + "\\Windows", AL_HOME: home.home };
-  assert.equal(Launcher.startCore(home, 8961, fake, env), 7);
+  assert.equal(await Launcher.startCore(home, 8961, fake, env), 7);
   assert.equal(Launcher.stopAll(home, fake, env), 7);
   assert.equal(calls[0].args[calls[0].args.indexOf("-File") + 1], path.join(root, "scripts", "run.ps1"));
   assert.equal(calls[1].args[calls[1].args.indexOf("-File") + 1], path.join(root, "scripts", "stop.ps1"));
@@ -1015,10 +1015,11 @@ test("give-up reason is shown, no path", (t) => {
   assert.match(c, /let line = startErrorLine\(opts\.runtimeDir, sinceMs\);[\s\S]*?line = giveUpNow\(\);[\s\S]*?win\.loadURL\(startingUrl\(failedPage\(line, opts\.copyKind\)\)\);/);
   assert.match(c, /function giveUpNow\(\) \{\s*return giveUpLine\(Launcher\.readGiveUp\(opts\.runtimeDir\)\);/);
   const startBody = c.slice(c.indexOf("const watch = makeWatch("), c.indexOf("function watchStep()"));
-  assert.ok(startBody.includes("followStart(since);"));
+  assert.ok(startBody.includes("followStart(since, started);"));
   const balloon = "display" + "Balloon"; // spelled in parts: the glance scan reads tests too
   assert.ok(!startBody.includes(balloon));
   assert.equal(c.split(balloon + "(").length - 1, 1); // the X-closed note only
-  const follow = c.slice(c.indexOf("function followStart(since)"));
-  assert.match(follow, /win\.loadURL\(startingUrl\(\)\);\s*starting = Link\.waitFor\(healthy, CORE_WAIT_MS, CORE_STEP_MS\)\.then\(\(ok\) => settle\(ok, since\)\);/);
+  // AUDIT-61-APPLY-ASYNC: the wait begins once the async start spawned run.ps1
+  const follow = c.slice(c.indexOf("function followStart(since, started)"));
+  assert.match(follow, /win\.loadURL\(startingUrl\(\)\);\s*starting = Promise\.resolve\(started\)\s*\.then\(\(\) => Link\.waitFor\(healthy, CORE_WAIT_MS, CORE_STEP_MS\)\)\s*\.then\(\(ok\) => settle\(ok, since\), \(\) => settle\(false, since\)\);/);
 });
