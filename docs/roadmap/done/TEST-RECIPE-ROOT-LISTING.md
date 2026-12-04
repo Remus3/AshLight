@@ -1,0 +1,1 @@
+ -- done 2026-12-03 (session; adjudicated MERGE, ACCEPT 5x green under -n 8)
