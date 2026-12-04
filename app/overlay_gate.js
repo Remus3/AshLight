@@ -121,5 +121,20 @@ function createOverlayGate(view, log, opts) {
   };
 }
 
-module.exports = { createOverlayGate, readChoice, writeChoice, GRACE_MS, STATES, HINTS,
-                   CHOICE_FILE };
+/* AUDIT-61-OVL-RESTART-RACE (audit 2026-12-03 P3-3): arm a window's grace
+   timer for the gate g it was built with. When it fires, graceOver() runs
+   only while current() still returns g; after a restart the old window's
+   timer does nothing, so it cannot show the new window before that page
+   reported game_idle. Returns the timer's own result when it fires. */
+function armGrace(current, g, after, setTimer) {
+  const t = typeof setTimer === "function" ? setTimer : setTimeout;
+  return t(() => {
+    if (current() !== g) { return false; }
+    g.graceOver();
+    if (typeof after === "function") { after(); }
+    return true;
+  }, GRACE_MS);
+}
+
+module.exports = { createOverlayGate, readChoice, writeChoice, armGrace, GRACE_MS, STATES,
+                   HINTS, CHOICE_FILE };

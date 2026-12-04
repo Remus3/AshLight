@@ -423,15 +423,19 @@ function createWindow(seedUserOn) {
     log("renderer: " + (e.message || ""));
   });
   win.webContents.on("did-finish-load", () => applyLayout(true));
-  gate = OverlayGate.createOverlayGate({
+  const g = OverlayGate.createOverlayGate({
     isVisible: () => !!(win && win.isVisible()),
     showInactive: () => { if (win) { win.showInactive(); } },
     hide: () => { if (win) { win.hide(); } }
   }, log, { userOn: seedUserOn !== false, onUserChange: keepChoice });
+  gate = g;
+  // AUDIT-61-OVL-RESTART-RACE (P3-3): the grace timer acts only on this
+  // window's own gate, never on the gate of a window built after a restart.
   win.once("ready-to-show", () => {
-    gate.ready();
+    if (gate !== g) { return; }
+    g.ready();
     noteOverlayState();
-    setTimeout(() => { if (gate) { gate.graceOver(); noteOverlayState(); } }, OverlayGate.GRACE_MS);
+    OverlayGate.armGrace(() => gate, g, noteOverlayState);
   });
   win.loadURL(OVERLAY_URL);
   runParts("overlayWindow", win);
@@ -509,6 +513,10 @@ function toggle() {
    player's show / hide choice carries over; the gate re-seeds from the
    new page's first report. */
 function restartOverlay() {
+  // AUDIT-61-OVL-RESTART-RACE (P3-2): no rebuild before start() built the
+  // first window (it waits up to About.START_WAIT_MS for /api/version);
+  // a window built here would be orphaned by that first one.
+  if (!overlayStarted) { log("overlay restart skipped: the overlay is still starting"); return; }
   // OVL-SHELL-GUARDS: at most one rebuild per 2 s, whoever asks (the
   // dashboard's al:restart-overlay, the tray, a part).
   if (!restartGate()) { log("overlay restart skipped: asked again within 2 s"); return; }
@@ -630,7 +638,8 @@ function start() {
   getVersion = Hello.guard(hello, About.makeGetVersion(http, port, verifiedToken));
   About.firstDoc(getVersion, About.START_WAIT_MS).then((doc) => {
     setAbout(doc);
-    createWindow(userOn);
+    // AUDIT-61-OVL-RESTART-RACE (P3-2): never a second window over one
+    if (!win) { createWindow(userOn); }
     overlayStarted = true;
   });
   screen.on("display-added", onDisplaysChanged);
