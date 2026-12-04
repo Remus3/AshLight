@@ -317,6 +317,36 @@ def test_a_press_cancels_and_holds_new_reads():
     assert len(reader.asked) == 1
 
 
+def test_an_idle_game_cancels_the_read_and_starts_none():
+    # AUDIT-61-CALC-IDLE-READS: while game_idle is true (decision 0029) a
+    # read in flight is cancelled and no load starts, so TC-CALC-IDLE's reap
+    # is not undone; the read resumes by itself once the game wakes.
+    core = _Core(_Build())
+    idle = [False]
+    core.game_idle = lambda: idle[0]
+    reader = _Reader(state="pending")
+    h = _holder(core, reader)
+    _enter(core, "G1_2", "Open Field", 20.0)
+    h.tick()
+    assert len(reader.asked) == 1
+    idle[0] = True
+    reader.state = "partial"
+    reader.doc = {"why": rotread.WHY_CANCEL}
+    h.tick()
+    h.tick()
+    assert reader.cancels >= 1 and len(reader.asked) == 1
+    # a new zone while idle still asks nothing
+    _enter(core, "G1_5", "The Boss Den", 30.0)
+    h.tick()
+    assert len(reader.asked) == 1
+    idle[0] = False
+    reader.state = "final"
+    reader.doc = READ
+    h.tick()
+    assert len(reader.asked) == 2
+    assert reader.asked[-1][1] == {"boss": "Boss", "resists": {}}
+
+
 def test_a_running_read_is_polled_not_restarted():
     core = _Core(_Build())
     reader = _Reader(state="pending")

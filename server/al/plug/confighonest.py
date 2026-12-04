@@ -10,7 +10,9 @@ changes (a paste, a build swap, a Kindler plan in use, or a level-up that
 moves the followed tree spec, decision 0089), and polls it while a read
 runs; never within PRESS_HOLD_S of a press, which cancels a read in flight,
 so a press never waits behind these loads. A read a press cancelled is
-asked again after the hold. An off calc is re-asked at most every
+asked again after the hold. While game_idle is true (decision 0029) a read
+in flight is cancelled and none starts (TC-CALC-IDLE: the reaped calc is
+not cold-started); it is asked again by itself once the game wakes. An off calc is re-asked at most every
 RETRY_EVERY_S. The rows (text/confighonest.rows) are published as the
 snapshot's small "config_honest" view {"key", "state", "rows"}; no route.
 The item check is unchanged. Nothing is fetched or sent anywhere; no input
@@ -30,9 +32,10 @@ RETRY_EVERY_S = 2.0     # re-ask an off calc at most this often
 
 
 class Holder:
-    def __init__(self, core, reader=None, clock=time.monotonic):
+    def __init__(self, core, reader=None, clock=time.monotonic, idle=None):
         self.core = core
         self.clock = clock
+        self._idle = idle
         self.reader = reader if reader is not None else confighonest.Reader(
             calc=self._calc, pin=kindler.pob_pin)
         self._lock = threading.Lock()
@@ -50,6 +53,13 @@ class Holder:
             return own
         provider = getattr(core, "tc_provider", None)
         return provider() if callable(provider) else None
+
+    def game_idle(self):
+        fn = self._idle if self._idle is not None else getattr(self.core, "game_idle", None)
+        try:
+            return bool(fn()) if callable(fn) else False
+        except Exception:  # noqa: BLE001 - unknown reads as not idle
+            return False
 
     def on_press(self, text, at):
         """One item-check press: cancel a read in flight."""
@@ -74,6 +84,16 @@ class Holder:
         return self._publish(answer)
 
     def _ask(self, xml, prev, now):
+        if self.game_idle():
+            # TC-CALC-IDLE: an idle game cancels a read in flight and starts
+            # none, so the reaped calc is not cold-started again; the
+            # cancelled read is asked again once the game wakes.
+            try:
+                self.reader.cancel()
+            except Exception:  # noqa: BLE001
+                pass
+            return prev if prev is not None else {"state": confighonest.PENDING,
+                                                  "key": None, "result": None}
         state = prev["state"] if prev is not None else None
         stale = False
         if prev is not None and prev["key"] is not None and state == confighonest.PENDING:
