@@ -501,6 +501,21 @@ function startCore(home, port, spawn, env, opts) {
   }).catch(() => (handed ? 0 : spawnRun(h, port, run, env, o)));
 }
 
+/* AUDIT-61-SPAWN-ERROR (audit 2026-12-03 P3-1): a spawn that fails after
+   it returns (EACCES, ENOENT) emits "error" on the child; with no listener
+   that is an uncaughtException, which crashguard counts toward a relaunch
+   loop. One log line names the script and the error code, never a path. */
+function onSpawnError(child, script, log) {
+  if (!child || typeof child.on !== "function") { return; }
+  const say = typeof log === "function" ? log
+    : (m) => { try { process.stderr.write("AshLight: " + m + "\n"); } catch (e) { /* none */ } };
+  child.on("error", (err) => {
+    const code = err && typeof err.code === "string" && /^[A-Z0-9_]{1,32}$/.test(err.code)
+      ? err.code : "error";
+    try { say(script + " did not start (" + code + ")"); } catch (e) { /* none */ }
+  });
+}
+
 /* scripts\run.ps1 -NoBrowser [-Port n] hidden, not detached (startCore),
    then startConfirm in an installed copy. Returns the child pid or 0. */
 function spawnRun(h, port, run, env, o) {
@@ -512,6 +527,7 @@ function spawnRun(h, port, run, env, o) {
     const child = run(psExe(env), psArgs(path.join(root, "scripts", "run.ps1"), extra), {
       cwd: root, env: Home.childEnv(env), detached: false, windowsHide: true, stdio: "ignore"
     });
+    onSpawnError(child, "run.ps1", o.log);
     if (child && typeof child.unref === "function") { child.unref(); }
     pid = (child && child.pid) || 0;
   } catch (e) {
@@ -547,7 +563,7 @@ function writeStopRequest(h, fsMod) {
    second and the keepalive supervisor on its next poll, with or without
    stop.ps1. stop.ps1 then runs detached (outside that job), so it outlives
    the client and does the forced stop and its run.log lines.
-   opts (tests): {fs}. Returns the stop.ps1 pid or 0. */
+   opts (tests): {fs, log}. Returns the stop.ps1 pid or 0. */
 function stopAll(home, spawn, env, opts) {
   const run = spawn || childProcess.spawn;
   const f = (opts && opts.fs) || require("fs");
@@ -558,6 +574,7 @@ function stopAll(home, spawn, env, opts) {
     const child = run(psExe(env), psArgs(path.join(root, "scripts", "stop.ps1")), {
       cwd: root, env: Home.childEnv(env), detached: true, windowsHide: true, stdio: "ignore"
     });
+    onSpawnError(child, "stop.ps1", opts && opts.log);
     if (child && typeof child.unref === "function") { child.unref(); }
     return (child && child.pid) || 0;
   } catch (e) {
