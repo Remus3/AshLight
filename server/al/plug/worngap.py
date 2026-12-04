@@ -55,9 +55,14 @@ class Holder:
     # -- seams
     def _calc(self):
         """(calc, alive) or (None, None). The provider's calc is used only
-        while it is already up (decision 0103's run window: the read never
-        starts the calc process); alive() turns False once TC-CALC-IDLE
-        reaps it, which ends the read before its next call."""
+        while its process is already up (decision 0103's run window: the
+        read never starts the calc process); alive() turns False once
+        TC-CALC-IDLE reaps it, which ends the read before its next call.
+        AUDIT-61-WORNGAP-GATE: the gate is Provider.process_up(), not
+        running(), which is True for a calc object provider() made again
+        after a reap with no process; the read then waits for the next
+        calc start by itself. A provider without process_up (a test
+        double) falls back to running()."""
         core = self.core
         own = getattr(core, "tc_calc", None)
         if own is not None:
@@ -65,7 +70,9 @@ class Holder:
         provider = getattr(core, "tc_provider", None)
         if not callable(provider):
             return None, None
-        running = getattr(provider, "running", None)
+        running = getattr(provider, "process_up", None)
+        if not callable(running):
+            running = getattr(provider, "running", None)
         try:
             if callable(running) and not running():
                 return None, None

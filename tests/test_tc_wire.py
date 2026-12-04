@@ -251,6 +251,111 @@ def test_game_idle_stops_the_calc(tmp_path):
         core.close()
 
 
+class ProcBridge(FakeBridge):
+    """A bridge double whose "process" starts on the first command (as the
+    real Bridge does) and stops on stop(); counts the starts."""
+
+    def __init__(self):
+        super().__init__()
+        self.up = False
+        self.starts = 0
+
+    def _need(self):
+        if not self.up:
+            self.up, self.starts = True, self.starts + 1
+
+    def load_build(self, xml):
+        self._need()
+        super().load_build(xml)
+
+    def set_item(self, text, slot=None):
+        self._need()
+        super().set_item(text, slot=slot)
+
+    def outputs(self, keys=None):
+        self._need()
+        return super().outputs(keys=keys)
+
+    def running(self):
+        return self.up
+
+    def stop(self):
+        self.up = False
+
+
+def _proc_provider(t, b):
+    return calcwire.Provider(lambda: True, available=lambda: True, get_bridge=lambda: b,
+                             clock=lambda: t[0], stop=b.stop)
+
+
+def test_process_up_follows_the_bridge_process_not_the_held_calc():
+    """AUDIT-61-WORNGAP-GATE: running() is True while the provider holds a
+    calc object, which a provider() call re-creates after a TC-CALC-IDLE
+    reap with no process; process_up() is True only while the bridge
+    process itself is up, and asking it starts nothing."""
+    t, b = [0.0], ProcBridge()
+    p = _proc_provider(t, b)
+    assert p.process_up() is False and not p.running()
+    calc = p()
+    assert p.running() and p.process_up() is False and b.starts == 0
+    calc(model.parse(EVAL_BUILD_XML), {})
+    assert p.process_up() is True and b.starts == 1
+    t[0] = calcwire.IDLE_STOP_S + 1
+    assert p.reap() is True and p.process_up() is False
+    # a dashboard read or a zone entry calls provider(): a calc object again,
+    # still no process, and process_up() does not start one
+    assert callable(p()) and p.running()
+    for _ in range(3):
+        assert p.process_up() is False
+    assert b.starts == 1 and not b.up
+    # a bridge with no running() counts as up while a calc is held (load_fit)
+    q = calcwire.Provider(lambda: True, available=lambda: True, get_bridge=FakeBridge)
+    assert q.process_up() is False
+    q()
+    assert q.process_up() is True
+
+
+def test_process_up_never_creates_the_real_shared_bridge(monkeypatch):
+    """The real provider peeks at the shared bridge: no Bridge is made (no
+    component check, no process) just to ask whether one runs."""
+    monkeypatch.setattr(bridge, "_SHARED", None)
+
+    def refuse(*a, **k):
+        raise AssertionError("process_up made a bridge")
+    monkeypatch.setattr(bridge.Bridge, "from_component", classmethod(refuse))
+    p = calcwire.Provider(lambda: True, available=lambda: True, stop=lambda: None)
+    assert callable(p()) and p.running()
+    assert p.process_up() is False and bridge._SHARED is None
+    b = ProcBridge()
+    monkeypatch.setattr(bridge, "_SHARED", b)
+    assert p.process_up() is False
+    b.up = True
+    assert p.process_up() is True
+
+
+def test_checks_calc_running_reads_the_process(tmp_path):
+    """AUDIT-61-WORNGAP-GATE: the Checks calc_running fact is the process,
+    not the held calc object."""
+    from server.al.core import Core
+    log = tmp_path / "Client.txt"
+    log.write_text("", encoding="utf-8")
+    core = Core(runtime=tmp_path / "rt", log_path=str(log), tail=False)
+    try:
+        t, b = [0.0], ProcBridge()
+        core.tc_provider = _proc_provider(t, b)
+        calc = core.tc_provider()
+        core.tick_sources()
+        assert core.state.sources["calc_running"] is False and b.starts == 0
+        calc(model.parse(EVAL_BUILD_XML), {})
+        core.tick_sources()
+        assert core.state.sources["calc_running"] is True
+        b.stop()
+        core.tick_sources()
+        assert core.state.sources["calc_running"] is False and b.starts == 1
+    finally:
+        core.close()
+
+
 def test_core_reads_the_opt_in(tmp_path):
     from server.al.core import Core
     log = tmp_path / "Client.txt"

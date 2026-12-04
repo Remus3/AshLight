@@ -1046,6 +1046,14 @@ def shared(environ=None):
         return _SHARED
 
 
+def peek_shared():
+    """The process-wide bridge when one was made, else None. Never makes
+    one (no component check, no process): AUDIT-61-WORNGAP-GATE's
+    calcwire.Provider.process_up asks it whether the calc process runs."""
+    with _SHARED_LOCK:
+        return _SHARED
+
+
 def shutdown_shared():
     global _SHARED
     with _SHARED_LOCK:

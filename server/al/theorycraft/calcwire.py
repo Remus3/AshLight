@@ -470,6 +470,35 @@ class Provider:
         """True while this provider holds a calc (the process may be up)."""
         return self._calc is not None
 
+    def process_up(self):
+        """AUDIT-61-WORNGAP-GATE: True only while this provider holds a calc
+        and its bridge process is up. running() stays True for a calc that
+        provider() made again after a TC-CALC-IDLE reap with no process; the
+        reads that must never start the process (decision 0103's window,
+        TC-WORN-GAP) and the Checks calc_running fact ask this instead. It
+        never makes a calc, a bridge or a process: the real provider only
+        peeks at the shared bridge. A bridge with no running() counts as up
+        while a calc is held (as calcwire's load_fit does)."""
+        if self._calc is None:
+            return False
+        try:
+            if self._get_bridge is None:
+                from . import bridge  # lazy, as _real_bridge
+                b = bridge.peek_shared()
+            else:
+                b = self._get_bridge()
+        except Exception:  # noqa: BLE001 - no bridge reads as down
+            return False
+        if b is None:
+            return False
+        alive = getattr(b, "running", None)
+        if not callable(alive):
+            return True
+        try:
+            return bool(alive())
+        except Exception:  # noqa: BLE001
+            return False
+
     def held(self):
         """TC-CALC-IDLE: True while a calc call runs or the last one ended
         under PRESS_HOLD_S ago (a press between two of its stages)."""
