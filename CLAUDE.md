@@ -1898,6 +1898,12 @@ of the HALT check.
   a quiet machine with only that row's diff applied (then a regression
   row and a bisect), or a later change gives one of those rows a per-tick
   or web-asset cost in the measured path.
+  Amended 2026-12-03 (TEST-DASH-PERF-LOAD-FLAKE): dash_perf.mjs waits for
+  up to 5 one-second quiet settle slices before its unchanged 5 s window;
+  the B14 budget number is unchanged; after the slices the window runs
+  regardless, so a real regression still fails. Reverses if: the settle
+  masks a regression seen locally on a quiet machine, or the window or
+  budget changes.
 - Fixed cockpit Play, four tabs, dark by default: Play is a fixed cockpit
   of 7 regions with fixed tracks (full, compact and flow classes from em
   queries on width and height, scale steps 1 / 1.25 / 1.5 / 2); four tabs

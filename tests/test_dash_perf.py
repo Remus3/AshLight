@@ -20,7 +20,10 @@ is missing.
 The budget test carries the timing mark (TEST-DASH-PERF-TIMING-MARK, decision
 0060), so it runs in the serial timing-rest stream, not beside the xdist
 workers; it adds about 14.4 s to timing-rest (measured 2026-11-30), which runs
-beside the calc streams inside the 125 s gated-hold bound.
+beside the calc streams inside the 125 s gated-hold bound. The idle window
+starts once a 1 s quiet slice is within the idle budget (at most 5 slices,
+usually 1 or 2; TEST-DASH-PERF-LOAD-FLAKE), so the page's load residue is
+not read as idle cost.
 """
 
 import http.client
@@ -176,7 +179,7 @@ def test_dashboard_elements_task_time_and_heap(stack, tmp_path):
     pushes.write_text(json.dumps(_push_blocks(s)), encoding="ascii")
     url = f"http://127.0.0.1:{st.port}/#token={TOKEN}"
     r = subprocess.run([node, str(SCRIPT), browser, str(tmp_path / "chrome"), url,
-                        str(log), str(pushes)],
+                        str(log), str(pushes), str(MAX_IDLE_MS_PER_S)],
                        capture_output=True, text=True, timeout=ci_scale(90))
     assert r.returncode == 0, (r.returncode, r.stdout[-2000:], r.stderr[-2000:])
     out = json.loads(r.stdout.strip().splitlines()[-1])
@@ -402,6 +405,26 @@ def test_keep_alive_is_a_named_event(stack, monkeypatch, view):
     assert text.count("event: alive\n") >= 2, text[-500:]
     assert ": hb" not in text
     assert al_http.SSE_ALIVE_EVENT == "alive"
+
+
+def test_the_idle_window_starts_after_the_page_goes_quiet():
+    """TEST-DASH-PERF-LOAD-FLAKE: the first second after the 1.5 s settle
+    carried the page's load residue (2.6 to 4.5 ms of other task time
+    against 0.4 to 1.3 later), more of it on a loaded box, and tipped the
+    idle line over 3.0 ms/s. The driver takes 1 s quiet slices (at most 5)
+    until one is within the idle budget, then measures the unchanged 5 s
+    window from there; a page that never goes quiet is still measured and
+    fails. The budget reaches the driver from this file, never a copy."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "QUIET_SLICE_MS = 1000" in text
+    assert "QUIET_MAX = 5" in text
+    assert "IDLE_MS = 5000" in text          # the measured window is unchanged
+    assert "quietBudget" in text and "process.argv[7]" in text
+    assert "settle_slices" in text
+    # the budget test hands the driver the B14 idle budget itself
+    src = Path(__file__).read_text(encoding="utf-8")
+    assert "str(log), str(pushes), str(MAX_IDLE_MS_PER_S)]" in src
+    assert MAX_IDLE_MS_PER_S == 3.0         # B14, decision 0002: not moved
 
 
 def test_the_budget_test_runs_in_the_serial_timing_phase():
