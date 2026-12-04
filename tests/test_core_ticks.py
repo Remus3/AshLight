@@ -9,7 +9,8 @@ is logged with its name and the ticks after it still run. The grouped
 `from . import (...)` of core.py lists one name per line, sorted.
 
 Each test points plug.__path__ at an empty folder under tmp_path, so only
-the built-in ticks are in the list and no real plug module runs.
+the built-in ticks are in the list and no real plug module runs; the helper
+tests/plug_folder.py puts the same real plug module objects back after.
 """
 
 import ast
@@ -19,8 +20,8 @@ from pathlib import Path
 import pytest
 
 from server.al import core as core_mod
-from server.al import plug
 from server.al.core import Core
+from plug_folder import plug_folder
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -33,16 +34,8 @@ ORDER = ["ensure_tailing", "tick_build", "tick_summary", "tick_calc", "tick_sour
 @pytest.fixture
 def no_plugs(tmp_path):
     """An empty plug folder in place of the real one."""
-    folder = tmp_path / "plugs"
-    folder.mkdir()
-    saved = list(plug.__path__)
-    plug.__path__[:] = [str(folder)]
-    plug.reset()
-    try:
+    with plug_folder(tmp_path) as folder:
         yield folder
-    finally:
-        plug.__path__[:] = saved
-        plug.reset()
 
 
 @pytest.fixture
