@@ -8,8 +8,13 @@ and hands over to '<python> boot.py server.al.install install' with the
 missing hash line stops before any extract; AL_INSTALL_DIR is honoured in
 piped use and a piped run never exits the caller's window.
 
-Static cases: every web call passes the 'AshLight/<ver> (installer)'
-User-Agent and basic parsing with no cookie or web session; only the four
+Download cases (a fake HttpMessageHandler, no network): an oversized
+answer is cut at the cap by its Content-Length or the running count and
+the partial file deleted; a redirect off the host list is refused.
+
+Static cases: every web call is the one HttpClient route of
+Get-AlDownload, with the 'AshLight/<ver> (installer)' User-Agent, no
+cookie and no stored credential; only the four
 allowed hosts appear; no elevation call; no game folder path outside the
 path-shape guard; no registry read; no ExecutionPolicy change outside the
 process.
@@ -446,22 +451,177 @@ def test_install_dir_wins_over_al_install_dir(tmp_path):
     assert argv[argv.index("--home") + 1] == str(home)
 
 
+# --- the streamed download cap (AUDIT-61-INSTALL-STREAM-CAP, P3-12) ---------
+
+# A fake HttpMessageHandler: answers every request from a non-seekable
+# stream of Size bytes (Content-Length only when Declare), or a redirect
+# to Location; Served counts the body bytes handed out.
+_FAKE_CS = r"""
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+public class AlFakeBody : Stream {
+    long size; long pos; public long Served;
+    public AlFakeBody(long size) { this.size = size; }
+    public override bool CanRead { get { return true; } }
+    public override bool CanSeek { get { return false; } }
+    public override bool CanWrite { get { return false; } }
+    public override long Length { get { throw new NotSupportedException(); } }
+    public override long Position { get { return pos; } set { throw new NotSupportedException(); } }
+    public override void Flush() {}
+    public override long Seek(long o, SeekOrigin s) { throw new NotSupportedException(); }
+    public override void SetLength(long v) { throw new NotSupportedException(); }
+    public override void Write(byte[] b, int o, int c) { throw new NotSupportedException(); }
+    public override int Read(byte[] b, int o, int c) {
+        long left = size - pos;
+        int n = (int)Math.Min((long)c, left);
+        for (int i = 0; i < n; i++) { b[o + i] = 0x41; }
+        pos += n; Served += n;
+        return n;
+    }
+}
+public class AlFakeHandler : HttpMessageHandler {
+    public long Size; public bool Declare; public string Location;
+    public AlFakeBody Body; public string Agent; public int Calls;
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken t) {
+        Calls++;
+        Agent = r.Headers.UserAgent.ToString();
+        HttpResponseMessage resp;
+        if (Location != null) {
+            resp = new HttpResponseMessage(HttpStatusCode.Found);
+            resp.Headers.Location = new Uri(Location);
+            return Task.FromResult(resp);
+        }
+        resp = new HttpResponseMessage(HttpStatusCode.OK);
+        Body = new AlFakeBody(Size);
+        StreamContent c = new StreamContent(Body);
+        if (Declare) { c.Headers.ContentLength = Size; }
+        resp.Content = c;
+        return Task.FromResult(resp);
+    }
+}
+"""
+
+# Loads the script's functions and $AlHosts / $AlMaxHops from its AST (the
+# script body itself never runs), swaps New-AlHttpClient for one over the
+# fake handler and calls Get-AlDownload once.
+_DOWNLOAD_HARNESS = r"""
+param([string]$Script, [string]$Cs, [string]$Out, [long]$Size, [long]$Max,
+      [string]$Declare, [string]$Location)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Net.Http
+Add-Type -TypeDefinition ([IO.File]::ReadAllText($Cs)) -ReferencedAssemblies System.Net.Http
+$ast = [System.Management.Automation.Language.Parser]::ParseFile($Script, [ref]$null, [ref]$null)
+$defs = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false)
+foreach ($f in $defs) { . ([scriptblock]::Create($f.Extent.Text)) }
+$sets = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] }, $false)
+foreach ($s in $sets) {
+    if (@('$AlHosts', '$AlMaxHops', '$AlTimeoutMs') -contains $s.Left.Extent.Text) { . ([scriptblock]::Create($s.Extent.Text)) }
+}
+$handler = New-Object AlFakeHandler
+$handler.Size = $Size
+$handler.Declare = ($Declare -eq '1')
+if ($Location) { $handler.Location = $Location }
+function New-AlHttpClient { return (New-Object System.Net.Http.HttpClient -ArgumentList $handler, $false) }
+$err = ''
+try {
+    Get-AlDownload 'https://github.com/o/r/releases/download/v1.2.3/x.zip' $Out 'AshLight/1.2.3 (installer)' $Max
+} catch { $err = [string]$_.Exception.Message }
+$served = -1
+if ($handler.Body) { $served = $handler.Body.Served }
+$len = -1
+if (Test-Path -LiteralPath $Out) { $len = (Get-Item -LiteralPath $Out).Length }
+@{ err = $err; served = $served; exists = (Test-Path -LiteralPath $Out); len = $len;
+   agent = [string]$handler.Agent; calls = $handler.Calls } | ConvertTo-Json -Compress
+"""
+
+
+@pytest.fixture(scope="module")
+def download(tmp_path_factory):
+    if PS51 is None:
+        pytest.skip("Windows PowerShell 5.1 only")
+    base = tmp_path_factory.mktemp("dl")
+    cs = base / "fake.cs"
+    cs.write_text(_FAKE_CS, encoding="ascii")
+    harness = base / "harness.ps1"
+    harness.write_text(_DOWNLOAD_HARNESS, encoding="ascii")
+
+    def run(name, size, cap, declare=False, location=""):
+        out = base / name
+        r = subprocess.run([PS51, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                            "-File", str(harness), "-Script", str(SCRIPT), "-Cs", str(cs),
+                            "-Out", str(out), "-Size", str(size), "-Max", str(cap),
+                            "-Declare", "1" if declare else "0", "-Location", location],
+                           capture_output=True, text=True, timeout=120)
+        assert r.returncode == 0, r.stdout + r.stderr
+        return json.loads(r.stdout.strip().splitlines()[-1]), out
+    return run
+
+
+CAP = 64 * 1024
+TOO_LARGE = "a download is larger than its limit: "
+
+
+def test_an_oversized_answer_is_cut_at_the_cap_and_deleted(download):
+    # no Content-Length: the running count stops the read just past the cap
+    size = CAP * 200
+    res, out = download("big.bin", size, CAP)
+    assert res["err"] == TOO_LARGE + "big.bin", res
+    assert res["exists"] is False and not out.exists()
+    assert CAP < res["served"] <= CAP + 128 * 1024 < size, res
+
+
+def test_a_declared_oversized_answer_is_refused_before_any_byte(download):
+    res, out = download("declared.bin", CAP * 200, CAP, declare=True)
+    assert res["err"] == TOO_LARGE + "declared.bin", res
+    assert res["served"] == 0 and res["exists"] is False and not out.exists()
+
+
+def test_an_answer_at_the_cap_is_saved_whole(download):
+    for name, declare in (("exact.bin", False), ("exact-d.bin", True)):
+        res, out = download(name, CAP, CAP, declare=declare)
+        assert res["err"] == "", res
+        assert res["len"] == CAP and out.read_bytes() == b"A" * CAP
+        assert res["agent"] == "AshLight/1.2.3 (installer)" and res["calls"] == 1
+
+
+def test_a_redirect_off_the_host_list_is_refused(download):
+    res, out = download("hop.bin", 10, CAP, location="https://example.com/x.zip")
+    assert res["err"] == "host not allowed: example.com", res
+    assert res["calls"] == 1 and not out.exists()
+
+
+def test_redirects_are_bounded(download):
+    res, _out = download("loop.bin", 10, CAP,
+                         location="https://objects.githubusercontent.com/x.zip")
+    assert res["err"].startswith("too many redirects from "), res
+
+
 # --- static: requests, hosts, elevation, game folder, policy ----------------
 
 def test_every_web_call_passes_the_installer_user_agent(ast):
-    calls = [(n, fn, els) for n, fn, els in ast["cmds"] if n in WEB_CMDS]
-    assert calls, "the bootstrap fetches the release files"
-    for name, fn, els in calls:
-        params = {e.lower() for e in els if e.startswith("-")}
-        assert "-useragent" in params, (name, fn)
-        assert "-usebasicparsing" in params, (name, fn)
-        for banned in ("-sessionvariable", "-websession", "-headers",
-                       "-credential", "-usedefaultcredentials", "-proxyusedefaultcredentials"):
-            assert banned not in params, (name, banned)
-        # the one web call site, which checks every hop against the hosts
-        assert fn == "Get-AlDownload", fn
+    # no cmdlet request: the one route is HttpClient inside Get-AlDownload
+    assert not [(n, fn) for n, fn, _els in ast["cmds"] if n in WEB_CMDS]
+    fns = ast["fns"]
+    users = [name for name, body in fns.items()
+             if re.search(r"HttpClient|SendAsync|HttpRequestMessage", body)]
+    assert sorted(users) == ["Get-AlDownload", "New-AlHttpClient"], users
+    get = fns["Get-AlDownload"]
+    assert "Assert-AlUrl" in get and "New-AlHttpClient" in get
+    assert "HttpCompletionOption]::ResponseHeadersRead" in get
+    assert "TryAddWithoutValidation('User-Agent', $UserAgent)" in get
+    # one client: no auto redirect (every hop is host-checked), no cookie,
+    # no stored credential
+    new = fns["New-AlHttpClient"]
+    for line in ("$handler.AllowAutoRedirect = $false", "$handler.UseCookies = $false",
+                 "$handler.UseDefaultCredentials = $false"):
+        assert line in new, line
+    assert "Credentials =" not in new.replace("UseDefaultCredentials =", "")
     # its User-Agent argument comes from Get-AlUserAgent at every call site
-    ua_fn = ast["fns"]["Get-AlUserAgent"]
+    ua_fn = fns["Get-AlUserAgent"]
     assert "'AshLight/' + $Version + ' (installer)'" in ua_fn
     downloads = [els for n, _fn, els in ast["cmds"] if n == "get-aldownload"]
     assert downloads
@@ -470,10 +630,11 @@ def test_every_web_call_passes_the_installer_user_agent(ast):
     text = code_text()
     assert "$ua = Get-AlUserAgent $version" in text
     # no other request route and no cookie
-    for word in ("WebClient", "HttpWebRequest", "HttpClient", "DownloadString",
-                 "DownloadFile", "BitsTransfer", "Net.Sockets", "Cookie", "POESESSID",
+    lowered = text.lower().replace("$handler.usecookies = $false", "")
+    for word in ("WebClient", "HttpWebRequest", "DownloadString", "DownloadFile",
+                 "BitsTransfer", "Net.Sockets", "Cookie", "POESESSID",
                  "Invoke-Expression"):
-        assert word.lower() not in text.lower(), word
+        assert word.lower() not in lowered, word
 
 
 def test_only_the_allowed_hosts_appear():

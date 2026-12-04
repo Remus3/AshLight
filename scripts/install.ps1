@@ -33,8 +33,9 @@ What it does, in this fixed order, and nothing else:
 
 Every web request goes through Get-AlDownload: https only, the hosts in
 $AlHosts only (checked on every redirect hop), the User-Agent
-'AshLight/<version> (installer)', basic parsing, no cookie, no web
-session. No elevation is asked for; every location is per-user. It never
+'AshLight/<version> (installer)', no cookie, no stored credential; the
+body is streamed and cut past its size limit, the partial file deleted
+(AUDIT-61-INSTALL-STREAM-CAP). No elevation is asked for; every location is per-user. It never
 looks for the game, reads no registry and no game folder, and sends no
 input anywhere. Self-contained: it runs before any payload exists.
 ASCII and LF; Windows PowerShell 5.1.
@@ -64,6 +65,7 @@ $AlMaxRelease = 256KB
 $AlMaxAppZip = 16MB
 $AlMaxRuntime = 512MB
 $AlMaxHops = 5
+$AlTimeoutMs = 600000
 
 function Write-AlLine([string]$Text) {
     Write-Host ('AshLight installer: ' + $Text)
@@ -116,34 +118,92 @@ function Assert-AlUrl([string]$Url) {
     return $uri
 }
 
-function Get-AlDownload([string]$Url, [string]$OutFile, [string]$UserAgent, [long]$MaxBytes) {
-    # the ONE web call site; every redirect hop is checked against $AlHosts
-    $uri = Assert-AlUrl $Url
-    for ($hop = 0; $hop -le $AlMaxHops; $hop++) {
-        $webErr = $null
-        $resp = Invoke-WebRequest -Uri $uri.AbsoluteUri -OutFile $OutFile -PassThru `
-            -UserAgent $UserAgent -UseBasicParsing -MaximumRedirection 0 `
-            -TimeoutSec 600 -ErrorAction SilentlyContinue -ErrorVariable webErr
-        if ($null -eq $resp) {
-            $why = 'no answer'
-            if ($webErr) { $why = [string]$webErr[0].Exception.Message }
-            throw ($uri.Host + ': ' + $why)
+function New-AlHttpClient {
+    # the one request client: redirects are followed by Get-AlDownload only
+    # (each hop host-checked), no cookie, no stored credential
+    Add-Type -AssemblyName System.Net.Http
+    $handler = New-Object System.Net.Http.HttpClientHandler
+    $handler.AllowAutoRedirect = $false
+    $handler.UseCookies = $false
+    $handler.UseDefaultCredentials = $false
+    $client = New-Object System.Net.Http.HttpClient -ArgumentList $handler, $true
+    $client.Timeout = [TimeSpan]::FromMilliseconds($AlTimeoutMs)
+    return $client
+}
+
+function Save-AlCapped([IO.Stream]$Source, [string]$OutFile, [long]$MaxBytes, [Diagnostics.Stopwatch]$Clock) {
+    # AUDIT-61-INSTALL-STREAM-CAP (audit 2026-12-03 P3-12): the body is
+    # streamed and the read stops one buffer past MaxBytes; a partial file
+    # is deleted, so an oversized answer cannot fill the disk
+    $tooLarge = 'a download is larger than its limit: ' + (Split-Path -Leaf $OutFile)
+    try { if ($Source.CanTimeout) { $Source.ReadTimeout = 60000 } } catch { }
+    $out = New-Object IO.FileStream -ArgumentList $OutFile, ([IO.FileMode]::Create), ([IO.FileAccess]::Write), ([IO.FileShare]::None)
+    $ok = $false
+    try {
+        $buf = New-Object byte[] 65536
+        $total = [long]0
+        while ($true) {
+            $n = $Source.Read($buf, 0, $buf.Length)
+            if ($n -le 0) { break }
+            $total += $n
+            if ($total -gt $MaxBytes) { throw $tooLarge }
+            if ($Clock.ElapsedMilliseconds -gt $AlTimeoutMs) { throw 'a download took too long' }
+            $out.Write($buf, 0, $n)
         }
-        $code = [int]$resp.StatusCode
-        if ($code -ge 300 -and $code -lt 400) {
-            $loc = [string]$resp.Headers['Location']
-            if (-not $loc) { throw ('a redirect without a target from ' + $uri.Host) }
-            $next = [Uri]::new($uri, $loc)
-            $uri = Assert-AlUrl $next.AbsoluteUri
-            continue
-        }
-        if ($code -ne 200) { throw ('HTTP ' + $code + ' from ' + $uri.Host) }
-        if ((Get-Item -LiteralPath $OutFile).Length -gt $MaxBytes) {
-            throw ('a download is larger than its limit: ' + (Split-Path -Leaf $OutFile))
-        }
-        return
+        $ok = $true
+    } finally {
+        $out.Dispose()
+        if (-not $ok) { try { [IO.File]::Delete($OutFile) } catch { } }
     }
-    throw ('too many redirects from ' + $uri.Host)
+}
+
+function Get-AlDownload([string]$Url, [string]$OutFile, [string]$UserAgent, [long]$MaxBytes) {
+    # the ONE web call site; every redirect hop is checked against $AlHosts;
+    # the body streams from the headers on and stops past MaxBytes (the
+    # declared Content-Length before any byte, else the running count)
+    $uri = Assert-AlUrl $Url
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $client = New-AlHttpClient
+    try {
+        for ($hop = 0; $hop -le $AlMaxHops; $hop++) {
+            $req = New-Object System.Net.Http.HttpRequestMessage -ArgumentList ([System.Net.Http.HttpMethod]::Get), $uri
+            $resp = $null
+            try {
+                $req.Headers.TryAddWithoutValidation('User-Agent', $UserAgent) | Out-Null
+                try {
+                    $resp = $client.SendAsync($req, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+                } catch {
+                    $why = 'no answer'
+                    if ($_.Exception) { $why = [string]$_.Exception.GetBaseException().Message }
+                    throw ($uri.Host + ': ' + $why)
+                }
+                $code = [int]$resp.StatusCode
+                if ($code -ge 300 -and $code -lt 400) {
+                    $loc = $resp.Headers.Location
+                    if ($null -eq $loc) { throw ('a redirect without a target from ' + $uri.Host) }
+                    $next = [Uri]::new($uri, $loc.OriginalString)
+                    $uri = Assert-AlUrl $next.AbsoluteUri
+                    continue
+                }
+                if ($code -ne 200) { throw ('HTTP ' + $code + ' from ' + $uri.Host) }
+                $declared = $resp.Content.Headers.ContentLength
+                if ($null -ne $declared -and [long]$declared -gt $MaxBytes) {
+                    throw ('a download is larger than its limit: ' + (Split-Path -Leaf $OutFile))
+                }
+                $body = $resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+                try {
+                    Save-AlCapped $body $OutFile $MaxBytes $clock
+                } finally { $body.Dispose() }
+                return
+            } finally {
+                if ($resp) { $resp.Dispose() }
+                $req.Dispose()
+            }
+        }
+        throw ('too many redirects from ' + $uri.Host)
+    } finally {
+        $client.Dispose()
+    }
 }
 
 function Get-AlSha256([string]$Path) {
