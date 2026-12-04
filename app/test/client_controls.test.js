@@ -66,7 +66,9 @@ test("companion: standard title bar, X closes to the tray, left-click restores",
   assert.match(WIN, /tray\.on\("click", open\);/);
   assert.match(WIN, /tray\.setToolTip\(TrayMenu\.TOOLTIP\);/);
   // Quit closes everything: stop.ps1 (core, supervisor, client + overlay)
-  assert.match(WIN, /function quit\(\) \{\s*Launcher\.stopAll\(opts\.repo\);\s*app\.quit\(\);/);
+  // (AUDIT-61-QUIT-BALLOON: the quitting flag is set first, so the
+  // companion's "closed" shows no closed-to-tray balloon)
+  assert.match(WIN, /function quit\(\) \{\s*quitting = true;\s*Launcher\.stopAll\(opts\.repo\);\s*app\.quit\(\);/);
   // the tray checkbox follows the window state on every change
   assert.match(WIN, /for \(const ev of \["minimize", "restore", "show", "hide"\]\) \{ win\.on\(ev, refresh\); \}/);
 });

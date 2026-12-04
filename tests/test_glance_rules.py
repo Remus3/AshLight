@@ -286,6 +286,10 @@ ALLOW = [
      "noSound: true",
      "Decision 0041: one silent tray note per run, only after the player's own "
      "click on X closes the window; never during play by itself."),
+    ("app/test/tray_quit.test.js", "tray balloon", 1, "class Tray {",
+     "balloons.push(o)",
+     "AUDIT-61-QUIT-BALLOON: an in-memory fake Tray records balloons so the "
+     "test proves a Quit shows none; no real balloon is shown."),
 ]
 ANCHOR_LINES = 5
 
