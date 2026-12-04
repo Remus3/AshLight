@@ -674,6 +674,17 @@ def _staged_row(staged, version, now):
     return _check(UPDATE_ID, UPDATE_LABEL, NOTE, f"Version {new} is ready. It starts {when}.")
 
 
+def _capped_row(staged, version, capped):
+    """REL-APPLY-LOOP-BOUND: the one note once the day's idle asks for the
+    staged version are used up (Core.diag_facts install "apply_capped")."""
+    new = _version(staged.get("version")) if isinstance(staged, dict) else None
+    if not capped or not new or new == version:
+        return None
+    return _check(UPDATE_ID, UPDATE_LABEL, NOTE,
+                  f"Version {new} could not be applied while AshLight ran. "
+                  f"{APPLY_WAITING_TEXT}")
+
+
 def check_install(f, now):
     """REL-UPDATE-CHECKS: in an installed copy, the version row (mode,
     version, previous, the last update result) and at most one update row:
@@ -685,6 +696,7 @@ def check_install(f, now):
     rows = [_install_row(ins)]
     version = _version(ins.get("version"))
     extra = (_rollback_row(ins.get("last"), version, now)
+             or _capped_row(ins.get("staged"), version, ins.get("apply_capped") is True)
              or _staged_row(ins.get("staged"), version, now))
     return rows + ([extra] if extra else [])
 

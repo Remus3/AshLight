@@ -1267,3 +1267,173 @@ def test_a_full_read_day_holds_the_confirming_read_too():
     assert client.confirmation("9.0.0", now - 60, now) == updates.NO_READ
     client.state["reads"] = client.state["reads"][1:]
     assert client.confirmation("9.0.0", now - 60, now) == updates.NEED_READ
+
+
+# REL-APPLY-LOOP-BOUND: the idle apply asks the client at most 3 times per
+# staged version per local day, counted across core restarts --------------
+
+def _asked_record(core):
+    path = core.runtime / updates.APPLY_ASKED
+    return json.loads(path.read_text(encoding="ascii")) if path.exists() else None
+
+
+def _restarted(tmp_path, monkeypatch, at):
+    """A new core on the same runtime dir and home (the restart applyNow
+    makes), idle, its clock at `at`; the cached answer survives in the
+    release check's state file."""
+    core, _path, clock = _core(tmp_path, monkeypatch, GitHubOnly(), cfg=dict(ON))
+    core.update_spawn = Spawner()
+    clock[0] = at
+    core.state.set_tailer(consented=True, idle=True)
+    return core
+
+
+def _take(core):
+    """The client takes the request (launcher.takeApplyRequest)."""
+    req = _apply_request(core)
+    taken = json.loads(req.read_text(encoding="ascii")) if req.exists() else None
+    if taken is not None:
+        req.unlink()
+    return taken
+
+
+def test_each_idle_ask_is_recorded_in_a_private_file(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage_due(home, clock[0])
+    _run(core)
+    assert _asked(core) == {"version": "9.0.0"}
+    rec = _asked_record(core)
+    assert rec == {"version": "9.0.0", "count": 1, "first_at": clock[0], "last_at": clock[0]}
+    raw = (core.runtime / updates.APPLY_ASKED).read_bytes()
+    assert raw.isascii() and b"\r" not in raw and b"home" not in raw
+
+
+def _utc_days(monkeypatch):
+    """The local day as the UTC day, so the test holds in any time zone
+    (T0 is 08:00 UTC)."""
+    monkeypatch.setattr(updates, "_local_day", lambda epoch: int(epoch // DAY))
+
+
+def test_three_asks_a_day_across_restarts_with_a_10_min_wait(tmp_path, monkeypatch):
+    _utc_days(monkeypatch)
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    t0 = clock[0]
+    _stage_due(home, t0)
+    _run(core)
+    assert _take(core) == {"version": "9.0.0"}  # ask 1; applyNow restarts the core
+    core = _restarted(tmp_path, monkeypatch, t0 + 300)
+    _run(core)
+    assert _take(core) is None  # under 10 min after the last ask
+    assert core.tick_idle_apply(t0 + updates.APPLY_ASK_GAP_S - 1) is False
+    core._idle_apply_next = None
+    _run(core, t0 + updates.APPLY_ASK_GAP_S + 1)
+    assert _take(core) == {"version": "9.0.0"}  # ask 2
+    assert _asked_record(core)["count"] == 2
+    core = _restarted(tmp_path, monkeypatch, t0 + 1300)
+    _run(core)
+    assert _take(core) == {"version": "9.0.0"}  # ask 3
+    for at in (t0 + 2000, t0 + 4000, t0 + 9000):
+        core = _restarted(tmp_path, monkeypatch, at)
+        _run(core)
+        assert _take(core) is None  # capped for the day
+    rec = _asked_record(core)
+    assert rec["count"] == updates.APPLY_ASK_MAX == 3 and rec["first_at"] == t0
+    # the next local day starts a new count
+    later = t0 + 1.5 * DAY
+    core = _restarted(tmp_path, monkeypatch, later)
+    core.updates.state["ok_at"] = later  # an answer of that day still names it
+    core.updates.state["next_at"] = later + DAY  # no regular read in this test
+    _run(core)
+    assert _take(core) == {"version": "9.0.0"}
+    assert _asked_record(core) == {"version": "9.0.0", "count": 1, "first_at": later,
+                                   "last_at": later}
+
+
+def test_a_request_not_yet_taken_is_neither_asked_nor_counted_again(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    t0 = clock[0]
+    _stage_due(home, t0)
+    _run(core)
+    core = _restarted(tmp_path, monkeypatch, t0 + 700)  # no client took it
+    _run(core)
+    assert _asked(core) == {"version": "9.0.0"}
+    assert _asked_record(core)["count"] == 1
+
+
+def test_the_record_is_dropped_when_the_version_is_no_longer_staged(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage_due(home, clock[0])
+    _run(core)
+    assert _asked_record(core) is not None
+    (home / "staged" / "9.0.0.json").unlink()  # switched, skipped or cleaned
+    _run(core, clock[0] + updates.IDLE_APPLY_EVERY_S + 1)
+    assert _asked_record(core) is None
+
+
+def test_a_bad_record_reads_as_none(tmp_path):
+    runtime = tmp_path / "rt"
+    runtime.mkdir()
+    path = runtime / updates.APPLY_ASKED
+    for body in ("[]", "{", json.dumps({"version": "9.0.0", "count": "3"}),
+                 json.dumps({"version": "9.0.0", "count": 3, "first_at": "x", "last_at": 1}),
+                 json.dumps({"version": "../x", "count": 1, "first_at": 1, "last_at": 1}),
+                 json.dumps({"version": "9.0.0", "count": 1, "first_at": 1.0, "last_at": 1.0,
+                             "pad": "x" * 9000})):
+        path.write_text(body, encoding="ascii")
+        assert updates.read_apply_asked(runtime) is None, body
+    good = {"version": "9.0.0", "count": 2, "first_at": T0, "last_at": T0 + 1,
+            "result": "restarted", "result_at": T0 + 5}
+    path.write_text(json.dumps(good), encoding="ascii")
+    assert updates.read_apply_asked(runtime) == good
+    path.write_text(json.dumps(dict(good, result="rm -rf")), encoding="ascii")
+    assert updates.read_apply_asked(runtime) == dict(good, result=None)
+
+
+def test_ask_gate_words(monkeypatch):
+    _utc_days(monkeypatch)
+    rec = {"version": "9.0.0", "count": 1, "first_at": T0, "last_at": T0}
+    assert updates.ask_gate(None, "9.0.0", T0) == updates.ASK
+    assert updates.ask_gate(rec, "9.1.0", T0 + 1) == updates.ASK  # another version
+    assert updates.ask_gate(rec, "9.0.0", T0 + 599) == updates.ASK_WAIT
+    assert updates.ask_gate(rec, "9.0.0", T0 + 600) == updates.ASK
+    assert updates.ask_gate(rec, "9.0.0", T0 - 60) == updates.ASK_WAIT  # clock went back
+    full = dict(rec, count=3)
+    assert updates.ask_gate(full, "9.0.0", T0 + 3600) == updates.ASK_CAPPED
+    assert updates.apply_capped(full, "9.0.0", T0 + 3600) is True
+    assert updates.apply_capped(full, "9.1.0", T0 + 3600) is False
+    assert updates.apply_capped(rec, "9.0.0", T0 + 3600) is False
+    assert updates.ask_gate(full, "9.0.0", T0 + 1.5 * DAY) == updates.ASK  # a new local day
+    assert updates.apply_capped(full, "9.0.0", T0 + 1.5 * DAY) is False
+    nxt = updates.next_apply_asked(full, "9.0.0", T0 + 1.5 * DAY)
+    assert nxt == {"version": "9.0.0", "count": 1, "first_at": T0 + 1.5 * DAY,
+                   "last_at": T0 + 1.5 * DAY}
+    assert updates.next_apply_asked(dict(rec, result="busy"), "9.0.0", T0 + 700) == {
+        "version": "9.0.0", "count": 2, "first_at": T0, "last_at": T0 + 700}
+
+
+def test_the_update_now_click_is_not_capped(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    _stage(home)
+    rec = {"version": "9.0.0", "count": 3, "first_at": clock[0], "last_at": clock[0]}
+    (core.runtime / updates.APPLY_ASKED).write_text(json.dumps(rec), encoding="ascii")
+    assert core.update_now() == updates.STAGED
+    assert _asked(core) == {"version": "9.0.0"}
+    assert _asked_record(core) == rec  # the click is not counted
+
+
+def test_a_launcher_end_word_keeps_the_count(tmp_path, monkeypatch):
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    t0 = clock[0]
+    _stage_due(home, t0)
+    _run(core)
+    _take(core)
+    # launcher.applyNow wrote the word it ended with into the same record
+    path = core.runtime / updates.APPLY_ASKED
+    doc = json.loads(path.read_text(encoding="ascii"))
+    doc.update(result="restarted", result_at=t0 + 30)
+    path.write_text(json.dumps(doc), encoding="ascii")
+    core = _restarted(tmp_path, monkeypatch, t0 + 700)
+    _run(core)
+    assert _take(core) == {"version": "9.0.0"}
+    assert _asked_record(core) == {"version": "9.0.0", "count": 2, "first_at": t0,
+                                   "last_at": t0 + 700}

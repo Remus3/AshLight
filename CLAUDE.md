@@ -1631,6 +1631,15 @@ of the HALT check.
   installed copy has web data set on by a session (player copies default
   OFF). Reverses if: a bad release auto-applies inside 2 h, an idle stop
   cuts a press, or GitHub limits the 6 h read.
+  Amended 2026-12-03 (decision 0108, REL-APPLY-LOOP-BOUND): the idle apply
+  asks at most 3 times per staged version per local day, at least 10 min
+  apart, counted across core restarts in <runtime>/apply_asked.json
+  (version, count, first_at, last_at; private, no .bak, no path or free
+  text; the launcher adds the fixed end word restarted / busy /
+  rolled-back), past the cap one Checks note, the Update now click never
+  counted or bounded; no new request. Reverses if: a legitimate apply is
+  blocked in practice, the cap hides a lasting failure, or the operator
+  rules the idle apply needs no bound.
 - Install checks (REL-UPDATE-CHECKS, F-077, DEP-11): in an installed copy,
   Checks shows an "Installed copy" row with the version, the previous
   version and the last update result (its age written in from "at"). It

@@ -486,6 +486,68 @@ test("applyNow: a core that never goes away still ends in a restart, never a han
   assert.ok(!events.includes("exit"));
 });
 
+/* REL-APPLY-LOOP-BOUND: the core counts its idle asks in
+   <data>/apply_asked.json; applyNow writes the word it ended with
+   (restarted / busy / rolled-back) into that record, only when the record
+   names the version it was asked to apply, before the core restarts. */
+test("applyNow: the end word goes into the core's ask record", async (t) => {
+  const l = installed(tmp(t));
+  fs.mkdirSync(l.h.dataDir, { recursive: true });
+  const file = path.join(l.h.dataDir, Launcher.APPLY_ASKED_FILE);
+  const rec = { version: "0.3.0", count: 2, first_at: 1000, last_at: 1600 };
+  const cases = [
+    [{ check: () => Promise.resolve(false) }, 0, "restarted"],
+    [{ check: () => Promise.resolve(true), waitMs: 0 }, 0, "busy"]
+  ];
+  for (const [extra, code, want] of cases) {
+    fs.writeFileSync(file, JSON.stringify(rec));
+    const events = [];
+    const r = recorder(code, "apply-staged: nothing staged\n", () => {
+      events.push("apply:" + JSON.parse(fs.readFileSync(file, "ascii")).result);
+    });
+    const word = await Launcher.applyNow(l.h, 8960, applyOpts(r, events, Object.assign({
+      version: "0.3.0", now: () => 1700000
+    }, extra)));
+    assert.equal(word, want);
+    const doc = JSON.parse(fs.readFileSync(file, "ascii"));
+    assert.deepEqual(doc, Object.assign({}, rec, { result: want, result_at: 1700 }));
+    if (want === "restarted") {  // the apply ran first, the word came after it
+      assert.equal(events[0], "apply:undefined");
+    }
+  }
+  // another version's record, or no version given, stays untouched
+  for (const version of ["0.3.1", undefined]) {
+    fs.writeFileSync(file, JSON.stringify(rec));
+    const r = recorder(0, "");
+    await Launcher.applyNow(l.h, 8960, applyOpts(r, [], {
+      version: version, check: () => Promise.resolve(false) }));
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, "ascii")), rec);
+  }
+  // no record: none is made
+  fs.unlinkSync(file);
+  await Launcher.applyNow(l.h, 8960, applyOpts(recorder(0, ""), [], {
+    version: "0.3.0", check: () => Promise.resolve(false) }));
+  assert.ok(!fs.existsSync(file));
+});
+
+test("writeApplyEnd: only the fixed words, only into a small record of that version", (t) => {
+  const l = installed(tmp(t));
+  fs.mkdirSync(l.h.dataDir, { recursive: true });
+  const file = path.join(l.h.dataDir, Launcher.APPLY_ASKED_FILE);
+  fs.writeFileSync(file, JSON.stringify({ version: "0.3.0", count: 1, first_at: 5, last_at: 5 }));
+  assert.equal(Launcher.writeApplyEnd(l.h.dataDir, "0.3.0", "rolled-back", fs, 9000), true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, "ascii")),
+                   { version: "0.3.0", count: 1, first_at: 5, last_at: 5,
+                     result: "rolled-back", result_at: 9000 });
+  // only the fixed words are written; a foreign or too large file is left alone
+  assert.equal(Launcher.writeApplyEnd(l.h.dataDir, "0.3.0", "switched", fs, 9000), false);
+  fs.writeFileSync(file, "[1]");
+  assert.equal(Launcher.writeApplyEnd(l.h.dataDir, "0.3.0", "busy", fs, 9000), false);
+  assert.equal(fs.readFileSync(file, "ascii"), "[1]");
+  fs.writeFileSync(file, JSON.stringify({ version: "0.3.0", count: 1, pad: "x".repeat(5000) }));
+  assert.equal(Launcher.writeApplyEnd(l.h.dataDir, "0.3.0", "busy", fs, 9000), false);
+});
+
 test("applyNow: a checkout does nothing", async (t) => {
   const r = recorder(0);
   const events = [];

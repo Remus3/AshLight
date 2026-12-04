@@ -1639,12 +1639,21 @@ class Core:
         self._idle_apply_next = when + updates.IDLE_APPLY_EVERY_S
         facts = self._install_facts()
         staged = facts.get("staged") if isinstance(facts, dict) else None
+        version = staged.get("version") if isinstance(staged, dict) else None
+        record = self._apply_asked_record(version, drop=isinstance(facts, dict))
         if not isinstance(staged, dict) or facts.get("pending_confirm") is True:
             return False
-        version = staged.get("version")
         if not version or version == self._idle_apply_asked:
             return False
         if not updates.staged_due(staged.get("apply_after"), staged.get("staged_at"), when):
+            return False
+        # REL-APPLY-LOOP-BOUND: at most APPLY_ASK_MAX asks a local day,
+        # APPLY_ASK_GAP_S apart, counted across core restarts; a request the
+        # client has not taken yet is neither written nor counted again
+        if updates.ask_gate(record, version, when) != updates.ASK:
+            return False
+        if self._pending_apply_request() == version:
+            self._idle_apply_asked = version
             return False
         if updates.withdrawn_by(self.updates.cached_latest(), version):
             return False
@@ -1659,11 +1668,49 @@ class Core:
             return False
         if verdict != updates.CONFIRMED:
             return False
+        if not self._count_apply_ask(record, version, when):
+            return False  # an uncounted ask could loop again: ask nothing
         if not self._write_apply_request(version):
             return False
         self._idle_apply_asked = version
         LOG.info("update: %s is due and the game is idle; asked the client to apply it",
                  version)
+        return True
+
+    def _apply_asked_record(self, version, drop=True):
+        """REL-APPLY-LOOP-BOUND: the idle apply's ask record
+        (updates.read_apply_asked) for the staged `version`; a record of
+        another version, or any record while nothing is staged, is removed
+        when `drop` (the install facts were read) and reads as None."""
+        record = updates.read_apply_asked(self.runtime)
+        if record is None or record["version"] == version:
+            return record
+        if drop:
+            try:
+                (self.runtime / updates.APPLY_ASKED).unlink()
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                LOG.warning("update: ask record not removed (%s)", type(exc).__name__)
+        return None
+
+    def _pending_apply_request(self):
+        """The version an apply request the client has not taken yet names,
+        or None."""
+        doc = jsonfile.read_json(self.runtime / updates.APPLY_REQUEST, max_bytes=4096,
+                                 kind=dict)
+        return doc.get("version") if isinstance(doc, dict) else None
+
+    def _count_apply_ask(self, record, version, when):
+        """REL-APPLY-LOOP-BOUND: write the ask record after one more ask
+        (private, like the runtime's other files). True when written; a
+        failed write is logged, never raised."""
+        doc = updates.next_apply_asked(record, version, when)
+        try:
+            write_private(self.runtime / updates.APPLY_ASKED, json.dumps(doc) + "\n")
+        except OSError as exc:
+            LOG.warning("update: ask record not written (%s)", type(exc).__name__)
+            return False
         return True
 
     def _start_confirm(self, version, due, when):
@@ -2236,7 +2283,7 @@ class Core:
             "started_at": self.started_at,
             # REL-UPDATE-CHECKS (F-077, DEP-11): the installed copy's marker,
             # staged version and last update result; read only
-            "install": self._install_facts(),
+            "install": self._install_capped(self._install_facts(), now),
             "_log_path": str(log) if log else None,
             "_contact": self.effective_contact(), "_character": sf["character"],
         })
@@ -2277,6 +2324,18 @@ class Core:
         if when.tzinfo is None:
             when = when.replace(tzinfo=_dt.timezone.utc)
         return when.timestamp()
+
+    def _install_capped(self, facts, now):
+        """REL-APPLY-LOOP-BOUND: the install facts plus "apply_capped" (True
+        when the day's idle asks for the staged version are used up), read
+        from the ask record only; nothing is removed here."""
+        if not isinstance(facts, dict) or facts.get("mode") != "installed":
+            return facts
+        staged = facts.get("staged")
+        version = staged.get("version") if isinstance(staged, dict) else None
+        facts["apply_capped"] = bool(version) and updates.apply_capped(
+            updates.read_apply_asked(self.runtime), version, now)
+        return facts
 
     def _install_facts(self):
         """REL-UPDATE-CHECKS: {"mode": "checkout"} in a checkout; in an

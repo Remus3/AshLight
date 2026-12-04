@@ -128,6 +128,14 @@ APPLY_REQUEST = "apply_now.request"
 STAGED_MIN_S = 3600.0
 STAGED_FUTURE_MAX_S = 8 * DAY_S
 IDLE_APPLY_EVERY_S = 60.0    # the core looks for a due staged version at most this often
+# REL-APPLY-LOOP-BOUND: the idle apply's ask record (read_apply_asked) and
+# its bounds; the end words app/client/launcher.js writeApplyEnd may add
+APPLY_ASKED = "apply_asked.json"
+APPLY_ASKED_MAX_BYTES = 4096
+APPLY_ASK_MAX = 3
+APPLY_ASK_GAP_S = 600.0
+APPLY_END_WORDS = ("restarted", "busy", "rolled-back", "failed")
+ASK, ASK_WAIT, ASK_CAPPED = "ask", "wait", "capped"
 # REL-WITHDRAW-RECHECK (research 0070 F1): the answers of
 # UpdateClient.confirmation; a due staged version is applied by an idle game
 # only on CONFIRMED (an answer read at or after its due time still names it)
@@ -297,6 +305,93 @@ def withdrawn_by(latest, version):
     if a is None or b is None or a[3] or b[3]:
         return False
     return version_key(a) < version_key(b)
+
+
+# ------------------------------------------------- idle apply ask record
+# REL-APPLY-LOOP-BOUND: <runtime>/apply_asked.json {version, count, first_at,
+# last_at} counts the idle apply's asks for one staged version, so a core
+# that the failed apply restarts does not ask again at once. At most
+# APPLY_ASK_MAX asks per local day (the day of first_at), APPLY_ASK_GAP_S
+# apart; launcher.applyNow adds "result" (one of APPLY_END_WORDS) and
+# "result_at" (epoch s). The 'Update now' click is never counted.
+
+def _finite_number(value):
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(value))
+
+
+def _plain_version(value):
+    return (isinstance(value, str) and len(value) <= 40 and not value.startswith("v")
+            and parse_version(value) is not None)
+
+
+def read_apply_asked(runtime):
+    """The ask record in `runtime`, checked, or None (missing, over
+    APPLY_ASKED_MAX_BYTES, not JSON, or a field of the wrong kind). An
+    unknown result word reads as None; other keys are dropped."""
+    doc = jsonfile.read_json(Path(runtime) / APPLY_ASKED, max_bytes=APPLY_ASKED_MAX_BYTES,
+                             kind=dict)
+    if not isinstance(doc, dict) or not _plain_version(doc.get("version")):
+        return None
+    count = doc.get("count")
+    if not (isinstance(count, int) and not isinstance(count, bool) and 0 <= count <= 1000):
+        return None
+    if not (_finite_number(doc.get("first_at")) and _finite_number(doc.get("last_at"))):
+        return None
+    out = {"version": doc["version"], "count": count, "first_at": doc["first_at"],
+           "last_at": doc["last_at"]}
+    if "result" in doc:
+        out["result"] = doc["result"] if doc["result"] in APPLY_END_WORDS else None
+    if "result_at" in doc:
+        out["result_at"] = doc["result_at"] if _finite_number(doc["result_at"]) else None
+    return out
+
+
+def _local_day(epoch):
+    try:
+        return time.localtime(epoch)[:3]
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def _todays(record, version, now):
+    """The record when it is this version's and its count started on the
+    local day of `now`, else None."""
+    if not isinstance(record, dict) or record.get("version") != version:
+        return None
+    day = _local_day(record.get("first_at"))
+    return record if day is not None and day == _local_day(now) else None
+
+
+def ask_gate(record, version, now):
+    """ASK, ASK_WAIT (under APPLY_ASK_GAP_S since the last ask, either way
+    of the clock) or ASK_CAPPED (APPLY_ASK_MAX asks already on this local
+    day) for an idle ask of `version` at `now`. The wait holds across
+    midnight too."""
+    if (isinstance(record, dict) and record.get("version") == version
+            and _finite_number(record.get("last_at"))
+            and abs(now - record["last_at"]) < APPLY_ASK_GAP_S):
+        return ASK_WAIT
+    rec = _todays(record, version, now)
+    if rec is not None and rec["count"] >= APPLY_ASK_MAX:
+        return ASK_CAPPED
+    return ASK
+
+
+def apply_capped(record, version, now):
+    """True when the day's asks for `version` are used up (the Checks note)."""
+    rec = _todays(record, version, now)
+    return rec is not None and rec["count"] >= APPLY_ASK_MAX
+
+
+def next_apply_asked(record, version, now):
+    """The record after one more ask of `version` at `now`: a new count on
+    another version or local day; a launcher result is dropped."""
+    rec = _todays(record, version, now)
+    if rec is None:
+        return {"version": version, "count": 1, "first_at": now, "last_at": now}
+    return {"version": version, "count": rec["count"] + 1, "first_at": rec["first_at"],
+            "last_at": now}
 
 
 # -------------------------------------------------------------- changelog

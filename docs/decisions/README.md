@@ -3,11 +3,15 @@
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0107
+package uses the number in its new_files entry. 0077 to 0108
 are taken. Numbers are reserved in the plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
 
+- 0108: REL-APPLY-LOOP-BOUND: the idle apply asks at most 3 times per
+  staged version per local day, 10 minutes apart, counted in
+  <runtime>/apply_asked.json; a Checks note past the cap; the Update now
+  click is never bounded (amends 0065 and 0102).
 - 0107: UTIL-UNIQUE-REROLL-LINK: a unique press adds a second offline
   trade link with each modifier that has a decision 0037 id at least the
   pressed roll; the others are left out and the words say so.

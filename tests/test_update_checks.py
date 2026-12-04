@@ -209,6 +209,39 @@ def test_only_the_newest_usable_staged_version_counts(home, core):
     assert [x["id"] for x in v["checks"]].count(diag.UPDATE_ID) == 1
 
 
+def _asked(core, version, count, first_at=NOW - 60, last_at=NOW - 30):
+    from server.al import updates
+    doc = {"version": version, "count": count, "first_at": first_at, "last_at": last_at,
+           "result": "restarted", "result_at": last_at + 30}
+    path = core.runtime / updates.APPLY_ASKED
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc), encoding="ascii")
+
+
+def test_three_failed_idle_asks_give_one_note_on_the_update_row(home, core):
+    """REL-APPLY-LOOP-BOUND: after the day's third idle ask for the staged
+    version, the Update row says it applies at the next start (fixed words,
+    no path); fewer asks, another version or another day keep the usual
+    line."""
+    marker(home, "0.4.0", previous="0.3.9")
+    stage(home, "0.5.0", NOW - 2 * HOUR)
+    usual = "Version 0.5.0 is ready. It starts the next time you open AshLight."
+    _asked(core, "0.5.0", 2)
+    assert rows_of(core)[1][diag.UPDATE_ID]["detail"] == usual
+    _asked(core, "0.5.0", 3)
+    v, rows = rows_of(core)
+    r = rows[diag.UPDATE_ID]
+    assert r["status"] == diag.NOTE and r["fix"] is None
+    assert r["detail"] == ("Version 0.5.0 could not be applied while AshLight ran. To "
+                           "finish the update, choose Quit in the AshLight tray menu, "
+                           "then open AshLight again.")
+    assert [x["id"] for x in v["checks"]].count(diag.UPDATE_ID) == 1
+    _asked(core, "0.4.9", 3)
+    assert rows_of(core)[1][diag.UPDATE_ID]["detail"] == usual
+    _asked(core, "0.5.0", 3, first_at=NOW - 2 * 86400, last_at=NOW - 2 * 86400 + 60)
+    assert rows_of(core)[1][diag.UPDATE_ID]["detail"] == usual
+
+
 # -- the rollback line -------------------------------------------------------
 
 def test_rolled_back_version_gives_one_line_with_the_fix(home, core):

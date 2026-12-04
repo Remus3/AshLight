@@ -308,7 +308,8 @@ function createClient(opts) {
     log("client: applying update " + version + " now");
     if (win && !win.isDestroyed()) { win.loadURL(startingUrl()); }
     watch.noteStart(); // the restart below counts toward the watch's limit
-    starting = Launcher.applyNow(opts.repo, port, { check: healthy, log: (m) => log("client: " + m) })
+    starting = Launcher.applyNow(opts.repo, port, { check: healthy, version: version,
+                                                    log: (m) => log("client: " + m) })
       .then((word) => {
         log("client: update apply ended: " + word);
         return Link.waitFor(healthy, CORE_WAIT_MS, CORE_STEP_MS);

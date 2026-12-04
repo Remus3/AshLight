@@ -529,6 +529,41 @@ function takeApplyRequest(runtimeDir, fsMod) {
   return typeof v === "string" && VERSION_RE.test(v) ? v : null;
 }
 
+/* REL-APPLY-LOOP-BOUND: the core counts its idle apply asks in
+   <data>/apply_asked.json ({version, count, first_at, last_at};
+   server/al/updates.py read_apply_asked). writeApplyEnd adds the word an
+   apply ended with ("restarted", "busy" or "rolled-back") and its time
+   (epoch s) to that record, only when the record is a small JSON object
+   naming `version`; it never makes a record. True when written. Never
+   throws. */
+const APPLY_ASKED_FILE = "apply_asked.json";
+const APPLY_ASKED_MAX_BYTES = 4096;
+const APPLY_END_WORDS = ["restarted", "busy", "rolled-back"];
+
+function writeApplyEnd(dataDir, version, word, fsMod, nowS) {
+  const f = fsMod || require("fs");
+  if (typeof version !== "string" || !VERSION_RE.test(version) ||
+      APPLY_END_WORDS.indexOf(word) < 0) { return false; }
+  const file = path.join(String(dataDir || ""), APPLY_ASKED_FILE);
+  try {
+    const st = f.statSync(file);
+    if (!st.isFile() || st.size > APPLY_ASKED_MAX_BYTES) { return false; }
+    const doc = JSON.parse(String(f.readFileSync(file, "utf8")));
+    if (!doc || typeof doc !== "object" || Array.isArray(doc) || doc.version !== version) {
+      return false;
+    }
+    doc.result = word;
+    doc.result_at = typeof nowS === "number" && isFinite(nowS) ? nowS
+      : Math.floor(Date.now() / 1000);
+    const tmpFile = file + ".tmp";
+    f.writeFileSync(tmpFile, JSON.stringify(doc) + "\n");
+    f.renameSync(tmpFile, file);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 /* Stop the core through stop.request, wait until it is gone, apply the
    staged version at once and start again. In an installed copy only:
    1. write <data>/stop.request (the user-stop file scripts\stop.ps1 writes:
@@ -549,6 +584,8 @@ function takeApplyRequest(runtimeDir, fsMod) {
       the next client start). A checkout does nothing ("checkout").
    A switch whose relaunch did not start is rolled back at once
    (rollbackStuck) before the restart: "rolled-back".
+   o.version (the taken request's version): the word a restart ends with
+   goes into the core's ask record (writeApplyEnd, REL-APPLY-LOOP-BOUND).
    o (tests): {check, exec, spawn, fs, env, exit, log, sleep, now, waitMs,
    stepMs, busyWaitMs, busyStepMs, argv}. Resolves one fixed word; never
    rejects. */
@@ -560,6 +597,10 @@ function applyNow(home, port, opts) {
   const say = typeof o.log === "function" ? o.log : () => {};
   if (h.mode !== "installed" || !h.home) { return Promise.resolve("checkout"); }
   const restart = (word) => {
+    if (o.version) {  // REL-APPLY-LOOP-BOUND: before the core reads the record again
+      const ms = typeof o.now === "function" ? o.now() : Date.now();
+      writeApplyEnd(h.dataDir, o.version, word, f, Math.floor(ms / 1000));
+    }
     startCore(h, port, o.spawn, env, { exec: o.exec, fs: f, exit: o.exit, log: o.log,
                                        argv: o.argv });
     return word;
@@ -731,4 +772,5 @@ module.exports = { resolveSidecar, startCore, stopAll, psArgs, psExe, whichAbs, 
                    trayStart, TRAY_FLAG, rollbackStuck,
                    ownVersion, handOver, handOverAtReady, startCounted, COUNTED_ENV,
                    applyNow, takeApplyRequest, APPLY_REQUEST_FILE,
+                   writeApplyEnd, APPLY_ASKED_FILE,
                    readGiveUp, KEEPALIVE_FILE, KEEPALIVE_REASONS };
