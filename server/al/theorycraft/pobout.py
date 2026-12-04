@@ -20,6 +20,7 @@ from . import pobweights
 
 log = logging.getLogger("al.theorycraft")
 RETRY_S = 60.0
+FAILED_MAX = 16  # failed build ids kept for the retry wait, oldest dropped
 
 
 def clean(raw):
@@ -50,7 +51,8 @@ class OutputsCache:
         self._bid = None
         self._table = None
         self._pending = None
-        self._failed = {}  # build id -> clock time of the failure
+        self._failed = {}  # build id -> clock time of the failure (capped)
+        self._wanted = None  # (build, id) asked for while a fetch ran
 
     def _raw(self):
         try:
@@ -78,11 +80,15 @@ class OutputsCache:
             if self._bid == bid:
                 return dict(self._table)
             if self._pending == bid:
+                self._wanted = None  # the running fetch is the newest ask
                 return None
             failed = self._failed.get(bid)
             if failed is not None and self._clock() - failed < RETRY_S:
                 return None
             if self._pending is not None:
+                # AUDIT-61-POBOUT-PENDING: another build's fetch runs; keep
+                # the newest wanted build so that fetch's end starts it
+                self._wanted = (build, bid)
                 return None
             self._pending = bid
         if self._sync:
@@ -94,16 +100,50 @@ class OutputsCache:
         return None
 
     def _fetch(self, raw, build, bid):
+        """Fetch `build`, then the newest build wanted meanwhile (if any),
+        in this one thread, so a build pasted during a fetch (failed or
+        not) is never dropped and calc_pending never sticks."""
+        while build is not None:
+            self._fetch_one(raw, build, bid)
+            build, bid = self._take_wanted()
+            if build is None:
+                return
+            raw = self._raw()
+            if raw is None:  # calc turned off meanwhile: nothing to run
+                with self._lock:
+                    if self._pending == bid:
+                        self._pending = None
+                return
+
+    def _take_wanted(self):
+        """The remembered build to fetch next, claimed as pending; (None,
+        None) when there is none or it needs no fetch."""
+        with self._lock:
+            self._pending = None
+            wanted, self._wanted = self._wanted, None
+            if wanted is None:
+                return None, None
+            build, bid = wanted
+            if self._bid == bid:
+                return None, None
+            failed = self._failed.get(bid)
+            if failed is not None and self._clock() - failed < RETRY_S:
+                return None, None
+            self._pending = bid
+            return build, bid
+
+    def _fetch_one(self, raw, build, bid):
         try:
             table = clean(raw(build, self.keys))
         except Exception:  # noqa: BLE001 - external process: any failure
             log.warning("PoB outputs for the build view failed", exc_info=True)
             with self._lock:
-                self._pending = None
+                self._failed.pop(bid, None)
                 self._failed[bid] = self._clock()
+                while len(self._failed) > FAILED_MAX:  # oldest first
+                    self._failed.pop(next(iter(self._failed)))
             return
         with self._lock:
-            self._pending = None
             self._failed.pop(bid, None)
             self._bid, self._table = bid, table
         if callable(self.on_ready):

@@ -190,6 +190,71 @@ def test_outputs_cache_background_thread_calls_on_ready():
     assert cache.get(b) == {"IgniteDPS": 5.0}
 
 
+def test_outputs_cache_build_pasted_during_failing_fetch_is_fetched():
+    """AUDIT-61-POBOUT-PENDING (audit 2026-12-03 P2-6): build B pasted while
+    A's fetch runs is remembered and fetched once A's fetch fails, and
+    on_ready fires for it (no click, calc_pending clears)."""
+    import threading
+    a = _build(_skill("Ice Strike", "1.0"))
+    b = _build(_skill("Spark", "2.0"))
+    a_started, a_release, done = threading.Event(), threading.Event(), threading.Event()
+    seen = []
+
+    class _Slow:
+        def raw(self, build, keys):
+            seen.append(build)
+            if build is a:
+                a_started.set()
+                a_release.wait(5)
+                raise RuntimeError("bridge down")
+            return {"IgniteDPS": 9.0}
+
+    calc = _Slow()
+    cache = pobout.OutputsCache(lambda: calc, ["IgniteDPS"], on_ready=done.set)
+    assert cache.get(a) is None
+    assert a_started.wait(5)
+    assert cache.get(b) is None  # A still running: B is remembered
+    a_release.set()
+    assert done.wait(5)
+    assert seen == [a, b]
+    assert cache.get(b) == {"IgniteDPS": 9.0}
+
+
+def test_outputs_cache_only_latest_wanted_build_is_fetched():
+    import threading
+    a, b, c = (_build(_skill(n, "1.0")) for n in ("Ice Strike", "Spark", "Arc"))
+    a_started, a_release, done = threading.Event(), threading.Event(), threading.Event()
+    seen = []
+
+    class _Slow:
+        def raw(self, build, keys):
+            seen.append(build)
+            if build is a:
+                a_started.set()
+                a_release.wait(5)
+            return {"IgniteDPS": 1.0}
+
+    cache = pobout.OutputsCache(lambda: _Slow(), ["IgniteDPS"],
+                                on_ready=lambda: done.set() if seen[-1] is c else None)
+    cache.get(a)
+    assert a_started.wait(5)
+    cache.get(b)
+    cache.get(c)
+    a_release.set()
+    assert done.wait(5)
+    assert seen == [a, c]
+
+
+def test_outputs_cache_failed_map_is_capped():
+    now = [0.0]
+    calc = _Calc(fail=True)
+    cache = pobout.OutputsCache(lambda: calc, ["Life"], clock=lambda: now[0], sync=True)
+    for i in range(pobout.FAILED_MAX + 10):
+        now[0] = float(i)
+        cache.get(_build(_skill("S%d" % i, "1.0")))
+    assert len(cache._failed) == pobout.FAILED_MAX
+
+
 class _Bridge:
     def __init__(self):
         self.loaded = []
