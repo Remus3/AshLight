@@ -103,3 +103,111 @@ test("tray Quit in an installed-copy home: stop.request is on disk before the cl
   client.quit();
   assert.deepEqual(order, ["spawn:detached", "quit:requested"]);
 });
+
+/* AUDIT-61-QUIT-BALLOON (audit 2026-12-03 P2-2): a tray Quit closes the
+   companion while the tray still exists; its "closed" handler must not show
+   the "AshLight keeps running here" balloon as the app exits. In-memory
+   Electron fakes; spawn is a fake, nothing real starts. */
+function fakeEmitter() {
+  const handlers = {};
+  return {
+    on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); return this; },
+    once(ev, fn) { return this.on(ev, fn); },
+    emit(ev, ...args) { for (const fn of handlers[ev] || []) { fn(...args); } }
+  };
+}
+
+function balloonWorld(t) {
+  const balloons = [];
+  const windows = [];
+  class BrowserWindow {
+    constructor() {
+      Object.assign(this, fakeEmitter());
+      this.webContents = Object.assign(fakeEmitter(), {
+        setWindowOpenHandler() {}, getURL: () => "", mainFrame: {}
+      });
+      windows.push(this);
+    }
+    setMenu() {}
+    loadURL() {}
+    isDestroyed() { return false; }
+    isVisible() { return true; }
+    isMinimized() { return false; }
+    isMaximized() { return false; }
+    show() {}
+    showInactive() {}
+    getBounds() { return { x: 0, y: 0, width: 1280, height: 860 }; }
+    getNormalBounds() { return this.getBounds(); }
+  }
+  class Tray {
+    constructor() { Object.assign(this, fakeEmitter()); }
+    setToolTip() {}
+    setContextMenu() {}
+    displayBalloon(o) { balloons.push(o); }
+    destroy() {}
+  }
+  const appEvents = fakeEmitter();
+  const area = { x: 0, y: 0, width: 1920, height: 1040 };
+  const display = { id: 1, workArea: area, bounds: area };
+  const ses = { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, on() {} };
+  const electron = {
+    BrowserWindow, Tray,
+    Menu: { buildFromTemplate: (tpl) => ({ template: tpl }) },
+    nativeImage: { createEmpty: () => ({ addRepresentation() {} }) },
+    session: { fromPartition: () => ses },
+    shell: { openExternal: () => Promise.resolve() },
+    screen: { getPrimaryDisplay: () => display, getAllDisplays: () => [display] },
+    app: Object.assign(appEvents, {
+      getPath: () => os.tmpdir(),
+      quit() { appEvents.emit("before-quit"); for (const w of windows) { w.emit("closed"); } }
+    })
+  };
+  const http = {
+    request() {
+      const req = fakeEmitter();
+      req.destroy = () => {};
+      req.end = () => { setImmediate(() => req.emit("error", new Error("refused"))); };
+      return req;
+    }
+  };
+  const realStart = Launcher.startCore;
+  const realStop = Launcher.stopAll;
+  Launcher.startCore = () => 4245;
+  Launcher.stopAll = () => 0;
+  const runtimeDir = fs.mkdtempSync(path.join(os.tmpdir(), "al-quit-balloon-"));
+  const client = Client.createClient({
+    electron: electron, http: http, repo: path.join(os.tmpdir(), "al-no-repo"),
+    port: 8962, readToken: () => "", runtimeDir: runtimeDir, log: () => {},
+    argv: ["electron.exe", "app", "--client"], toggleOverlay() {},
+    overlayVisible: () => true, restartOverlay() {}, overlayBounds: () => null
+  });
+  t.after(() => {
+    client.dispose();
+    Launcher.startCore = realStart;
+    Launcher.stopAll = realStop;
+    fs.rmSync(runtimeDir, { recursive: true, force: true });
+  });
+  return { client, balloons, windows, electron };
+}
+
+test("tray Quit with a never-closed companion shows no closed-to-tray balloon", (t) => {
+  const w = balloonWorld(t);
+  w.client.open();
+  assert.equal(w.windows.length, 1);
+  w.client.quit();
+  assert.deepEqual(w.balloons, [], "no 'keeps running' balloon while quitting");
+});
+
+test("an app quit from elsewhere (before-quit) shows no balloon either", (t) => {
+  const w = balloonWorld(t);
+  w.client.open();
+  w.electron.app.quit();
+  assert.deepEqual(w.balloons, []);
+});
+
+test("closing the companion with X still shows the balloon once", (t) => {
+  const w = balloonWorld(t);
+  w.client.open();
+  w.windows[0].emit("closed");
+  assert.equal(w.balloons.length, 1);
+});

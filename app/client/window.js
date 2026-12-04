@@ -278,6 +278,12 @@ function createClient(opts) {
   let prefs = null; // client-prefs.json, read on first use
   let autostartBusy = false; // scripts\autostart.ps1 is running
   let watchTimer = null; // RUN-SECOND-LINE-CLIENT: the next health check
+  // AUDIT-61-QUIT-BALLOON: the app is quitting (tray Quit or before-quit);
+  // the companion's "closed" then shows no closed-to-tray balloon
+  let quitting = false;
+  if (app && typeof app.on === "function") {
+    app.on("before-quit", () => { quitting = true; });
+  }
 
   /* RUN-SECOND-LINE-CLIENT: 4 failed checks in a row run scripts\run.ps1
      once (at most once per 15 minutes). An open companion follows the
@@ -585,6 +591,7 @@ function createClient(opts) {
   /* Tray "Quit AshLight": everything stops (scripts\stop.ps1: core,
      supervisor, this client and so its overlay). */
   function quit() {
+    quitting = true;
     Launcher.stopAll(opts.repo);
     app.quit();
   }
@@ -641,7 +648,7 @@ function createClient(opts) {
 
   /* X closed the window: say once per run that AshLight is still here. */
   function noteClosedToTray() {
-    if (closedNoteShown || !tray) { return; }
+    if (quitting || closedNoteShown || !tray) { return; }
     closedNoteShown = true;
     try {
       tray.displayBalloon({ title: "AshLight", content: TrayMenu.CLOSED_NOTE,
