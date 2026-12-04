@@ -1955,16 +1955,20 @@ class Core:
         """One tailed line: parse, publish, then the parse ledger
         (RUN-LEDGER-WIRE, F-061): class and drift counters always, hit
         counts and masked shapes only while the ledger consent is on. A
-        ledger error never stops the tailer."""
+        ledger error never stops the tailer. AUDIT-61-BUS-GUARD (P3-7): the
+        bus guards its listeners, and the ledger is fed in a finally, so a
+        publish error never skips it."""
         ev = parser.parse_line(line)
-        if ev is not None:
-            self.bus.publish(ev)
-        wire = self.ledger_wire
-        if wire is not None:
-            try:
-                wire.feed(line, ev)
-            except Exception as exc:  # noqa: BLE001 - the tailer must read on
-                self._tick_errors.failed("ledger feed", exc)
+        try:
+            if ev is not None:
+                self.bus.publish(ev)
+        finally:
+            wire = self.ledger_wire
+            if wire is not None:
+                try:
+                    wire.feed(line, ev)
+                except Exception as exc:  # noqa: BLE001 - the tailer reads on
+                    self._tick_errors.failed("ledger feed", exc)
         return ev
 
     def _on_status(self, ev):

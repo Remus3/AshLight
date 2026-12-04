@@ -146,7 +146,10 @@ def test_listener_error_keeps_the_reader_alive(tmp_path):
         wait_for(lambda: boom, "the failing listener")
         append(log, death_line())
         wait_for(lambda: core.state.snapshot()["deaths"] == 2, "the next line")
-        assert core.reader_alive() and core.tailer.listener_errors == 1
+        # AUDIT-61-BUS-GUARD: the bus now guards and counts its listeners,
+        # so the failure is counted there and never reaches the tailer
+        assert core.reader_alive() and core.bus.listener_errors == 1
+        assert core.tailer.listener_errors == 0
         assert reading_row(core)["status"] == "pass"
     finally:
         core.close()
