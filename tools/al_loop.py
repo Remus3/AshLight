@@ -171,13 +171,14 @@ def _git_run(args, cwd, input=None):
                           input=input, env=env, timeout=600, creationflags=_NO_WINDOW)
 
 
-def _git(args, cwd, input=None, lock=None):
-    """git; a commit or push runs under the tree's kit v12 git lock."""
-    if not args or args[0] not in ("commit", "push"):
+def _git(args, cwd, input=None, lock=None, clear=None):
+    """git; index writers, commit and push under the kit git lock (RELDUE-ADD-N)."""
+    if not args or args[0] not in ("commit", "push", "add", "rm", "merge", "reset", "revert"):
         return _git_run(args, cwd, input)
-    lock = lock or _gitlock().git_lock
     try:
-        with lock(cwd, _owner(), args[0]):
+        with (lock or _gitlock().git_lock)(cwd, _owner(), args[0]):
+            if args[0] != "push":
+                (clear or _gitlock().clear_index_lock)(cwd)
             return _git_run(args, cwd, input)
     except Exception as exc:  # lock timeout / refusal: report as a failed git call
         return subprocess.CompletedProcess(["git", *args], 3, "",

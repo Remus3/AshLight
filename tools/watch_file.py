@@ -243,7 +243,8 @@ def _commit(root, git, rel, row_id, source):
     r = _git(git, root, ["add", "-N", "--", rel])
     if not _ok(r):
         _unstage_and_remove(root, git, rel)
-        return "failed", "git add -N failed"
+        err = (getattr(r, "stderr", "") or _out(r) or "").strip().splitlines()
+        return "failed", "git add -N failed" + (f": {err[0]}" if err else "")
     subject = SUBJECT.format(id=row_id, source=source)
     r = _git(git, root, ["commit", "-m", subject, "--", rel])
     if not _ok(r):

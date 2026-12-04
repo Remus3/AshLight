@@ -377,3 +377,40 @@ def test_commit_subject_and_no_trailer(tmp_path):
     who = _ok(["log", "-1", "--format=%an|%ae|%cn|%ce"], repo).strip()
     assert who == "Operator|operator@example.com|Operator|operator@example.com"
     assert watch_file.SUBJECT_RX.match(body.strip())
+
+
+def _dead_index_lock(repo):
+    il = repo / ".git" / "index.lock"
+    il.write_bytes(b"")
+    old = time.time() - 3600
+    os.utime(il, (old, old))
+    return il
+
+
+def test_failed_add_names_git_stderr_and_keeps_the_finding(tmp_path):
+    # RELDUE-ADD-N: a dead git's index.lock failed `add -N` on every tick and
+    # the line said only "git add -N failed"; it now names git's own reason.
+    repo = _repo(tmp_path)
+    _queue(repo, _finding("thing", "k1", TAG="A1"))
+    il = _dead_index_lock(repo)
+    _git, lines = _file(repo)
+    assert any("git add -N failed: fatal: Unable to create" in ln
+               and "index.lock" in ln for ln in lines), lines
+    assert not (repo / "docs/roadmap/new/THING-A1.md").exists()
+    assert _pending_keys(repo) == ["k1"]
+    il.unlink()
+
+
+def test_the_loop_git_clears_a_dead_index_lock_and_files(tmp_path):
+    # The tick's real git callable (al_loop._git) runs add under the kit git
+    # lock and clears an index.lock the kit rule calls dead, so the row files.
+    import al_loop
+    repo = _repo(tmp_path)
+    _queue(repo, _finding("thing", "k1", TAG="A1"))
+    il = _dead_index_lock(repo)
+    lines = watch_file.file_pending(repo, time.time(), al_loop._git, Budget())
+    assert any("filed docs/roadmap/new/THING-A1.md" in ln for ln in lines), lines
+    assert not il.exists()
+    assert _pending_keys(repo) == []
+    # the kit logs the removal under ops/loop/control in the scratch repo
+    assert _ok(["status", "--short", "--", "docs"], repo).strip() == ""
