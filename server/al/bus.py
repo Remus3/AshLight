@@ -3,12 +3,19 @@
 Thread-safe; a bounded ring buffer keeps the most recent events; each
 subscriber has its own bounded queue and a slow subscriber loses its OLDEST
 events (counted in .dropped), never blocking the publisher.
+
+AUDIT-61-BUS-GUARD (P3-7): a listener that raises never hides the event
+from the other listeners or the subscribers; the first failure is logged
+with its trace, every failure is counted in .listener_errors.
 """
 
 import collections
 import itertools
+import logging
 import threading
 import time
+
+LOG = logging.getLogger("al.bus")
 
 RING_SIZE = 500
 QUEUE_SIZE = 256
@@ -60,6 +67,7 @@ class EventBus:
         self._queue_size = queue_size
         self._listeners = []
         self.published = 0
+        self.listener_errors = 0
 
     def add_listener(self, fn):
         """fn(event) is called synchronously on publish (state updates)."""
@@ -76,10 +84,23 @@ class EventBus:
             listeners = list(self._listeners)
             subs = list(self._subs)
         for fn in listeners:
-            fn(event)
+            try:
+                fn(event)
+            except Exception:  # noqa: BLE001 - the fan-out always goes on
+                self._listener_failed()
         for sub in subs:
             sub._push(event)
         return event
+
+    def _listener_failed(self):
+        """Count a listener failure; only the first is logged (with its
+        trace), so a listener that fails on every event cannot flood the
+        log."""
+        with self._lock:
+            self.listener_errors += 1
+            first = self.listener_errors == 1
+        if first:
+            LOG.exception("a bus listener failed; the event still fans out")
 
     def subscribe(self, maxlen=None):
         sub = Subscription(self, maxlen or self._queue_size)

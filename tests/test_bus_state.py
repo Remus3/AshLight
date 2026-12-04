@@ -22,6 +22,56 @@ def test_seq_ring_and_listener():
     assert bus.recent(2)[-1]["i"] == 11
 
 
+def test_raising_listener_still_fans_out(caplog):
+    """AUDIT-61-BUS-GUARD (P3-7): one listener exception never hides the
+    event from later listeners or subscribers; the first is logged, the
+    rest are counted."""
+    bus = EventBus()
+    sub = bus.subscribe()
+    seen = []
+
+    def bad(ev):
+        raise RuntimeError("a listener bug")
+
+    bus.add_listener(bad)
+    bus.add_listener(seen.append)
+    with caplog.at_level("ERROR", logger="al.bus"):
+        for i in range(3):
+            assert bus.publish({"type": "x", "i": i})["i"] == i
+    assert [e["i"] for e in sub.get(timeout=0)] == [0, 1, 2]
+    assert [e["i"] for e in seen] == [0, 1, 2]
+    assert bus.listener_errors == 3 and bus.published == 3
+    assert len([r for r in caplog.records if r.name == "al.bus"]) == 1
+
+
+def test_core_feeds_the_ledger_when_a_listener_raises(tmp_path):
+    """AUDIT-61-BUS-GUARD: feed_line still publishes to subscribers and
+    feeds the ledger wire when state.apply raises."""
+    log = tmp_path / "Client.txt"
+    log.write_bytes(b"")
+    core = Core(runtime=tmp_path / "rt", log_path=str(log), tail=False)
+    fed = []
+
+    class Wire:
+        def feed(self, line, ev):
+            fed.append(ev)
+
+    def bad(ev):
+        raise RuntimeError("a new event shape")
+
+    core.bus.add_listener(bad)
+    core.ledger_wire = Wire()
+    sub = core.bus.subscribe()
+    try:
+        lines = FIXTURE.read_text(encoding="ascii").splitlines()
+        ev = next(e for e in map(core.feed_line, lines) if e is not None)
+        assert ev in fed
+        assert any(e is ev for e in sub.get(timeout=0))
+        assert core.bus.listener_errors >= 1
+    finally:
+        core.close()
+
+
 def test_slow_subscriber_drops_oldest():
     bus = EventBus(queue_size=4)
     sub = bus.subscribe()
