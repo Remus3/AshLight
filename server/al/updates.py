@@ -378,6 +378,15 @@ def ask_gate(record, version, now):
     return ASK
 
 
+def ended_busy(record):
+    """True when the launcher wrote "busy" for the record's last ask: a
+    result_at newer than last_at (AUDIT-61-IDLE-REASK)."""
+    return (isinstance(record, dict) and record.get("result") == "busy"
+            and _finite_number(record.get("result_at"))
+            and _finite_number(record.get("last_at"))
+            and record["result_at"] > record["last_at"])
+
+
 def apply_capped(record, version, now):
     """True when the day's asks for `version` are used up (the Checks note)."""
     rec = _todays(record, version, now)
