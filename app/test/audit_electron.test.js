@@ -54,7 +54,10 @@ test("main.js: exact-sender IPC, throttled restart, popups still denied", () => 
   assert.match(MAIN, /const restartGate = Guards\.throttle\(RESTART_MIN_MS\);/);
   assert.match(MAIN, /const RESTART_MIN_MS = 2000;/);
   const fn = MAIN.slice(MAIN.indexOf("function restartOverlay()"));
-  assert.match(fn.slice(0, fn.indexOf("\n}\n")), /^function restartOverlay\(\) \{\s*if \(!restartGate\(\)\)/);
+  // AUDIT-61-OVL-RESTART-RACE (P3-2): only the still-starting return comes
+  // before the throttle; nothing is built ahead of it
+  assert.match(fn.slice(0, fn.indexOf("\n}\n")),
+               /^function restartOverlay\(\) \{\s*(\/\/[^\n]*\s*)*if \(!overlayStarted\) \{[^}]*return; \}\s*(\/\/[^\n]*\s*)*if \(!restartGate\(\)\)/);
   assert.match(MAIN, /setWindowOpenHandler\(\(\) => \(\{ action: "deny" \}\)\)/);
   // AUDIT-IPC-GATE-FRAME: al:config and al:gate both check the sender frame;
   // the looser webContents-only check is gone

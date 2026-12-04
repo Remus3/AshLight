@@ -150,6 +150,71 @@ test("gate exposes one of four states", () => {
   assert.match(main, /overlayState: overlayState, log: log \}\);/);
 });
 
+/* AUDIT-61-OVL-RESTART-RACE (audit 2026-12-03 P3-3): a window's grace
+   timer acts only on the gate it was armed for; after a restart the old
+   window's timer must not call graceOver() on the new gate (that showed
+   the overlay over the desktop while the game was idle). */
+test("an old window's grace timer never touches the new gate", () => {
+  const timers = [];
+  const setTimer = (fn, ms) => { timers.push({ fn: fn, ms: ms }); return timers.length; };
+  const notes = [];
+  const oldView = fakeView();
+  let current = Gate.createOverlayGate(oldView);
+  const old = current;
+  old.ready();
+  Gate.armGrace(() => current, old, () => notes.push("old"), setTimer);
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].ms, Gate.GRACE_MS);
+  // a restart inside GRACE_MS: a new window and gate, its page not reported yet
+  const newView = fakeView();
+  current = Gate.createOverlayGate(newView);
+  const fresh = current;
+  fresh.ready();
+  assert.equal(timers[0].fn(), false); // the old timer fires: stale, nothing done
+  assert.deepEqual(newView.calls, []); // no flash over the desktop
+  assert.equal(fresh.state(), "starting");
+  assert.deepEqual(notes, []);
+  // the page reports the game idle: stays hidden
+  fresh.setGate(false);
+  assert.deepEqual(newView.calls, []);
+  // the new window's own timer still works on its own gate
+  const w2 = fakeView();
+  const own = Gate.createOverlayGate(w2);
+  current = own;
+  own.ready();
+  Gate.armGrace(() => current, own, () => notes.push("own"), setTimer);
+  assert.equal(timers[1].fn(), true);
+  assert.deepEqual(w2.calls, ["show"]);
+  assert.deepEqual(notes, ["own"]);
+  // main.js arms the timer through armGrace with the gate it built
+  const main = code(fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8"));
+  const cw = main.slice(main.indexOf("function createWindow(seedUserOn)"));
+  const cwBody = cw.slice(0, cw.indexOf("\n}\n"));
+  assert.match(cwBody, /const g = OverlayGate\.createOverlayGate\(/);
+  assert.match(cwBody, /OverlayGate\.armGrace\(\(\) => gate, g, noteOverlayState\);/);
+  assert.ok(!/setTimeout\(/.test(cwBody), "no bare timer reading the module-level gate");
+});
+
+/* AUDIT-61-OVL-RESTART-RACE (audit 2026-12-03 P3-2): a Restart overlay
+   before the first window exists (start() still waits up to 1.5 s for
+   /api/version) builds nothing, and the first-window callback never builds
+   a second window over an existing one. */
+test("a restart before the first window builds no orphan window", () => {
+  const main = code(fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8"));
+  const rf = main.slice(main.indexOf("function restartOverlay()"));
+  const body = rf.slice(0, rf.indexOf("\n}\n"));
+  const guard = body.indexOf("if (!overlayStarted) {");
+  assert.ok(guard > 0, "restartOverlay returns until the overlay started");
+  assert.ok(guard < body.indexOf("restartGate()"), "before the 2 s throttle is spent");
+  assert.ok(guard < body.indexOf("createWindow()"), "before any window is built");
+  assert.match(body.slice(guard, body.indexOf("}", guard) + 1), /return;/);
+  const startFn = main.slice(main.indexOf("function start()"));
+  const first = startFn.slice(startFn.indexOf("About.firstDoc("));
+  const firstBody = first.slice(0, first.indexOf("});"));
+  assert.match(firstBody, /if \(!win\) \{ createWindow\(userOn\); \}/);
+  assert.equal((main.match(/createWindow\(userOn\)/g) || []).length, 1);
+});
+
 /* OVL-LINE2-GUIDE (plan 03 section 5.3): the card's near edge is anchored
    62 px from the window's anchored edge (the 2-line HUD, 55.6 px, + 6),
    whatever line 2 shows. The HUD plate is out of the flow at that edge
