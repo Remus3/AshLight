@@ -146,8 +146,44 @@ $ErrorActionPreference = 'Stop'
 if ($hasPytest) {
     Write-AlLog 'setup: pytest ok (build.ps1 runs the tests with it)'
 } else {
-    Write-AlLog 'setup: pytest not found - the app runs without it, but build.ps1 needs it: python -m pip install pytest'
+    Write-AlLog 'setup: pytest not found - the app runs without it, but build.ps1 needs it: python -m pip install --require-hashes -r requirements-dev.txt'
 }
+
+# AUDIT-61-DEV-SETUP-HINTS: hooks. A fresh clone has no git hooks until
+# tools/install_hooks.py points core.hooksPath at .githooks; setup does it in
+# a git checkout (a .git folder, or a .git file in a worktree). Idempotent: a
+# hooksPath already set to .githooks is left alone. A failure is a warning
+# line and never stops setup.
+function Install-AlHooks {
+    $ErrorActionPreference = 'Continue'
+    if (-not (Test-Path (Join-Path $Repo '.git'))) {
+        Write-AlLog 'setup: not a git checkout, hooks skipped'
+        return
+    }
+    $cur = ''
+    try {
+        $cur = [string](& git -C $Repo config --get core.hooksPath 2>$null)
+    } catch {
+        $cur = ''
+    }
+    if ($cur.Trim() -eq '.githooks') {
+        Write-AlLog 'setup: git hooks already installed'
+        return
+    }
+    $rc = 1
+    try {
+        & $py (Join-Path $Repo 'tools\install_hooks.py') 2>&1 | Out-Null
+        $rc = $LASTEXITCODE
+    } catch {
+        $rc = 1
+    }
+    if ($rc -eq 0) {
+        Write-AlLog 'setup: git hooks installed (core.hooksPath=.githooks)'
+    } else {
+        Write-AlLog "setup: WARNING git hooks not installed (exit $rc), setup goes on: python tools/install_hooks.py"
+    }
+}
+Install-AlHooks
 
 # Per-host config: copy the example once, never overwrite.
 $example = Join-Path $Repo 'config\local.example.json'

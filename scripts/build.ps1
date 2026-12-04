@@ -182,7 +182,7 @@ $ErrorActionPreference = 'Continue'
 $hasPytest = ($LASTEXITCODE -eq 0)
 $ErrorActionPreference = 'Stop'
 if (-not $hasPytest) {
-    Write-AlLog 'build: FAILED - pytest is not installed; run: python -m pip install pytest'
+    Write-AlLog 'build: FAILED - pytest is not installed; run: python -m pip install --require-hashes -r requirements-dev.txt'
     exit 1
 }
 $gate = Join-Path $Repo 'ops\fleet_kit\fleet_suite_gate.py'
