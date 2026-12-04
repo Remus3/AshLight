@@ -18,6 +18,8 @@
      failure forgets the verification (the next call proves again);
    - verifiedToken(): the token only while that exact value is verified,
      else "" (synchronous, for the IPC answer and the request headers);
+   - probe(): the health question: always runs the handshake (never the
+     cache), and a failure forgets the verification (AUDIT-61-HEALTH-PROBE);
    - forget(): drop the verification, called after any request error;
    - opts.onVerified(changed): after a check verifies; changed is true when
      the verified token value differs from the last one verified.
@@ -156,14 +158,10 @@ function makeVerifier(http, crypto, port, readToken, opts) {
     return keyOf(t) === verifiedKey ? t : "";
   }
 
-  function check() {
-    const t = current();
-    if (!usablePort(port) || !usableToken(t)) {
-      forget();
-      return Promise.resolve(false);
-    }
-    const k = keyOf(t);
-    if (k === verifiedKey) { return Promise.resolve(true); }
+  /* One handshake for token t (key k), shared while in flight. onVerified
+     fires only when this value was not verified already, so a periodic
+     probe of a live core does not re-fire it. */
+  function prove(t, k) {
     if (pending && pendingKey === k) { return pending; }
     const run = handshake(http, crypto, port, t, timeoutMs).then((ok) => {
       if (pending === run) { pending = null; pendingKey = ""; }
@@ -171,7 +169,9 @@ function makeVerifier(http, crypto, port, readToken, opts) {
         forget();
         return false;
       }
+      const fresh = verifiedKey !== k;
       verifiedKey = k;
+      if (!fresh) { return true; }
       const changed = k !== lastKey;
       lastKey = k;
       try { onVerified(changed); } catch (e) { /* a listener never breaks the check */ }
@@ -182,7 +182,32 @@ function makeVerifier(http, crypto, port, readToken, opts) {
     return run;
   }
 
-  const api = { check: check, verifiedToken: verifiedToken, forget: forget, port: port };
+  function check() {
+    const t = current();
+    if (!usablePort(port) || !usableToken(t)) {
+      forget();
+      return Promise.resolve(false);
+    }
+    const k = keyOf(t);
+    if (k === verifiedKey) { return Promise.resolve(true); }
+    return prove(t, k);
+  }
+
+  /* AUDIT-61-HEALTH-PROBE: the health question. Unlike check() it never
+     answers from the cache: every call runs the handshake (sharing one
+     already in flight), so a crashed or hung core whose token file stays
+     reads false, and a failure forgets the verification. */
+  function probe() {
+    const t = current();
+    if (!usablePort(port) || !usableToken(t)) {
+      forget();
+      return Promise.resolve(false);
+    }
+    return prove(t, keyOf(t));
+  }
+
+  const api = { check: check, probe: probe, verifiedToken: verifiedToken, forget: forget,
+                port: port };
   // link.makeHealthCheck finds the verifier behind the getter it is handed.
   verifiedToken.hello = api;
   return api;

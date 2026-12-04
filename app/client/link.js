@@ -317,13 +317,16 @@ function waitFor(check, timeoutMs, stepMs, sleep, now) {
    listener answering 200 to everything is not the core. getToken is the
    verifier's verifiedToken (main.js; its verifier is shared, so a passed
    check also releases the token there) or a plain token reader (a verifier
-   of its own). Resolves true / false. */
+   of its own). AUDIT-61-HEALTH-PROBE: it asks verifier.probe(), which runs
+   the handshake every time, never check()'s cache, so a crashed or hung
+   core whose token file stays reads false and the second-line watch can
+   restart it. Resolves true / false. */
 function makeHealthCheck(http, port, getToken) {
   const shared = getToken && getToken.hello;
-  const verifier = shared && shared.port === port && typeof shared.check === "function"
+  const verifier = shared && shared.port === port && typeof shared.probe === "function"
     ? shared : Hello.makeVerifier(http, crypto, port, getToken);
   return function healthy() {
-    return verifier.check();
+    return verifier.probe();
   };
 }
 

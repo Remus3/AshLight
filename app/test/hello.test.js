@@ -162,6 +162,34 @@ test("the core proves itself once per token value; the token then goes out", asy
   }
 });
 
+test("AUDIT-61-HEALTH-PROBE: a dead core with its token file kept reads unhealthy", async () => {
+  const core = await server(coreHandler(TOKEN));
+  const flips = [];
+  const v = Hello.makeVerifier(http, crypto, core.port, () => TOKEN,
+                               { onVerified: (changed) => flips.push(changed) });
+  const healthy = Link.makeHealthCheck(http, core.port, v.verifiedToken);
+  let closed = false;
+  try {
+    assert.equal(await v.check(), true);
+    assert.equal(await healthy(), true);
+    assert.equal(await v.probe(), true);
+    const hellos = () => core.seen.filter((r) => r.url === "/api/hello").length;
+    assert.equal(hellos(), 3, "probe runs the handshake every time, never the cache");
+    assert.deepEqual(flips, [true], "a probe of a live core does not re-fire onVerified");
+    await core.close(); // the core crashed; the token file stays
+    closed = true;
+    assert.equal(v.verifiedToken(), TOKEN, "check()'s cache still holds before the probe");
+    assert.equal(await v.check(), true, "the guard's cache is unchanged");
+    assert.equal(await healthy(), false, "the port is closed: unhealthy");
+    assert.equal(v.verifiedToken(), "", "a failed probe forgets the verification");
+    assert.equal(await v.check(), false);
+    // a plain token reader gets a verifier of its own with the same answer
+    assert.equal(await Link.makeHealthCheck(http, core.port, () => TOKEN)(), false);
+  } finally {
+    if (!closed) { await core.close(); }
+  }
+});
+
 test("re-check after a request error", async () => {
   let fail = false;
   const core = await server(coreHandler(TOKEN, { failNext: () => fail }));
