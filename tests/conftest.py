@@ -48,6 +48,12 @@ LOOP_TICK_STATE = (
 fleet_test_guard.install(globals(), root=ROOT, env_roots={},
                          extra_ignore=LOOP_TICK_STATE)
 
+# AUDIT-61-TEST-GUARD-LIVE (P2-7): the kit guard walks only directories, so
+# the live config/local.json and the quiet ops/runtime player stores get
+# their own file-level session guard (tests/live_guard.py LIVE_FILES).
+import live_guard  # noqa: E402
+live_guard.install(globals(), root=ROOT)
+
 
 @pytest.fixture(scope="session")
 def warm_bridge():
