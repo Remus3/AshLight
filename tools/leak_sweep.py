@@ -326,18 +326,45 @@ _ZERO_RX = re.compile(r"^0+$")
 _SHA_RX = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
 
 
-def _git_raw(args, cwd=ROOT, stdin=b""):
+def _git_raw(args, cwd=ROOT, stdin=b"", keep=()):
     """git with bytes in and out; the caller's GIT_* env and `git -c` values
     (GIT_CONFIG_PARAMETERS) are dropped, so a push-time config never reshapes
-    what the sweep reads (GP-02 review B-NOPREFIX / B-DSTPREFIX)."""
+    what the sweep reads (GP-02 review B-NOPREFIX / B-DSTPREFIX). `keep` names
+    GIT_* variables that locate the repository (the staged arm keeps
+    GIT_INDEX_FILE: `git commit -a` hands its hook a temporary index)."""
+    kept = {"GIT_EXEC_PATH", *(k.upper() for k in keep)}
     env = {k: v for k, v in os.environ.items()
-           if not k.upper().startswith("GIT_") or k.upper() in ("GIT_EXEC_PATH",)}
+           if not k.upper().startswith("GIT_") or k.upper() in kept}
     env["GIT_TERMINAL_PROMPT"] = "0"
     out = subprocess.run(["git", *args], cwd=str(cwd), input=stdin, capture_output=True,
                          env=env, timeout=600)
     if out.returncode != 0:
-        raise RuntimeError(f"git {args[0]} failed")
+        name = next((a for i, a in enumerate(args) if not a.startswith("-")
+                     and (i == 0 or args[i - 1] != "-c")), "?")
+        raise RuntimeError(f"git {name} failed")
     return out.stdout
+
+
+# AUDIT-61 P2-4: the diff the sweep parses has a fixed shape whatever the
+# user's config says - b/ headers (diff.noprefix / mnemonicPrefix / srcPrefix
+# would drop every added line), git's own diff (no diff.external, no textconv
+# filter rewriting the added text), no colour codes.
+FIXED_DIFF = ["-c", "diff.noprefix=false", "-c", "diff.mnemonicPrefix=false",
+              "-c", "core.quotePath=true"]
+FIXED_DIFF_OPTS = ["--no-color", "--no-ext-diff", "--no-textconv",
+                   "--src-prefix=a/", "--dst-prefix=b/"]
+# GIT_* variables a hook run needs to read the index git is committing.
+STAGED_ENV = ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR",
+              "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+
+
+def scan_staged(needles_rx, cwd=None):
+    """Pre-commit: the added lines and paths of the staged diff, read with
+    FIXED_DIFF / FIXED_DIFF_OPTS through _git_raw (AUDIT-61 P2-4)."""
+    cwd = ROOT if cwd is None else cwd
+    diff = _git_raw([*FIXED_DIFF, "diff", "--cached", *FIXED_DIFF_OPTS], cwd,
+                    keep=STAGED_ENV)
+    return scan_diff(diff.decode("utf-8", "replace"), needles_rx)
 
 
 def _present(shas, cwd=ROOT):
@@ -496,11 +523,48 @@ def scan_pre_push(ref_lines, needles_rx, cwd=ROOT, remote=None, advertised=None)
     return findings, scanned
 
 
-def scan_message(text, needles_rx):
-    """AUDIT-LEAK-MSG: a commit message as git hands it to commit-msg; its
-    '#' comment lines (git's own template text) are not part of the commit."""
-    body = "\n".join(ln for ln in text.splitlines() if not ln.startswith("#"))
-    return scan_text(body, "commit-message", needles_rx)
+def scan_message(text, needles_rx, comment=None):
+    """AUDIT-LEAK-MSG: a commit message as git hands it to commit-msg.
+    AUDIT-61 P3-8: every line is swept, '#' lines included, because
+    `git commit -F` keeps them (cleanup whitespace); only when `comment` is
+    given (message_comment_prefix: commit.cleanup=strip) are lines starting
+    with it dropped, as git drops them."""
+    lines = text.splitlines()
+    if comment:
+        lines = [ln for ln in lines if not ln.startswith(comment)]
+    return scan_text("\n".join(lines), "commit-message", needles_rx)
+
+
+def _git_config(key, cwd):
+    """`git config --get key` in cwd (the caller's `git -c` values count,
+    they shape git's own cleanup), or None when unset or git fails."""
+    try:
+        out = subprocess.run(["git", "config", "--get", key], cwd=str(cwd),
+                             capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    return out.stdout.decode("utf-8", "replace").rstrip("\r\n")
+
+
+def message_comment_prefix(cwd=None):
+    """The comment prefix git strips from a message, or None when '#' lines
+    stay in the commit (AUDIT-61 P3-8). Only commit.cleanup=strip strips them
+    for every commit; unset / default / whitespace / scissors / verbatim keep
+    them under `git commit -F`, and a `--cleanup` flag is invisible to the
+    hook, so those sweep every line. core.commentChar 'auto' picks the
+    character from the message itself: unknown, so nothing is dropped."""
+    cwd = ROOT if cwd is None else cwd
+    mode = (_git_config("commit.cleanup", cwd) or "").strip().lower()
+    if mode != "strip":
+        return None
+    char = _git_config("core.commentString", cwd) or _git_config("core.commentChar", cwd)
+    if char is None or char == "":
+        return "#"
+    if char.strip().lower() == "auto":
+        return None
+    return char
 
 
 def scan_history(needles_rx, cwd=ROOT):
@@ -510,7 +574,8 @@ def scan_history(needles_rx, cwd=ROOT):
     commits = _git("rev-list", "--all", cwd=cwd).split()
     findings = []
     for c in commits:
-        diff = _git("show", "--format=", "--no-color", "-p", "--root", c, cwd=cwd)
+        diff = _git(*FIXED_DIFF, "show", "--format=", "-p", "--root",
+                    *FIXED_DIFF_OPTS, c, cwd=cwd)
         findings += scan_diff(diff, needles_rx)
         findings += scan_text(_git("log", "-1", "--format=%B", c, cwd=cwd),
                               "commit-message", needles_rx)
@@ -568,14 +633,14 @@ def main(argv=None):
                 print("[leak-sweep] FAULT: zero tracked files scanned", file=sys.stderr)
                 return 3
         elif args.staged:
-            findings = scan_diff(_git("diff", "--cached", "--no-color"), rx)
+            findings = scan_staged(rx)
         elif args.message is not None:
             try:
                 text = Path(args.message).read_text(encoding="utf-8", errors="replace")
             except OSError as exc:
                 print(f"[leak-sweep] FAULT message: {exc.__class__.__name__}", file=sys.stderr)
                 return 3
-            findings = scan_message(text, rx)
+            findings = scan_message(text, rx, comment=message_comment_prefix())
         elif args.history:
             findings, n = scan_history(rx)
             if n == 0:
