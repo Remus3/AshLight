@@ -1124,13 +1124,36 @@ def test_pulled_after_staging_is_never_asked_and_read_once(tmp_path, monkeypatch
     assert again.confirmation("9.0.0", now + 3600, now + 4000) == updates.PULLED
 
 
+def _capture_confirms(core, monkeypatch):
+    """TEST-UPDATES-CONFIRM-FLAKE: record every confirming-read thread
+    _start_confirm starts and join it there (bounded), so the test never
+    depends on tick_update catching the thread still alive. That one-shot
+    look raced: a fast fake read could end before tick_update's is_alive
+    check, which then returned None. The join makes that early end happen
+    every time, so the race path is the one tested."""
+    started = []
+    original = core._start_confirm
+
+    def start(version, due, when):
+        thread = original(version, due, when)
+        if thread is not None:
+            started.append(thread)
+            thread.join(10)
+            assert not thread.is_alive()
+        return thread
+
+    monkeypatch.setattr(core, "_start_confirm", start)
+    return started
+
+
 def test_still_latest_at_the_confirming_read_is_asked(tmp_path, monkeypatch):
     core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
     now = clock[0]
     _stage_due(home, now, apply_after=3600.0)
     core.updates.fetch.answers.append((304, {}, b""))  # unchanged: still 9.0.0
-    thread = _run(core, now + 3601)
-    assert thread is not None and thread.name == "al-update-confirm"
+    confirms = _capture_confirms(core, monkeypatch)
+    _run(core, now + 3601)
+    assert [t.name for t in confirms] == ["al-update-confirm"]
     assert len(_reads(core)) == 2
     assert _reads(core)[1][2].get("If-None-Match") == '"e"'
     assert core.updates.state["next_at"] == T0 + updates.CHECK_S  # the 6 h slot is untouched
