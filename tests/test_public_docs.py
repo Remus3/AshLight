@@ -108,7 +108,30 @@ def test_contributing_states_the_reapply_policy():
     assert "closed with a link" in flat
     assert "credited in the release notes" in flat
     assert "`.githooks/`" in flat
-    assert "A clone does not install them" in flat
-    assert "CI runs the same checks" in flat
     assert "`.claude/settings.json`" in flat
     assert "only to Claude Code users" in flat and "trust prompt" in flat
+
+
+def test_contributing_says_what_the_hooks_and_ci_run():
+    """AUDIT-61-DEV-SETUP-HINTS (audit 2026-12-03 P3-10): the hooks run no
+    tests and CI does not run every hook check, so the page says what each
+    runs and that setup.ps1 installs the hooks in a checkout."""
+    text = CONTRIBUTING.read_text(encoding="ascii")
+    flat = " ".join(text.split())
+    # the old, wrong claims are gone
+    assert "(tests, identity check, leak sweep)" not in flat
+    assert "CI runs the same checks" not in flat
+    assert "A clone does not install them" not in flat
+    # what the hooks run, and that they run no tests
+    assert "The git hooks in `.githooks/` run no tests" in flat
+    for word in ("leak sweep", "identity check", "commit subject", "push"):
+        assert word in flat, word
+    # who installs them
+    assert "`scripts\\setup.ps1` installs them" in flat
+    assert "`python tools/install_hooks.py`" in flat
+    # what CI runs
+    assert ("CI runs the tests, the leak sweep and the identity check on every"
+            " pull request") in flat
+    # the hash-pinned install line stays the one dev install line
+    assert "`python -m pip install --require-hashes -r requirements-dev.txt`" in flat
+    assert "pip install pytest" not in flat

@@ -27,9 +27,13 @@ pick a template. Security problems go privately, see [SECURITY.md](SECURITY.md).
   is accepted, the maintainer re-applies it locally as their own commit, so
   it passes the same gates as every other commit, and the pull request is
   closed with a link to that commit. You are credited in the release notes.
-- The git hooks in `.githooks/` (tests, identity check, leak sweep) are the
-  maintainer's gates. A clone does not install them and you do not need
-  them: CI runs the same checks on every pull request.
+- The git hooks in `.githooks/` run no tests. They run the leak sweep and
+  the commit subject check on each commit, the identity check on each
+  commit message, and the push rules (main and release tags only) on each
+  push. `scripts\setup.ps1` installs them in a git checkout (it runs
+  `python tools/install_hooks.py`). You do not need them for a pull
+  request: CI runs the tests, the leak sweep and the identity check on every
+  pull request.
 
 ## For maintainers
 
