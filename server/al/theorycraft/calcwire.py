@@ -367,6 +367,11 @@ class Provider:
         self._use = threading.Lock()
         self._busy = 0
         self.last_used = None
+        # AUDIT-61-REAP-QUIET: quiet calls in flight (held() ignores them)
+        # and a stop a reap flagged while one ran; the close waits for the
+        # next tick so the loop never blocks on the bridge lock
+        self._quiet = 0
+        self._stop_flagged = False
 
     def _real_available(self):
         from . import bridge  # lazy: only with the opt-in on
@@ -411,6 +416,7 @@ class Provider:
                 with self._use:
                     self._busy += 1
                     self.last_used = self._clock()
+                    self._stop_flagged = False  # a press keeps the calc
                     with self._lock:
                         if self._calc is None:
                             self._calc = tracked
@@ -433,10 +439,17 @@ class Provider:
 
             def quiet_load_fit(xml, keys):
                 # no busy count, no last_used stamp, no adoption: a quiet
-                # call never holds the calc (decision 0103 item 1)
-                if self._calc is not tracked:
-                    raise CalcDown("calc reaped")
-                return inner(xml, keys, only_running=True)
+                # call never holds the calc (decision 0103 item 1); it is
+                # counted only so a reap never closes the bridge under it
+                with self._use:
+                    if self._calc is not tracked or self._stop_flagged:
+                        raise CalcDown("calc reaped")
+                    self._quiet += 1
+                try:
+                    return inner(xml, keys, only_running=True)
+                finally:
+                    with self._use:
+                        self._quiet -= 1
             tracked.quiet_load_fit = quiet_load_fit
         if callable(getattr(calc, "why", None)):  # TC-CALC-WHY
             tracked.why = held(calc.why)
@@ -473,22 +486,30 @@ class Provider:
         TC-CALC-IDLE: also stop it after IDLE_STOP_S without a calc call, or
         at once when `idle` (the game is idle, decision 0029), but never
         while a press holds it (held()). The next press or build load makes
-        a fresh calc and the process starts behind the first staged card."""
+        a fresh calc and the process starts behind the first staged card.
+
+        AUDIT-61-REAP-QUIET: a stop due while a quiet call (TC-SUPPORT-RANK)
+        is in flight is only flagged and the reap returns at once: no new
+        quiet call starts, and the next tick closes the bridge once none is
+        in flight (a press in between clears the flag and keeps the calc)."""
         if self._calc is None:
             return False
         try:
             on = bool(self.enabled())
         except Exception:  # noqa: BLE001 - a bad config reads as off
             on = False
-        if not on:
-            return self.close()
         with self._use:
-            if self.held():
+            if on:
+                if self.held():
+                    return False
+                last = self.last_used
+                unused = last is None or self._clock() - last >= IDLE_STOP_S
+                if not (idle or unused or self._stop_flagged):
+                    return False
+            if self._quiet:
+                self._stop_flagged = True
                 return False
-            last = self.last_used
-            unused = last is None or self._clock() - last >= IDLE_STOP_S
-            if not (idle or unused):
-                return False
+            self._stop_flagged = False
             return self.close()
 
     def close(self):

@@ -334,6 +334,82 @@ def test_provider_quiet_never_makes_or_holds_the_calc():
     assert p.quiet() is None and not p.running()
 
 
+class BlockingBridge(FakeBridge):
+    """A bridge whose load blocks until `release` is set, as a real load
+    holds the bridge lock that shutdown waits on."""
+
+    def __init__(self):
+        super().__init__()
+        self.entered = threading.Event()
+        self.release = threading.Event()
+
+    def load_build(self, xml):
+        self.entered.set()
+        assert self.release.wait(10)
+        super().load_build(xml)
+
+
+def test_reap_during_a_quiet_call_returns_at_once_and_stops_on_the_next_tick():
+    # AUDIT-61-REAP-QUIET (P3-5): a reap never closes the bridge under a
+    # quiet call (the close would wait on the bridge lock); it flags the
+    # stop and closes on the next tick once no quiet call is in flight
+    t = [100.0]
+    b = BlockingBridge()
+    stopped = []
+
+    def stop():  # a stop under a load would block like the real shutdown
+        assert b.release.is_set(), "bridge stopped under a quiet call"
+        stopped.append(1)
+
+    p = calcwire.Provider(lambda: True, available=lambda: True, get_bridge=lambda: b,
+                          clock=lambda: t[0], stop=stop)
+    p()
+    t[0] += calcwire.IDLE_STOP_S + 1
+    quiet = p.quiet()
+    errors = []
+
+    def run():
+        try:
+            quiet("<x/>", ["FullDPS"])
+        except Exception as exc:  # noqa: BLE001 - surfaced by the assert below
+            errors.append(exc)
+
+    th = threading.Thread(target=run, daemon=True)
+    th.start()
+    assert b.entered.wait(5)
+    assert not p.held()  # a quiet call still never holds the calc
+    for idle in (False, True):
+        assert p.reap(idle=idle) is False  # at once: no close under the call
+    assert stopped == [] and p.running()
+    with pytest.raises(calcwire.CalcDown):
+        quiet("<x/>", ["FullDPS"])  # a stop is flagged: no new quiet call
+    b.release.set()
+    th.join(5)
+    assert not th.is_alive() and errors == []
+    assert p.reap() is True and stopped == [1]  # the next tick closes it
+    assert not p.running() and p.quiet() is None
+
+
+def test_a_press_clears_a_flagged_stop():
+    t = [100.0]
+    b = BlockingBridge()
+    stopped = []
+    p = calcwire.Provider(lambda: True, available=lambda: True, get_bridge=lambda: b,
+                          clock=lambda: t[0], stop=lambda: stopped.append(1))
+    p()
+    t[0] += calcwire.IDLE_STOP_S + 1
+    quiet = p.quiet()
+    th = threading.Thread(target=lambda: quiet("<x/>", ["FullDPS"]), daemon=True)
+    th.start()
+    assert b.entered.wait(5)
+    assert p.reap() is False
+    b.release.set()
+    th.join(5)
+    p().fit(type("Build", (), {"raw_xml": "<x/>"})())  # a press call uses the calc: held, the flag is dropped
+    assert p.reap() is False and stopped == []
+    quiet("<x/>", ["FullDPS"])  # quiet calls work again after the press
+
+
 # --- the plug -------------------------------------------------------------------------------
 
 class FakeState:
