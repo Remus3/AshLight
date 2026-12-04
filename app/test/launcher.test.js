@@ -815,3 +815,56 @@ test("applyNow: a switch whose relaunch fails rolls back and restarts", async (t
   assert.ok(r.calls.some(isRunPs1));
   assert.ok(!events.includes("exit"));
 });
+
+/* AUDIT-61-SPAWN-ERROR (audit 2026-12-03 P3-1): a spawn that fails after
+   it returns (EACCES / ENOENT come as an "error" event on the child) must
+   not become an uncaughtException that crashguard counts toward a
+   relaunch loop; startCore's run.ps1 child and stopAll's stop.ps1 child
+   each log one line instead. */
+test("a failing run.ps1 or stop.ps1 spawn raises no uncaught error", async () => {
+  const EventEmitter = require("node:events");
+  const kids = [];
+  const fake = () => {
+    const c = new EventEmitter();
+    c.pid = 5;
+    c.unref = () => {};
+    kids.push(c);
+    return c;
+  };
+  const lines = [];
+  const log = (m) => { lines.push(m); };
+  assert.equal(await Launcher.startCore("R", 8961, fake, ENV, { log: log }), 5);
+  assert.equal(Launcher.stopAll("R", fake, ENV, { fs: fs, log: log }), 5);
+  assert.equal(kids.length, 2);
+  for (const c of kids) {
+    const err = Object.assign(new Error("spawn EACCES"), { code: "EACCES" });
+    assert.doesNotThrow(() => c.emit("error", err));
+  }
+  assert.equal(lines.length, 2);
+  assert.ok(/run\.ps1/.test(lines[0]) && /EACCES/.test(lines[0]), lines[0]);
+  assert.ok(/stop\.ps1/.test(lines[1]) && /EACCES/.test(lines[1]), lines[1]);
+});
+
+test("a real spawn of a missing PowerShell raises no uncaught error", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "al-spawn-"));
+  const env = { SystemRoot: path.join(tmp, "missing"), PATH: "p" };
+  const lines = [];
+  const log = (m) => { lines.push(m); };
+  const uncaught = [];
+  const spy = (e) => { uncaught.push(e); };
+  process.on("uncaughtException", spy);
+  try {
+    await Launcher.startCore(tmp, 0, undefined, env, { log: log });
+    Launcher.stopAll(tmp, undefined, env, { fs: fs, log: log });
+    const end = Date.now() + 5000;
+    while (lines.length < 2 && Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  } finally {
+    process.removeListener("uncaughtException", spy);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  assert.deepEqual(uncaught, []);
+  assert.equal(lines.length, 2, JSON.stringify(lines));
+  assert.ok(lines.every((m) => /ENOENT/.test(m)), JSON.stringify(lines));
+});
