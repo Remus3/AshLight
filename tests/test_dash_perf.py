@@ -23,7 +23,10 @@ workers; it adds about 14.4 s to timing-rest (measured 2026-11-30), which runs
 beside the calc streams inside the 125 s gated-hold bound. The idle window
 starts once a 1 s quiet slice is within the idle budget (at most 5 slices,
 usually 1 or 2; TEST-DASH-PERF-LOAD-FLAKE), so the page's load residue is
-not read as idle cost.
+not read as idle cost. A window over the idle budget is measured again, at
+most 3 windows in all, and the lowest counts (TEST-DASH-PERF-IDLE-FLAKE), so
+other processes' load is not read as idle cost while a steady one still
+fails; usually one window, up to 10 s more on a loaded box.
 """
 
 import http.client
@@ -424,6 +427,24 @@ def test_the_idle_window_starts_after_the_page_goes_quiet():
     # the budget test hands the driver the B14 idle budget itself
     src = Path(__file__).read_text(encoding="utf-8")
     assert "str(log), str(pushes), str(MAX_IDLE_MS_PER_S)]" in src
+    assert MAX_IDLE_MS_PER_S == 3.0         # B14, decision 0002: not moved
+
+
+def test_a_loaded_idle_window_is_measured_again():
+    """TEST-DASH-PERF-IDLE-FLAKE: after a quiet settle slice (1.76 ms/s) the
+    5 s window still read 3.42 ms/s while the calc streams and the lane
+    loop ran; the page's own idle cost is about 1.6 ms/s quiet and rises
+    with other processes' CPU load (2.5 ms/s under 16 busy processes, the
+    renderer's CPU time with it, so a CPU-time metric would not help). The
+    driver measures the unchanged 5 s window again, at most IDLE_TRIES
+    times in all, only while every window so far is over the budget, and
+    reports the lowest; a steady idle cost over budget reds every window
+    and still fails. Every window is printed."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "IDLE_TRIES = 3" in text
+    assert "IDLE_MS = 5000" in text          # each window is unchanged
+    assert "idle_windows" in text
+    assert "Math.min(...idleWindows)" in text
     assert MAX_IDLE_MS_PER_S == 3.0         # B14, decision 0002: not moved
 
 
