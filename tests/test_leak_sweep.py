@@ -256,12 +256,103 @@ def test_message_mode_scans_message_skips_comments(tmp_path):
     msg = tmp_path / "COMMIT_EDITMSG"
     msg.write_text("subject\n\nbody mentions Zorblax Quux\n# zorblax quux in a comment\n",
                    newline="\n")
-    kinds = [k for _, _, k in ls.scan_message(msg.read_text(), rx)]
+    # commit.cleanup=strip: git drops the '#' lines, so they are not swept
+    kinds = [k for _, _, k in ls.scan_message(msg.read_text(), rx, comment="#")]
     assert kinds == ["needle-slot-0"]
     clean = "subject\n\n# acct-0000-fake only in git's comment lines\n"
-    assert ls.scan_message(clean, rx) == []
+    assert ls.scan_message(clean, rx, comment="#") == []
     drive = "subject " + "C" + ":" + "\\" + "Secret Project" + "\\" + "x"
     assert [k for _, _, k in ls.scan_message(drive, rx)] == ["drive-path"]
+
+
+def test_message_hash_lines_scanned_when_kept():
+    # AUDIT-61 P3-8: `git commit -F` keeps '#' lines (cleanup whitespace)
+    rx = ls.compile_needles(FAKE)
+    msg = "subject\n\n# issue acct-0000-fake\n"
+    assert [k for _, _, k in ls.scan_message(msg, rx)] == ["needle-slot-1"]
+    # another comment string strips only its own lines
+    assert [k for _, _, k in ls.scan_message(msg, rx, comment=";")] == ["needle-slot-1"]
+    assert ls.scan_message("s\n; acct-0000-fake\n", rx, comment=";") == []
+
+
+def _cfg_repo(tmp_path, *pairs):
+    repo = _repo(tmp_path)
+    for key, val in pairs:
+        _g(repo, "config", key, val)
+    return repo
+
+
+@pytest.mark.git
+@pytest.mark.parametrize("pairs,want", [
+    ((), None),
+    ((("commit.cleanup", "whitespace"),), None),
+    ((("commit.cleanup", "verbatim"),), None),
+    ((("commit.cleanup", "scissors"),), None),
+    ((("commit.cleanup", "default"),), None),
+    ((("commit.cleanup", "strip"),), "#"),
+    ((("commit.cleanup", "strip"), ("core.commentChar", ";")), ";"),
+    ((("commit.cleanup", "strip"), ("core.commentChar", "auto")), None),
+])
+def test_message_comment_prefix_follows_cleanup(tmp_path, pairs, want):
+    repo = _cfg_repo(tmp_path, *pairs)
+    assert ls.message_comment_prefix(cwd=repo) == want
+
+
+@pytest.mark.git
+def test_message_cli_scans_hash_lines_by_default(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("AL_LEAK_NEEDLES", ";".join(FAKE))
+    monkeypatch.setattr(ls, "ROOT", repo)
+    msg = tmp_path / "m.txt"
+    msg.write_text("fix the parser\n\n# acct-0000-fake\n", newline="\n")
+    assert ls.main(["--message", str(msg)]) == 2
+    _g(repo, "config", "commit.cleanup", "strip")
+    assert ls.main(["--message", str(msg)]) == 0
+
+
+# --- AUDIT-61 P2-4: the staged arm ignores the user's diff config ---
+
+_DIFF_CONFIGS = [
+    (),
+    (("diff.noprefix", "true"),),
+    (("diff.mnemonicPrefix", "true"),),
+    (("diff.srcPrefix", "x/"), ("diff.dstPrefix", "y/")),
+    (("diff.external", "true"),),
+    (("diff.hide.textconv", "git hash-object --stdin"),),
+    (("color.diff", "always"), ("color.ui", "always")),
+]
+
+
+@pytest.mark.git
+@pytest.mark.parametrize("pairs", _DIFF_CONFIGS)
+def test_staged_needle_caught_under_diff_config(tmp_path, pairs):
+    repo = _cfg_repo(tmp_path, *pairs)
+    (repo / ".gitattributes").write_text("*.md diff=hide\n", newline="\n")
+    _commit(repo, "a.md", "a\n", "base")
+    (repo / "a.md").write_text("a\nleaks acct-0000-fake\n", newline="\n")
+    (repo / "zorblax_quux.txt").write_text("fine\n", newline="\n")
+    _g(repo, "add", "a.md", "zorblax_quux.txt")
+    findings = ls.scan_staged(ls.compile_needles(FAKE), cwd=repo)
+    assert sorted(set((w, k) for w, _, k in findings)) == [
+        ("a.md", "needle-slot-1"), ("path", "needle-slot-0")]
+
+
+@pytest.mark.git
+def test_staged_ignores_git_config_parameters_but_keeps_index(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    _commit(repo, "a.txt", "a\n", "base")
+    (repo / "a.txt").write_text("a\nacct-0000-fake\n", newline="\n")
+    # a commit -a hook run reads a temporary index named by GIT_INDEX_FILE
+    alt = tmp_path / "alt-index"
+    monkeypatch.setenv("GIT_INDEX_FILE", str(alt))
+    _g(repo, "read-tree", "HEAD")
+    _g(repo, "add", "a.txt")
+    monkeypatch.setenv("GIT_CONFIG_PARAMETERS", "'diff.noprefix'='true'")
+    rx = ls.compile_needles(FAKE)
+    assert [k for _, _, k in ls.scan_staged(rx, cwd=repo)] == ["needle-slot-1"]
+    monkeypatch.delenv("GIT_INDEX_FILE")
+    monkeypatch.delenv("GIT_CONFIG_PARAMETERS")
+    assert ls.scan_staged(rx, cwd=repo) == []
 
 
 def test_message_mode_cli_exit_codes(tmp_path, monkeypatch, capsys):
