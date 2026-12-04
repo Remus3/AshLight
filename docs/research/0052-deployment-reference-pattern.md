@@ -102,8 +102,8 @@ P1 Version (REF-ENGINE, REF-NOTES).
   suffix selects a beta channel), served from the info endpoint.
 - A bump is one commit: manifest, lockfile and a new hand-written notes
   file. Six per-version notes files were added between 2026-10-18 and
-  2026-11-03 (git history); that all six were published is UNVERIFIED (the
-  public repository was not opened, to keep it unnamed). Tags exist only in
+  2026-11-03 (git history); UNVERIFIED 2026-12-04: that all six were published
+  (the public repository is not opened, to keep it unnamed). Tags exist only in
   the public repository; the publish step creates them.
 
 P2 Build (REF-ENGINE).
