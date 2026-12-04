@@ -206,6 +206,64 @@ function runInstaller(h, exec, env, args) {
   return { code: code, line: lines.length ? lines[lines.length - 1] : "" };
 }
 
+/* AUDIT-61-APPLY-ASYNC (audit 2026-12-03 P2-1): the installer run of
+   startCore and applyNow never blocks the Electron main thread (hotkeys,
+   tray, overlay IPC): childProcess.execFile, never execFileSync. Resolves
+   the child's stdout; rejects with {status, stdout} as execFileSync throws
+   (status: the exit code, null when it could not run or timed out). */
+function execFileAsync(file, args, opts) {
+  return new Promise((resolve, reject) => {
+    let child = null;
+    try {
+      child = childProcess.execFile(file, args, opts, (err, stdout) => {
+        if (!err) { resolve(stdout); return; }
+        const e = new Error("installer run failed");
+        e.status = Number.isInteger(err.code) ? err.code : null;
+        e.stdout = stdout || "";
+        reject(e);
+      });
+    } catch (err) {
+      const e = new Error("installer run failed");
+      e.status = null;
+      e.stdout = "";
+      reject(e);
+      return;
+    }
+    // the installer reads no input: close its stdin at once
+    try { if (child && child.stdin) { child.stdin.end(); } } catch (err) { /* none */ }
+  });
+}
+
+/* runInstaller without waiting on the main thread: a Promise of {code,
+   line}, or of null when the marker names no usable Python. exec (tests)
+   may answer at once, throw, or return a Promise; never rejects. */
+function runInstallerAsync(h, exec, env, args) {
+  const cmd = Home.pythonCmd(h, INSTALLER_MODULE, args);
+  if (!cmd.exe) { return Promise.resolve(null); }
+  const run = exec || execFileAsync;
+  const opts = {
+    cwd: h.root, env: Home.childEnv(env), windowsHide: true, timeout: APPLY_TIMEOUT_MS,
+    encoding: "utf8", stdio: ["ignore", "pipe", "ignore"]
+  };
+  const done = (code, out) => {
+    const lines = String(out || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    return { code: code, line: lines.length ? lines[lines.length - 1] : "" };
+  };
+  return Promise.resolve()
+    .then(() => run(cmd.exe, cmd.args, opts))
+    .then((out) => done(0, out),
+          (e) => done(e && Number.isInteger(e.status) ? e.status : null, (e && e.stdout) || ""));
+}
+
+/* applyStaged without waiting on the main thread (startCore, applyNow). */
+function applyStagedAsync(home, exec, env, ifDue) {
+  const h = Home.asHome(home, env);
+  if (h.mode !== "installed" || !h.home) { return Promise.resolve(null); }
+  const args = ifDue === false ? ["apply-staged", "--home", h.home]
+    : ["apply-staged", "--if-due", "--home", h.home];
+  return runInstallerAsync(h, exec, env, args);
+}
+
 /* REL-CONFIRM-CLIENT: the version folder this client runs from (the
    payload root <home>/app/<version>), or null in a checkout or any other
    layout. */
@@ -317,21 +375,23 @@ function handOver(home, spawn, env, fsMod, res, argv) {
    old client with a new core, so the switch is undone at once:
    'installer rollback --home <home>' (switch.rollback: the marker goes back
    to the previous version, this client's, and the new version is skipped).
-   Returns the installer's {code, line}, or null when nothing was to undo.
-   Never throws. */
+   Resolves the installer's {code, line}, or null when nothing was to undo
+   (AUDIT-61-APPLY-ASYNC: the run does not wait on the main thread). Never
+   rejects. */
 function rollbackStuck(home, exec, env, fsMod, res) {
   try {
-    if (!res || res.code !== EXIT_SWITCHED) { return null; }
+    if (!res || res.code !== EXIT_SWITCHED) { return Promise.resolve(null); }
     const f = fsMod || require("fs");
     const h = Home.asHome(home, env);
-    if (h.mode !== "installed" || !h.home) { return null; }
+    if (h.mode !== "installed" || !h.home) { return Promise.resolve(null); }
     const marker = readMarker(h.home, f);
-    if (marker.pending_confirm !== true) { return null; }
+    if (marker.pending_confirm !== true) { return Promise.resolve(null); }
     const own = ownVersion(h, env);
-    if (own && plainName(marker.version) === own) { return null; }
-    return runInstaller(h, exec, env, ["rollback", "--home", h.home]);
+    if (own && plainName(marker.version) === own) { return Promise.resolve(null); }
+    return runInstallerAsync(h, exec, env, ["rollback", "--home", h.home])
+      .catch(() => null);
   } catch (e) {
-    return null;
+    return Promise.resolve(null);
   }
 }
 
@@ -401,34 +461,50 @@ function exitNow() {
    powershell got no console and exited at once without running; run.ps1
    detaches the core and supervisor itself (WMI). It converges to one
    core, one supervisor and (this process already being the overlay) no
-   second overlay. Returns the child pid or 0.
-   REL-UPDATE-LAUNCH: in an installed copy applyStaged runs first; on exit
+   second overlay. Resolves the child pid or 0; never rejects.
+   REL-UPDATE-LAUNCH: in an installed copy apply-staged runs first; on exit
    10 the client is relaunched from the marker and this process exits
-   (0 is returned when exit is injected); after run.ps1 startConfirm runs.
-   opts (tests): {exec, fs, exit, log, argv}; log gets the installer's one
-   line that names the version. A switch whose relaunch did not start is
-   rolled back before run.ps1 (rollbackStuck). */
+   (0 is resolved when exit is injected); after run.ps1 startConfirm runs.
+   AUDIT-61-APPLY-ASYNC (audit 2026-12-03 P2-1): the installer runs through
+   async execFile (applyStagedAsync) and run.ps1 is chained on it, so a
+   watch or connect() restart never freezes the main thread (hotkeys,
+   tray, overlay IPC) for the installer's up to 120 s. A checkout spawns
+   run.ps1 at once, before the call returns.
+   opts (tests): {exec, fs, exit, log, argv}; exec answers as execFileSync
+   or with a Promise; log gets the installer's one line that names the
+   version. A switch whose relaunch did not start is rolled back before
+   run.ps1 (rollbackStuck). */
 function startCore(home, port, spawn, env, opts) {
   const o = opts || {};
   const run = spawn || childProcess.spawn;
   const h = resolvedHome(home, env, o.fs);
-  const root = h.root;
   const say = typeof o.log === "function" ? o.log
     : (m) => { try { process.stderr.write("AshLight: " + m + "\n"); } catch (e) { /* none */ } };
-  if (h.mode === "installed") {
-    const st = stateOf(env);
-    const skip = st.skipNext || (!st.applied && startCounted(h, env));
-    st.skipNext = false;
-    st.applied = true;
-    const res = skip ? null : applyStaged(h, o.exec, env);
+  if (h.mode !== "installed") { return Promise.resolve(spawnRun(h, port, run, env, o)); }
+  const st = stateOf(env);
+  const skip = st.skipNext || (!st.applied && startCounted(h, env));
+  st.skipNext = false;
+  st.applied = true;
+  let handed = false;
+  const applied = skip ? Promise.resolve(null) : applyStagedAsync(h, o.exec, env);
+  return applied.catch(() => null).then((res) => {
     if (res && res.line) { say("update: " + res.line); }
     if (handOver(h, run, env, o.fs, res, o.argv)) {
+      handed = true;
       (typeof o.exit === "function" ? o.exit : exitNow)();
       return 0;
     }
-    const back = rollbackStuck(h, o.exec, env, o.fs, res);
-    if (back && back.line) { say("update: " + back.line); }
-  }
+    return rollbackStuck(h, o.exec, env, o.fs, res).then((back) => {
+      if (back && back.line) { say("update: " + back.line); }
+      return spawnRun(h, port, run, env, o);
+    });
+  }).catch(() => (handed ? 0 : spawnRun(h, port, run, env, o)));
+}
+
+/* scripts\run.ps1 -NoBrowser [-Port n] hidden, not detached (startCore),
+   then startConfirm in an installed copy. Returns the child pid or 0. */
+function spawnRun(h, port, run, env, o) {
+  const root = h.root;
   const extra = ["-NoBrowser"];
   if (Number.isInteger(port) && port > 0) { extra.push("-Port", String(port)); }
   let pid = 0;
@@ -601,9 +677,9 @@ function applyNow(home, port, opts) {
       const ms = typeof o.now === "function" ? o.now() : Date.now();
       writeApplyEnd(h.dataDir, o.version, word, f, Math.floor(ms / 1000));
     }
-    startCore(h, port, o.spawn, env, { exec: o.exec, fs: f, exit: o.exit, log: o.log,
-                                       argv: o.argv });
-    return word;
+    return startCore(h, port, o.spawn, env, { exec: o.exec, fs: f, exit: o.exit, log: o.log,
+                                              argv: o.argv })
+      .then(() => word, () => word);
   };
   try {
     f.mkdirSync(h.dataDir, { recursive: true });
@@ -634,9 +710,10 @@ function applyNow(home, port, opts) {
   const busyWaitMs = typeof o.busyWaitMs === "number" ? o.busyWaitMs : BUSY_WAIT_MS;
   const busyStepMs = typeof o.busyStepMs === "number" ? o.busyStepMs : BUSY_STEP_MS;
   function applyWhenFree(busyEnd) {
-    const res = applyStaged(h, o.exec, env, false);
-    if (!res || res.code !== EXIT_BUSY || clock() >= busyEnd) { return Promise.resolve(res); }
-    return Promise.resolve(pause(busyStepMs)).then(() => applyWhenFree(busyEnd));
+    return applyStagedAsync(h, o.exec, env, false).then((res) => {
+      if (!res || res.code !== EXIT_BUSY || clock() >= busyEnd) { return res; }
+      return Promise.resolve(pause(busyStepMs)).then(() => applyWhenFree(busyEnd));
+    });
   }
   return round().then((down) => {
     if (!down) {
@@ -651,9 +728,10 @@ function applyNow(home, port, opts) {
       (typeof o.exit === "function" ? o.exit : exitNow)();
       return "switched";
     }
-    const back = rollbackStuck(h, o.exec, env, f, res);
-    if (back && back.line) { say("update: " + back.line); }
-    return restart(back ? "rolled-back" : "restarted");
+    return rollbackStuck(h, o.exec, env, f, res).then((back) => {
+      if (back && back.line) { say("update: " + back.line); }
+      return restart(back ? "rolled-back" : "restarted");
+    });
   }).catch(() => "failed");
 }
 

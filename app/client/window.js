@@ -289,10 +289,13 @@ function createClient(opts) {
     start: () => {
       const since = Date.now();
       const reason = giveUpNow();
-      const pid = Launcher.startCore(opts.repo, port);
-      log("client: core down for " + WATCH_FAILS + " checks; scripts\\run.ps1 started (pid " +
-          pid + ")" + (reason ? "; supervisor gave up: " + reason : ""));
-      followStart(since);
+      // AUDIT-61-APPLY-ASYNC: the start resolves once run.ps1 is spawned
+      // (after an installed copy's async apply-staged); nothing blocks here
+      const started = Promise.resolve(Launcher.startCore(opts.repo, port)).then((pid) => {
+        log("client: core down for " + WATCH_FAILS + " checks; scripts\\run.ps1 started (pid " +
+            pid + ")" + (reason ? "; supervisor gave up: " + reason : ""));
+      }, () => {});
+      followStart(since, started);
     }
   });
 
@@ -464,10 +467,14 @@ function createClient(opts) {
     const since = Date.now();
     starting = healthy().then((ok) => {
       if (ok) { return true; }
-      const pid = Launcher.startCore(opts.repo, port);
+      // AUDIT-61-APPLY-ASYNC: resolves once run.ps1 is spawned, after an
+      // installed copy's async apply-staged; the main thread never waits
+      const started = Launcher.startCore(opts.repo, port);
       watch.noteStart(); // counts toward the watch's one start per 15 minutes
-      log("client: core not answering; scripts\\run.ps1 started (pid " + pid + ")");
-      return Link.waitFor(healthy, CORE_WAIT_MS, CORE_STEP_MS);
+      return Promise.resolve(started).then((pid) => {
+        log("client: core not answering; scripts\\run.ps1 started (pid " + pid + ")");
+        return Link.waitFor(healthy, CORE_WAIT_MS, CORE_STEP_MS);
+      });
     }).then((ok) => settle(ok, since));
     return starting;
   }
@@ -485,11 +492,15 @@ function createClient(opts) {
   }
 
   /* RUN-SECOND-LINE-CLIENT: the watch started the core; an open window
-     waits for it on the starting page (a closed one has nothing to show). */
-  function followStart(since) {
+     waits for it on the starting page (a closed one has nothing to show).
+     started: the start's promise; the wait for the core begins once run.ps1
+     is spawned (AUDIT-61-APPLY-ASYNC). */
+  function followStart(since, started) {
     if (starting || !win || win.isDestroyed()) { return; }
     win.loadURL(startingUrl());
-    starting = Link.waitFor(healthy, CORE_WAIT_MS, CORE_STEP_MS).then((ok) => settle(ok, since));
+    starting = Promise.resolve(started)
+      .then(() => Link.waitFor(healthy, CORE_WAIT_MS, CORE_STEP_MS))
+      .then((ok) => settle(ok, since), () => settle(false, since));
   }
 
   /* inactive: the wake path. The window shows without taking focus and at

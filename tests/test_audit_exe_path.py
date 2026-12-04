@@ -239,8 +239,13 @@ def test_no_bare_spawn_names_in_app():
 
 def test_launcher_runs_powershell_and_python_by_absolute_path():
     text = (APP / "client" / "launcher.js").read_text(encoding="utf-8")
-    # TC-CALC-OPTIN-BUTTON (ruling W16-2): the calc setup spawn too
-    for fn in ("function startCore", "function stopAll", "function setupCalc",
+    # TC-CALC-OPTIN-BUTTON (ruling W16-2): the calc setup spawn too;
+    # AUDIT-61-APPLY-ASYNC: startCore's run.ps1 spawn lives in spawnRun,
+    # which startCore chains on the async installer run
+    body = text[text.index("function startCore"):]
+    body = body[:body.index("\n}\n")]
+    assert "spawnRun(h, port, run, env, o)" in body
+    for fn in ("function spawnRun", "function stopAll", "function setupCalc",
                "function setAutostart"):
         body = text[text.index(fn):]
         body = body[:body.index("\n}\n")]

@@ -69,13 +69,13 @@ function isRunPs1(c) {
     /scripts[\\/]run\.ps1$/.test(c.args[c.args.indexOf("-File") + 1]);
 }
 
-test("checkout mode: nothing changes, no installer process", () => {
+test("checkout mode: nothing changes, no installer process", async () => {
   const r = recorder(0);
   assert.equal(Launcher.applyStaged("R", r.exec, ENV), null);
   assert.equal(Launcher.relaunch("R", r.spawn, ENV), 0);
   assert.equal(Launcher.startConfirm("R", r.spawn, ENV), 0);
   let exited = false;
-  const pid = Launcher.startCore("R", 8961, r.spawn, ENV, { exec: r.exec, exit: () => { exited = true; } });
+  const pid = await Launcher.startCore("R", 8961, r.spawn, ENV, { exec: r.exec, exit: () => { exited = true; } });
   assert.equal(r.calls.length, 1);
   assert.ok(isRunPs1(r.calls[0]));
   assert.equal(r.calls[0].opts.cwd, "R");
@@ -88,11 +88,11 @@ test("checkout mode: nothing changes, no installer process", () => {
   assert.equal(r.calls.filter((c) => c.kind === "exec").length, 0);
 });
 
-test("installed mode: applyStaged runs before startCore; a no-op costs one hidden process", (t) => {
+test("installed mode: applyStaged runs before startCore; a no-op costs one hidden process", async (t) => {
   const l = installed(tmp(t));
   const r = recorder(0, "apply-staged: nothing staged\n");
   const lines = [];
-  Launcher.startCore(l.h, 8960, r.spawn, ENV, { exec: r.exec, fs: fs, log: (m) => lines.push(m),
+  await Launcher.startCore(l.h, 8960, r.spawn, ENV, { exec: r.exec, fs: fs, log: (m) => lines.push(m),
                                                 exit: () => assert.fail("no exit on a no-op") });
   assert.equal(r.calls.length, 2);
   const [apply, run] = r.calls;
@@ -111,22 +111,121 @@ test("installed mode: applyStaged runs before startCore; a no-op costs one hidde
   assert.deepEqual(lines, ["update: apply-staged: nothing staged"]);
 });
 
-test("the payload root text (window.js's opts.repo) resolves to the install", (t) => {
+/* AUDIT-61-APPLY-ASYNC (audit 2026-12-03 P2-1): startCore runs from the
+   watch and connect() while the core is down, often in play. The installer
+   (up to 120 s) must never block the Electron main thread: no
+   execFileSync, run.ps1 chained on the async run. */
+const CP = require("node:child_process");
+const CP_REAL = { execFile: CP.execFile, execFileSync: CP.execFileSync };
+
+function patchChildProcess(t, onExecFile) {
+  const cp = CP;
+  const saved = CP_REAL;
+  const seen = { sync: 0, async: [] };
+  cp.execFileSync = () => { seen.sync += 1; throw new Error("execFileSync called"); };
+  cp.execFile = (file, args, opts, cb) => {
+    seen.async.push({ file, args, opts });
+    setImmediate(() => onExecFile(cb));
+    return { stdin: { end() {} } };
+  };
+  t.after(() => { cp.execFile = saved.execFile; cp.execFileSync = saved.execFileSync; });
+  return seen;
+}
+
+test("startCore never calls execFileSync and still applies a due staged version", async (t) => {
+  const l = installed(tmp(t));
+  const seen = patchChildProcess(t, (cb) => {
+    setMarker(l.home, { version: "0.3.0", previous: "0.2.0", pending_confirm: true });
+    const err = new Error("Command failed");
+    err.code = Launcher.EXIT_SWITCHED; // execFile's exit code field
+    cb(err, "apply-staged: switched 0.2.0 to 0.3.0\n", "");
+  });
+  const r = recorder(0);
+  let exits = 0;
+  const lines = [];
+  const p = Launcher.startCore(l.h, 8960, r.spawn, Object.assign({}, ENV),
+                               { fs: fs, exit: () => { exits += 1; }, log: (m) => lines.push(m) });
+  // the call returns at once: nothing relaunched or exited before the installer answers
+  assert.equal(typeof p.then, "function");
+  assert.equal(exits, 0);
+  assert.equal(r.calls.length, 0);
+  assert.equal(await p, 0);
+  assert.equal(seen.sync, 0, "execFileSync never runs");
+  assert.equal(seen.async.length, 1);
+  assert.deepEqual(seen.async[0].args, [path.join(l.payload, "boot.py"), "server.al.install",
+                                        "apply-staged", "--if-due", "--home", l.home]);
+  assert.equal(seen.async[0].opts.windowsHide, true);
+  assert.ok(seen.async[0].opts.timeout > 0);
+  // the due version applied: the client relaunches from it and this one exits
+  assert.equal(exits, 1);
+  assert.deepEqual(r.calls.map((c) => c.kind), ["spawn"]);
+  assert.deepEqual(r.calls[0].args, [path.join(l.home, "app", "0.3.0", "app"), "--client"]);
+  assert.ok(!r.calls.some(isRunPs1));
+  assert.deepEqual(lines, ["update: apply-staged: switched 0.2.0 to 0.3.0"]);
+  // a later (watch) restart with nothing staged: run.ps1 follows the async run
+  const l2 = installed(tmp(t));
+  const seen2 = patchChildProcess(t, (cb) => cb(null, "apply-staged: nothing staged\n", ""));
+  const r2 = recorder(0);
+  const env2 = Object.assign({}, ENV);
+  for (let i = 0; i < 2; i++) {
+    const pid = await Launcher.startCore(l2.h, 8960, r2.spawn, env2,
+                                         { fs: fs, exit: () => assert.fail("no exit"), log: () => {} });
+    assert.ok(pid > 0);
+  }
+  assert.equal(seen2.sync, 0);
+  assert.equal(seen2.async.length, 2);
+  assert.equal(r2.calls.filter(isRunPs1).length, 2);
+  // an installer that cannot run (ENOENT, timeout: no exit code) never blocks the start
+  const l3 = installed(tmp(t));
+  const seen3 = patchChildProcess(t, (cb) => {
+    const err = new Error("spawn ENOENT");
+    err.code = "ENOENT";
+    cb(err, "", "");
+  });
+  const r3 = recorder(0);
+  assert.ok(await Launcher.startCore(l3.h, 0, r3.spawn, Object.assign({}, ENV),
+                                     { fs: fs, exit: () => assert.fail("no exit"), log: () => {} }) > 0);
+  assert.equal(seen3.sync, 0);
+  assert.ok(r3.calls.some(isRunPs1));
+});
+
+test("applyNow's installer runs never call execFileSync", async (t) => {
+  const l = installed(tmp(t));
+  const seen = patchChildProcess(t, (cb) => {
+    const err = new Error("Command failed");
+    err.code = Launcher.EXIT_BUSY;
+    cb(err, "apply-staged: a core of this home runs; not switched\n", "");
+  });
+  const r = recorder(0);
+  let clock = 0;
+  const word = await Launcher.applyNow(l.h, 8960, {
+    spawn: r.spawn, fs: fs, env: Object.assign({}, ENV), log: () => {}, exit: () => assert.fail(),
+    check: () => Promise.resolve(false), now: () => clock, waitMs: 1000, stepMs: 1,
+    busyWaitMs: 3000, busyStepMs: 1000, sleep: (ms) => { clock += ms; return Promise.resolve(); }
+  });
+  assert.equal(word, "restarted");
+  assert.equal(seen.sync, 0);
+  // 4 busy asks, then the restart's own apply-staged --if-due
+  assert.equal(seen.async.filter((c) => !c.args.includes("--if-due")).length, 4);
+  assert.ok(r.calls.some(isRunPs1));
+});
+
+test("the payload root text (window.js's opts.repo) resolves to the install", async (t) => {
   const l = installed(tmp(t));
   const r = recorder(0);
-  Launcher.startCore(l.payload, 0, r.spawn, ENV, { exec: r.exec, fs: fs, log: () => {} });
+  await Launcher.startCore(l.payload, 0, r.spawn, ENV, { exec: r.exec, fs: fs, log: () => {} });
   assert.equal(r.calls[0].kind, "exec");
   assert.ok(isRunPs1(r.calls[1]));
 });
 
-test("after a switch the client starts from the marker's version and this process exits", (t) => {
+test("after a switch the client starts from the marker's version and this process exits", async (t) => {
   const l = installed(tmp(t));
   const r = recorder(Launcher.EXIT_SWITCHED, "apply-staged: switched 0.2.0 to 0.3.0\n",
                      () => setMarker(l.home, { version: "0.3.0", previous: "0.2.0",
                                                pending_confirm: true }));
   let exits = 0;
   const lines = [];
-  const pid = Launcher.startCore(l.h, 8960, r.spawn, ENV,
+  const pid = await Launcher.startCore(l.h, 8960, r.spawn, ENV,
                                  { exec: r.exec, fs: fs, exit: () => { exits += 1; }, log: (m) => lines.push(m) });
   assert.equal(pid, 0);
   assert.equal(exits, 1);
@@ -148,12 +247,12 @@ test("after a switch the client starts from the marker's version and this proces
   assert.deepEqual(lines, ["update: apply-staged: switched 0.2.0 to 0.3.0"]);
 });
 
-test("a switch whose new runtime is missing goes on with this start", (t) => {
+test("a switch whose new runtime is missing goes on with this start", async (t) => {
   const l = installed(tmp(t));
   const r = recorder(Launcher.EXIT_SWITCHED, "",
                      () => setMarker(l.home, { version: "0.3.0", electron: "electron-99.0.0" }));
   let exits = 0;
-  Launcher.startCore(l.h, 0, r.spawn, ENV, { exec: r.exec, fs: fs, exit: () => { exits += 1; }, log: () => {} });
+  await Launcher.startCore(l.h, 0, r.spawn, ENV, { exec: r.exec, fs: fs, exit: () => { exits += 1; }, log: () => {} });
   assert.equal(exits, 0);
   assert.ok(r.calls.some(isRunPs1));
   // a marker naming a path instead of a folder is refused
@@ -161,13 +260,13 @@ test("a switch whose new runtime is missing goes on with this start", (t) => {
   assert.equal(Launcher.relaunch(l.h, r.spawn, ENV, fs), 0);
 });
 
-test("while pending_confirm is true each start bumps the attempt first; confirm starts after startCore", (t) => {
+test("while pending_confirm is true each start bumps the attempt first; confirm starts after startCore", async (t) => {
   // the client of the pending version itself (started some other way than
   // through the previous client: no counted mark)
   const l = installed(tmp(t), { version: "0.3.0", previous: "0.2.0", pending_confirm: true },
                       "0.3.0");
   const r = recorder(0, "apply-staged: start 1 of 0.3.0 counted\n");
-  Launcher.startCore(l.h, 8960, r.spawn, ENV, { exec: r.exec, fs: fs, log: () => {},
+  await Launcher.startCore(l.h, 8960, r.spawn, ENV, { exec: r.exec, fs: fs, log: () => {},
                                                 exit: () => assert.fail("no exit") });
   assert.deepEqual(r.calls.map((c) => c.kind), ["exec", "spawn", "spawn"]);
   // the installer (which bumps start_attempts while pending) runs first
@@ -183,12 +282,12 @@ test("while pending_confirm is true each start bumps the attempt first; confirm 
   assert.deepEqual(confirm.opts.env, Home.childEnv(ENV));
 });
 
-test("a missing python or a failing installer never blocks the start", (t) => {
+test("a missing python or a failing installer never blocks the start", async (t) => {
   // the marker names no python runtime: no installer process at all
   const l = installed(tmp(t), { python: "", pending_confirm: true });
   assert.equal(l.h.pythonDir, null);
   const r = recorder(0);
-  Launcher.startCore(l.h, 0, r.spawn, ENV, { exec: r.exec, fs: fs, log: () => {} });
+  await Launcher.startCore(l.h, 0, r.spawn, ENV, { exec: r.exec, fs: fs, log: () => {} });
   assert.equal(r.calls.length, 1);
   assert.ok(isRunPs1(r.calls[0]));
   // an installer that fails, is busy, or cannot run at all (ENOENT, timeout)
@@ -199,7 +298,7 @@ test("a missing python or a failing installer never blocks the start", (t) => {
       ? (exe, args, opts) => { f.calls.push({ kind: "exec", exe, args, opts }); throw new Error("ENOENT"); }
       : f.exec;
     let exited = false;
-    const pid = Launcher.startCore(l2.h, 0, f.spawn, ENV,
+    const pid = await Launcher.startCore(l2.h, 0, f.spawn, ENV,
                                    { exec: exec, fs: fs, exit: () => { exited = true; }, log: () => {} });
     assert.equal(exited, false);
     assert.ok(f.calls.some(isRunPs1), "run.ps1 starts after installer code " + code);
@@ -217,18 +316,18 @@ test("a missing python or a failing installer never blocks the start", (t) => {
    a start of the previous client, which counts it and hands over. */
 const PENDING = { version: "0.3.0", previous: "0.2.0", pending_confirm: true, start_attempts: 1 };
 
-test("ownVersion is the payload folder of an install, null in a checkout", (t) => {
+test("ownVersion is the payload folder of an install, null in a checkout", async (t) => {
   const l = installed(tmp(t));
   assert.equal(Launcher.ownVersion(l.h, ENV), "0.2.0");
   assert.equal(Launcher.ownVersion("R", ENV), null);
 });
 
-test("a start of a pending version through the previous client is counted, then handed over", (t) => {
+test("a start of a pending version through the previous client is counted, then handed over", async (t) => {
   const l = installed(tmp(t), PENDING);
   const r = recorder(0, "apply-staged: start 2 of 0.3.0 before its confirm\n");
   let exits = 0;
   const env = Object.assign({}, ENV);
-  const pid = Launcher.startCore(l.h, 8960, r.spawn, env,
+  const pid = await Launcher.startCore(l.h, 8960, r.spawn, env,
                                  { exec: r.exec, fs: fs, exit: () => { exits += 1; }, log: () => {} });
   assert.equal(pid, 0);
   assert.equal(exits, 1);
@@ -241,23 +340,23 @@ test("a start of a pending version through the previous client is counted, then 
   assert.ok(!r.calls.some(isRunPs1));
 });
 
-test("a busy or failed installer still hands over, but the start is not marked counted", (t) => {
+test("a busy or failed installer still hands over, but the start is not marked counted", async (t) => {
   const l = installed(tmp(t), PENDING);
   for (const code of [3, 1]) {
     const r = recorder(code);
     let exits = 0;
-    Launcher.startCore(l.h, 0, r.spawn, Object.assign({}, ENV),
+    await Launcher.startCore(l.h, 0, r.spawn, Object.assign({}, ENV),
                        { exec: r.exec, fs: fs, exit: () => { exits += 1; }, log: () => {} });
     assert.equal(exits, 1);
     assert.equal(r.calls[1].opts.env[Launcher.COUNTED_ENV], undefined);
   }
 });
 
-test("the relaunched client does not count its start again; later starts do", (t) => {
+test("the relaunched client does not count its start again; later starts do", async (t) => {
   const l = installed(tmp(t), PENDING, "0.3.0");
   const env = Object.assign({}, ENV, { [Launcher.COUNTED_ENV]: "0.3.0" });
   const r = recorder(0);
-  Launcher.startCore(l.h, 8960, r.spawn, env, { exec: r.exec, fs: fs, log: () => {},
+  await Launcher.startCore(l.h, 8960, r.spawn, env, { exec: r.exec, fs: fs, log: () => {},
                                                 exit: () => assert.fail("no exit") });
   assert.ok(!r.calls.some((c) => c.kind === "exec"), "the counted start ran apply-staged");
   assert.ok(isRunPs1(r.calls[0]));
@@ -267,17 +366,17 @@ test("the relaunched client does not count its start again; later starts do", (t
   // a counted mark for another version counts as usual
   const env2 = Object.assign({}, ENV, { [Launcher.COUNTED_ENV]: "0.9.0" });
   const r2 = recorder(0);
-  Launcher.startCore(l.h, 8960, r2.spawn, env2, { exec: r2.exec, fs: fs, log: () => {} });
+  await Launcher.startCore(l.h, 8960, r2.spawn, env2, { exec: r2.exec, fs: fs, log: () => {} });
   assert.equal(r2.calls[0].kind, "exec");
 });
 
-test("the third start rolls back and goes on in the previous client", (t) => {
+test("the third start rolls back and goes on in the previous client", async (t) => {
   const l = installed(tmp(t), Object.assign({}, PENDING, { start_attempts: 2 }));
   const r = recorder(Launcher.EXIT_SWITCHED, "apply-staged: rolled back\n",
                      () => setMarker(l.home, { version: "0.2.0", previous: null,
                                                pending_confirm: false, start_attempts: 0 }));
   let exits = 0;
-  const pid = Launcher.startCore(l.h, 8960, r.spawn, Object.assign({}, ENV),
+  const pid = await Launcher.startCore(l.h, 8960, r.spawn, Object.assign({}, ENV),
                                  { exec: r.exec, fs: fs, exit: () => { exits += 1; }, log: () => {} });
   assert.equal(exits, 0);
   assert.ok(pid > 0);
@@ -285,7 +384,7 @@ test("the third start rolls back and goes on in the previous client", (t) => {
   assert.ok(isRunPs1(r.calls[1]));
 });
 
-test("handOverAtReady: with a core already up the ready hook counts and hands over once", (t) => {
+test("handOverAtReady: with a core already up the ready hook counts and hands over once", async (t) => {
   const l = installed(tmp(t), PENDING);
   const r = recorder(0);
   const env = Object.assign({}, ENV);
@@ -303,13 +402,13 @@ test("handOverAtReady: with a core already up the ready hook counts and hands ov
   assert.equal(Launcher.handOverAtReady(l2.payload, { env: env2, fs: fs, exec: r2.exec,
                                                       spawn: r2.spawn, exit: () => assert.fail() }),
                false);
-  Launcher.startCore(l2.h, 0, r2.spawn, env2, { exec: r2.exec, fs: fs, log: () => {},
+  await Launcher.startCore(l2.h, 0, r2.spawn, env2, { exec: r2.exec, fs: fs, log: () => {},
                                                 exit: () => assert.fail() });
   assert.equal(r2.calls.filter((c) => c.kind === "exec").length, 1);
   assert.ok(r2.calls.some(isRunPs1));
 });
 
-test("handOverAtReady: nothing when the marker names this client, in a checkout, or after startCore", (t) => {
+test("handOverAtReady: nothing when the marker names this client, in a checkout, or after startCore", async (t) => {
   const l = installed(tmp(t));
   const r = recorder(0);
   const no = { fs: fs, exec: r.exec, spawn: r.spawn, exit: () => assert.fail("no exit") };
@@ -322,14 +421,14 @@ test("handOverAtReady: nothing when the marker names this client, in a checkout,
   const r2 = recorder(0);
   // startCore ran first and its relaunch failed (no electron): ready adds nothing
   setMarker(l2.home, { electron: "electron-99.0.0" });
-  Launcher.startCore(l2.h, 0, r2.spawn, env, { exec: r2.exec, fs: fs, log: () => {} });
+  await Launcher.startCore(l2.h, 0, r2.spawn, env, { exec: r2.exec, fs: fs, log: () => {} });
   assert.equal(Launcher.handOverAtReady(l2.payload, Object.assign({}, no,
     { env: env, exec: r2.exec, spawn: r2.spawn })), false);
   assert.equal(r2.calls.filter((c) => c.kind === "exec").length, 1);
   assert.equal(r.calls.length, 0);
 });
 
-test("45-client-alive: ready writes the heartbeat, quit removes only its own", (t) => {
+test("45-client-alive: ready writes the heartbeat, quit removes only its own", async (t) => {
   const Alive = require("../parts/45-client-alive.js");
   const l = installed(tmp(t));
   const data = path.join(l.home, "data");
@@ -530,7 +629,7 @@ test("applyNow: the end word goes into the core's ask record", async (t) => {
   assert.ok(!fs.existsSync(file));
 });
 
-test("writeApplyEnd: only the fixed words, only into a small record of that version", (t) => {
+test("writeApplyEnd: only the fixed words, only into a small record of that version", async (t) => {
   const l = installed(tmp(t));
   fs.mkdirSync(l.h.dataDir, { recursive: true });
   const file = path.join(l.h.dataDir, Launcher.APPLY_ASKED_FILE);
@@ -559,7 +658,7 @@ test("applyNow: a checkout does nothing", async (t) => {
   assert.deepEqual(events, []);
 });
 
-test("takeApplyRequest: a valid request is taken once; anything else is dropped", (t) => {
+test("takeApplyRequest: a valid request is taken once; anything else is dropped", async (t) => {
   const dir = tmp(t);
   const file = path.join(dir, Launcher.APPLY_REQUEST_FILE);
   assert.equal(Launcher.APPLY_REQUEST_FILE, "apply_now.request");
@@ -599,14 +698,14 @@ test("trayStart needs --client and --tray together", () => {
   assert.equal(Launcher.trayStart(undefined), false);
 });
 
-test("a tray-only start with a pending version relaunches tray-only", (t) => {
+test("a tray-only start with a pending version relaunches tray-only", async (t) => {
   const tray = ["electron.exe", "app", "--client", "--tray"];
   // the previous client starts while the marker names the pending 0.3.0
   const l = installed(tmp(t), { version: "0.3.0", previous: "0.2.0", pending_confirm: true },
                       "0.2.0");
   const r = recorder(0, "apply-staged: start 1 of 0.3.0 counted\n");
   let exits = 0;
-  Launcher.startCore(l.h, 8960, r.spawn, Object.assign({}, ENV),
+  await Launcher.startCore(l.h, 8960, r.spawn, Object.assign({}, ENV),
                      { exec: r.exec, fs: fs, log: () => {}, argv: tray, exit: () => { exits += 1; } });
   assert.equal(exits, 1);
   const re = r.calls.find((c) => c.kind === "spawn");
@@ -641,7 +740,7 @@ test("applyNow from a tray-only client relaunches tray-only", async (t) => {
 /* REL-46-P2 (research 0066 F13a): the marker moved to a pending version
    but the relaunch did not start: the switch is rolled back at once, so
    the old client never runs its run.ps1 under the new version's marker. */
-test("a switch whose relaunch fails is rolled back before run.ps1", (t) => {
+test("a switch whose relaunch fails is rolled back before run.ps1", async (t) => {
   const l = installed(tmp(t));
   let n = 0;
   const r = recorder(Launcher.EXIT_SWITCHED, "rollback: 0.3.0 to 0.2.0\n", () => {
@@ -656,7 +755,7 @@ test("a switch whose relaunch fails is rolled back before run.ps1", (t) => {
   });
   const lines = [];
   let exits = 0;
-  Launcher.startCore(l.h, 8960, r.spawn, ENV, { exec: r.exec, fs: fs, log: (m) => lines.push(m),
+  await Launcher.startCore(l.h, 8960, r.spawn, ENV, { exec: r.exec, fs: fs, log: (m) => lines.push(m),
                                                 exit: () => { exits += 1; } });
   assert.equal(exits, 0);
   const execs = r.calls.filter((c) => c.kind === "exec");
@@ -671,25 +770,25 @@ test("a switch whose relaunch fails is rolled back before run.ps1", (t) => {
   assert.ok(lines.includes("update: rollback: 0.3.0 to 0.2.0"));
 });
 
-test("no rollback when nothing switched, a rollback moved the marker, or the marker is this client's", (t) => {
+test("no rollback when nothing switched, a rollback moved the marker, or the marker is this client's", async (t) => {
   // not pending (a rollback's exit 10 whose relaunch failed): no second rollback
   const l = installed(tmp(t));
   const r = recorder(Launcher.EXIT_SWITCHED, "",
                      () => setMarker(l.home, { version: "0.3.0", electron: "electron-99.0.0" }));
-  Launcher.startCore(l.h, 0, r.spawn, ENV, { exec: r.exec, fs: fs, log: () => {}, exit: () => {} });
+  await Launcher.startCore(l.h, 0, r.spawn, ENV, { exec: r.exec, fs: fs, log: () => {}, exit: () => {} });
   assert.equal(r.calls.filter((c) => c.kind === "exec").length, 1);
   // exit 0: nothing to undo
-  assert.equal(Launcher.rollbackStuck(l.h, r.exec, ENV, fs, { code: 0, line: "" }), null);
-  assert.equal(Launcher.rollbackStuck(l.h, r.exec, ENV, fs, null), null);
+  assert.equal(await Launcher.rollbackStuck(l.h, r.exec, ENV, fs, { code: 0, line: "" }), null);
+  assert.equal(await Launcher.rollbackStuck(l.h, r.exec, ENV, fs, null), null);
   // the pending marker names this client's own version
   const l2 = installed(tmp(t), { version: "0.3.0", previous: "0.2.0", pending_confirm: true },
                       "0.3.0");
   const r2 = recorder(0);
-  assert.equal(Launcher.rollbackStuck(l2.h, r2.exec, ENV, fs,
+  assert.equal(await Launcher.rollbackStuck(l2.h, r2.exec, ENV, fs,
                                       { code: Launcher.EXIT_SWITCHED, line: "" }), null);
   assert.equal(r2.calls.length, 0);
   // a checkout
-  assert.equal(Launcher.rollbackStuck("R", r2.exec, ENV, fs,
+  assert.equal(await Launcher.rollbackStuck("R", r2.exec, ENV, fs,
                                       { code: Launcher.EXIT_SWITCHED, line: "" }), null);
 });
 

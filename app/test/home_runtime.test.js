@@ -90,11 +90,11 @@ test("childEnv defaults to process.env and still drops the two names", () => {
   }
 });
 
-test("the launcher's PowerShell children get the scrubbed environment", () => {
+test("the launcher's PowerShell children get the scrubbed environment", async () => {
   const calls = [];
   const fake = (exe, args, opts) => { calls.push({ exe, args, opts }); return { pid: 9, unref() {} }; };
   const env = { SystemRoot: "C" + ":" + "\\Windows", PATH: "p", ELECTRON_RUN_AS_NODE: "1", NODE_OPTIONS: "x" };
-  assert.equal(Launcher.startCore("R", 0, fake, env), 9);
+  assert.equal(await Launcher.startCore("R", 0, fake, env), 9);
   assert.equal(Launcher.stopAll("R", fake, env), 9);
   for (const c of calls) {
     assert.deepEqual(c.opts.env, { SystemRoot: "C" + ":" + "\\Windows", PATH: "p" });
