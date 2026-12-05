@@ -902,3 +902,57 @@ def test_the_dispatcher_routes_auto():
     assert callable(rel.load("auto").run)
     assert ra.main("auto", ["--bogus"]) == 2
     assert ra.main("other", []) == 2
+
+
+# --- prepush-check tag object (AUDIT-61-PREPUSH-TAG, audit 2026-12-03 P2-5) --
+
+def _tag_line():
+    return ["refs/tags/%s %s refs/tags/%s %s" % (rg.TAG, rg.HEAD, rg.TAG,
+                                                 rp.ZERO_SHA)]
+
+
+def _prepush(tmp_path, toolchain=None, **git_kw):
+    return rp.prepush_check(_tag_line(), rg._stage_dir(tmp_path),
+                            rg._real_git(**git_kw), toolchain=toolchain)
+
+
+def test_prepush_passes_an_annotated_tag_with_the_stage_sums(tmp_path):
+    rg._stage_report(tmp_path / rg.VERSION)
+    assert _prepush(tmp_path) == []
+
+
+def test_publish_tag_message_carries_the_one_sums_line():
+    msg = rp.tag_message(rg.VERSION, rg.SUMS)
+    assert rp.tag_sums(msg) == rg.SUMS
+    assert msg.count("sums-sha256:") == 1
+
+
+def test_prepush_refuses_a_lightweight_tag(tmp_path):
+    rg._stage_report(tmp_path / rg.VERSION)
+    found = _prepush(tmp_path, kind="commit")
+    assert len(found) == 1 and "lightweight tag" in found[0], found
+
+
+@pytest.mark.parametrize("message,text", [
+    ("AshLight %s\n" % rg.VERSION, "no sums-sha256 line"),
+    (rp.tag_message(rg.VERSION, "d" * 64), "stale tag"),
+    (rp.tag_message(rg.VERSION, rg.SUMS) + "sums-sha256: %s\n" % rg.SUMS,
+     "2 sums-sha256 lines"),
+    ("AshLight %s\n\nsums-sha256: %s\n" % (rg.VERSION, "C" * 64),
+     "not 64 hex"),
+])
+def test_prepush_refuses_a_missing_stale_or_duplicate_sums_line(
+        tmp_path, message, text):
+    rg._stage_report(tmp_path / rg.VERSION)
+    found = _prepush(tmp_path, message=message)
+    assert len(found) == 1 and text in found[0], found
+
+
+def test_prepush_runs_the_toolchain_check(tmp_path):
+    rg._stage_report(tmp_path / rg.VERSION, build_zlib="1.3.1.zlib-ng")
+    found = _prepush(tmp_path)
+    assert len(found) == 1 and "ran on zlib 1.3.1.zlib-ng" in found[0], found
+    rg._stage_report(tmp_path / rg.VERSION)
+    pin = {"python": PIN["python"], "zlib_runtime": "9.9.9"}
+    found = _prepush(tmp_path, toolchain=pin)
+    assert len(found) == 1 and "pins 9.9.9" in found[0], found

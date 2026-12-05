@@ -81,9 +81,14 @@ digest equals the staged one and the app zip's attestation verifies; the
 verdict lands in publish.json under read_back and a FAIL exits 1.
 
 prepush-check (for the guarded pre-push hook; the hook call itself rides
-the go-public push package): a pushed refs/tags/v* ref passes only with a
-PASS stage report of that version whose commit is the tag's commit; a tag
-delete is refused; every other ref passes untouched.
+the go-public push package): a pushed refs/tags/v* ref passes only as an
+annotated tag object (a lightweight tag is refused, decision 0046) with a
+PASS stage report of that version whose commit is the tag's commit, whose
+build Python and zlib equal the toolchain pin (check_toolchain, as the
+publish toolchain gate), and whose sums_sha256 equals the one sums-sha256
+line of the tag message (missing, duplicate or stale is refused;
+AUDIT-61-PREPUSH-TAG); a tag delete is refused; every other ref passes
+untouched.
 
 git, gh, the push, the clock, the environment and the lane locks are
 injected (tests). Floor: no game access of any kind and no upload; the only
@@ -891,9 +896,42 @@ def run(ctx, rehearse=False):
 
 # --- prepush-check ---------------------------------------------------------
 
-def prepush_check(lines, stage_dir, git):
+_SUMS_LINE = re.compile(r"^sums-sha256: ([0-9a-f]{64})$")
+
+
+def tag_sums(message):
+    """The one sums-sha256 hex of a tag message; Refuse when it has none,
+    more than one, or a malformed one (release.yml's compare step reads the
+    same line, so a tag CI cannot check never leaves)."""
+    found = [ln.rstrip("\r") for ln in message.split("\n")
+             if ln.startswith("sums-sha256:")]
+    if not found:
+        raise Refuse("the tag message carries no sums-sha256 line")
+    if len(found) > 1:
+        raise Refuse("the tag message carries %d sums-sha256 lines, not one"
+                     % len(found))
+    m = _SUMS_LINE.match(found[0])
+    if m is None:
+        raise Refuse("the tag message sums-sha256 line is not 64 hex")
+    return m.group(1)
+
+
+def _tag_message(git, sha):
+    """The message of tag object sha (headers dropped), or None."""
+    got = git("cat-file", "tag", sha)
+    if got[0] != 0:
+        return None
+    _head_text, sep, body = got[1].partition("\n\n")
+    return body if sep else ""
+
+
+def prepush_check(lines, stage_dir, git, toolchain=None):
     """[refusal text] for pre-push stdin lines; empty means the push passes.
-    stage_dir(version) -> folder of that version's stage.json."""
+    stage_dir(version) -> folder of that version's stage.json. A v* tag must
+    be annotated (decision 0046), carry exactly one sums-sha256 line equal to
+    its PASS stage report's sums_sha256, and its stage builds must match the
+    toolchain pin (the publish toolchain gate's check_toolchain); toolchain
+    defaults to load_toolchain()."""
     refusals = []
     for line in lines:
         parts = line.split()
@@ -911,12 +949,31 @@ def prepush_check(lines, stage_dir, git):
         except rv.VersionError:
             refusals.append("%s: not a release version" % remote_ref)
             continue
+        got = git("cat-file", "-t", local_sha)
+        kind = got[1].strip() if got[0] == 0 else ""
+        if kind != "tag":
+            refusals.append("%s: a lightweight tag (%s); a release tag is "
+                            "annotated by release.py publish" % (
+                                remote_ref, kind or "unreadable"))
+            continue
         got = git("rev-parse", "-q", "--verify", local_sha + "^{commit}")
         rc, out = got[0], got[1]
         commit = out.strip() if rc == 0 else ""
         rep = load_stage(stage_dir(version))
         try:
-            check_stage(rep, version, commit, pin=rb.pinned_python())
+            pin = rb.pinned_python()
+            check_stage(rep, version, commit, pin=pin)
+            check_toolchain(rep, toolchain if toolchain is not None
+                            else load_toolchain(), pin)
+            message = _tag_message(git, local_sha)
+            if message is None:
+                raise Refuse("the tag object is not readable")
+            sums = tag_sums(message)
+            if sums != rep["sums_sha256"]:
+                raise Refuse("the tag message sums-sha256 %s is not the "
+                             "stage report's %s (a stale tag; re-tag from "
+                             "the stage)" % (sums[:12],
+                                             rep["sums_sha256"][:12]))
         except rb.BuildError as exc:
             refusals.append("%s: %s" % (remote_ref, exc))
         except Refuse as exc:
