@@ -380,3 +380,18 @@ kit changes item 16c to forbid ungated file-named runs.
 - Read back: the sidecar Logs suite-calc-cut soak1..3 logs and
   results.json (counted run), first-red/ (the uncounted soak),
   durations0.log and phase1-dur.log (the per-test durations).
+
+## Note 2026-12-05 (TEST-SUITE-WALL-SOAK-20261204)
+
+- Runs: python tools/suite_run.py through the suite gate on main
+  65445e8b, three back to back. Quiet: loop HALTed for the soak, no lane
+  running, gate empty before each run, Client.txt last written
+  2026-11-29 (game idle). Wall 112.9, 117.1 and 116.7 s, median
+  116.7 s, all green (7293 passed, 9 skipped; 5 + 5 + 13 timing tests).
+  Phases: parallel 79.3 / 83.2 / 81.9 s; timing-calc-a 28.2 / 29.5 /
+  29.9 s; timing-calc-b 32.5 / 32.7 / 32.5 s; timing-rest 32.3 / 32.5 /
+  33.5 s. No calc red and B14 task_ms_per_push passed in all three.
+- Decision: no reversal. The session 62 146 s and 234 s walls and the
+  B14 5.20 ms red were load, not regression; SPLIT_TIMING and SPLIT_CALC
+  stay True, no budget or bound moves.
+- Read back: the sidecar Logs soak-20261205 run1..3 logs and summary.

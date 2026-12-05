@@ -1,0 +1,1 @@
+ -- done 2026-12-05 (session; quiet gated soak on 65445e8b 112.9/117.1/116.7 s, median 116.7 s, green, B14 passed)
