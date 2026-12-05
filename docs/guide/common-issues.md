@@ -58,8 +58,8 @@ the clipboard is empty, the card says "Copy the item first".
 ## No prices
 
 - Prices need web data. Tick "Use web data" under Prices and web data.
-- Type your contact in the Prices and web data card; without it price fetches
-  stay off.
+- A contact in the Prices and web data card is optional; without it
+  AshLight names its issues page in each request.
 - If prices still do not come, check this computer's internet connection.
   AshLight tries again by itself.
 

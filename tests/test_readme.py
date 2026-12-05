@@ -141,7 +141,8 @@ def test_install_names_the_verified_zip_route():
         assert name in sec, name
     assert "Verify your download" in flat
     assert "never asks for admin rights" in flat
-    assert "Releases: none yet, so the line below does not work today" in flat
+    # REVIEW-GH-20261205 (GH-18): the release is out; no "not available" banner
+    assert "does not work today" not in flat and "none yet" not in flat
     assert "AL_INSTALL_DIR" in sec
 
 
@@ -150,7 +151,11 @@ def test_update_section():
     # UX-46-P3 (P3-6): the shipped behaviour, not "not finished yet"
     assert "not finished" not in flat and "When automatic update ships" not in flat
     assert flat.startswith("## Update An installed copy updates itself while web data is on.")
-    assert "once a day" in flat and "web data on" in flat
+    # GH-20: the release read runs every CHECK_S (6 h), not once a day
+    from server.al import updates
+    assert updates.CHECK_S == 6 * 3600
+    assert "every 6 hours" in flat and "once a day" not in flat
+    assert "web data on" in flat
     assert "while the game looks closed" in flat
     # decision 0102 item 5: the hold is 2 h after publish, said as a few hours
     assert "a few hours after the release was published" in flat
@@ -231,9 +236,10 @@ def test_off_advice_lint_catches_a_planted_line():
 
 def test_privacy_names_the_daily_release_read_under_web_data():
     flat = _flat(_section(_text(README), "Privacy and consent"))
-    assert re.search(r"an installed copy with web data on will read the "
-                     r"project's latest release on GitHub once a day", flat)
-    assert "It is not made yet." in flat
+    # GH-21: the updater shipped (decisions 0065, 0102), so present tense
+    assert re.search(r"an installed copy with web data on reads the "
+                     r"project's latest release on GitHub every 6 hours", flat)
+    assert "It is not made yet." not in flat and "will read" not in flat
     assert "with web data off it is never made" in flat
 
 

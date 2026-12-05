@@ -9,7 +9,8 @@ in the public issue list. Do not open a public issue for a security problem.
 
 Include what you found, how to reproduce it, and the AshLight version, as
 shown in the dashboard footer and under Settings, About and data (from a
-terminal: the first line of `python -m server.al --help`).
+terminal: `python -m server.al --help` prints "AshLight <version> core
+server" below its usage lines).
 
 ## Scope
 
@@ -30,8 +31,7 @@ Releases are not code-signed. What stands in for a signature:
 - Two hash sources. Every release carries `SHA256SUMS.txt`, and GitHub
   records its own SHA-256 digest for each release file. The installer
   checks the size and SHA-256 of every file it downloads against
-  `SHA256SUMS.txt`, and the updater (once it ships) also checks GitHub's
-  digest. The two
+  `SHA256SUMS.txt`, and the updater also checks GitHub's digest. The two
   runtimes (Python and Electron) are checked against the size and SHA-256
   pinned in the release. A file that fails any check is not unpacked.
 - Build attestation. The release workflow builds the files from the
@@ -44,6 +44,7 @@ Releases are not code-signed. What stands in for a signature:
 What the installer and the installed updater do not do: they do not
 verify the attestation. They cannot check it with the tools they ship
 with (the Python standard library), so they make no claim about it and
-rely on the immutable release and the two hash sources. The pasted install line fetches the installer over HTTPS
-from the immutable release; anyone who wants to check before anything runs
-can use the release-files route in the README.
+rely on the immutable release and the two hash sources. The pasted install
+line fetches the installer over HTTPS from the immutable release; anyone who
+wants to check before anything runs can use the release-files route in the
+README.

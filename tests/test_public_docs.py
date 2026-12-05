@@ -51,7 +51,10 @@ def test_readme_quick_start_update_uninstall_shortcut():
     assert re.search(r"-NoOverlay\s+# no client", qs)
     assert re.search(r"-NoBrowser\s+# no window at all", qs)
     # Update / Uninstall / Troubleshooting carry today's steps
-    assert "Releases: none yet" in qs
+    # REVIEW-GH-20261205 (GH-18): a release is out, so Quick start points
+    # at the release install and never says there is none
+    assert "none yet" not in qs and "no release" not in flat.lower()
+    assert "[Install (Windows)](#install-windows)" in qs
     assert "git pull" in qs
     assert "python -m server.al.paths" in qs
     # DEP14-UNINSTALL-LINE: the uninstall step is the checkout script
@@ -74,7 +77,8 @@ def test_readme_explains_how_the_repository_is_run():
     sec = _section(text, "## How this repository is run")
     assert "AI coding assistants" in sec
     assert "(docs/guide/how-it-works.md#how-this-repository-is-run)" in sec
-    assert "Releases: none yet, install from source" in sec
+    assert "install the release with the one line" in " ".join(sec.split())
+    assert "none yet" not in sec
     assert "http" not in sec and "github.com" not in sec.lower()
     # the full text moved to the guide page (R13); its facts are kept there
     sec = _section(HOW.read_text(encoding="ascii"), "## How this repository is run")
@@ -87,7 +91,7 @@ def test_readme_explains_how_the_repository_is_run():
     assert "ignore them" in sec
     assert "not the app" in sec and "unattended" in sec
     assert "decision 0025" in sec and "decision 0044" in sec
-    assert "Releases: none yet, install from source" in sec
+    assert "install the release" in sec and "none yet" not in sec
     # no repository address yet (GP-10 adds it)
     assert "http" not in sec and "github.com" not in sec.lower()
 
