@@ -62,16 +62,50 @@ def test_sections_present_in_order():
     heads = re.findall(r"^## (.+)$", _text(README), re.M)
     idx = [heads.index(h) for h in SECTIONS]
     assert idx == sorted(idx), heads
-    # README-SOURCE-FIRST (GH-1, session 44 choice a): with no release the
-    # one working route comes first - Get started, then Quick start (with
-    # its Stop / Update / Uninstall from source), then the release install
-    qs = heads.index("Quick start (Windows)")
-    assert heads.index("Get started") == qs - 1, heads
-    assert qs < idx[0], heads
+    # README-RELEASE-FIRST (REVIEW-GH-20261205 GH-19): with a release out
+    # the pasted line is the first install route - Get started, then
+    # Install (Windows), Update, Uninstall and Verify your download, then
+    # the source route renamed for developers (with its Stop / Update /
+    # Uninstall from source); README-SOURCE-FIRST held only until then
+    assert "Quick start (Windows)" not in heads, heads
+    gs = heads.index("Get started")
+    assert heads[gs + 1:gs + 5] == ["Install (Windows)", "Update", "Uninstall",
+                                    "Verify your download"], heads
+    src = heads.index(SOURCE)
+    assert src == gs + 5, heads
     subs = re.findall(r"^###? (.+)$", _text(README), re.M)
-    q = subs.index("Quick start (Windows)")
+    q = subs.index(SOURCE)
     assert subs[q + 1:q + 4] == ["Stop", "Update from source",
                                  "Uninstall from source"], subs
+
+
+SOURCE = "Install from source (developers)"
+
+
+def test_get_started_leads_with_the_pasted_line():
+    # README-RELEASE-FIRST: the first install route a reader meets is the
+    # pasted line, so Get started opens with it and only then names the
+    # source route; the status line above it points at the same place.
+    # The line itself stays only in Install (Windows), right below, so the
+    # one al-version-stamp marker keeps it current (no second copy to rot)
+    text = _text(README)
+    sec = _section(text, "Get started")
+    flat = _flat(sec)
+    assert flat.startswith("## Get started Paste one line"), flat[:80]
+    links = re.findall(r"\]\(#([a-z0-9-]+)\)", sec)
+    assert links and links[0] == "install-windows", links
+    assert "install-from-source-developers" in links, links
+    assert "```" not in sec
+    # the first command a reader meets from Get started on is the pasted line
+    rest = text[text.index("\n## Get started\n"):]
+    first = _fenced_lines(rest)[0]
+    assert first.startswith("irm -UserAgent 'AshLight/") and first.endswith("| iex"), first
+    assert _repo() in first, first
+    # no stale anchor to the renamed heading anywhere in the README
+    assert "#quick-start-windows" not in text
+    top = text[:text.index("\n## ")]
+    assert _flat(top).index("(#install-windows)") < \
+        _flat(top).index("(#install-from-source-developers)")
 
 
 MARKER = "al-version-stamp"
