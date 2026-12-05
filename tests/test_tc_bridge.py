@@ -614,6 +614,46 @@ def test_edited_lua_file_makes_from_component_unavailable(tmp_path, monkeypatch)
     assert bridge.lua_verified(top, None) is False
 
 
+def test_changed_runtime_dll_refuses_start_and_cpath_is_absolute(tmp_path, monkeypatch):
+    # AUDIT-61-CALC-DLL-PIN (decision 0109): the runtime/*.dll native
+    # modules are in the pinned digest, and LUA_CPATH has no cwd entry
+    env, comp = _lua_component(tmp_path)
+    top = comp["pob_src"].parent
+    dll = top / "runtime" / "lua-utf8.dll"
+    dll.write_bytes(b"MZ pinned")
+    entries = [e[0] for e in bridge._lua_files(top)]
+    assert "runtime/lua-utf8.dll" in entries
+    assert bridge.lua_digest(top) == tc_pin.tree_digest(top, select=tc_pin.is_lua)
+    assert tc_pin.is_lua("runtime/lua-utf8.dll") and bridge.is_runnable("runtime/x.DLL")
+    # a DLL outside runtime/ is not reachable by LUA_CPATH: not in the digest
+    assert not tc_pin.is_lua("src/lua-utf8.dll") and not bridge.is_runnable("src/x.dll")
+    _pin_fake_lua(monkeypatch, comp)
+    assert bridge.available(environ=env) is True
+    b = bridge.Bridge.from_component(environ=env)
+    cpath = b.env["LUA_CPATH"].split(";")
+    assert cpath == [str(top / "runtime" / "?.dll")]
+    assert all(Path(entry).is_absolute() for entry in cpath)
+    assert all(Path(entry).is_absolute() for entry in b.env["LUA_PATH"].split(";")[1:])
+    spawned = []
+    monkeypatch.setattr(bridge.subprocess, "Popen",
+                        lambda *a, **k: spawned.append(a) or pytest.fail("spawned"))
+    for change in (lambda: dll.write_bytes(b"MZ planted"),
+                   lambda: (top / "runtime" / "socket.dll").write_bytes(b"MZ new")):
+        change()
+        assert bridge.status(environ=env) == {
+            "available": False, "missing": [bridge.LUA_MISSING]}
+        with pytest.raises(bridge.BridgeUnavailable) as err:
+            b.request("ping")
+        assert str(err.value) == bridge.LUA_CHANGED
+        assert not b.running()
+        dll.write_bytes(b"MZ pinned")
+        extra = top / "runtime" / "socket.dll"
+        if extra.exists():
+            extra.unlink()
+    assert spawned == []
+    assert bridge.available(environ=env) is True  # restored files verify again
+
+
 def test_digest_check_is_cached_by_mtime_and_size(tmp_path, monkeypatch):
     _, comp = _lua_component(tmp_path)
     top = comp["pob_src"].parent

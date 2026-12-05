@@ -46,8 +46,10 @@ class (server/al/prio.py), so a calc never competes with the game.
 TC-CALC-VERIFY-USE (F-139, decision 0022 amendment 2026-11-20): before each
 start (the first and every restart) the bridge re-checks PoB's runnable Lua
 files against the pinned lua_sha256 of config/tc_pins.json (the
-tools/tc_pin.py tree_digest form over the checkout's .lua files) and refuses
-with LUA_CHANGED on a mismatch. A digest that matched is cached in memory
+tools/tc_pin.py tree_digest form over the checkout's .lua files and, from
+decision 0109 (AUDIT-61-CALC-DLL-PIN), its runtime/*.dll native modules) and
+refuses with LUA_CHANGED on a mismatch. LUA_CPATH holds only the absolute
+runtime/?.dll entry, never a cwd-relative one. A digest that matched is cached in memory
 with every file's size and mtime, so an unchanged checkout is only stat-ed;
 status() reports a mismatch as the missing part LUA_MISSING for the Checks
 calc row.
@@ -546,19 +548,29 @@ def pinned_lua_digest():
     return None
 
 
+def is_runnable(rel):
+    """A file the calc child can run (tools/tc_pin.py is_lua, the same
+    rule): every .lua file and every native module under runtime/ (*.dll,
+    the one LUA_CPATH folder; decision 0109, AUDIT-61-CALC-DLL-PIN)."""
+    low = rel.lower()
+    return low.endswith(".lua") or (low.startswith("runtime/") and low.endswith(".dll"))
+
+
 def _lua_files(checkout):
-    """[(relative posix path, absolute path, size, mtime_ns)] of every .lua
-    file under checkout, sorted by path (tools/tc_pin.py is_lua)."""
+    """[(relative posix path, absolute path, size, mtime_ns)] of every
+    runnable file (is_runnable: .lua files and runtime/*.dll) under
+    checkout, sorted by path (tools/tc_pin.py is_lua)."""
     checkout = Path(checkout)
     out = []
     for dirpath, dirnames, filenames in os.walk(checkout):
         dirnames.sort()
         for fn in filenames:
-            if not fn.lower().endswith(".lua"):
+            low = fn.lower()
+            if not (low.endswith(".lua") or low.endswith(".dll")):
                 continue
             p = Path(dirpath) / fn
             rel = p.relative_to(checkout).as_posix()
-            if rel == _MARKER:
+            if rel == _MARKER or not is_runnable(rel):
                 continue
             st = p.stat()
             out.append((rel, p, st.st_size, st.st_mtime_ns))
@@ -576,7 +588,8 @@ def _hash_file(path):
 
 
 def lua_digest(checkout, files=None):
-    """SHA-256 over PoB's .lua files under checkout, in the exact form of
+    """SHA-256 over PoB's runnable files (.lua and runtime/*.dll) under
+    checkout, in the exact form of
     tools/tc_pin.py tree_digest(select=is_lua): sorted relative path, size
     and content hash of each file."""
     outer = hashlib.sha256()
@@ -698,7 +711,9 @@ class Bridge:
         env["LUA_PATH"] = ";".join([
             "?.lua", str(runtime / "lua" / "?.lua"),
             str(runtime / "lua" / "?" / "init.lua")])
-        env["LUA_CPATH"] = ";".join(["?.dll", str(runtime / "?.dll")])
+        # AUDIT-61-CALC-DLL-PIN (decision 0109): only the absolute runtime
+        # folder, whose DLLs the pinned digest covers; no cwd-relative entry
+        env["LUA_CPATH"] = str(runtime / "?.dll")
         if os.name == "nt":  # TC-CALC-LOW-IL
             kw.setdefault("low_il_read", process_integrity_rid)
             kw.setdefault("low_il_label", functools.partial(label_low, comp["luajit"]))

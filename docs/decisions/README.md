@@ -3,11 +3,14 @@
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0108
+package uses the number in its new_files entry. 0077 to 0109
 are taken. Numbers are reserved in the plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
 
+- 0109: AUDIT-61-CALC-DLL-PIN: the calc child's LUA_CPATH is only the
+  absolute runtime/?.dll; lua_sha256 also covers runtime/*.dll, so a
+  changed DLL refuses the start (amends 0022 and 0018).
 - 0108: REL-APPLY-LOOP-BOUND: the idle apply asks at most 3 times per
   staged version per local day, 10 minutes apart, counted in
   <runtime>/apply_asked.json; a Checks note past the cap; the Update now

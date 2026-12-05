@@ -1178,6 +1178,15 @@ of the HALT check.
   (then a LocalLow temp folder), a supported install layout refuses the
   label (then the lowered-token route), or a live start shows a start-time
   cost.
+  Amended 2026-12-04 (AUDIT-61-CALC-DLL-PIN, decision 0109): the calc
+  child's LUA_CPATH is only the absolute <pob>/runtime/?.dll (no
+  cwd-relative entry), and the pinned lua_sha256 also covers every
+  runtime/*.dll (tools/tc_pin.py is_lua and bridge.py is_runnable, one
+  rule; setup, archive_digests and tc_drift trial re-hash them), so a
+  changed, added or removed runtime DLL refuses the start with 'calc
+  component changed, re-run setup'. Reverses if: PoB needs a native module
+  outside runtime/, or its runtime DLL bytes prove unstable across
+  archives.
   TC-CALC-CONFINE-LUA: after the
   HeadlessWrapper load bridge.lua removes os.execute, io.popen,
   os.tmpname, package.loadlib and the ffi require route, empties
