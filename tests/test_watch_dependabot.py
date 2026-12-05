@@ -217,6 +217,13 @@ def test_no_workflow_is_added_for_the_dependabot_read():
 def _env():
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
     env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    # identity and settings ride the environment, not four `git config`
+    # starts (TEST-SLOW-BUDGET-LOAD-FLAKE-20261204)
+    env.update(GIT_AUTHOR_NAME="Operator", GIT_AUTHOR_EMAIL="operator@example.com",
+               GIT_COMMITTER_NAME="Operator", GIT_COMMITTER_EMAIL="operator@example.com",
+               GIT_CONFIG_COUNT="2",
+               GIT_CONFIG_KEY_0="commit.gpgsign", GIT_CONFIG_VALUE_0="false",
+               GIT_CONFIG_KEY_1="core.autocrlf", GIT_CONFIG_VALUE_1="false")
     return env
 
 
@@ -242,10 +249,7 @@ def test_soft_budget_gate_does_not_hold_the_row(tmp_path):
     (repo / ".gitignore").write_bytes(b"ops/runtime/\n")
     src = ROOT / "ops" / "loop" / "watch_rows" / "dependabot.json"
     (repo / "ops" / "loop" / "watch_rows" / "dependabot.json").write_bytes(src.read_bytes())
-    for args in (["init", "-q", "-b", "main"], ["config", "user.name", "Operator"],
-                 ["config", "user.email", "operator@example.com"],
-                 ["config", "commit.gpgsign", "false"], ["config", "core.autocrlf", "false"],
-                 ["add", "-A"], ["commit", "-q", "-m", "base"]):
+    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "base"]):
         r = _git(args, repo)
         assert r.returncode == 0, (args, r.stderr)
     root = _root(tmp_path)
