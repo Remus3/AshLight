@@ -31,7 +31,8 @@ What it does, all under the AL sidecar (server/al/paths.py):
 - TC-CALC-VERIFY-PIN (F-139, decision 0018 amendment 2026-11-20): the pin
   carries a content digest per component (content_sha256: the tree_digest
   form over every file under the top dir) and, for PoB, a digest of its
-  runnable Lua files (lua_sha256). A re-generated archive whose bytes differ
+  runnable Lua files and runtime/*.dll native modules (lua_sha256;
+  decision 0109). A re-generated archive whose bytes differ
   from archive_sha256 is accepted only when its contents give the pinned
   content digest (read from the zip under the path guard, never run; at most
   CONTENT_SLACK x the pinned size); every extract is checked against the
@@ -368,8 +369,12 @@ def read_marker(target):
 
 
 def is_lua(rel):
-    """A runnable Lua file of a PoB checkout (lua_sha256 covers these)."""
-    return rel.lower().endswith(".lua")
+    """A runnable file of a PoB checkout (lua_sha256 covers these): every
+    .lua file, plus every native module under runtime/ (*.dll; the calc
+    child's LUA_CPATH reaches only runtime/?.dll; decision 0109,
+    AUDIT-61-CALC-DLL-PIN)."""
+    low = rel.lower()
+    return low.endswith(".lua") or (low.startswith("runtime/") and low.endswith(".dll"))
 
 
 def _digest(entries):
