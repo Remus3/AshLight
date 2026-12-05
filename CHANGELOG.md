@@ -2,6 +2,15 @@
 
 Every AshLight version, newest first. Generated from docs/releases/<version>.md by `python tools/release.py notes --changelog`; edit those files, never this one.
 
+## [0.6.0] - 2026-12-05
+<!-- lead: hand-written, kept when the notes are regenerated -->
+This version brings internal changes only.
+<!-- /lead -->
+
+Also: 43 internal changes.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
 ## [0.5.0] - 2026-12-03
 <!-- lead: hand-written, kept when the notes are regenerated -->
 This version fixes 1 problem.
