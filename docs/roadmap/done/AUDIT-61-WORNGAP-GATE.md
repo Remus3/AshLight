@@ -1,1 +1,0 @@
- -- done 2026-12-04 (session; refute 1/3 RULED)
