@@ -315,6 +315,51 @@ test("verdicts V-3: each open check has its own note field, sent only with that 
   assert.equal(byId(d, "verdicts-note-LIVE-FILTER").getAttribute("aria-invalid"), null);
 });
 
+test("verdicts AL-W49-3: a refusal with no reason is asked once for one", async () => {
+  const at = Math.floor(new Date(2026, 10, 22, 12, 0, 0).getTime() / 1000);
+  const state = { "LIVE-FILTER": { check: "LIVE-FILTER", result: "refused", note: "", at },
+                  "OVL-FPS": { check: "OVL-FPS", result: "refused", note: "stutter", at } };
+  const calls = [];
+  const api = (method, path, body) => {
+    calls.push([method, path, body]);
+    const d = doc(state);
+    d.reask = Object.keys(state).filter((k) => state[k].result === "refused" && !state[k].note);
+    if (method === "GET") { return Promise.resolve(d); }
+    state[body.check] = { check: body.check, result: "refused", note: body.note, at };
+    const d2 = doc(state);
+    d2.reask = [];
+    return Promise.resolve({ verdict: state[body.check], verdicts: d2 });
+  };
+  const d = fakeDoc();
+  await V.wire(d, api);
+  const lf = () => rowsOf(d).find((li) => li.getAttribute("data-check") === "LIVE-FILTER");
+  const line = V.reaskLine(at);
+  assert.equal(line, "Refused on 2026-11-22, with no reason saved. Say why once, so it can be fixed.");
+  assert.equal(find(lf(), (n) => n.textContent === line).length, 1);
+  assert.equal(byId(d, "verdicts-note-LIVE-FILTER").getAttribute("aria-describedby"),
+    "verdicts-reask-LIVE-FILTER", "the field names the refusal it asks about");
+  assert.equal(byId(d, "verdicts-reask-LIVE-FILTER").textContent, line);
+  assert.equal(find(lf(), (n) => n.tagName === "LABEL")[0].textContent, V.REASK_NOTE_LABEL);
+  const save = () => find(lf(), (n) => n.tagName === "BUTTON" && n.textContent === V.SAVE_REASON)[0];
+  assert.ok(save(), "the reasonless refusal offers Save reason");
+  // a refusal that has its reason is not asked again
+  const fps = rowsOf(d).find((li) => li.getAttribute("data-check") === "OVL-FPS");
+  assert.equal(find(fps, (n) => n.textContent === V.SAVE_REASON).length, 0);
+  // no reason typed: said, never sent
+  save().listeners.click();
+  assert.equal(calls.length, 1);
+  assert.equal(byId(d, "verdicts-said").textContent, V.reasonNeeded(V.REASONS));
+  byId(d, "verdicts-note-LIVE-FILTER").value = " did not import ";
+  save().listeners.click();
+  assert.deepEqual(calls[1], ["POST", "/api/verdicts",
+    { check: "LIVE-FILTER", reask: true, note: "did not import" }]);
+  await tickle();
+  assert.equal(byId(d, "verdicts-said").textContent, V.SAVED.reason);
+  assert.equal(save(), undefined, "asked once: a saved reason ends the ask");
+  assert.equal(find(lf(), (n) => n.textContent === line).length, 0);
+  assert.equal(V.reaskLine(0), "Refused, with no reason saved. Say why once, so it can be fixed.");
+});
+
 test("verdicts: no timer, no clipboard, text set with textContent", () => {
   assert.ok(!/setTimeout|setInterval|requestAnimationFrame/.test(CODE), "no timer");
   assert.ok(!/clipboard|execCommand/.test(CODE), "no clipboard");

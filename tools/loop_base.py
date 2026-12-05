@@ -90,7 +90,13 @@ ROUTES = {
     "fix": ("sonnet", "medium"),
     "verify": ("sonnet", "low"),
     "inbox": ("sonnet", "low"),
+    # AL-W49-1 (ruling 2026-12-04-w49-model-effort item 4): a plan row or
+    # hand-off bullet run in the review slot is a reviewer, not a code-writing
+    # lane; a row marked HARD: keeps the plan route (opus)
+    "review": ("sonnet", "medium"),
 }
+# AL-W49-1: the marker that keeps a review-slot row on the plan route
+HARD_RX = re.compile(r"(?<![A-Za-z0-9-])HARD:")
 ROUTE_EFFORTS = ("low", "medium", "high", "xhigh", "max")  # the kit's EFFORTS
 _ROUTE_MODEL = re.compile(r"^(?:opus|sonnet|haiku|claude-[a-z0-9][a-z0-9.-]*)(?:\[1m\])?$")
 NOTE_HEAD = 600
@@ -341,10 +347,15 @@ def load_routes(over):
 def route_kind(rec):
     """Plan 099: the ROUTES key for a lane item. A resolve run is `resolve`
     whatever its base kind; a ROADMAP row tagged `(data)` routes as `data`; an
-    unknown kind routes as a plan."""
+    unknown kind routes as a plan. AL-W49-1: a plan row or hand-off bullet
+    dispatched to the review slot routes as `review` (sonnet) unless its text
+    carries HARD:; an ORDER keeps its route (FLEET item 10: code orders)."""
     kind = rec.get("kind")
     if kind == "plan" and rec.get("lane_hint") == "data":
         return "data"
+    if (kind in ("plan", "handoff") and rec.get("lane") == "review"
+            and not HARD_RX.search(str(rec.get("text") or rec.get("title") or ""))):
+        return "review"
     return kind if kind in ROUTES else "plan"
 
 

@@ -35,11 +35,26 @@ def salvage_message(msg):
 
 # ---------------------------------------------------------------- review and commit
 
+PARK_LINE = "gate-fail: "  # AL-W49-2: one commit body line per failing test id
+PARK_SHORT_MAX = 48
+
+
+def park_short(test_id):
+    """A failing test id short enough for a WIP subject: the file's base
+    name plus the test, cut at PARK_SHORT_MAX."""
+    tid = str(test_id).replace("\\", "/").rsplit("/", 1)[-1]
+    return tid if len(tid) <= PARK_SHORT_MAX else tid[:PARK_SHORT_MAX - 3] + "..."
+
+
 def gate_park_why(rec):
     """The commit-subject reason a red-gate item was parked for a session
-    (LOOP-FAILED-PARK, LOOP-TRUNC), or None when it was not parked."""
-    if rec.get("gate_foreign"):
-        return "gate failure outside the lane diff"
+    (LOOP-FAILED-PARK, LOOP-TRUNC), or None when it was not parked.
+    AL-W49-2: a foreign park names its first failing test id (and how many
+    more), so the WIP subject says the cause."""
+    ids = rec.get("gate_foreign")
+    if ids:
+        more = f" +{len(ids) - 1}" if len(ids) > 1 else ""
+        return f"gate-fail {park_short(ids[0])}{more}"
     if rec.get("gate_unknown"):
         return "gate-unknown red, no failing test ids"
     if rec.get("gate_unchanged"):
@@ -73,7 +88,7 @@ class ReviewMixin:
             self.step(f"{rec['id']}: {rec['state']}")
             return
         rounds = rec.get("rounds", 0)
-        for key in ("gate_foreign", "gate_unknown", "gate_unchanged"):
+        for key in ("gate_foreign", "gate_unknown", "gate_unchanged", "park_test"):
             rec.pop(key, None)
         while True:
             # plan 129: after fix round 3 the review is still labelled round 3
@@ -166,6 +181,7 @@ class ReviewMixin:
         if not ids:
             return False
         rec["gate_foreign"] = [ascii_text(i, 200) for i in ids[:20]]
+        rec["park_test"] = rec["gate_foreign"][0]  # AL-W49-2: the cause, by test id
         rec["verdict"] = "adjudicate"
         rec["error"] = ascii_text("gate failure outside the lane diff: " + ", ".join(ids), 300)
         self.step(f"{rec['id']}: gate failure outside the lane diff, parked "
@@ -353,7 +369,9 @@ class ReviewMixin:
                 rec, wip=f"no verifier PASS after {MAX_ROUNDS}/{MAX_ROUNDS}, adjudicate")
         else:
             head = commit_subject(rec)
-        msg = (f"{head}{commit_body(rec)}"
+        parks = "".join(f"{PARK_LINE}{i}\n" for i in rec.get("gate_foreign") or ()) \
+            if foreign else ""
+        msg = (f"{head}{commit_body(rec)}{parks}"
                f"refute-rounds: {rounds}/{MAX_ROUNDS}\n"
                f"verifier: {rec.get('verdict', 'none')}\nloop item: {rec['id']}\n")
         rec["gates_ok"] = gates_ok  # a refused commit is salvaged with the same verdict

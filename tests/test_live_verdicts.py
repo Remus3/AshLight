@@ -235,6 +235,50 @@ def test_refused_verdict_needs_a_reason(srv, tmp_path):
         {"check": "OVL-FPS", "result": "refused", "note": "", "at": DAY}]
 
 
+def test_reasonless_refusal_is_asked_once(srv):
+    """AL-W49-3: refusals saved before AL-1 (no note) are listed in "reask";
+    POST {check, reask: true, note} records the reason once, keeping the
+    refusal's first date, and live_verdicts then lists the note."""
+    old = [{"check": c, "result": "refused", "note": "", "at": DAY + i}
+           for i, c in enumerate(("TC-BUILDFILE-LIVE", "LIVE-FILTER", "LIVE-FILTER-MERGE",
+                                  "LIVE-SEARCHSTR"))]
+    path = vfile(srv)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema": 1, "rows": old}), encoding="ascii")
+    srv.core.verdicts = verdicts.VerdictStore(path)
+    h = auth()
+    status, doc = req(srv, "GET", PATH, h)
+    assert doc["reask"] == ["TC-BUILDFILE-LIVE", "LIVE-SEARCHSTR", "LIVE-FILTER",
+                            "LIVE-FILTER-MERGE"]
+    text, _ = live_verdicts.report(path)
+    assert "- LIVE-FILTER: refused " in text and "the Checks card asks once" in text
+    # a reason is required; OVL-FPS has no refusal to re-ask; bad ids refused
+    for body, err in (({"check": "LIVE-FILTER", "reask": True}, verdicts.REASON_NEEDED),
+                      ({"check": "LIVE-FILTER", "reask": True, "note": "  "},
+                       verdicts.REASON_NEEDED),
+                      ({"check": "OVL-FPS", "reask": True, "note": "x"}, verdicts.REASK_DONE),
+                      ({"check": "ZZQ", "reask": True, "note": "x"}, "unknown check id")):
+        assert req(srv, "POST", PATH, h, body) == (400, {"error": err}), body
+    for i, (_, cid) in enumerate(sorted((r["at"], r["check"]) for r in old)):
+        status, doc = req(srv, "POST", PATH, h, {"check": cid, "reask": True,
+                                                 "note": f"reason {i}"})
+        assert status == 200, doc
+        assert doc["verdict"] == {"check": cid, "result": "refused",
+                                  "note": f"reason {i}", "at": DAY + i}
+        assert cid not in doc["verdicts"]["reask"]
+    assert doc["verdicts"]["reask"] == []
+    # asked once: a second reason is refused
+    assert req(srv, "POST", PATH, h, {"check": "LIVE-FILTER", "reask": True,
+                                      "note": "again"}) == (400, {"error": verdicts.REASK_DONE})
+    text, back = live_verdicts.report(path)
+    assert "asks once" not in text
+    for c in back["checks"]:
+        if c["id"] != "OVL-FPS":
+            assert c["verdict"]["note"].startswith("reason "), c
+    assert len(back["fixes"]) == 4 and all("Player note: reason " in f["line"]
+                                           for f in back["fixes"])
+
+
 def test_file_stays_bounded_and_ascii(tmp_path):
     path = tmp_path / verdicts.FILE_NAME
     store = verdicts.VerdictStore(path)

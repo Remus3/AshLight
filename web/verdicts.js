@@ -15,7 +15,10 @@
    reader reads Saved or the failure; while a post runs the buttons are
    aria-disabled (never disabled, which would drop the focus) and clicks
    are ignored; each open row has its own note, so a note can only go
-   with the check it sits under. The core keeps the record (ops/runtime/verdicts.json);
+   with the check it sits under. AL-W49-3: a check the core lists in
+   doc.reask (refused before a reason was required) says when it was
+   refused and asks once for the reason; Save reason posts {check, reask:
+   true, note}. The core keeps the record (ops/runtime/verdicts.json);
    nothing is sent to the game or anywhere else. No timers, no clipboard,
    no modal; every text is set with textContent. */
 (function (root, factory) {
@@ -37,7 +40,8 @@
   var REFUSED = "Refused";
   var STATUS = { open: "not tried yet", worked: "worked", refused: "refused" };
   var ALL_DONE = "Every in-game check worked. Thank you.";
-  var SAVED = { worked: "Saved: worked.", refused: "Saved: refused." };
+  var SAVED = { worked: "Saved: worked.", refused: "Saved: refused.",
+                reason: "Saved: reason." };
   var SAVE_FAILED = "That didn't save. Try again.";
   var LOAD_FAILED = "Couldn't load the in-game checks. Reload the page to try again.";
   var MAX_NOTE = 200;
@@ -49,6 +53,20 @@
     var q = r.map(function (x) { return "\"" + x + "\""; });
     var words = q.length > 1 ? q.slice(0, -1).join(", ") + " or " + q[q.length - 1] : q[0];
     return "Say why it was refused in the note, for example " + words + ".";
+  }
+  // AL-W49-3: a refusal saved before AL-1 has no reason; the card asks for
+  // it once (the core's doc.reask list), and a saved reason ends the ask
+  var SAVE_REASON = "Save reason";
+  var REASK_NOTE_LABEL = "Why was it refused?";
+  function reaskLine(at) {
+    var day = typeof at === "number" && at > 0 ? isoDay(at) : "";
+    return "Refused" + (day ? " on " + day : "") +
+      ", with no reason saved. Say why once, so it can be fixed.";
+  }
+  function isoDay(at) {
+    var d = new Date(at * 1000);
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
   }
   var NOTE_BAD = "The note can use plain letters, digits and punctuation, up to " +
     MAX_NOTE + " characters.";
@@ -67,6 +85,7 @@
     var maxNote = doc && typeof doc.max_note === "number" && doc.max_note > 0 ?
       doc.max_note : MAX_NOTE;
     var rows = [];
+    var reask = doc && Array.isArray(doc.reask) ? doc.reask : [];
     checks.forEach(function (c) {
       if (!c || typeof c.id !== "string" || !c.id) { return; }
       var v = c.verdict && typeof c.verdict === "object" ? c.verdict : null;
@@ -76,7 +95,9 @@
       rows.push({ id: c.id, label: typeof c.label === "string" ? c.label : c.id,
                   status: status, word: STATUS[status], glyph: m.glyph, state: m.state,
                   note: v && typeof v.note === "string" ? v.note : "",
-                  open: status !== "worked" });
+                  open: status !== "worked",
+                  reask: status === "refused" && !(v && v.note) && reask.indexOf(c.id) >= 0,
+                  at: v && typeof v.at === "number" ? v.at : 0 });
     });
     var open = rows.filter(function (r) { return r.open; }).length;
     var reasons = doc && Array.isArray(doc.reasons) ?
@@ -99,6 +120,7 @@
 
   /* The POST body for one click. */
   function body(id, result, note) {
+    if (result === "reason") { return { check: id, reask: true, note: note }; }
     var out = { check: id, result: result };
     if (note) { out.note = note; }
     return out;
@@ -146,7 +168,7 @@
   function noteField(doc, row, maxNote) {
     var wrap = make(doc, "p", "check-detail");
     var id = "verdicts-note-" + row.id;
-    var label = make(doc, "label", "row-meta", NOTE_LABEL);
+    var label = make(doc, "label", "row-meta", row.reask ? REASK_NOTE_LABEL : NOTE_LABEL);
     label.setAttribute("for", id);
     var note = make(doc, "textarea", "paste-box");
     note.id = id;
@@ -192,8 +214,15 @@
       if (r.note) {
         li.appendChild(make(doc, "p", "check-detail muted", "Your note: " + r.note));
       }
+      if (r.reask) {
+        var ask = make(doc, "p", "check-detail", reaskLine(r.at));
+        ask.id = "verdicts-reask-" + r.id;
+        li.appendChild(ask);
+      }
       if (r.open) {
         var f = noteField(doc, r, m.maxNote);
+        // design review AL-R2: the field names the refusal it asks about
+        if (r.reask) { f.note.setAttribute("aria-describedby", "verdicts-reask-" + r.id); }
         f.note.value = kept[r.id] ? kept[r.id].value : "";
         // W-2: a refused note stays marked across a rebuild
         if (kept[r.id] && kept[r.id].getAttribute("aria-invalid") === "true") {
@@ -203,6 +232,7 @@
         state.notes[r.id] = f.note;
         li.appendChild(f.wrap);
         var row = make(doc, "p", "settings-controls");
+        if (r.reask) { row.appendChild(button(doc, SAVE_REASON, r, "reason")); }
         row.appendChild(button(doc, WORKED, r, "worked"));
         row.appendChild(button(doc, REFUSED, r, "refused"));
         li.appendChild(row);
@@ -239,7 +269,7 @@
     var m = model(state.data);
     var field = state.notes[id] || null;
     var note = cleanNote(field ? field.value : "", m.maxNote);
-    var missing = note !== null && result === "refused" && !note;
+    var missing = note !== null && (result === "refused" || result === "reason") && !note;
     if (note === null || missing) {
       n.said.textContent = missing ? reasonNeeded(m.reasons) : NOTE_BAD;
       if (field) { // W-4
@@ -302,5 +332,6 @@
            REFUSED: REFUSED, STATUS: STATUS, ALL_DONE: ALL_DONE, SAVED: SAVED,
            SAVE_FAILED: SAVE_FAILED, LOAD_FAILED: LOAD_FAILED, NOTE_BAD: NOTE_BAD,
            REASONS: REASONS, reasonNeeded: reasonNeeded,
+           SAVE_REASON: SAVE_REASON, REASK_NOTE_LABEL: REASK_NOTE_LABEL, reaskLine: reaskLine,
            _state: state };
 }));

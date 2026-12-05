@@ -6,7 +6,8 @@ Reads ops/runtime/verdicts.json (server/al/verdicts.py; the runtime dir
 follows AL_RUNTIME_DIR, or pass --file) and prints:
 
 - every check with its newest verdict (worked / refused, date, note) or
-  "not tried";
+  "not tried"; a refusal saved with no reason says the card asks for it
+  once (AL-W49-3);
 - the draft done line for each ROADMAP row whose checks all have a newest
   verdict of "worked" (the docs/roadmap/done/<ID>.md text the fold reads);
 - a draft fix row for each check whose newest verdict is "refused".
@@ -96,7 +97,10 @@ def report(path):
     lines = [f"Tried in game verdicts ({len(rows)} recorded, newest per check):"]
     for c in doc["checks"]:
         v = c["verdict"]
-        lines.append(f"- {c['id']}: {_verdict_text(v) if v else 'not tried'}")
+        text = _verdict_text(v) if v else "not tried"
+        if c["id"] in doc.get("reask", ()):  # AL-W49-3
+            text += " (no reason yet: the Checks card asks once)"
+        lines.append(f"- {c['id']}: {text}")
     lines.append("Draft ROADMAP flips (text only; nothing is written):")
     if doc["flips"]:
         for f in doc["flips"]:

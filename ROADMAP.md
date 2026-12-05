@@ -31,13 +31,21 @@ operator phrase.`
   then (operator). The 'Tried in game' Worked verdict of 2026-11-22 is answer (1) only (same); no
   ovl_check report exists in the sidecar Logs dir, so the CPU (2) and system-total (3) figures the
   B19 line needs are unmeasured (checked 2026-11-29).
+  Blocked since 2026-11-17, unblocks on 2026-12-17.
 - [ ] TC-TREE-URL-ASC-CHECK (build) Verify the ruled ascendancy byte of the version 7 tree link (server/al/theorycraft/treeurl.py: 1 + the 0-based position in the class ascendancies list of the cached tree export, placeholders kept) against a real GGG passive tree link that includes an ascendancy; decode it, compare, add it as a fixture and fix the mapping if it differs. ACCEPT: python -m pytest -q tests/test_tc_treeurl.py passes with the real link as a fixture. ZERO-CLICK: the operator pastes one tree link from the game once; the check is automatic. DEPENDS: TC-TREE-URL. BLOCKED: operator act (paste one real GGG tree link with an ascendancy chosen).
+  Blocked since 2026-11-24, unblocks on 2026-12-24.
 - [ ] LIVE-FILTER-FIX (build) Fix what the game refused: The downloaded AshLight filter snippet imported in game (verdict refused 2026-11-22, research 0022 section 5; the clicks landed within 19 s with no note, so no cause is known yet). Once the retry note says what the game showed, find the cause and fix it, or record a worked verdict if the retry works. ACCEPT: python tools/live_verdicts.py lists a worked verdict for LIVE-FILTER. ZERO-CLICK: One more try by the player ends in one click plus a short note; the fix is automatic from there. DEPENDS: RUN-VERDICTS-CLOSE. BLOCKED: operator act (one more try in game, with a note saying what the game showed).
+  Blocked since 2026-11-24, unblocks on 2026-12-24.
 - [ ] LIVE-FILTER-MERGE-FIX (build) Fix what the game refused: A merged filter (your filter plus AshLight's blocks) loaded in game (verdict refused 2026-11-22, research 0022 section 5; the clicks landed within 19 s with no note, so no cause is known yet). Once the retry note says what the game showed, find the cause and fix it, or record a worked verdict if the retry works. ACCEPT: python tools/live_verdicts.py lists a worked verdict for LIVE-FILTER-MERGE. ZERO-CLICK: One more try by the player ends in one click plus a short note; the fix is automatic from there. DEPENDS: RUN-VERDICTS-CLOSE. BLOCKED: operator act (one more try in game, with a note saying what the game showed).
+  Blocked since 2026-11-24, unblocks on 2026-12-24.
 - [ ] LIVE-SEARCHSTR-FIX (build) Fix what the game refused: A copied search string pasted into a game search box (verdict refused 2026-11-22, research 0025 section 4; the clicks landed within 19 s with no note, so no cause is known yet). Once the retry note says what the game showed, find the cause and fix it, or record a worked verdict if the retry works. ACCEPT: python tools/live_verdicts.py lists a worked verdict for LIVE-SEARCHSTR. ZERO-CLICK: One more try by the player ends in one click plus a short note; the fix is automatic from there. DEPENDS: RUN-VERDICTS-CLOSE. BLOCKED: operator act (one more try in game, with a note saying what the game showed).
+  Blocked since 2026-11-24, unblocks on 2026-12-24.
 - [ ] TC-BUILDFILE-LIVE-FIX (build) Fix what the game refused: An AshLight-made .build file loaded in game (verdict refused 2026-11-22, research 0027 section 5; the clicks landed within 19 s with no note, so no cause is known yet). Once the retry note says what the game showed, find the cause and fix it, or record a worked verdict if the retry works. ACCEPT: python tools/live_verdicts.py lists a worked verdict for TC-BUILDFILE-LIVE. ZERO-CLICK: One more try by the player ends in one click plus a short note; the fix is automatic from there. DEPENDS: RUN-BUILDFILE-LIVE-CLOSE. BLOCKED: operator act (one more try in game, with a note saying what the game showed).
+  Blocked since 2026-11-24, unblocks on 2026-12-24.
 - [ ] REL-UPDATE-E2E-RC (build) Research 0066 F15: run rc.1 to rc.2 end to end on a clean Windows user (install rc.1; update --yes on a hand-written rc.2 releases/latest via a test-only allow_prerelease switch; auto trigger, Update now, relaunch, confirm, rollback), record in docs/ops; README troubleshooting names "re-run the install line" as the escape hatch. Why: the first updater cannot fix itself if broken; only injected-fetcher tests cover the network half. ACCEPT: a dated docs/ops record with each read-back; the README line; allow_prerelease refused outside pytest or a rehearsal flag. ZERO-CLICK: a release.py stage step. BLOCKED: operator act (two rc tags, a clean Windows user).
+  Blocked since 2026-11-29, unblocks on 2026-12-29.
 - [ ] REL-OWN-COPY-WEBDATA (build) BLOCKED: session (live state of the operator's installed copy on 8960). Set web_data true and web_data_ack in the operator's installed home through its core's POST /api/web-data after the hello proof, citing the order of 2026-11-29; read both back with GET /api/web-data; repeat whenever its snapshot reads ack_needed true. Player copies stay default OFF. Why: decision 0102 item 6. ACCEPT: GET /api/web-data on 8960 reads web_data true, acked true, ack_needed false, recorded in docs/ops with the date. ZERO-CLICK: the session does it; no operator act.
+  Blocked since 2026-11-29, unblocks on 2026-12-29.
 - [ ] TEST-MATH-E2E-LIVE-RED-20261204 (build) test_math_e2e_live.py::test_item_check_deltas_come_from_pob[body_upgrade] and ::test_augment_stage_within_press_budget went red in the AUDIT-61-CALC-IDLE-READS lane gate (ruled outside that diff). Re-run both 3 times through the suite gate on quiet main alone: red = regression row plus bisect from d5dd34bf; green = load noise (decision 0080), close with the figures. ACCEPT: both pass 3 times on main through fleet_suite_gate.py, or a regression row naming the bisected commit is filed. ZERO-CLICK: the loop re-runs and closes it. SOURCE: session ruling, filed 2026-12-04.
 - [ ] TEST-SLOW-BUDGET-LOAD-FLAKE-20261204 (build) The gated whole suite on 9e630a08 (docs-only change) redded 2 tests in tests/test_version.py and 1 in tests/test_watch_dependabot.py on the 6 s scaled slow-test budget (tests/slow_budget.py) while the machine was busy; all 3 passed alone and the whole-suite re-run was green (7270 passed). Find what in those tests is load-sensitive (subprocess start, git or gh call, sleep) and cut its call time or give it a SLOW_TABLE entry with a reason; never raise UNMARKED_S or SLOW_S, no rerun plugin (decision 0080). Why: FLAKE WATCH bullet of AL-NEXT-SESSION.txt. ACCEPT: python -m pytest -q tests/test_version.py tests/test_watch_dependabot.py -n 8 passes 5 times in a row with every call under its ceiling, and the next 3 gated whole suites are green on both files. ZERO-CLICK: test-side only. SOURCE: session 63 gate, filed 2026-12-04.
 - [ ] TEST-TC-PIN-DIGEST-FLAKE-20261204 (build) tests/test_tc_pin.py::test_content_digest_mismatch_refuses redded once in the gated whole suite on 9e630a08 (docs-only change), passed alone and in the green whole-suite re-run (7270 passed). Suspect a Windows file lock (scanner or a sibling worker) on the rejected archive or the extracted tree it asserts is gone; reproduce under load (-n 12 with the file repeated), name the failing assert, then make the cleanup or the assert deterministic; never a rerun plugin (decision 0080). Why: FLAKE WATCH bullet of AL-NEXT-SESSION.txt. ACCEPT: the cause is named and python -m pytest -q tests/test_tc_pin.py -n 8 passes 10 times in a row. ZERO-CLICK: test-side only. SOURCE: session 63 gate, filed 2026-12-04.
@@ -45,26 +53,42 @@ operator phrase.`
 ## Lane: data
 
 - [ ] LIVE-1-AFK (data) Live-verify the AFK log shape of LIVE-1 from the parse ledger. ACCEPT: python tools/live1_report.py prints VERIFIED live for the AFK item. ZERO-CLICK: The operator only plays; the ledger counts the first live hit by itself. DEPENDS: RUN-LEDGER-WIRE. BLOCKED: first live hit in the parse ledger (normal play after the ledger consent tick).
+  Blocked since 2026-11-20, unblocks on 2026-12-20.
 - [ ] LIVE-1-CRUEL (data) Live-verify the Cruel area id log shape of LIVE-1 from the parse ledger. ACCEPT: python tools/live1_report.py prints VERIFIED live for the Cruel area id item. ZERO-CLICK: The operator only plays; the ledger counts the first live hit by itself. DEPENDS: RUN-LEDGER-WIRE. BLOCKED: first live hit in the parse ledger (normal play after the ledger consent tick).
+  Blocked since 2026-11-20, unblocks on 2026-12-20.
 - [ ] LIVE-1-GUILD (data) Live-verify the guild log shape of LIVE-1 from the parse ledger. ACCEPT: python tools/live1_report.py prints VERIFIED live for the guild item. ZERO-CLICK: The operator only plays; the ledger counts the first live hit by itself. DEPENDS: RUN-LEDGER-WIRE. BLOCKED: first live hit in the parse ledger (normal play after the ledger consent tick).
+  Blocked since 2026-11-20, unblocks on 2026-12-20.
 - [ ] LIVE-1-HIDEOUT (data) Live-verify the hideout log shape of LIVE-1 from the parse ledger. ACCEPT: python tools/live1_report.py prints VERIFIED live for the hideout item. ZERO-CLICK: The operator only plays; the ledger counts the first live hit by itself. DEPENDS: RUN-LEDGER-WIRE. BLOCKED: first live hit in the parse ledger (normal play after the ledger consent tick).
+  Blocked since 2026-11-20, unblocks on 2026-12-20.
 - [ ] LIVE-1-MAP (data) Live-verify the endgame Map area id log shape of LIVE-1 from the parse ledger. ACCEPT: python tools/live1_report.py prints VERIFIED live for the endgame Map area id item. ZERO-CLICK: The operator only plays; the ledger counts the first live hit by itself. DEPENDS: RUN-LEDGER-WIRE. BLOCKED: first live hit in the parse ledger (normal play after the ledger consent tick).
+  Blocked since 2026-11-20, unblocks on 2026-12-20.
 - [ ] LIVE-1-TRADE (data) Live-verify the trade request log shape of LIVE-1 from the parse ledger. ACCEPT: python tools/live1_report.py prints VERIFIED live for the trade request item. ZERO-CLICK: The operator only plays; the ledger counts the first live hit by itself. DEPENDS: RUN-LEDGER-WIRE. BLOCKED: first live hit in the parse ledger (normal play after the ledger consent tick).
+  Blocked since 2026-11-20, unblocks on 2026-12-20.
 - [ ] LIVE-1-WHISPER (data) Live-verify the whisper log shape of LIVE-1 from the parse ledger. ACCEPT: python tools/live1_report.py prints VERIFIED live for the whisper item. ZERO-CLICK: The operator only plays; the ledger counts the first live hit by itself. DEPENDS: RUN-LEDGER-WIRE. BLOCKED: first live hit in the parse ledger (normal play after the ledger consent tick).
+  Blocked since 2026-11-20, unblocks on 2026-12-20.
 - [ ] LIVE-WAYSTONE (data) Live-verify the waystone item text shape from the parse ledger's masked waystone block. ACCEPT: python tools/live1_report.py prints VERIFIED live for the waystone item. ZERO-CLICK: The operator only presses the item key on a waystone in normal play; the ledger keeps the masked shape by itself. DEPENDS: RUN-LEDGER-WIRE. BLOCKED: first live hit in the parse ledger (normal play after the ledger consent tick).
+  Blocked since 2026-11-20, unblocks on 2026-12-20.
 - [ ] ITEM-INFO-POB-CURRENCY (data) When a PoB-PoE2 pin move brings src/Data/CurrencyNames.lua, add its sha256 to config/tc_pins.json pob2_files and a text parser for its real shape in server/al/theorycraft/pobtext.py (never run as Lua, repoe-fork wins), so currency where_found rows show (ITEM-INFO-POB-TEXT follow-up; the file is absent from the current pin). ACCEPT: python -m pytest -q tests/test_tc_pobtext.py tests/test_tc_pob_drift_guard.py tests/test_iteminfo.py passes. ZERO-CLICK: read with the pinned calc component; no setting. DEPENDS: ITEM-INFO-POB-TEXT. BLOCKED: gate, until a PoB pin carries src/Data/CurrencyNames.lua.
+  Blocked since 2026-11-23, unblocks on 2026-12-23.
 - [ ] DATA-PRICE-ALT-ASK (data) Ask a second PoE2 price source (poe2scout.com first) for written app-use permission and its contact and rate terms, then record the answer in a decision; a yes still needs the operator's floor amendment before any provider row (research 0064 G7; decision 0072 silence is not consent). ACCEPT: a decision file records the request, the answer or its absence, and the operator's ruling. ZERO-CLICK: one message sent by the operator; the rest is desk work. BLOCKED: operator act (draft ready at docs/ops/price-alt-ask-draft.md; operator sends).
+  Blocked since 2026-11-27, unblocks on 2026-12-27.
 - [ ] RES-MAP-CONTENT-LINES (data) List the PoE2 Client.txt lines that name a map mechanic or a named boss encounter, from AshLight's own masked shape ledger (decision 0071) and operator-pasted log only, each anchored and with a sighting count; propose map content tags for the map ladder (research 0064 G6). ACCEPT: a research note lists each line with its source and count, indexed in docs/research/README.md. ZERO-CLICK: the ledger fills while the operator plays; the read is the loop's. BLOCKED: gate (ledger span 2026-11-21T22 to 2026-11-23T04, about 30 h, under 7 days, no map shapes, ledger not written since 2026-11-22; re-checked 2026-11-29: logshapes.json still last written 2026-11-22 22:05, no play since, span unchanged; re-check 2026-12-06).
+  Blocked since 2026-11-27, unblocks on 2026-12-06.
 - [ ] UTIL-SEARCHSTR-TABLET (data) Extend server/al/theorycraft/searchstr.py with precursor tablet and relic search strings built from the cached snapshot's mod wording, within the in-game box limit (decision 0030) and behind the same Copy button as the waystone strings. ACCEPT: python -m pytest -q tests/test_searchstr.py passes with tablet and relic cases. ZERO-CLICK: rebuilt by themselves on build load and snapshot refresh; only the paste is the player's. DEPENDS: LIVE-SEARCHSTR-FIX. BLOCKED: gate (the game refused a pasted search string on 2026-11-22 and LIVE-SEARCHSTR-FIX is open; the mod wording needs repoe-fork mods.json, today only in the snapshot's OPTIONAL_SOURCES, so a decision 0009 amendment must move it into SOURCES under the same opt-in); unblocks when LIVE-SEARCHSTR-FIX is done and that amendment lands. SOURCE: research 0071 section 5 (gap 8), filed 2026-11-30.
+  Blocked since 2026-11-30, unblocks on 2026-12-30.
 
 
 ## Lane: review
 
 - [ ] TEST-SPLIT-B1-WATCH (review) B1 test_real_loop_body red once at 0.920 percent (3 clock steps, 46.9 ms) in the wave 59 batch 3 whole suite while the concurrent timing-calc stream of TEST-SERIAL-PHASE-CUT ran; 3 isolated gated reruns passed (0.616, 0.000, 0.000) and the next whole suite was green. If it reds again under the split phase 2, apply decision 0060's split reverses-if (SPLIT_TIMING False, or run B1 after both streams), never move the budget. ACCEPT: 5 later gated whole suites green on B1, or the split change landed with a soak. ZERO-CLICK: test-side only. DEPENDS: TEST-SERIAL-PHASE-CUT. BLOCKED: session (watch).
+  Blocked since 2026-11-24, unblocks on 2026-12-24.
 - [ ] TEST-DEMO-PORT-FLAKE (review) The session 30 first gated whole suite red on 3 tests in tests/test_port_lease.py and tests/test_play_states.py (29/29 pass alone, next whole suite green); suspected contention for the demo port block 8970-8975 in the parallel phase 1. Find the shared port or lease, then pin those tests to one xdist group or give them distinct ports; never widen a timeout. ACCEPT: the cause is named and 5 later gated whole suites are green on both files. ZERO-CLICK: test-side only. BLOCKED: session (watch).
+  Blocked since 2026-11-27, unblocks on 2026-12-27.
 - [ ] OVL-ROT-LINE (review) Decide whether the rotation gets an overlay line (decision 0100 item 7). ACCEPT: decisions 0014 and 0075 hold a dated amendment or a recorded no. ZERO-CLICK: One operator ruling; nothing for the player. DEPENDS: PLAY-ROT-VIEW. BLOCKED: needs an operator ruling to amend the 2 HUD lines plus one card rule; unblocks when the hand-off holds the operator's own line on it (operator).
+  Blocked since 2026-11-29, unblocks on 2026-12-29.
 - [ ] REL-AUTO-E2E (review) After the first release published by release.py auto, read back on the operator's installed copy: the check found it within 6 h, staged it, held 2 h, applied while game_idle and confirmed (logs/reports/last-update.json, Checks Installed copy row); record in docs/ops with the times; file a fix row on any miss. Why: decision 0102. DEPENDS: REL-AUTO-RUN REL-UPDATE-IDLE-APPLY REL-UPDATE-CHECK-6H REL-OWN-COPY-WEBDATA. ACCEPT: a dated docs/ops record shows published, staged, applied and confirmed times. ZERO-CLICK: read-back only.
 - [ ] TEST-SUITE-WALL-SOAK-20261204 (review) Session 62 gated whole suites took 146 s and 234 s wall (bound: 120 s median, soak median under 125 s, decision 0060), and the /done suite redded B14 task_ms_per_push 5.20 > 5.0 under a loaded gate. Run a quiet 3-run gated soak on main alone; if the median exceeds 125 s with the split as the cause, apply the split's reverses-if. ACCEPT: 3 quiet runs recorded with median and B14, median under 125 s or the reverses-if landed with a soak. ZERO-CLICK: test-side only. SOURCE: session 62 /done, filed 2026-12-04. BLOCKED: session (quiet machine).
+  Blocked since 2026-12-04, unblocks on 2027-01-03.
 
 
 ## Theorycraft and item optimization (decision 0004, research 0010)
@@ -86,6 +110,7 @@ and the row's own dev / test steps run unattended. ZERO-CLICK states how.
   ops/runtime/ggg_docs/REG_OPEN exists (the settled decision 0044 watch; its index-page read is
   under operator decision A-01), or the hand-off holds the operator's own line 'REG OPEN (operator)'
   (GGG).
+  Blocked since 2026-11-16, unblocks on 2026-12-16.
 - [ ] TC-IMPORT (build) Character import through GGG's OAuth, one browser approval per 7 days at
   most (decision 0048). ACCEPT: python -m pytest -q
   tests/test_tc_import.py tests/test_gggapi.py tests/test_floor_static.py passes. ZERO-CLICK: One
@@ -96,6 +121,7 @@ and the row's own dev / test steps run unattended. ZERO-CLICK states how.
   grants AshLight a public client; event fetches and stored refresh also wait for GGG's written
   answers to F-083 questions 1 and 2; unblocks when a client id granted to AshLight is recorded in
   gitignored config/local.json after the operator sends the prepared application (F-149) (GGG).
+  Blocked since 2026-11-16, unblocks on 2026-12-16.
 
 ### Math (non-engine; area-math lane, 2026-11-17)
 
@@ -111,9 +137,11 @@ recorded in research 0018 section 3.
 
 - [ ] GATE-POE2-10 (data) Gate: PoE2 1.0 is live. BLOCKED: gate,
   flipped by the launch watcher (date and one upstream signal).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] GATE-ACT5-SEEN (data) Gate: the operator's own log shows Act
   5. BLOCKED: gate, flipped by the launch watcher (run history or
   parse ledger).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] UTIL-10-DATA (data) (priority) PoE2 1.0 data refresh: runbook
   steps 4, 6, 7 and 8. ACCEPT: the zone table has Act 5 and 6 rows;
   id_match passes; read-back per step. DEPENDS: GATE-POE2-10.
@@ -136,6 +164,7 @@ recorded in research 0018 section 3.
   in docs/plan/07 (Coverage: not adopted, F-206 disposition); cut if poe.ninja's exchange data stays
   sufficient. ACCEPT: when unblocked, OAuth UA, immutable-hour cache, parser tests. ZERO-CLICK:
   background fetch on the hourly boundary once enabled.
+  Blocked since 2026-11-17, unblocks on 2026-12-17.
 
 ## Research-filed features, batch 2 (AREA-RES 2026-11-17, research 0022-0023)
 
@@ -366,12 +395,14 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   unblocks when TC-PRESS-FIXTURES (TC cluster, F-082) is merged: the F-082 sample presses were made
   with the dev-host sample switch on (Q-27) and the stackable fixture with its parsed stack size is
   in the tree (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] TC-WAYSTONE-TUNE (build) A waystone card the player can tune (core). ACCEPT: python -m pytest
   -q tests/test_waystone.py tests/test_waystone_reward.py tests/test_ux_settings_io.py
   tests/test_overlay_layout.py passes. ZERO-CLICK: Defaults unchanged; tuning is optional and saved
   on change. DEPENDS: TC-PRESS-FIXTURES, TC-WEIGHTS-DELTA-EXPORT, TC-CALC-IDLE. BLOCKED: a real
   waystone sample as a fixture; unblocks when tests/fixtures/press holds a reviewed waystone fixture
   (package TC-PRESS-FIXTURES).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] DEP-18 (build) First public release 0.2.0. ACCEPT: gh release view v0.2.0 shows a published
   immutable release with digests equal to the staged SHA256SUMS.txt, and GET /api/health on the
   operator's installed copy answers version 0.2.0 after its own staged update (no manual step).
@@ -384,6 +415,7 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   tracked config and the README install line, the release build's poe.ninja switch is settled (off,
   or a decision records poe.ninja's yes), and the operator types 'release 0.2.0' in an interactive
   session (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] TC-BUILD-FILEPICK (build) Load a build from a save file the player picks. ACCEPT: python -m
   pytest -q tests/test_tc_build_filepick.py tests/test_http_security.py passes and npm test --prefix
   app passes. ZERO-CLICK: One pick per build change, the player's own act; no folder read, no
@@ -391,6 +423,7 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   CLAUDE.md read list allowing a file the player picks in AshLight's own page (bytes only, never a
   path or a stored copy); unblocks when the operator adds that read-list line to CLAUDE.md in their
   own words; until then nothing of F-058 is built (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] SEC-STEAM-SCAN-A03 (build) Apply operator decision A-03 to the Steam library scan. ACCEPT:
   Strict branch: `git grep -n -i "libraryfolders\|winreg" -- server` prints nothing and `python -m
   pytest -q tests/test_no_discovery.py tests/test_e2e_replay.py tests/test_tailer.py
@@ -403,6 +436,7 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   answer the stricter reading applies once the typed path field exists; unblocks when the hand-off
   records the operator's A-03 answer, or the ROADMAP row of SEC-LOG-PATH-FIELD is flipped and no
   answer is recorded (then the strict branch is built) (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] AUTO-24 (build) POLICY-QUOTES: the floor's 12 source quotes under watch. ACCEPT: `python -m
   pytest -q tests/test_policy_wording_watch.py tests/test_ggg_docs_watch.py
   tests/test_watch_rows.py` passes. ZERO-CLICK: Unattended once allowed: same six pages, cadence and
@@ -411,16 +445,19 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   outside the API Reference and Data Exports may be read (the 12 quotes live on the index page);
   unblocks when the operator writes that floor line in CLAUDE.md and it allows the index page
   (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] TC-WAYSTONE-TUNE-UI (build) Waystone rule switches on the dashboard. ACCEPT: npm test --prefix
   app passes and python -m pytest -q tests/test_ux_review.py tests/test_a11y.py passes. ZERO-CLICK:
   Defaults unchanged; one change per rule the player wants different. DEPENDS: TC-WAYSTONE-TUNE,
   TC-WEIGHTS-DELTA-UI. BLOCKED: the core half; unblocks when TC-WAYSTONE-TUNE is merged (package
   TC-WAYSTONE-TUNE).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] TC-IMPORT-UI (build) Connect and Refresh controls on the Build tab. ACCEPT: npm test --prefix
   app passes and python -m pytest -q tests/test_ux_review.py tests/test_a11y.py passes. ZERO-CLICK:
   One Connect click per session and one Refresh click per re-read until GGG's written yes; none
   after it. DEPENDS: TC-IMPORT, TC-CARD-PARTS-WEB. BLOCKED: the core half of the import; unblocks
   when TC-IMPORT is merged (package TC-IMPORT).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] OVL-ITEM-KEY-CTRL (build) Item-check default chord moves under Ctrl once the operator names a
   free letter. ACCEPT: node --test app/test/hotkey.test.js app/test/eval.test.js and python -m
   pytest -q tests/test_audit_pass5_low.py tests/test_floor_static.py pass with the new default in
@@ -430,11 +467,13 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   unblocks when the operator reports whether Alt+Shift+E / Alt+Shift+A flip the keyboard layout with
   two layouts installed and names one unbound Ctrl+letter next to C from the game's key binds
   (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] DATA-NINJA-RELEASE-ON (build) Turn release-build poe.ninja polling on after poe.ninja's yes.
   ACCEPT: python -m pytest -q tests/test_price_cadence.py passes and the decision file quotes the
   answer with its date. ZERO-CLICK: Nothing for players. DEPENDS: DATA-PRICE-CADENCE. BLOCKED:
   poe.ninja's answer to the Q-05 message; unblocks when the operator pastes poe.ninja's written yes
   (or its mirror request, which opens a new decision instead); silence is not consent (poe.ninja).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] PLAY-MAP-MODE-ON (build) Switch map mode on in region C. ACCEPT: python -m pytest -q
   tests/test_play_view.py tests/test_play_fit.py passes with play.map_ok true: the map state shows
   mode map in region C within its track and a replayed session shows the map block in a map and the
@@ -443,6 +482,7 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   the parse ledger of F-061 (RUN cluster); unblocks when python tools/live1_report.py (built by
   RUN-LEDGER-REPORT) prints VERIFIED live for the endgame Map area-id prefix item of LIVE-1, after
   the operator has ticked the parse-ledger consent line once and played one map normally (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] DATA-GUIDE-ACTS-5-6 (data) Guide entries for Acts 5-6 and the interlude decision after the 1.0
   launch. ACCEPT: python -m pytest -q tests/test_zone_guide.py tests/test_util_10_fixtures.py
   tests/test_provenance.py passes with a 1.0 world_areas snapshot in the cache. ZERO-CLICK: The
@@ -451,6 +491,7 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   unblocks when the launch gate GATE-POE2-10 (F-052 / AUTO-07) has flipped: local date 2026-12-11 or
   later and the snapshot metadata shows 1.0; the cache refresh needs web data on and the contact set
   on the dev host (act g, OA-8 done 2026-11-26), or an operator-run build.ps1 -Snapshot (GGG).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] TC-PRESS-FIXTURES (review) Real item-press fixtures for six shapes. ACCEPT: python -m pytest
   -q tests/test_press_fixtures.py tests/test_math_item.py tests/test_leak_sweep.py passes with six
   fixture shapes present. ZERO-CLICK: A one-time check: six presses during normal play, then the
@@ -458,6 +499,7 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   dev_press_samples on (rare gear, a unique, a currency stack, a waystone, a tablet, a gem; plain
   and advanced copy); unblocks when at least six sanitized candidate files, one per shape, exist
   under the sidecar Scratch press-samples folder (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] DATA-GUIDE-GAP-TUNE (build) Tune the clear-or-push threshold from play data. ACCEPT: python -m
   pytest -q tests/test_zone_guide.py tests/test_util_underlevel.py passes and the commit message
   cites the sample size. ZERO-CLICK: Automatic for the player; the data comes from normal play.
@@ -466,11 +508,13 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   (RUN-LEDGER-CORE, RUN-LEDGER-CONSENT (folded into RUN-METRICS-SITES), RUN-LEDGER-WIRE; F-061) are
   merged with the per-exit gap bucket, the operator has ticked the ledger consent, and the dev
   host's ledger spans 14 days of campaign play (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] TC-AFFIX-LINE (build) Affix line on the item card. ACCEPT: python -m pytest -q
   tests/test_tc_affix_line.py tests/test_eval_text.py passes. ZERO-CLICK: Same press; no click.
   DEPENDS: TC-CARD-PARTS, TC-PRESS-FIXTURES. BLOCKED: a real advanced-copy item sample as a fixture;
   unblocks when tests/fixtures/press holds a reviewed advanced-copy gear fixture (package
   TC-PRESS-FIXTURES).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] PLAY-F-204B-SR-RUN (build) One real screen-reader pass: the run and its transcript. ACCEPT:
   python -m pytest -q tests/test_sr_pass.py tests/test_ascii_lf.py tests/test_leak_sweep.py passes
   with docs/design/screen-reader-pass.md present: it is dated, lists the five steps, and has no
@@ -480,6 +524,7 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   machine; unblocks when The operator says in their own words that the game is closed and allows one
   run with speech output and a visible browser; the agent then runs python tools/sr_pass.py with the
   operator flag once, game_idle true, and commits the transcript (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] RUN-LIVE-CLICKS-CLOSE (review) Close TEST-LIVE-CLICKS from the passive read-back. ACCEPT:
   python tools/live1_report.py prints all five read-back fields as seen and python -m pytest -q
   tests/test_ascii_lf.py tests/test_research_numbers.py tests/test_leak_sweep.py passes. ZERO-CLICK:
@@ -487,12 +532,14 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   RUN-LEDGER-WIRE, RUN-LEDGER-REPORT. BLOCKED: one normal login to town or hideout while the core
   runs; unblocks when python tools/live1_report.py prints the five TEST-LIVE-CLICKS fields as seen
   (operator).
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] RUN-OVL-BUDGET-CLOSE (review) Close OVL-BUDGET from the budget log. ACCEPT: python -m
   server.al.budgetlog check exits 0 and prints at least 10 rows tagged in map with the overlay
   shown, and python -m pytest -q tests/test_ascii_lf.py tests/test_research_numbers.py
   tests/test_leak_sweep.py passes. ZERO-CLICK: The operator only plays one map with the client
   running. DEPENDS: RUN-BUDGET-LOG-CORE, RUN-BUDGET-LOG-CLIENT, RUN-BUDGET-TESTS-LIVE. BLOCKED:
   normal play with the budget log on (no operator act); closes from the log.
+  Blocked since 2026-11-18, unblocks on 2026-12-18.
 - (TC-OAUTH-REG: its row is replaced in place under '## Theorycraft and item optimization (decision 0004, research 0010)'.)
 - (OVL-FPS: its row is replaced in place under '## Lane: build'.)
 
@@ -506,3 +553,12 @@ MAIN W48 recommendations (note 2026-11-29-1415, six items), lane run 2026-11-29.
 - AL-5: DONE (tool and rule); tools/wave_stats.py merges prints package and sync counts, docs/plan/08 section 7 puts them in the WAVE POINTER line; the first wave line showing both is the next wave close.
 - AL-6: DONE (tool and rule); tools/wave_stats.py tokens sums output and cache tokens of sub-agent transcripts, 08 section 7 appends it to the wave record; the first record naming a total is the next wave close.
 - AL-7: DONE. tools/wave_stats.py scope refuses a package touching a shared test registry outside its packages.json files (exit 1), 08 section 4 step 0 runs it per batch; tests/test_wave_stats.py.
+
+## Order N51140e - blocked items
+
+MAIN W49 recommendations (note 2026-12-04-2105, four items), lane run 2026-12-04.
+
+- AL-W49-1: DONE. tools/loop_base.py ROUTES review (sonnet, medium); route_kind sends review-slot plan rows and hand-off bullets there unless the row says HARD:, orders keep opus (decision 0112); tests/test_al_loop_routes.py. The cost read-back is next week's usage rows.
+- AL-W49-2: DONE. WIP park subject 'WIP (gate-fail <file>::<test> [+n], adjudicate)', one gate-fail: body line per failing test and park_test in the item record (tools/loop_review.py); python tools/park_causes.py counts parks per test id; tests/test_park_causes.py, tests/test_loop_failed_park.py.
+- AL-W49-3: DONE (code). GET /api/verdicts lists reask; the Tried in game card asks each reasonless refusal once (Save reason), tools/live_verdicts.py lists the note (decision 0112). The four notes wait on the operator's Save reason clicks in Settings, Checks; then the four -FIX rows can start.
+- AL-W49-4: DONE. All open BLOCKED rows of ROADMAP.md (48 at the lane run, re-dated after the 2026-12-05 rebase) carry 'Blocked since <date>, unblocks on <date>.' (since from ROADMAP history; unblocks on = the row's named re-check, else since + 30 days); python tools/roadmap.py blocked --past lists rows past their date or undated, and the loop step blocked_due names them on every tick checklist. The CLAUDE.md Session workflow line naming that command is left for the session (lanes never edit CLAUDE.md).

@@ -33,6 +33,7 @@ EXPECTED = {
     "fix": ("sonnet", "medium"),
     "verify": ("sonnet", "low"),
     "inbox": ("sonnet", "low"),
+    "review": ("sonnet", "medium"),
 }
 
 
@@ -82,6 +83,36 @@ def test_route_kind():
     assert rk({"kind": "deep-dive", "id": "DD-20261009"}) == "deep-dive"
     assert rk({"kind": "order", "id": "Oabc"}) == "order"
     assert rk({"kind": "mystery", "id": "x"}) == "plan"
+
+
+def test_review_slot_routes_sonnet_unless_hard():
+    """AL-W49-1: plan rows and hand-off bullets in the review slot run sonnet;
+    a HARD: row keeps opus; orders and other slots are unchanged."""
+    rk = al_loop.route_kind
+    assert rk({"kind": "plan", "id": "R-1", "lane": "review", "text": "fix x"}) == "review"
+    assert rk({"kind": "handoff", "id": "Hab", "lane": "review", "text": "x"}) == "review"
+    assert rk({"kind": "plan", "id": "R-2", "lane": "review",
+               "text": "HARD: redo the calc bridge"}) == "plan"
+    assert rk({"kind": "plan", "id": "R-3", "lane": "review",
+               "text": "NOT-HARD: x"}) == "review"
+    assert rk({"kind": "order", "id": "Oabc", "lane": "review"}) == "order"
+    assert rk({"kind": "plan", "id": "R-4", "lane": "build", "text": "x"}) == "plan"
+    assert rk({"kind": "plan", "id": "D-1", "lane": "review", "lane_hint": "data"}) == "data"
+
+
+def test_review_slot_worker_runs_sonnet(tmp_path):
+    kw, rec = _worker(tmp_path / "a", "plan", iid="R-1", text="review x")
+    assert kw["model"] == "opus"  # build slot
+    root = L.make_root(tmp_path / "b")
+    items = al_loop.Items(root)
+    items.put({"id": "R-2", "kind": "plan", "state": "dispatched", "lane": "review",
+               "prompt": "p", "title": "t", "text": "review y", "label": "l", "attempts": 1})
+    seen = []
+    al_loop.lane_worker("R-2", deps=L.deps(root),
+                        run_lane=lambda lane, prompt, **k: seen.append(k) or
+                        {"rc": 0, "error": None, "worktree": "wt"})
+    assert (seen[0]["model"], seen[0]["effort"]) == ("sonnet", "medium")
+    assert items.get("R-2")["route"] == {"model": "sonnet", "effort": "medium"}
 
 
 def _worker(tmp_path, kind, iid="012", **extra):

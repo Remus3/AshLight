@@ -50,6 +50,7 @@ RESULTS = ("worked", "refused")
 # AL-1: example reasons the card names for a refusal; any reason may be typed.
 REASONS = ("did not import", "wrong text", "game error")
 REASON_NEEDED = "say why it was refused in the note"
+REASK_DONE = "this check has no refusal waiting for a reason"
 
 
 class VerdictError(ValueError):
@@ -117,11 +118,22 @@ def latest(rows):
     return out
 
 
+def reask_ids(rows):
+    """AL-W49-3: the checks whose newest verdict is a refusal with no reason
+    (recorded before AL-1 made the reason required), in card order. The card
+    asks each one once for its reason; a saved reason ends the ask."""
+    last = latest(rows)
+    return [cid for cid in CHECK_IDS
+            if last.get(cid, {}).get("result") == "refused" and not last[cid].get("note")]
+
+
 def view(rows):
     """The API / read-back document: every check with its newest verdict
-    (None when untried) and the rows, newest first."""
+    (None when untried), the checks to re-ask for a reason and the rows,
+    newest first."""
     last = latest(rows)
     return {"schema": SCHEMA,
+            "reask": reask_ids(rows),
             "checks": [{"id": cid, "label": label, "verdict": last.get(cid)}
                        for cid, label in CHECKS],
             "results": list(RESULTS),
@@ -145,6 +157,27 @@ class VerdictStore:
         the file could not be written (nothing changed in memory)."""
         row = make_row(check, result, note, now)
         with self._lock:
+            rows = (self.rows + [row])[-MAX_ROWS:]
+            jsonfile.write_json(self.path, {"schema": SCHEMA, "rows": rows},
+                                backup=True)
+            self.rows = rows
+        return dict(row)
+
+    def add_reason(self, check, note):
+        """AL-W49-3: record the reason for a refusal saved with none. The new
+        row repeats the refusal with its first date ("at") and the reason, so
+        the read-back keeps when the game refused it. VerdictError when the
+        check's newest verdict is not a reasonless refusal (asked once) or
+        the note is empty or bad; OSError as add()."""
+        if not isinstance(check, str) or check not in LABELS:
+            raise VerdictError("unknown check id")
+        note = clean_note(note)
+        if not note:
+            raise VerdictError(REASON_NEEDED)
+        with self._lock:
+            if check not in reask_ids(self.rows):
+                raise VerdictError(REASK_DONE)
+            row = make_row(check, "refused", note, now=latest(self.rows)[check]["at"])
             rows = (self.rows + [row])[-MAX_ROWS:]
             jsonfile.write_json(self.path, {"schema": SCHEMA, "rows": rows},
                                 backup=True)

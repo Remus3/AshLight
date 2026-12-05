@@ -1019,6 +1019,12 @@ full text and win on any difference (decision 0110).
   guessed; URL only (decision 0107, amends 0017, 0037). Reverses if: GGG
   documents trade endpoints or bars ?q=, the wording misleads, or the search
   over-filters.
+- W49-LOOP-COSTS: review-slot rows run sonnet unless HARD:, orders keep
+  opus; WIP parks name the failing test; reasonless refusals asked once;
+  every BLOCKED row dated, past dates listed each tick (decision 0112).
+  Reverses if: a sonnet review run misses a defect opus caught, test ids
+  stop parsing, players find the ask repeated, or the 30-day re-check
+  floods the checklist.
 - Rules file shape: one short bullet per ruling here; the decision doc and its
   dated amendments hold the full text and win; a new ruling adds a decision
   doc plus one bullet (decision 0110). Reverses if: agents miss a rule only a
