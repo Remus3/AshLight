@@ -13,17 +13,17 @@ body:
     attributes:
       label: AshLight version
       description: Shown in the dashboard footer and at the top of the Checks report.
-      placeholder: "0.1.0"
+      placeholder: "0.5.0"
     validations:
       required: true
   - type: dropdown
     id: install
     attributes:
       label: How did you install AshLight?
-      description: There is no release yet, so today only From source applies.
+      description: Pick From a release if you used the one-line installer or install.ps1.
       options:
-        - From source
         - From a release
+        - From source
     validations:
       required: true
   - type: input

@@ -22,9 +22,9 @@ you are safe. AshLight is built to stay on the strict side of GGG's published
 rules. See [what AshLight never does](#what-ashlight-never-does) and the
 [FAQ](docs/guide/faq.md#is-it-allowed-can-i-be-banned).
 
-Status: no release yet. [Install from source](#quick-start-windows) needs
-Python 3.11 or newer (3.13 or newer for a new install) and about
-400 MB of disk. The first setup downloads packages, so allow a few minutes.
+Status: released for Windows. [Install it with one line](#install-windows):
+it needs about 400 MB of disk and no Python or Node.js of your own. To run
+from source instead, see [Quick start](#quick-start-windows).
 
 AshLight runs on a Windows 10 or 11 PC. Steam Deck and Linux are not
 supported: the overlay needs a Windows desktop, and gamescope game mode shows
@@ -35,7 +35,7 @@ Links:
 - Player guide: [download](docs/guide/download.md),
   [quick start](docs/guide/quick-start.md),
   [common issues](docs/guide/common-issues.md) and [FAQ](docs/guide/faq.md).
-- Releases: none yet.
+- Releases: every version with its notes and checksums.
   [AshLight releases appear at github.com/Remus3/AshLight/releases.](https://github.com/Remus3/AshLight/releases)
 - Source: [github.com/Remus3/AshLight](https://github.com/Remus3/AshLight);
   security policy in [SECURITY.md](SECURITY.md); how to help in
@@ -111,6 +111,10 @@ The overlay: a small box in the top-left corner of the screen.
 
 ## Get started
 
+Most players want the release: paste the one line in
+[Install (Windows)](#install-windows) and skip the steps below. To run from
+source:
+
 1. You need Windows 10 or 11, Python and, for the overlay and the AshLight
    window, Node.js: [Quick start](#quick-start-windows) names the versions.
 2. Get the source: download it from the green Code button (Download ZIP) and
@@ -123,8 +127,9 @@ The overlay: a small box in the top-left corner of the screen.
 
 ## Quick start (Windows)
 
-Releases: none yet, so AshLight runs from a copy of this repository's source
-(see steps 1-2 of [Get started](#get-started) for how to get it).
+Most players install the release instead: see
+[Install (Windows)](#install-windows). This section runs AshLight from a copy of this repository's source (see
+steps 1-2 of [Get started](#get-started) for how to get it).
 
 Needs Python 3.11 or newer. For a new install take 3.13 or newer, because
 python.org has no Windows installer for 3.11 or 3.12 any more. Check Python
@@ -183,7 +188,7 @@ repository (printed by `python -m server.al.paths` as `sidecar`; the
 `AL_SIDECAR_ROOT` environment variable moves it), never into the
 repository's tracked files or the drive root.
 
-For developers, without the scripts:
+For developers, without the scripts (in the folder of your source copy):
 
 ```text
 python -m server.al                     # start; prints the dashboard link
@@ -217,7 +222,8 @@ powershell -ExecutionPolicy Bypass -File scripts\stop.ps1    # stops every AshLi
 
 ### Update from source
 
-Releases: none yet, so an update is a source update. Quit AshLight, then get
+A source copy never updates itself (an installed copy does: see
+[Update](#update)). Quit AshLight, then get
 the newer source: run `git pull` in your copy of the repository, or download
 the ZIP again and unpack it over your copy. Run the setup command above again
 (it redoes only what changed and keeps your settings), then start AshLight
@@ -259,8 +265,6 @@ yourself. AshLight's own folder (`python -m server.al.paths` prints it as
   game activity and comes back with the next log line.
 
 ## Install (Windows)
-
-> Not available yet. Releases: none yet, so the line below does not work today; use [Quick start (Windows)](#quick-start-windows) until then.
 
 Open Windows PowerShell as yourself (not with "Run as admin") and paste this
 one line:
@@ -313,8 +317,8 @@ without opening AshLight.
 ## Update
 
 An installed copy updates itself while web data is on. With web data on, it
-looks for a newer release once a day and downloads it while the game looks
-closed. It checks
+looks for a newer release every 6 hours and downloads it while the game
+looks closed. It checks
 the size and SHA-256 against the release's `SHA256SUMS.txt` and GitHub's
 own record of the file. It switches at the next start of AshLight, at least
 a few hours after the release was published. If the new version does not
@@ -374,9 +378,8 @@ two; [SECURITY.md](SECURITY.md#release-provenance) says what it does verify.
 
 ## Windows may warn
 
-Only needed once a release exists. A source install meets only the
-PowerShell execution policy, and its commands pass `-ExecutionPolicy Bypass`
-for that one command only.
+A source install meets only the PowerShell execution policy, and its
+commands pass `-ExecutionPolicy Bypass` for that one command only.
 
 AshLight is not code-signed yet, so Windows may show one of these:
 
@@ -415,16 +418,16 @@ AshLight is not code-signed yet, so Windows may show one of these:
 - Game data (zone levels, item bases and mods, the passive tree) also needs web
   data. Once it is on, AshLight downloads that data by itself when it starts,
   and again when the copy is a day old: a small hidden helper at low priority
-  fetches the public community export (repoe-fork) and, with your contact set,
-  GGG's passive tree export into AshLight's own folder on this computer. You do
+  fetches the public community export (repoe-fork) and GGG's passive tree
+  export (its request names your contact, else AshLight's issues page) into AshLight's own folder on this computer. You do
   nothing else, and nothing is fetched while web data is off.
 - It never asks the trade site anything: the trade link after an item check
   opens in your own browser only when you click it.
-- When automatic update ships (see [Update](#update)), an installed copy with
-  web data on will read the project's latest release on GitHub once a day, to
-  learn whether a newer version is out. It is not made yet. The request will
-  name AshLight and its version and carry no contact, cookie or account id;
-  with web data off it is never made.
+- For automatic update (see [Update](#update)), an installed copy with web
+  data on reads the project's latest release on GitHub every 6 hours, to
+  learn whether a newer version is out. The request names AshLight and its
+  version and carries no contact, cookie or account id; with web data off it
+  is never made.
 - AshLight listens on `127.0.0.1` only, so other computers cannot reach it.
   It makes a secret key when it starts, and every request to it must carry
   that key. The dashboard runs under strict browser rules
@@ -465,7 +468,8 @@ core, the dashboard and the overlay.
 AshLight is built by one maintainer with AI coding assistants; every change
 is reviewed and gated. The files, the gates and the unattended reads:
 [How this repository is run](docs/guide/how-it-works.md#how-this-repository-is-run).
-Releases: none yet, install from source (see the
+To use it, install the release with the one line in
+[Install (Windows)](#install-windows), or from source (see the
 [quick start](#quick-start-windows)).
 
 ## Disclaimer

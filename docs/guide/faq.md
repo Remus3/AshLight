@@ -84,7 +84,9 @@ screen.
 
 ## Is there an installer?
 
-No release yet: install from source (see [Download](download.md)).
+Yes. Paste the one install line from the README's
+[Install (Windows)](../../README.md#install-windows) section into Windows
+PowerShell; it checks every file it downloads. See [Download](download.md).
 AshLight releases appear at github.com/Remus3/AshLight/releases.
 
 ## Does an installed copy update itself?

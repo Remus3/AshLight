@@ -97,3 +97,53 @@ def test_guide_quick_start_tells_setup_time_and_stop():
 def test_faq_names_setup_downloads():
     text = _text("docs/guide/faq.md")
     assert "Setup downloads its packages once" in text
+
+
+# REVIEW-GH-20261205: v0.5.0 is published, the updater shipped and the
+# contact defaults to the issues page (DATA-CONTACT-DEFAULT)
+
+PUBLIC = ("README.md", "SECURITY.md", ".github/ISSUE_TEMPLATE/bug.yml",
+          "docs/guide/download.md", "docs/guide/quick-start.md",
+          "docs/guide/faq.md", "docs/guide/how-it-works.md",
+          "docs/guide/common-issues.md")
+
+
+def test_second_record_exists():
+    assert (REVIEWS / "2026-12-05.md").is_file()
+
+
+def test_no_page_says_there_is_no_release():
+    for rel in PUBLIC:
+        low = " ".join(_text(rel).split()).lower()
+        for stale in ("no release yet", "none yet", "does not work today",
+                      "once a release exists", "once it ships",
+                      "it is not made yet"):
+            assert stale not in low, (rel, stale)
+
+
+def test_bug_form_puts_the_release_first():
+    text = _text(".github/ISSUE_TEMPLATE/bug.yml")
+    assert text.index("- From a release") < text.index("- From source")
+    assert 'placeholder: "0.1.0"' not in text
+
+
+def test_guide_leads_with_the_pasted_install():
+    for rel in ("docs/guide/download.md", "docs/guide/quick-start.md",
+                "docs/guide/faq.md"):
+        assert "README.md#install-windows" in _text(rel), rel
+
+
+def test_contact_is_optional_everywhere():
+    for rel in ("docs/guide/common-issues.md", "config/local.example.json"):
+        flat = " ".join(_text(rel).split())
+        assert "price fetches stay off" not in flat, rel
+        assert "stay off even with web_data on" not in flat, rel
+    assert "issues page" in _text("docs/guide/common-issues.md")
+
+
+def test_security_names_the_help_version_line():
+    flat = " ".join(_text("SECURITY.md").split())
+    assert "the first line of `python -m server.al --help`" not in flat
+    assert '"AshLight <version> core server"' in flat
+    src = (ROOT / "server" / "al" / "__main__.py").read_text(encoding="utf-8")
+    assert 'description=f"{NAME} {VERSION} core server"' in src

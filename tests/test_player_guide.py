@@ -60,10 +60,14 @@ def test_faq_says_no_tool_is_approved():
     assert "no third-party tool is approved" in text
 
 
-def test_download_has_no_release_and_no_address():
+def test_download_names_the_release_and_no_address():
+    # REVIEW-GH-20261205 (GH-18): a release is out; the page leads with it
     text = _text("download.md")
-    assert "No release yet" in text
+    assert "No release yet" not in text
+    assert "README.md#install-windows" in text
     assert "http://" not in text and "https://" not in text
+    for name in PAGES:
+        assert "no release yet" not in _text(name).lower(), name
 
 
 def test_checker_catches_a_claim_and_spares_the_sentence():

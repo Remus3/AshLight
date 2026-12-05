@@ -52,8 +52,8 @@ once a day the Path of Building PoE2 releases list (decision 0025) and GGG's
 developer documentation pages (decision 0044). The app itself fetches nothing
 unless you turn web data on.
 
-Releases: none yet, install from source (see the
-[Quick start](quick-start.md)).
+To use it, install the release (see [Download](download.md)), or from
+source (see the [Quick start](quick-start.md)).
 
 Next: [Download](download.md).
 

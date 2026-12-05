@@ -7,7 +7,8 @@ that apply to your change.
 
 ## Gates
 
-Both must be green before review:
+Both must be green before review (CONTRIBUTING.md says how to install the
+test tools):
 
 - [ ] `python -m pytest -q`
 - [ ] `npm test --prefix app`

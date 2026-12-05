@@ -4,12 +4,17 @@ From nothing to a live dashboard in four steps. Windows only.
 
 ## 1. Set it up
 
-You need Python 3.11 or newer (3.13 or newer for a new install). Check it
+The easy way: paste the one install line from the README's
+[Install (Windows)](../../README.md#install-windows) section into Windows
+PowerShell. It installs AshLight, adds the shortcut and opens it; go on with
+step 3. The rest of this step sets up a copy of the source code instead.
+
+From source you need Python 3.11 or newer (3.13 or newer for a new install). Check it
 with `python --version` in PowerShell. If it says Python was not found, or
 opens the Microsoft Store, run the python.org installer again and tick "Add
 python.exe to PATH" on its first page. Node.js 22.12.0 or newer is only
-needed for the desktop client and the overlay. There is no release yet, so
-AshLight runs from a copy of its source code (see [Download](download.md)).
+needed for the desktop client and the overlay. [Download](download.md) says
+how to get the source code.
 
 Open PowerShell in the AshLight folder (in File Explorer, click the address
 bar, type `powershell`, press Enter). Then run once:
@@ -62,15 +67,19 @@ changed with Change a key under Settings, Keys.
 
 ## Optional
 
-- Prices: tick "Use web data" under Prices and web data and type your contact
-  there. AshLight then fetches prices and game data by itself.
+- Prices: tick "Use web data" under Prices and web data (a contact there is
+  optional). AshLight then fetches prices and game data by itself.
 - Full build numbers: `scripts\setup.ps1 -TcCalc` installs the optional calc
   component (Path of Building PoE2 run unmodified as a separate program).
 - Start at logon: `scripts\autostart.ps1 -Enable` starts AshLight in the tray
   when you log on; `-Disable` turns it off.
 
-To stop AshLight, right-click the tray icon and choose Quit AshLight. To
-update or uninstall a source copy, see the README's
+To stop AshLight, right-click the tray icon and choose Quit AshLight. An
+installed copy updates itself while web data is on (or click Update now
+under Settings, About and data) and uninstalls from Windows Settings,
+Installed apps: see the README's [Update](../../README.md#update) and
+[Uninstall](../../README.md#uninstall). To update or uninstall a source
+copy, see the README's
 [Update from source](../../README.md#update-from-source) and
 [Uninstall from source](../../README.md#uninstall-from-source).
 
