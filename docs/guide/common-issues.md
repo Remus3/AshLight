@@ -5,14 +5,22 @@ Every check that needs a fix says what to do. Copy report copies a short
 plain-text report with no file paths, names, contact or chat in it; paste it
 where you ask for help.
 
+Some fixes differ by how you got AshLight. An installed copy came from the
+one install line in the README; it lives in its install folder,
+`%LOCALAPPDATA%\Programs\AshLight` unless you picked another, with your
+settings in its `data` folder. A source copy is a folder of AshLight's source
+code that you set up yourself.
+
 ## The dashboard says Client.txt was not found
 
 Start Path of Exile 2 once so it writes its log file, Client.txt. AshLight
 finds it by itself.
 
 If you typed a Client.txt path in your settings and that file is gone, correct
-"client_log" in config\local.json, or remove it so AshLight finds Client.txt by
-itself.
+"client_log" there, or remove it so AshLight finds Client.txt by itself:
+
+- Installed copy: edit `data\local.json` in the install folder.
+- Source copy: edit `config\local.json` in the AshLight folder.
 
 ## The dashboard says "not reading Client.txt"
 
@@ -21,10 +29,13 @@ You can stop it again at any time with "Stop reading Client.txt".
 
 ## Checks says AshLight is not reading Client.txt
 
-A part of AshLight stopped. Quit AshLight from the tray icon, then start it
-again from its shortcut. Without the shortcut (no Node.js), run
-`scripts\run.ps1` in the AshLight folder; it starts only the parts that are
-not already running.
+A part of AshLight stopped.
+
+- Installed copy: quit AshLight from the tray icon, then start it again from
+  the AshLight Start Menu shortcut.
+- Source copy: quit AshLight from the tray icon, then start it again from its
+  shortcut. Without the shortcut (no Node.js), run `scripts\run.ps1` in the
+  AshLight folder; it starts only the parts that are not already running.
 
 ## "can't reach AshLight"
 
@@ -70,21 +81,34 @@ stays missing or old, check this computer's internet connection.
 
 ## Build numbers are missing from item checks
 
-The optional calc component is off or needs a fix. In the AshLight window,
-press "Set up the calc" under Settings, Checks; that one step installs the
-calc again and turns it on. In a browser dashboard the button is not there:
-run `scripts\setup.ps1 -TcCalc` in the AshLight folder instead.
+The optional calc component is off or needs a fix.
+
+- Installed copy: in the AshLight window, press "Set up the calc" under
+  Settings, Checks; that one step installs the calc again and turns it on.
+- Source copy: press the same button in the AshLight window. In a browser
+  dashboard the button is not there: run `scripts\setup.ps1 -TcCalc` in the
+  AshLight folder instead.
 
 ## Other accounts on this computer can change AshLight's files
 
-Run `scripts\setup.ps1` again. If Checks still names the AshLight folder, run
-`python -m server.al.acl apply .` in the AshLight folder.
+- Installed copy: quit AshLight from the tray icon and start it again from
+  the AshLight Start Menu shortcut; at every start it makes its `data` folder
+  private again. If Checks still names a folder, paste the install line again
+  (it repairs in place), or right-click the install folder, open Properties,
+  then Security, and take away Write from Everyone, Users and any other
+  person's account.
+- Source copy: run `scripts\setup.ps1` again. If Checks still names the
+  AshLight folder, run `python -m server.al.acl apply .` in the AshLight
+  folder.
 
 ## Port 8960 is taken by another program
 
-Set "port" in config\local.json to 8976 or 8977, then quit
-AshLight from the tray icon and start it again from its shortcut. Or start
-once with `scripts\run.ps1 -Port 8976`.
+Pick port 8976 or 8977, then quit AshLight from the tray icon and start it
+again from its shortcut:
+
+- Installed copy: set "port" in `data\local.json` in the install folder.
+- Source copy: set "port" in `config\local.json` in the AshLight folder, or
+  start once with `scripts\run.ps1 -Port 8976`.
 
 Next: [FAQ](faq.md).
 
