@@ -32,7 +32,7 @@ def _electron_node_floor():
 
 def _quick_start():
     text = README.read_text(encoding="ascii")
-    start = text.index("## Quick start (Windows)")
+    start = text.index("## Install from source (developers)")  # README-RELEASE-FIRST
     end = text.find("\n## ", start + 1)
     return text[start:end if end != -1 else len(text)]
 
