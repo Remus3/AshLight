@@ -922,6 +922,11 @@ of the HALT check.
   history, GitHub's rules stop letting an admin push fresh commits past
   required checks, FLEET item 17 changes, or the kit gate gains tag and
   wide-trailer checks (then push_guard keeps only the ref shape).
+  Amended 2026-12-04 (AUDIT-61-PREPUSH-TAG): the pre-push check refuses a
+  lightweight v* tag (push_guard and rel_publish prepush_check), a tag
+  message without exactly one sums-sha256 line equal to the stage report's
+  sums_sha256, and a build toolchain off config/release_toolchain.json.
+  Reverses if: release.yml stops reading the tag message's sums line.
 - Execution model: docs/plan/packages.json checked by tools/plan_check.py
   is the plan of record; packages run in waves (disjoint files, every
   dependency in an earlier wave) grouped into sessions, one `continue`

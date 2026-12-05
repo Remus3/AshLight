@@ -23,13 +23,17 @@ HOOK = ROOT / ".githooks" / "pre-push"
 HOOK_FILES = ("ops/fleet_kit/fleet_identity.py", "tools/leak_sweep.py",
               "tools/push_guard.py", "tools/release.py", "tools/rel_publish.py",
               "tools/rel_build.py", "tools/rel_version.py", "tools/rel_readback.py",
-              "server/al/paths.py", ".github/workflows/release.yml")
+              "server/al/paths.py", ".github/workflows/release.yml",
+              "config/release_toolchain.json")
 OPERATOR = ("Op Erator", "op@example.com")
 # the release build's CPython pin (decision 0064 amendment 2026-11-28)
 PIN = re.search(r'(?m)^\s*python-version:\s*"(\d+\.\d+\.\d+)"\s*$',
                 (ROOT / ".github/workflows/release.yml").read_text(
                     encoding="utf-8")).group(1)
 REFUSED = "pre-push: refused"
+TOOLCHAIN = json.loads((ROOT / "config" / "release_toolchain.json").read_text(
+    encoding="ascii"))
+SUMS = "a" * 64
 # Synthetic needles only; the hook test never spells a real one.
 NEEDLES = ["Zorblax Quux", "acct-0000-fake"]
 
@@ -100,7 +104,7 @@ class World:
             "/.githooks/\n/.github/\n/ops/\n/tools/\n/config/\n", encoding="ascii",
             newline="\n")
         self.cfg = self.work / "config" / "leak_needles.json"
-        self.cfg.parent.mkdir()
+        self.cfg.parent.mkdir(exist_ok=True)
         self.cfg.write_text('{"needles": ["%s", "%s"]}\n' % tuple(NEEDLES), encoding="ascii",
                             newline="\n")
         self.commit("README.txt", "hello\n", "first commit")
@@ -111,9 +115,19 @@ class World:
         d.mkdir(parents=True, exist_ok=True)
         rep = {"verdict": "PASS", "version": version,
                "commit": self.rev(ref + "^{commit}"),
-               "created": "2026-01-01T00:00:00Z", "sums_sha256": "a" * 64,
-               "build_python": PIN}
+               "created": "2026-01-01T00:00:00Z", "sums_sha256": SUMS,
+               "build_python": PIN, "build_zlib": TOOLCHAIN["zlib_runtime"]}
         (d / "stage.json").write_text(json.dumps(rep), encoding="ascii", newline="\n")
+
+    def rel_tag(self, name, *more, ref="HEAD", sums=SUMS):
+        """An annotated release tag as release.py publish makes it: the
+        operator tagger and one sums-sha256 line (AUDIT-61-PREPUSH-TAG)."""
+        msg = ["-m", "AshLight %s" % name[1:]]
+        if sums is not None:
+            msg += ["-m", "sums-sha256: %s" % sums]
+        for extra in more:
+            msg += ["-m", extra]
+        self.git("tag", "-a", name, *msg, ref)
 
     def git_in(self, cwd, *args, env=None, check=True):
         r = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True,
@@ -239,7 +253,7 @@ def test_renamed_targets_are_refused(pushed, extra):
 # 7
 @pytest.mark.parametrize("extra", ALLOW)
 def test_release_tag_pushes_once_and_never_moves(pushed, extra):
-    pushed.git("tag", "v0.0.1")
+    pushed.rel_tag("v0.0.1")
     pushed.stage_pass("0.0.1")
     r = pushed.push("v0.0.1", extra_env=extra)
     assert r.returncode == 0, r.stderr
@@ -342,7 +356,7 @@ def test_tag_on_a_tree_is_refused(pushed):
 # B-TAG-MSG
 def test_annotated_tag_message_is_swept(pushed):
     before = pushed.remote_refs()
-    pushed.git("tag", "-a", "v0.9.0", "-m", "release", "-m", f"thanks {N0}")
+    pushed.rel_tag("v0.9.0", f"thanks {N0}")
     pushed.stage_pass("0.9.0", "v0.9.0")
     r = pushed.push("v0.9.0")
     assert _halted(r) and "tag-message" in r.stderr, r.stderr
@@ -483,7 +497,7 @@ def test_only_semver_release_tags(pushed):
         assert _refused(r), (name, r.stderr)
     assert pushed.remote_refs() == before
     for name in ("v0.2.0-rc.1", "v0.2.0"):
-        pushed.git("tag", name)
+        pushed.rel_tag(name)
         pushed.stage_pass(name[1:], name)
         r = pushed.push(name)
         assert r.returncode == 0, (name, r.stderr)
@@ -491,7 +505,7 @@ def test_only_semver_release_tags(pushed):
 
 
 def test_annotated_operator_tag_on_public_commit_pushes(pushed):
-    pushed.git("tag", "-a", "v0.3.0", "-m", "release 0.3.0")
+    pushed.rel_tag("v0.3.0")
     pushed.stage_pass("0.3.0", "v0.3.0")
     r = pushed.push("v0.3.0")
     assert r.returncode == 0, r.stderr
@@ -501,7 +515,7 @@ def test_annotated_operator_tag_on_public_commit_pushes(pushed):
 # PUB-HOOK-RELEASE-CHECK
 def test_tag_without_pass_stage_report_is_refused(pushed):
     before = pushed.remote_refs()
-    pushed.git("tag", "v0.4.0")
+    pushed.rel_tag("v0.4.0")
     r = pushed.push("v0.4.0")
     assert r.returncode != 0 and "prepush-check: refused" in r.stderr, r.stderr
     assert pushed.remote_refs() == before
@@ -519,6 +533,43 @@ def test_tag_without_pass_stage_report_is_refused(pushed):
     assert pushed.remote_refs()["refs/tags/v0.4.0"] == pushed.rev("v0.4.0")
 
 
+# AUDIT-61-PREPUSH-TAG: lightweight, missing-sums and stale-sums tags stay
+def test_lightweight_release_tag_is_refused(pushed):
+    before = pushed.remote_refs()
+    pushed.git("tag", "v0.5.0")
+    pushed.stage_pass("0.5.0")
+    r = pushed.push("v0.5.0")
+    assert _refused(r) and "lightweight tag" in r.stderr, r.stderr
+    assert pushed.remote_refs() == before
+
+
+@pytest.mark.parametrize("sums,text", [
+    (None, "no sums-sha256 line"),
+    ("b" * 64, "stale tag"),
+])
+def test_tag_with_missing_or_stale_sums_is_refused(pushed, sums, text):
+    before = pushed.remote_refs()
+    pushed.rel_tag("v0.5.1", sums=sums)
+    pushed.stage_pass("0.5.1", "v0.5.1")
+    r = pushed.push("v0.5.1")
+    assert r.returncode != 0 and "prepush-check: refused" in r.stderr, r.stderr
+    assert text in r.stderr, r.stderr
+    assert pushed.remote_refs() == before
+
+
+def test_tag_whose_stage_zlib_is_off_pin_is_refused(pushed):
+    before = pushed.remote_refs()
+    pushed.rel_tag("v0.5.2")
+    pushed.stage_pass("0.5.2", "v0.5.2")
+    d = pushed.sidecar / "Build" / "release" / "0.5.2" / "stage.json"
+    rep = json.loads(d.read_text("ascii"))
+    rep["build_zlib"] = "0.0.0-other"
+    d.write_text(json.dumps(rep), encoding="ascii", newline="\n")
+    r = pushed.push("v0.5.2")
+    assert r.returncode != 0 and "ran on zlib 0.0.0-other" in r.stderr, r.stderr
+    assert pushed.remote_refs() == before
+
+
 def test_branch_push_ignores_the_stage_check(world):
     assert not (world.sidecar / "Build").exists()
     r = world.push("main")
@@ -528,8 +579,9 @@ def test_branch_push_ignores_the_stage_check(world):
 
 def test_dependabot_fixture_copies_the_same_hook_files():
     text = (ROOT / "tests" / "test_dependabot_reapply.py").read_text(encoding="utf-8")
-    # release.yml feeds only the tag stage check (its CPython pin); the
+    # release.yml and the toolchain pin feed only the tag stage check; the
     # dependabot fixture pushes main only and owns its own .github tree
     missing = [rel for rel in HOOK_FILES if '"%s"' % rel not in text
-               and rel != ".github/workflows/release.yml"]
+               and rel not in (".github/workflows/release.yml",
+                               "config/release_toolchain.json")]
     assert not missing, "tests/test_dependabot_reapply.py Repo fixture lacks %s" % missing

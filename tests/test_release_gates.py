@@ -402,11 +402,21 @@ def _stage_dir(base):
     return lambda version: base / version
 
 
-def _real_git(sha_ok=True):
+def _real_git(sha_ok=True, kind="tag", message=None):
+    """rev-parse peels to the sha itself; cat-file answers an annotated tag
+    whose message carries SUMS (AUDIT-61-PREPUSH-TAG) unless told otherwise."""
+    if message is None:
+        message = rp.tag_message(VERSION, SUMS)
+
     def git(*args):
         if args[:3] == ("rev-parse", "-q", "--verify"):
             return (0, args[3].split("^")[0] + "\n", "") if sha_ok \
                 else (1, "", "")
+        if args[:2] == ("cat-file", "-t"):
+            return 0, kind + "\n", ""
+        if args[:2] == ("cat-file", "tag"):
+            return (0, "object %s\ntype commit\ntag %s\ntagger %s 0 +0000"
+                       "\n\n%s" % (HEAD, TAG, OPERATOR, message), "")
         raise AssertionError(args)
     return git
 
@@ -467,13 +477,16 @@ def test_prepush_check_cli_with_real_git(tmp_path):
     g("add", "-A")
     g("commit", "-q", "-m", "chore: one")
     head = g("rev-parse", "HEAD").decode("ascii").strip()
+    g("tag", "-a", TAG, "-m", rp.tag_message(VERSION, SUMS))
+    tag_obj = g("rev-parse", TAG).decode("ascii").strip()
     stage_root = tmp_path / "stages"
     env = dict(os.environ)
     cmd = [sys.executable, str(ROOT / "tools" / "release.py"),
            "prepush-check", "origin", "x", "--stage-root", str(stage_root),
            "--root", str(repo)]
     branch = "refs/heads/main %s refs/heads/main %s\n" % (head, rp.ZERO_SHA)
-    tag = "refs/tags/%s %s refs/tags/%s %s\n" % (TAG, head, TAG, rp.ZERO_SHA)
+    tag = "refs/tags/%s %s refs/tags/%s %s\n" % (TAG, tag_obj, TAG,
+                                                 rp.ZERO_SHA)
     ok = subprocess.run(cmd, input=branch.encode("ascii"), env=env,
                         capture_output=True)
     assert ok.returncode == 0, ok.stderr

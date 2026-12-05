@@ -7,8 +7,9 @@ gaps the GP-02 review found that the kit gate does not cover (the kit is
 vendored and never edited here; its gaps are reported to MAIN):
 
 * A pushed ref must point at what its name promises: refs/heads/main at a
-  commit; refs/tags/v<SemVer> at a commit or at an annotated tag that peels
-  to a commit. A tag on a blob or a tree is refused.
+  commit; refs/tags/v<SemVer> at an annotated tag that peels to a commit. A
+  lightweight tag (no tag object, so no tagger) and a tag on a blob or a
+  tree are refused (AUDIT-61-PREPUSH-TAG).
 * A release tag name is SemVer: v<major>.<minor>.<patch>[-<pre>] (plan 05
   D4); `v1x` or `vendor-notes` are refused.
 * Every annotated tag object the push sends: its tagger must be the operator
@@ -89,7 +90,10 @@ def check_refs(rows, cwd):
             if not SEMVER_TAG.match(rref):
                 problems.append(f"{rref} is not a release tag v<major>.<minor>.<patch>"
                                 "[-<pre>]")
-            elif kind not in ("commit", "tag"):
+            elif kind == "commit":
+                problems.append(f"{rref} is a lightweight tag; a release tag is an "
+                                "annotated tag with the operator as tagger")
+            elif kind != "tag":
                 problems.append(f"{rref} points at a {kind}; a release tag names a commit")
             else:
                 try:
