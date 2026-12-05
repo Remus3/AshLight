@@ -4,7 +4,9 @@
 GET returns every 'Tried in game' check with its newest verdict.
 POST {"check": <id>, "result": "worked" | "refused", "note": <optional
 ASCII, at most 200 chars>} records one verdict in the runtime dir's
-verdicts.json. Both run behind the handler's Host / Origin /
+verdicts.json. POST {"check": <id>, "reask": true, "note": <reason>}
+(AL-W49-3) records the reason for a refusal saved with none, once (the
+check must be in the GET document's "reask" list). Both run behind the handler's Host / Origin /
 Sec-Fetch-Site / token guard (every plug route is under /api/); the POST
 body is capped at the handler's MAX_BODY (4096). Dashboard clicks only:
 nothing is sent to the game or anywhere else.
@@ -40,7 +42,10 @@ def post_verdicts(req, query, extra):
         return None
     store = _store(req)
     try:
-        row = store.add(body.get("check"), body.get("result"), body.get("note"))
+        if body.get("reask") is True:  # AL-W49-3: the reason for an old refusal
+            row = store.add_reason(body.get("check"), body.get("note"))
+        else:
+            row = store.add(body.get("check"), body.get("result"), body.get("note"))
     except verdicts.VerdictError as exc:
         return req._json(400, {"error": str(exc)}, extra)
     except OSError:

@@ -131,7 +131,16 @@ def test_gate_log_naming_only_foreign_tests_ends_at_round_0(tmp_path):
     assert rec["keep_ref"] == "refs/al/keep/012"
     assert git(root, "rev-parse", "refs/al/keep/012") == rec["commit"]
     assert git(root, "rev-parse", "main") == head
-    assert "outside the lane diff" in git(root, "log", "-1", "--format=%s", rec["commit"])
+    # AL-W49-2: the WIP subject names the first failing test, the body every one
+    subject = git(root, "log", "-1", "--format=%s", rec["commit"])
+    assert "WIP (gate-fail test_other.py::test_x +1, adjudicate)" in subject
+    body = git(root, "log", "-1", "--format=%B", rec["commit"])
+    assert "gate-fail: tests/test_other.py::test_x\n" in body
+    assert "gate-fail: tests/test_other.py::test_y[a-b]\n" in body
+    assert rec["park_test"] == "tests/test_other.py::test_x"
+    park_causes = importlib.import_module("park_causes")
+    assert park_causes.count(park_causes.read_messages(root)) == {
+        "tests/test_other.py::test_x": 1, "tests/test_other.py::test_y[a-b]": 1}
     assert row(doc, "012")["state"] == "adjudicate"
     assert [p["id"] for p in al_loop.parked_items(root, None, NOW)] == ["012"]
     # the parser: doubt means "not foreign" (the fix rounds run)

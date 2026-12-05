@@ -13,6 +13,11 @@ finished row, composed by one loader.
         problem; every '- [' bullet of ROADMAP.md and every row file is
         checked (--open-only: the '- [ ]' bullets of ROADMAP.md only, plus
         every row file); docs/roadmap/archive/ is history and is not linted
+    roadmap.py blocked [--past] [--today YYYY-MM-DD] [--json] [--root R]
+        AL-W49-4: one line per open BLOCKED row, '<id>: <state> (since
+        <date>, unblocks on <date>)', state waiting / past / undated, read
+        from the row's 'Blocked since <date>, unblocks on <date>.' sentence;
+        --past: only rows past their date or undated (the session-start list)
     roadmap.py new [FILE] [--root R]
         files one open row: its text from FILE, else stdin; writes
         docs/roadmap/new/<ID>.md and prints that repo-relative path
@@ -167,6 +172,49 @@ def is_tagged(row):
     word outside parentheses, backticks and double quotes (a quoted tag is
     prose, LOOP-BLOCKED-TAG-ONLY)."""
     return bool(BLOCKED_RX.search(row.get("text", "")))
+
+
+# AL-W49-4: each BLOCKED row carries one dated sentence (mixed case, so the
+# upper-case tag matcher never reads it as a tag):
+#   'Blocked since YYYY-MM-DD, unblocks on YYYY-MM-DD.'
+# since = when the row was first tagged; unblocks on = the date it is expected
+# to unblock, or the date it is re-checked when its condition has no date.
+BLOCKED_DATES_RX = re.compile(
+    r"\bBlocked since (\d{4}-\d{2}-\d{2}), unblocks on (\d{4}-\d{2}-\d{2})\b")
+
+
+def _iso_day(text):
+    try:
+        return _dt.date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def blocked_dates(row):
+    """(since, unblocks_on) as datetime.date of a row's dated sentence, or
+    (None, None) when it has none or a date is not a real day."""
+    m = BLOCKED_DATES_RX.search(row.get("text", ""))
+    if not m:
+        return None, None
+    since, until = _iso_day(m.group(1)), _iso_day(m.group(2))
+    if since is None or until is None:
+        return None, None
+    return since, until
+
+
+def blocked_report(rows, today):
+    """[{"id", "since", "unblocks_on", "state"}] of the open BLOCKED rows in
+    row order; state is 'undated' (no or a bad dated sentence), 'past' (the
+    unblocks-on date is before today) or 'waiting'."""
+    out = []
+    for r in rows:
+        if not r["open"] or not is_tagged(r):
+            continue
+        since, until = blocked_dates(r)
+        state = "undated" if until is None else ("past" if until < today else "waiting")
+        out.append({"id": r["id"], "since": since.isoformat() if since else None,
+                    "unblocks_on": until.isoformat() if until else None, "state": state})
+    return out
 
 
 def brief_path(root, row_id):
@@ -407,8 +455,30 @@ def main(argv=None):
     p.add_argument("who")
     p.add_argument("--date")
     p.add_argument("--root", default=argparse.SUPPRESS)
+    p = sub.add_parser("blocked")
+    p.add_argument("--past", action="store_true")
+    p.add_argument("--today")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--root", default=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     root = Path(a.root)
+    if a.cmd == "blocked":
+        today = _iso_day(a.today) if a.today else _dt.date.today()
+        if today is None:
+            print("roadmap blocked: refused: --today is not YYYY-MM-DD", file=sys.stderr)
+            return 1
+        rep = blocked_report(load_rows(root), today)
+        if a.past:
+            rep = [r for r in rep if r["state"] != "waiting"]
+        if a.json:
+            print(json.dumps(rep, indent=1))
+        else:
+            for r in rep:
+                print(f"{r['id']}: {r['state']} (since {r['since'] or '?'}, "
+                      f"unblocks on {r['unblocks_on'] or '?'})")
+            if not rep:
+                print("roadmap blocked: none" + (" past their date" if a.past else ""))
+        return 0
     if a.cmd == "rows":
         rows = load_rows(root)
         if a.open:
