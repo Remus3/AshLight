@@ -1641,6 +1641,11 @@ class Core:
         staged = facts.get("staged") if isinstance(facts, dict) else None
         version = staged.get("version") if isinstance(staged, dict) else None
         record = self._apply_asked_record(version, drop=isinstance(facts, dict))
+        # AUDIT-61-IDLE-REASK (audit 2026-12-03 P3-6): an apply that ended
+        # "busy" after this version's last ask left this core running; it
+        # may ask again, bounded by ask_gate's gap and daily cap
+        if version and version == self._idle_apply_asked and updates.ended_busy(record):
+            self._idle_apply_asked = None
         if not isinstance(staged, dict) or facts.get("pending_confirm") is True:
             return False
         if not version or version == self._idle_apply_asked:

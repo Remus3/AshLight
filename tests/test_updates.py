@@ -1383,6 +1383,54 @@ def test_a_request_not_yet_taken_is_neither_asked_nor_counted_again(tmp_path, mo
     assert _asked_record(core)["count"] == 1
 
 
+def _end(core, word, at):
+    """launcher.applyNow's end word on the ask record."""
+    path = core.runtime / updates.APPLY_ASKED
+    rec = json.loads(path.read_text(encoding="ascii"))
+    rec.update(result=word, result_at=at)
+    path.write_text(json.dumps(rec), encoding="ascii")
+
+
+def test_a_busy_end_lets_the_same_core_ask_again_still_capped(tmp_path, monkeypatch):
+    # AUDIT-61-IDLE-REASK (audit 2026-12-03 P3-6): an apply that ended busy
+    # left the core running; it asks again after the 10 min gap, at most 3 a day
+    _utc_days(monkeypatch)
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    t0 = clock[0]
+    _stage_due(home, t0)
+    _run(core)
+    for n in range(1, 4):
+        assert _take(core) == {"version": "9.0.0"}, n  # ask n
+        assert _asked_record(core)["count"] == n
+        last = _asked_record(core)["last_at"]
+        _end(core, "busy", last + 30)  # the core did not stop: it lives on
+        _run(core, last + 60)
+        assert _take(core) is None  # under the 10 min gap
+        _run(core, last + updates.APPLY_ASK_GAP_S + 5)
+    assert _take(core) is None  # the 4th ask is capped for the day
+    assert _asked_record(core)["count"] == updates.APPLY_ASK_MAX
+    for step in range(4):
+        _run(core, t0 + 4000 + step * 900)
+    assert _take(core) is None
+    assert _asked_record(core)["count"] == updates.APPLY_ASK_MAX
+
+
+def test_an_old_or_other_end_word_does_not_ask_again(tmp_path, monkeypatch):
+    _utc_days(monkeypatch)
+    core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
+    t0 = clock[0]
+    _stage_due(home, t0)
+    _run(core)
+    assert _take(core) == {"version": "9.0.0"}
+    _end(core, "busy", t0 - 5)  # older than the ask: not this ask's end
+    _run(core, t0 + updates.APPLY_ASK_GAP_S + 5)
+    assert _take(core) is None
+    _end(core, "rolled-back", t0 + 30)  # not busy
+    _run(core, t0 + 2 * updates.APPLY_ASK_GAP_S + 5)
+    assert _take(core) is None
+    assert _asked_record(core)["count"] == 1
+
+
 def test_the_record_is_dropped_when_the_version_is_no_longer_staged(tmp_path, monkeypatch):
     core, _, clock, home = _trigger_core(tmp_path, monkeypatch)
     _stage_due(home, clock[0])
