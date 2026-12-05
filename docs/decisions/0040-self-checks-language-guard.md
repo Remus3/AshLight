@@ -108,3 +108,45 @@ field is found to leak a path or identifier.
 - Reverses if: a check needs more than worked / refused to close its
   row, the 50-row bound drops a verdict a row still needs, or the
   operator rules the verdict file unwanted.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entries below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: RUN-VERDICTS-UI
+
+RUN-VERDICTS-UI: the Checks tool's 'Tried in game' card (web/verdicts.js;
+the #verdicts mount with its h4 sits after #checks-list) reads GET
+/api/verdicts once at wire time and lists the fixed checks. A check stays
+open, with Worked and Refused buttons, until its newest verdict is worked.
+One click posts the verdict with the optional note typed above the list;
+the note is printable ASCII of at most 200 characters, and a bad note is
+refused, never cut. No timer, no clipboard, no modal, text only through
+textContent. GET /api/report (server/al/plug/report.py, a token-gated plug
+route) returns {"report": diag.report()} built from fresh diag_facts on
+the click. The player's click that opens the Checks fold builds the
+read-only preview (#checks-preview), and Copy report writes exactly the
+previewed text, synchronously inside its own click. With no preview yet
+(the fold opened by itself, or the build failed) that click builds the
+preview and the next click copies. The clipboard is never written after a
+wait; nothing is uploaded (decisions 0014, 0040, 0056). Reverses if: a
+browser or Electron refuses the synchronous copy, the summary click proves
+unreliable as the build trigger, players re-record worked checks often
+enough to need a retry control, or RUN-QUIET-FEED reshapes the report.
+
+### Moved entry: LOOP-DEV-CHECKS (F-125, AUTO-08, F-130)
+
+LOOP-DEV-CHECKS (F-125, AUTO-08, F-130): diag.check_loop_tick shows a
+developer NOTE row (dev_loop) while the "updated" stamp of
+ops/loop/control/progress/loop.json is more than 2 h old; it reads that
+file only, never a process list or the scheduled task, and a missing or
+bad file means no row. diag.check_electron_eol shows a NOTE row
+(electron_eol) for every user while the "eol" of the tracked
+config/electron_pin.json is 30 days away or less, or past, worked out
+offline and naming the date: a checkout is told to update and run
+AshLight's setup again (no script name, RUN-NO-DEAD-ENDS), an installed
+copy that a newer release brings it by itself; no pin file or a bad value
+means no row. Core.diag_facts adds loop_tick_age_s and electron_eol, read
+only by a real core. No request, no process. Reverses if: the loop moves
+its status file or the "updated" field, the pin drops "eol", or the 2 h
+or 30 day thresholds misfire in use.

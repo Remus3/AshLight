@@ -171,3 +171,30 @@ keep the character and this misfiles runs; party members with no join line
 often level first in normal play; GGG adds a log line naming the logged-in
 character (then switch on that line only); or GGG changes the login host
 name.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: RUN-CHARACTER-PIN (F-157)
+
+RUN-CHARACTER-PIN (F-157): the Characters card's picker line holds a
+'This is my character' toggle (#char-pin, aria-pressed, chip style). It
+shows from the first character on and pins the character the picker
+shows: the picked one, else the one being played. One click calls POST
+/api/character (server/al/plug/charpin.py, token-gated plug route after
+the handler guard, body capped at 4096). The route writes the same
+"character" key of config/local.json; a name must be one AshLight has
+seen (state or run history), and "" or null frees the pin.
+SessionState.set_character is the one setter that fixes or frees the
+character: a fixed name never switches (decision 0038), a parked name is
+loaded, and with no character known yet the fields seen so far become
+its own. The snapshot publishes character_pinned. Core.tick_config
+(attached by the plug, after the built-in ticks, so TICK_ORDER is
+unchanged) re-reads poll_ms and character through _config() on every
+pass. A change since the last apply takes effect within that tick:
+poll_ms through settingsio's 50 to 5000 check, also on the running
+tailer's next wait. A core given its character keeps it until the file
+changes. Reverses if: players pin by mistake in play, a hand-edited
+character must wait for a restart, or the per-pass config read breaks
+the tick budget.

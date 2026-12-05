@@ -181,3 +181,53 @@ Reverses if: repoe-fork drops or reshapes skills.json / skill_gems.json /
 gem_tags.json (the probes fail and the last good copy stays), its terms
 forbid this use, a shown line proves different from the game's tooltip
 in play, or the derived folder costs the snapshot run's budget.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: Item info data
+
+Item info data: the popover reads local caches only (repoe-fork
+base_items and uniques, the poe.ninja price book while web_data is on),
+unknown fields omitted, never guessed; no drop_level, drop rates,
+monster drop lists, NPC prices or disenchant yields (no permitted
+source); "where found" only from PoB-PoE2's CurrencyNames.lua,
+WorldAreas.lua and Uniques Source lines, text-parsed under sha256 pins
+while the calc component is installed, never run as Lua, repoe-fork wins
+(amends 0037); no GGG exchange call; a "More on poe2db" link opens only
+on the player's click (decision 0083; amended 2026-11-19: AshLight keeps
+Apache-2.0, link only to poe2db / wiki, no text or data fetched, bundled
+or snapshotted until a source permits app use, then only by decision
+0009's opt-in sidecar route with any community figure labelled
+"community estimate"). GET /api/iteminfo (ITEM-INFO-CORE) is a
+token-gated plug route: an exact name (at most 120 characters) over
+cached base_items, the cached uniques snapshot (in snapshot.SOURCES
+since ITEM-INFO-UNIQUES-PROBE, same opt-in) and the price book while
+web_data is on; an unknown name is
+200 with empty fields; price entries keep only https poecdn.com icons;
+its words live in server/al/text/iteminfo.py (copy sheet
+docs/design/copy/iteminfo.md). ITEM-INFO-POB-TEXT: where_found rows come
+only from PoB-PoE2 Uniques/<slot>.lua Source lines and WorldAreas.lua
+isMap, read as text (theorycraft/pobtext.py) under one pob2_files sha256
+per file with the marker check, parsed once per pin and only for the
+core's default lookup; CurrencyNames.lua is absent from the pin and
+Special/ is not read; credited by source id path-of-building.
+ITEM-INFO-GEM-DETAIL (decision 0083 amendment 2026-11-28): a gem name
+also answers a "gem" field (kind, tags, description, max and asked
+level, known costs, Spirit, cooldown, cast time, cost multiplier, per
+stat set its label, damage, crit and lines as the export words them)
+from its one gem_details/ file (DATA-GEMS-SNAP); no quality lines,
+attack speed multipliers, level requirements, extra granted skills or
+icons; GET /api/iteminfo takes level=1..40 (default 1) and
+button(doc, name, level) asks for it; the Progression rows of a pasted
+PoB build send the socket gem level, and Kindler plan buttons send none
+(the plan's gem levels are character levels; never guessed;
+GEM-LEVEL-WIRE, adjudicator ruling 2026-11-28). Reverses if: a permitted source for drops, vendor or disenchant data appears, a
+source publishes an API or app-use terms or gives written permission,
+GGG opens registration, PoB relicenses or a Source line proves wrong in
+play, poe2db objects to deep links or leaves config/link_hosts.json, PoB
+reshapes its Source lines, a pin brings CurrencyNames.lua, a shown gem
+line proves different from the game's tooltip in play, archetypes.json
+authors real gem levels (then Kindler buttons send them), or the
+operator asks for drop_level.

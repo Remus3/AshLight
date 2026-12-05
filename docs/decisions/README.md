@@ -3,11 +3,16 @@
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0109
+package uses the number in its new_files entry. 0077 to 0111
 are taken. Numbers are reserved in the plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
 
+- 0111: Settled rulings with no decision doc of their own (Durable core
+  stores, RUN-ZONE-RESET, Cut-over migrate, DOCS-FRESH, RUN-FEED-TRUTH),
+  moved verbatim from CLAUDE.md by 0110.
+- 0110: CLAUDE-MD-SLIM: CLAUDE.md Settled is one short bullet per ruling;
+  detail moved verbatim into the decision docs as dated amendments.
 - 0109: AUDIT-61-CALC-DLL-PIN: the calc child's LUA_CPATH is only the
   absolute runtime/?.dll; lua_sha256 also covers runtime/*.dll, so a
   changed DLL refuses the start (amends 0022 and 0018).

@@ -247,3 +247,26 @@ player needs first, and it adds no host. Read back with
 `gh repo view <repo> --json homepageUrl` on 2026-11-27. Reverses if: a
 release page or project site exists (then it becomes the homepage), or
 the guide moves.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: Go public
+
+Go public: guarded push of main and v* tags only, private first then
+public on the plan-04 gates, full history, nothing merged on GitHub,
+required checks with one admin bypass, the project's own address as the
+one hygiene exception (decision 0046, amended 2026-11-18: release tags
+are SemVer on a commit with the operator as tagger, tools/push_guard.py
+refuses AI trailers of any key, the pre-push sweep scans every pushed
+object and fails closed without the needle config). Reverses if: the
+operator withdraws the order, a leak or identity hit is found in pushed
+history, GitHub's rules stop letting an admin push fresh commits past
+required checks, FLEET item 17 changes, or the kit gate gains tag and
+wide-trailer checks (then push_guard keeps only the ref shape).
+Amended 2026-12-04 (AUDIT-61-PREPUSH-TAG): the pre-push check refuses a
+lightweight v* tag (push_guard and rel_publish prepush_check), a tag
+message without exactly one sums-sha256 line equal to the stage report's
+sums_sha256, and a build toolchain off config/release_toolchain.json.
+Reverses if: release.yml stops reading the tag message's sums line.

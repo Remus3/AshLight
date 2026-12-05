@@ -153,3 +153,33 @@ source through the same gh path and web-data gate as the dependabot
 source, main checkout only. The README version comes from the commit list
 (/commits?path=README.md), never the /readme content endpoint. Reverses
 if: GitHub treats the profile as non-metadata, or decision 0090 reverses.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: Upstream watcher frame
+
+Upstream watcher frame: One tool and one state file run every upstream
+source on the dev loop (tools/upstream_watch.py); new sources read
+repository metadata or the exact public metadata and docs pages they list,
+and only while the dev host's web_data is on; the docs watch and the
+release check keep their settled reads; CI reads GitHub and public
+registries only, never a GGG host or poe.ninja, and never commits; row
+text comes only from tracked templates (decision 0069). Amended
+2026-11-21 (LOOP-CI-ISSUES, adjudicator ruling): METADATA_TAILS gains
+/issues, /actions/workflows/watch.yml and /actions/workflows/watch.yml/runs,
+read-only repository metadata on api.github.com for the CI issue protocol
+(decision 0076 item 6); other /actions/ and /issues/ sub-paths stay refused.
+Reverses if: GitHub treats these as non-metadata, or the operator limits
+watchers to the earlier tails. Reverses if: a
+source's owner asks tools not to read it automatically, the metadata-only
+rule hides a break only a data read shows, or the operator exempts a
+source from the web-data gate in writing.
+Amended 2026-11-27 (AUTO-20, DEPBOT-WATCH): METADATA_TAILS gains /pulls
+and /dependabot/alerts (sub-paths stay refused); the dependabot source
+reads both lists through gh api in the main checkout only while web_data
+is on, never in a lane and with no CI workflow; DEPBOT-PR-<n> rows are
+BLOCKED: session (lanes have no gh). Reverses if: the operator wants the
+read while the dev host is off (then the docs/plan/06 W9 CI job), GitHub
+treats these as non-metadata, or gh leaves the dev host.

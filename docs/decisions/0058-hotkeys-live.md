@@ -78,3 +78,27 @@ app/test/parts.test.js.
 
 A fallback key clashes with a game bind in play, GGG's overlay rules
 change (decision 0003), or the operator orders fixed keys.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: Hotkeys
+
+Hotkeys: effective keys, rebind in the app, self-healing fallback.
+HOTKEYS-LIVE: at most 2 global keys are registered by default (item check,
+show / hide) and any further key ships unset; the client re-registers on a
+config change with no restart; a taken key falls back to the first free
+key of a short safe list (Ctrl or Alt held, never a game key); the results
+and the player's overlay on / off go to ops/runtime/hotkeys.json, the core
+publishes the effective keys and every surface prints those, never a
+literal (decision 0058). OVL-KEYS-CORE (2026-11-20): the core reads the
+client's ops/runtime/hotkeys.json only on a stat change (8 KB cap, every
+key through safe_accelerator), publishes snapshot hotkeys (eval / toggle:
+key, want, registered, fallback; overlay_on), and the token-gated POST
+/api/hotkeys writes eval_hotkey / overlay_toggle to config/local.json,
+refusing a game key or the other chord's key; Checks shows hotkey and
+hotkey_toggle rows plus an overlay_off note; the core registers no key and
+sends nothing. Reverses if: a fallback key clashes with a game
+bind in play, GGG's overlay rules change (decision 0003), or the operator
+orders fixed keys.

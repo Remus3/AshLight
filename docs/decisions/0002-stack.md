@@ -313,3 +313,24 @@ allows one measured step of the process CPU clock on top of it.
   main only (then a regression row and a bisect), Windows gives the
   process clock a finer step (the allowance then shrinks by itself), or
   the window or the budget changes (then re-derive the step arithmetic).
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: OVL-SMOKE-DAILY (AUTO-22, F-199)
+
+OVL-SMOKE-DAILY (AUTO-22, F-199): the loop step
+tools/loop_steps/overlay_smoke.py runs the opt-in live overlay smoke
+(python -m pytest -q tests/test_overlay_smoke.py with AL_OVERLAY_SMOKE=1,
+hidden, below-normal priority, 600 s limit) from post_work at most once a
+local day (state ops/runtime/watch/overlay_smoke.json), never HALTed or
+dry, and only when the dev host's own core reports game_idle true
+(loopback, ports.resolve, runtime token after the hello proof, no proxy);
+a core that is not reachable is unknown, runs nothing and leaves the day
+open; a scratch root without injected seams reads no core and starts
+nothing; a red verdict is one checklist row 'overlay-smoke' that stays
+until a later green run and files nothing; it never lists processes or
+windows and sends no input (decision 0029). Reverses if: the smoke breaks
+play on an idle day, game_idle misfires as idle while the operator plays,
+or the operator rules the smoke must stay manual.

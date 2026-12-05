@@ -143,3 +143,25 @@ never reached startCore.
 Reverses if: the heartbeat misfires on slow starts, the hand-over costs a
 start past its budget, or the shell entries must name the new version
 before its confirm (then a stable home stub).
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: RUN-SECOND-LINE-CLIENT (F-127, decision 0005 amendment 2026-
+
+RUN-SECOND-LINE-CLIENT (F-127, decision 0005 amendment 2026-11-18): the
+desktop client's main process (app/client/window.js, never the overlay
+page) runs the hello health check every 30 s from its first open; after 4
+failed checks in a row it runs scripts\run.ps1 once through the launcher,
+at most once per 15 minutes, and connect()'s own start counts toward that
+limit. run.ps1 converges, so it starts only the missing core and
+supervisor. When keepalive.json says "gave-up", Launcher.readGiveUp passes
+on only the restart count and a known reason word, and giveUpLine turns
+them into a fixed sentence with no path. That sentence shows on the failed
+page when there is no start-error line. An open companion follows the
+watch's start: the starting page, then the dashboard or the failed page.
+There is no tray note (design 0001 section 7.1). Reverses if: the watch
+restarts a core the player stopped on purpose, 4 x 30 s proves too slow or
+too eager in play, or a give-up reason has to say more than the count and
+the reason.

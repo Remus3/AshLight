@@ -218,3 +218,20 @@ Reverses if: PoB starts fixing calc bugs in releases that leave the
 reference outputs unchanged and players miss them, GGG patches become so
 frequent that one move per cycle means a move per release, or a LuaJIT
 security fix must land without a PoB move.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: Optional calc component
+
+Optional calc component: PoB-PoE2 and LuaJIT hash-pinned in
+config/tc_pins.json (archive hash and content digest; a re-generated
+archive is accepted only on an equal content digest; amendment
+2026-11-20), fetched by setup.ps1 -TcCalc only on opt-in, never
+vendored (decision 0018). Reverses if: GitHub archives stop being
+byte-stable, either license leaves MIT / permissive, or LuaJIT ships
+hashed release binaries. Amended 2026-11-21 (TC-PIN-POLICY): at most one
+PoB pin move per game patch cycle unless a release changes a reference
+output; LuaJIT moves only with a PoB move; the toolchain is removed after
+a verified build.

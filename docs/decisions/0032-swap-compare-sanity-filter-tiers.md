@@ -114,3 +114,19 @@ non-weapon slots for nothing).
 Reverses if: PoB renames its disableReason texts (update WEAPON_REASONS;
 the live test reads the real one), PoB moves mainSkill out of
 calcsTab.mainEnv, or players want shield requirements worded the same way.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: The card names the item a swap replaces (better slot first, 
+
+The card names the item a swap replaces (better slot first, one-hand
+weapons in either hand of a dual wielder); nonsense PoB outputs fall back
+to the weights with a "looks wrong" notice, except a weapon PoB says the
+main skill can't use (PoB's own disableReason via the bridge, never an
+own skill table), which is a worded downgrade; filter value tiers from
+the cached poe.ninja prices, Show only, never Hide (decision 0032 and its
+amendment). Reverses if: a legit 0-DPS swap state should show, PoB
+renames its weapon disableReason texts, off-hand bases lose their
+words, or the tier thresholds misfire in play.

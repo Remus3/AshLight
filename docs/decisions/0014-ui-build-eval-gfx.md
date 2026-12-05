@@ -103,3 +103,24 @@ while the twin stays). Why: every new holder fits the existing 2 lines +
 one card cap and the fixed window size, so the decision 0002 budgets are
 unchanged. Reverses if: unchanged (section 10 of design 0001 is amended
 to allow two cards).
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: OVL-KEY-HINT
+
+OVL-KEY-HINT: the hint is the last card-slot holder (after moment). When
+the slot is empty it shows one muted line, '<key>: check an item'. The
+key is the bound item-check key from the published hotkeys view; no
+known key means no hint. The line has no expiry (expires_at null) and
+is exempt from the dashboard-twin rule, which points at the item-check
+help text. Any card hides it, and so does an open trade request while
+parts.trade is on, on both the core and the page; parts.hint off hides
+it. It is due while no real press was ever recorded and fewer than 3
+game sessions (log_opened seen while a key was known) were counted. The
+marker key_hint {pressed, sessions} is validated in the OverlayView
+store, so once the hint retires it never returns, across a core
+restart. It reads nothing and sends nothing. Reverses if: players miss
+the line after 3 sessions, the key-known session rule misfires in play,
+or the hint shows over a card in play.

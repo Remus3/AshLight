@@ -164,3 +164,25 @@ Reverses if: the operator withdraws the order, research 0071 is accepted
 stay away, the host serves login-gated or GGG-derived paid content or
 executables through the read path, a dive reads past the stated bounds, or
 a second host is wanted (a new ruling).
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: DIVE-ON-DEMAND (AUTO-13, F-171)
+
+DIVE-ON-DEMAND (AUTO-13, F-171): a watcher source asks for a research
+dive by writing ops/runtime/watch/dive_request.json through
+upstream_watch.request_dive. The tick step tools/loop_steps/dive_request.py
+checks every URL with tools/webfetch.py allowed(). A request that is
+malformed or has a refused URL is dropped, never retried. A request waits
+while a DD-<date> record or a deep-dive research file of today exists (one
+dive a day, shared with the idle dive), and while the runs budget is
+unreadable or at or over 60 percent of its cap. Otherwise it is dispatched
+as a deep-dive DD-<date> even when rows are open: the spawn uses
+DEEP_EXTRA (no WebFetch or WebSearch), and the request file is removed
+once the record reads dispatched. The idle dive is skipped while the
+newest dive, idle or requested, is under 7 days old, whatever it
+proposed. Reverses if: requested dives crowd out row work, the 60 percent
+share proves wrong in practice, or a source needs more than one dive a
+day.

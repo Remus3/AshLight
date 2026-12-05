@@ -103,3 +103,24 @@ and a bad new core never loops.
   of the per-start token (then the dashboard needs a token re-read path).
 - A reload restart loses state that Client.txt cannot rebuild (then code
   reload needs a hand-off file or stays manual).
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: RUN-PERF-PARSE-ONCE (F-178, F-108 B6)
+
+RUN-PERF-PARSE-ONCE (F-178, F-108 B6): a hot-reload watch with
+from_doc builds its value from the document its check already parsed,
+so each change is parsed once; with share=True every watch on one file
+uses one SharedDoc; world_areas feeds the zone level table and the
+waypoint graph, and base_items the base list and the flask table, from
+one parse each; each table keeps its own last good copy and note
+(decision 0042); the parsed document is kept only for a table that
+joins late, until the next get finds every table up to date (at most
+10 s), then dropped; zoneguide.FileCache is gone (the graph is a watch
+outside the Checks registry and keeps its last good copy);
+tests/test_budget_start.py checks bytes parsed at start are at most 1.2
+times the JSON bytes opened. Reverses if: holding the document until
+the next get breaks B5, a table needs a different size cap or check
+from the other table on its file, or the per-table notes misfire.

@@ -113,3 +113,36 @@ guide with a Checks note.
   same threshold as the under-level line, server/al/underlevel.py). The
   old fixed rule (more than 2 levels under) equals the default. The
   "push" band is unchanged.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: ZONE-GUIDE
+
+ZONE-GUIDE: per-zone guide in AshLight's own words (facts from public
+sources, nothing copied, unsure facts left out), one guide file (goal,
+bonus, layout, next, boss element); src and checked on every entry, a boss
+entry its own; facts only from the attributed snapshots, GGG Data Exports,
+AshLight's own Client.txt observations and operator-pasted text
+(DATA-GUIDE-BOSS: campaign.BOSS_ZONES is gone, the boss hint reads the
+guide's boss element), waypoints from the snapshot graph, quest tracker from entered zones per character (never claims a reward
+was taken), visits file under the run-history switch, guide file hot
+reloaded via hotreload.register (decisions 0043, 0042); each guide entry may
+carry an authored short (at most 34 characters, own words, empty when
+unsure) that the view publishes as `short` and the overlay shows instead of
+`line`, and a bad short makes the file malformed (decision 0043 amendment
+2026-11-19). Reverses if: a licence objection, verified PoE2 quest log
+lines, or the operator rules the file unwanted.
+DATA-GUIDE-FACTS: every campaign area id of the cached world_areas snapshot
+has a guide entry with a goal (an objective, or a bonus for a side zone) or
+`"skip": true` (no permitted source for a goal; such an entry carries only
+skip, src and checked; it shows no act default, only its waypoint; a bad
+skip makes the file malformed). New or changed entries cite only snapshot:,
+ggg-export:, log or operator, never a research note, checked against a
+frozen baseline in tests/test_provenance.py. Root Hollow, Library of Kamasa,
+Isle of Decay and Brinerot Cove are skips until OA-37 pastes text. The point
+books read 'A book of 2 points' (kind other), with no passive or weapon-set
+claim. Reverses if: the operator pastes the reward or zone text (OA-37), an
+allowed source settles the kind of point, or a skipped area proves to need a
+guide in play.

@@ -316,3 +316,67 @@ a copy that already staged, for one bounded extra request per release.
 Reverses if: the operator rules the pull window unneeded, GitHub limits
 or bars the extra read, or idle applies are seen to stall because the
 confirming read keeps failing (then a bounded retry).
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entries below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: Install checks (REL-UPDATE-CHECKS, F-077, DEP-11)
+
+Install checks (REL-UPDATE-CHECKS, F-077, DEP-11): in an installed copy,
+Checks shows an "Installed copy" row with the version, the previous
+version and the last update result (its age written in from "at"). It
+also shows at most one "Update" row: a fail row with the fix after a
+rollback to the running version, which clears after 7 days or when the
+next update result replaces it, else a note naming the newest staged
+version. A checkout has no row. The report puts these rows first, under
+the header fields. Core.diag_facts()["install"] reads the marker
+(paths.read_marker), <home>/staged, data/update_skip.json and
+logs/reports/last-update.json through jsonfile, never restoring a .bak.
+It passes on only checked versions, fixed words and times, never the
+free-text reason. It never imports server/al/install, never fetches and
+never switches. Reverses if: the installer's report or staged format
+changes, report.py gains its own install fields, or the 7-day clear
+hides a repeated rollback.
+
+### Moved entry: REL-UPDATE-TRIGGER (F-077, DEP-17)
+
+REL-UPDATE-TRIGGER (F-077, DEP-17): with a newer release in the cached
+update answer, web data on, the wording acknowledged, "update_click_only"
+off and game_idle true (decision 0029, never a process check), the core
+starts the installer's `<python> boot.py server.al.install update --yes
+--home <home>` hidden, detached and below-normal (updates.maybe_start from
+tick_update), at most once a day per version, never beside a run still
+going, never for a version already staged, never in a checkout. The
+token-gated POST /api/update-now (Host / Origin / Sec-Fetch-Site checks,
+empty JSON body only, answers {started, state} with a fixed word) starts it
+at once without the idle gate or click-only (core.update_now).
+"update_click_only" is on the settings allow-list. The snapshot 'update'
+block adds staged and click_only. The core only starts the process and
+downloads nothing; applying stays the client's next start (apply-now filed
+as REL-UPDATE-APPLY-NOW). Reverses if: the installer's update command
+changes, game_idle misfires as idle in play, or the operator rules the
+automatic start unwanted.
+
+### Moved entry: REL-AUTOSTART-SETTINGS (F-073, F-077, DEP-17; decisions 0011
+
+REL-AUTOSTART-SETTINGS (F-073, F-077, DEP-17; decisions 0011, 0065):
+Settings > Appearance and tools holds one 'Start with Windows' row
+(web/autostart.js). It shows the same recorded choice as the tray. It reads
+the client's autostartState once when it is wired, and the click goes
+through the preload's argument-free autostartOn or autostartOff. After a
+click it reads the record again at 1.5, 4 and 10 s, and if the record never
+follows, the box goes back and the row says "Not saved". In a plain browser
+the box is disabled and the row reads 'Set this in the AshLight app.' The
+About and data update block adds three controls, all in an installed copy
+only (the "install" Checks row is present). The first is a line naming a
+staged version when that version is not the newest. The second is 'Update
+now', shown while a newer or staged version exists and web data is on and
+acknowledged. It sends one POST /api/update-now with the token header, a
+JSON content type and no body, and the answer word is said in plain words
+beside it. The third is the click-only switch, saved as a one-key settings
+import ({kind, schema 1, settings: {update_click_only}}). The player's value
+holds until the snapshot's click_only agrees. Reverses if: the client gains
+a completion signal for the autostart script, the core gets its own
+click-only route, or the bounded re-reads prove too slow or too eager in
+use.

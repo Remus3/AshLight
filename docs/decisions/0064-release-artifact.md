@@ -239,3 +239,26 @@ release, attestation or upload. release.yml, its v* trigger and its three
 write scopes are unchanged. Full record: decision 0099.
 
 Reverses if: decision 0099 reverses.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: REL-STAGE-SANDBOX
+
+REL-STAGE-SANDBOX: `release.py stage --sandbox` (off by default; operator
+act OA-14) adds step 8, sandbox_phases(). It builds a scratch folder under
+<sidecar>/Temp with the staged assets and the cached pinned runtimes,
+mapped read-only. A .wsb file turns off networking, clipboard, GPU, audio,
+video and printers, and maps one writable results folder. A generated
+phase script installs, reads back the per-user uninstall key, the
+shortcuts and the home, uninstalls, reads back again, writes result.json
+and shuts the sandbox down. The tool only checks that
+%SystemRoot%\System32\WindowsSandbox.exe exists. It never turns a Windows
+feature on and never asks for elevation, and a missing feature fails the
+step with the reason. A runtime that is not cached also fails the step and
+is never downloaded. stage.json "sandbox" is "skipped" without the flag,
+else the step's status. Reverses if: Windows Sandbox drops .wsb mapped
+folders or LogonCommand, the live OA-14 run shows the desktop mapping or
+ProtectedClient breaks the phases, or the operator rules a missing feature
+should be a skip, not a FAIL.

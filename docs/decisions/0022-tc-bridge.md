@@ -336,3 +336,59 @@ build XML and hotkey-read item text; nothing reaches the game).
 - Reverses if: PoB needs a file write at Low (then a LocalLow temp
   folder), a supported install layout refuses the label (then the
   lowered-token route), or a live start shows a start-time cost.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: TC-CALC-CONFINE-PROC
+
+TC-CALC-CONFINE-PROC: Calc child confinement: every bridge start passes
+the child only the allow-listed environment names (SYSTEMROOT, WINDIR,
+TEMP, TMP, LUA_PATH, LUA_CPATH). On Windows the child starts suspended and
+is resumed only once it is inside its own job object (stdlib ctypes): kill
+on job close, one active process, 1536 MB per-process memory limit. The
+job handle closes with the bridge or the core. A start that cannot be
+confined is killed and raises BridgeUnavailable (decision 0022 amendment
+2026-11-19). Reverses if: PoB needs another environment name or a helper
+process, a real build needs more than the memory limit, or job objects are
+refused in a supported install layout.
+Amended 2026-11-29 (AUDIT-CALC-UILIMITS): the job object also sets
+JOBOBJECT_BASIC_UI_RESTRICTIONS, mask 0xFF (all 8 UI classes: other
+processes' USER handles, clipboard read and write, system parameters,
+display settings, global atoms, desktop, exit windows), before the spawn;
+a failed set refuses the start (BridgeUnavailable); Job.limits() reads it
+back. Reverses if: PoB's headless load needs one of those classes, or
+Windows drops the info class.
+Amended 2026-11-29 (TC-CALC-LOW-IL): the calc child runs at Low
+integrity. Setup labels the sidecar luajit.exe Low through System32
+icacls /setintegritylevel Low by absolute path (idempotent: a run whose
+exe already reads Low changes nothing). The bridge labels an unlabelled
+exe before each start, and while the child is still suspended inside its
+job reads its token integrity (TokenIntegrityLevel, stdlib ctypes). A
+child above Low is killed, the exe is labelled again and the start
+refused (BridgeUnavailable; status() names luajit-integrity until a Low
+start). The exepin hash and its size / mtime record are unchanged; start
+cost unchanged (about 1.5 s). Reverses if: PoB needs a file write at Low
+(then a LocalLow temp folder), a supported install layout refuses the
+label (then the lowered-token route), or a live start shows a start-time
+cost.
+Amended 2026-12-04 (AUDIT-61-CALC-DLL-PIN, decision 0109): the calc
+child's LUA_CPATH is only the absolute <pob>/runtime/?.dll (no
+cwd-relative entry), and the pinned lua_sha256 also covers every
+runtime/*.dll (tools/tc_pin.py is_lua and bridge.py is_runnable, one
+rule; setup, archive_digests and tc_drift trial re-hash them), so a
+changed, added or removed runtime DLL refuses the start with 'calc
+component changed, re-run setup'. Reverses if: PoB needs a native module
+outside runtime/, or its runtime DLL bytes prove unstable across
+archives.
+TC-CALC-CONFINE-LUA: after the
+HeadlessWrapper load bridge.lua removes os.execute, io.popen,
+os.tmpname, package.loadlib and the ffi require route, empties
+package.cpath, makes os.remove / os.rename / write-mode io.open return
+nil plus a reason and io.output to a file raise, and drops the debug
+functions that reach the kept originals; PoB stays unmodified; a
+test-only probe proves each call fails (listed in CALC_TESTS of
+tests/test_marks.py) and the drift guard fails if PoB starts using a
+dropped entry point. Reverses if: PoB's headless path needs a dropped
+entry point, or a pin moves its start out of the HeadlessWrapper load.

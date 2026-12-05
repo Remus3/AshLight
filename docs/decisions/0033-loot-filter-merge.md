@@ -126,3 +126,16 @@ Reverses if: GGG documents keywords the table lacks and players see false
 "can't read" lines (then extend the table), the plural rule misreads a
 real class name in play, the snapshot stops carrying item_class, or the
 operator rules the report unwanted.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: Loot filter merge
+
+Loot filter merge: the player picks their own filter in the browser; the
+core gets the bytes only (token API, 2 MB, UTF-8 text), prepends
+AshLight's Show blocks in a marked section, keeps the rest byte-identical
+and returns a download; no path, no file, no log (decision 0033).
+Reverses if: GGG forbids tools reading or rewriting user filters, or the
+core ever needs a path or a stored copy.

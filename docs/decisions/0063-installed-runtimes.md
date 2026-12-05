@@ -106,3 +106,47 @@ before use, fetched only by the installer, never by the running core
 
 The spike fails, a publisher drops hash-verifiable assets, or a licence
 objection appears.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entries below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: DEP-06 runtimes and command builder
+
+DEP-06 runtimes and command builder: paths.python_exe / electron_exe
+read the install marker's "python" / "electron" plain folder name under
+<home>/runtime, with no stat of the runtime folder (None for an unusable
+name; a checkout uses the running interpreter and
+app/node_modules/electron/dist); paths.python_cmd is the one Python
+spawn builder: today's `-m` form in a checkout, `<python>
+<payload>/boot.py <module>` in an install, with an optional payload root
+so version N+1 can self-test while N runs; keepalive core_command /
+run_preflight and procs.electron_dir go through it; boot.py at the
+payload root puts its own folder first on sys.path and runs the module
+as `__main__`; the runtime's ._pth stays the publisher's file (spike
+record docs/ops/runtime-spike-record.md). Reverses if: a boot.py start
+breaks a module that relies on `-m` semantics, or a re-spawn site cannot
+take the builder (then the ._pth line plus a `-c` self-test).
+
+### Moved entry: Installed-copy runtimes
+
+Installed-copy runtimes: CPython at the exact version and sha256 in
+config/runtime_pins.json (the embeddable amd64 zip) and the unmodified
+Electron zip at the exact version and sha256 in config/electron_pin.json,
+fetched at install by the installer's own process
+(pinfetch.ensure_runtime: hosts www.python.org, github.com,
+release-assets.githubusercontent.com, objects.githubusercontent.com;
+AshLight User-Agent, no cookie; a wrong hash leaves nothing in the
+target), never bundled and never fetched by the running core; boot.py
+plus one command builder (paths.python_cmd); no Electron fuse flipped
+(decision 0063). Scripts find Python, Electron and the paths only through
+scripts/al_env.ps1 (Get-AlPython, Get-AlPythonCmd, Invoke-AlPython,
+Get-AlPaths, Get-AlElectron: `<python> -m` in a checkout, `<python>
+<payload>oot.py <module>` with the private runtime in an install);
+setup.ps1 and build.ps1 refuse an installed home; build.ps1 -Package runs
+tools/release.py build alone; the client's children get home.js
+childEnv(), which strips app/guards.js STRIPPED_ENV (ELECTRON_RUN_AS_NODE,
+NODE_OPTIONS) (REL-RUNTIME-SCRIPTS). Reverses if: the spike fails, a
+publisher drops hash-verifiable assets, a licence objection appears, a
+script needs a lookup al_env.ps1 cannot give, or calc_setup.ps1 must keep
+its own.

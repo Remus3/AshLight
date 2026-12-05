@@ -315,3 +315,52 @@ Links, downloads and the first-run place of the companion window.
   install marker cannot give a Python path to the script, the
   BelowNormal setup is seen costing game FPS, or the operator wants
   Python resolved in JS.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: DESKTOP-CLIENT
+
+DESKTOP-CLIENT: the Electron app with --client is the desktop client
+(companion window on its own session partition, tray, overlay) in one
+process; the overlay exists only inside it (no bare-overlay start; run.ps1
+starts the client); X closes the window to the tray (tray Quit stops
+everything); tray Minimize-Restore / overlay toggle / Restart overlay /
+Quit; token in the URL fragment; a small fixed set of named, argument-free preload actions (restart
+overlay, autostart on / off / state, set up the calc); "set up the calc"
+is one ipcMain handler answering only the exact companion sender frame,
+one run at a time, and app/client/launcher.js setupCalc() is its one
+spawn: the fixed scripts\calc_setup.ps1 through the absolute System32
+PowerShell, hidden, not detached, no argument; the script sets itself
+BelowNormal and runs tools/tc_pin.py setup --opt-in (installer calc
+--opt-in in an installed copy), never setup.ps1; the Checks calc row
+shows the button only in the client while the row is off or needs a fix
+(decision 0041 amendment 2026-11-20, rulings Q-08, W16-1, W16-2);
+only https links to the hosts in config/link_hosts.json (or their
+subdomains) leave via shell.openExternal, while the companion has focus,
+at most 1 a second and 5 a minute (github.com joined the list 2026-11-23,
+REL-UPDATE-NOTICE-UI adjudicator ruling, for the releases link only: the
+page shows the core's update.releases_url built from
+config/public_repo.json, never a host literal under web/); downloads are
+saved only from the core
+origin with .build, .filter, .json or .txt; with no saved place the
+companion opens on the largest display that is not the overlay's
+(decision 0041 amendment 2026-11-19); the logon task may start it
+tray-only; the preload action set is fixed and argument-free (decision
+0041 amendment 2026-11-18); per-user Start Menu +
+Desktop shortcut from setup.ps1; no packaged .exe (decision 0041).
+The companion returns without focus (showInactive, never focus / show /
+restore / maximize) when the log wakes (overlay gate false -> true,
+app/parts/40-wake.js), only when its saved bounds sit wholly on a display
+other than the overlay's (8 px allowance for the invisible window
+border); tray switch "Open AshLight when the game wakes", default on,
+kept in client-prefs.json in the runtime dir (decision 0041 amendment
+2026-11-19). poe.ninja joined config/link_hosts.json 2026-11-23
+(DATA-PRICE-NINJA-LINK, adjudicator ruling) for the price card's
+category page link only. The player opens it with a click. The app
+requests nothing for it.
+Reverses if:
+the overlay must run without the client, a release channel makes a
+signed .exe worth its build deps, or the companion renderer breaks the
+RAM budget in play.

@@ -163,3 +163,126 @@ Reverses if: authored node lists prove too costly to keep (then rule a
 waypoint fill again); a real PoB output makes the repeat-run test
 non-identical; the follow default annoys players in play; or PoB stops
 reporting support applicability through the bridge.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: KINDLER
+
+KINDLER: the build generator "Kindler" ranks AshLight-authored archetype
+templates (server/al/data/archetypes.json, JSON never run as code, src
+and checked, hot reloaded, nothing copied) scored only by Path of
+Building through the bridge: at most 12 candidates in 60 s on the
+Generate click only, a partial labelled; calc off shows one unscored
+template with no DPS or EHP; tree node ids checked against the cached
+tree export, never guessed; up to 6 tabs in ops/runtime/gen_builds.json
+(0036 bounds, cleared by Clear run history, exported, no item text);
+tri-state toggles; no own calc, tree search or optimiser (decision 0081,
+amends 0004; amended 2026-11-19: Pasted build tab fixed, Kindler tabs
+move left / right, rename (32 characters) and close with an inline
+confirm; one result key, PoB-ranked by the 0024 blend, ties by template
+id then variant, byte-identical repeats, a partial never cached as
+final; stages from levelling to maps with skills, support links, gem
+timing from the gems snapshot, ordered passives, ascendancy and per-slot
+item focus; per-tab "follow Play guidance" on by default, reading only
+published zone, act and level, never claiming a step done).
+KINDLER-DATA: theorycraft/archetypes.py checks archetypes.json (schema
+1, fixed key allow-lists, src and checked per template and stage, hot
+reloaded); resolve() only looks up and drops tree node ids missing from
+the cached export with a note, gems unchecked until a gems snapshot
+exists; the validator check() (connectivity from class and ascendancy
+start, order, point budget (level - 1) + bonus_points, gem and zone ids)
+runs only in tests and KINDLER-TEMPLATES. KINDLER-TEMPLATES: 4 authored
+templates (melee, spell, minion, bow), 7 stages from G1_1 to early maps;
+gem names from cached base_items until DATA-GEMS-SNAP, no gem levels or
+bonus points authored. KINDLER-ENGINE: POST /api/kindler-generate
+{id, op generate|read} runs one Generate at a time on Kindler's own
+daemon worker; candidates in toggle-match then id order, one variant
+per stage skill, at most 12; PoB XML takes its class index and
+ascendancy id from the cached tree export, gem level 20, no items;
+ranked by percent of the best candidate under the 0024 blend, ties
+template id then variant; key over class, toggles, archetypes sha256,
+PoB commit, tree export sha256, 10-level band; final results cached in
+memory (16 keys), never partial or calc-off. KINDLER-PLAN:
+theorycraft/kindlerplan.py builds the top-ranked template's plan (stages
+with skills and support links, gem steps at the snapshot level else the
+authored level marked unchecked, ordered passives with point count and
+budget, ascendancy nodes by trial, per-slot focus); with the calc on,
+non-weapon slots are ranked by PoB per-mod weights from one plain rare
+amulet probe item (at most delta.MAX_PROBES calcs per result, one run at
+a time on the planner's daemon worker, cached in memory per result key);
+weapon slots, calc off and stats with no key or zero weight keep the
+authored order; the stage resolver reads only published area_id,
+area_level and level (zone, act, area level outside acts, level band,
+nearest planned level) and never claims a step done; POST
+/api/kindler-generate op plan answers {state, plan, focus, current},
+current null while follow is off; support applies comes from
+KINDLER-SUPPORT-FIT: the bridge command support_fit reads, for each active
+skill of the loaded build, PoB's own effectList against its supportList
+(no own rule); calcwire turns the reply into {skill: {support: bool}}
+bounded to 64 skills, 16 supports and 80-character names; the planner asks
+it on its own worker in the same run as the focus probes, one composed
+build per stage only for stages with an unanswered link (no swap calc),
+answers cached per result key; applies is true or false from PoB, and null
+before the run ends, with the calc off, or for a gem PoB did not
+recognise; no new route; bridge.lua lockdown unchanged. KINDLER-UI-RESULT:
+the plan card is built on first
+show after the editor card; stages one at a time with Previous / Next
+stage, three card pages (Skills and gems, Passives, Item focus) cut into
+parts of at most 10 rows, gem and stat names open the shared item info
+popover, a Follow Play guidance chip with a Now badge and a why line, no
+weight or score number, plan read only via op plan.
+KINDLER-WEAPON-BASE: an attack template (toggle melee or bow) names one
+authored weapon base, the optional template field "weapon" in
+archetypes.json (schema 1, key allow-list widened); archetypes.base_index
+reads only released bases of attack weapon classes from the cached
+repoe-fork base_items snapshot; a weapon is checked only when that index
+names it, else checked=False with a note and nothing is composed (never
+guessed); kindler.compose_xml puts a checked weapon in "Weapon 1" as a
+plain item ("Rarity: NORMAL" plus the base name), and with no weapon the
+empty item set stays byte-identical; check() refuses an attack template
+with no weapon and, with the snapshot, a base it does not name, a class
+that does not fit the toggle, or a base needing a higher level than the
+first stage; the result key keeps decision 0081's inputs; the Kindler
+server words (hot reload names, weapon item class names, the resolve
+weapon note, which never reaches a player) live in
+server/al/text/kindler.py, listed in docs/design/copy/kindler.md under
+"Server words".
+KINDLER-FIT-MEASURE: tests/test_play_fit.py opens a Kindler tab on a
+static copy of the assembled page (real web/kindler.js, fake core, one
+srcdoc iframe per size, read by --dump-dom, no core and no port) and
+measures the editor card at all 5 cockpit and 2 flow sizes, new tab and
+worst case (6 tabs with 32-character labels, full note, stale partial,
+longest status words; tools, rename and confirm modes), and the plan
+card on every stage, page and part, each keeping the G4 slack and
+clipping nothing (flow sizes: no horizontal scroll); kindler.css keeps
+New and the head words on one line and the status beside Generate in the
+cockpit, and in the compact class the Build panel shows two equal
+columns while a plan shows (full keeps editor in column 1, plan in
+columns 2-3).
+KINDLER-GEM-VARIANT: skill gem variant ids come only from the pinned
+PoB-PoE2 src/Data/Gems.lua, read as text (never run as Lua) under its
+pob2_files sha256 and the checkout marker; an id is composed only when
+PoB holds the gem name under several variants and the template's
+checked weapon class picks exactly one of them (Mace Strike with a one
+hand mace is Melee1HMacePlayer); otherwise the gem is written by name,
+byte-identical to before, never guessed; the result key is unchanged.
+Reverses if: PoB drift makes route XML unreliable,
+12 candidates in 60 s breach the 0024 / 0028 budgets,
+automatic regeneration is wanted and shown to cost no FPS, 6 tabs prove
+too few, a name collision or GGG use of the word is found, the operator
+rules generated builds out of scope, authored node lists prove too
+costly to keep, a real PoB output makes the repeat-run test
+non-identical, the follow default annoys players in play, PoB moves
+support selection out of effectList / supportList, the extra stage
+loads breach the 0024 / 0028 budgets, attack scoring
+needs items (KINDLER-WEAPON-BASE), a review rules another rank
+baseline, per-slot local mods change the focus ranking in play, the
+stage priority misfires in play, PoB stops reading a normal item's name
+line as its base, a template needs a weapon per stage, a stale
+cached result is seen after a base_items refresh, the plan or editor
+card gains rows that break the measured slack, the compact two-column
+split feels cramped in use, `@media not (...)` fails in the pinned
+Electron, or PoB renames its gem skill ids or drops Gems.lua
+(KINDLER-GEM-VARIANT).

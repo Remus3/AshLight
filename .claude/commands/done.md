@@ -29,11 +29,9 @@ remaining steps and repeats nothing destructive.
 - `python tools/leak_sweep.py --tree` - must print no HALT.
 - Run fresh this turn; never carry a sub-agent's green forward. RED: fix and
   re-run; a pre-existing unrelated red becomes the hand-off's first action.
-- Wave gate policy (decision 0060): a package agent runs only the files
-  `python tools/test_select.py` prints for its diff (the ungated list
-  file-named, the gated list through the suite gate); the whole suite runs
-  once per merge batch through the suite gate before main moves, and this
-  ritual's suite run above is that one whole suite for the session's batch.
+- Wave gate (decision 0060, CLAUDE.md Gates): package agents run the files
+  `python tools/test_select.py` prints; the whole suite runs once per merge
+  batch, and this run is the session batch's one.
 
 ### 2. Commit (batched, coherent), then push main when origin exists
 
@@ -65,7 +63,9 @@ remaining steps and repeats nothing destructive.
   new row with `python tools/roadmap.py new` and close one with
   `python tools/roadmap.py done <ID> <who>`. Exit 1 (a bad row file)
   changes nothing: its stderr line becomes a hand-off `NOTE:` bullet.
-- New settled decisions: `docs/decisions/` plus one CLAUDE.md "Settled" line.
+- New settled decisions: `docs/decisions/` plus one CLAUDE.md "Settled"
+  bullet, short: the rule, the decision number and `Reverses if`; the detail
+  stays in the decision doc (decision 0110).
 
 ### 5. Reap finished worktrees (kit v22)
 

@@ -160,3 +160,42 @@ built. The state lines and layout lines above stand.
   opens Recent. It stays open until the player's click (nothing collapses
   by itself); a reconnect does not reopen a Build card the player
   collapsed while the same alert showed.
+
+## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
+
+The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
+
+### Moved entry: UI 0082
+
+UI 0082: item names are link-like buttons opening one shared,
+fixed-position item info popover (web/iteminfo.js, one open, Escape
+returns focus, never resizes a card) over a cache-only token-gated GET
+/api/iteminfo; the visible "AshLight" header text goes (mark
+decorative, sr-only h1, document.title kept) and "Version <x.y.z>,
+build <12 hex>" shows in the footer and Settings > About and data by
+widening RUN-BUILD-STAMP-UI (WEB-PLAY-FOOT-ONE-ROW, 2026-11-24: the
+footer shows the build cut to 7 hex so it keeps one 32 px row at
+1024 px; Settings > About and data keeps the full 12); cards on Build and items and Run collapse
+to their title row, open cards share the freed height by grid fr
+tracks, Play and Settings never collapse, an alert expands its card
+(decision 0082; amended 2026-11-19: collapse buttons only in the
+desktop client window (window.alClient), state in the core in
+ops/runtime/ui_layout.json behind token-gated GET / PUT /api/ui/layout,
+card-id allow-list, one .bak, Saver retry, no localStorage, not
+exported, not cleared by Clear run history). Amended 2026-11-23
+(UI-CARD-COLLAPSE): plug routes may be PUT (do_PUT falls through to the
+plug after the guard, else 405); GET / PUT /api/ui/layout in
+server/al/plug/uilayout.py; web/pager.js fitRows / refit give a card
+whose column-mate is collapsed a fixed extra row count (264 px full, 236
+px compact at s = 1), and web/search.js rowPager uses it; the Recent
+card is keyed eventsbox by its class; alerts open their card until the
+player's click. Reverses if: the popover
+covers Play regions in play or native popover misbehaves in Electron,
+item names stop being unique cache keys, plain-browser users miss a
+visible name or a screen-reader check fails the heading order, the
+build format stops splitting at "+", a collapsed card hides a needed
+alert or the fr sharing makes the pager flicker, decision 0075 rules
+otherwise, the operator rules the title text should stay, or the
+operator wants the browser to collapse cards, the layout exported or
+cleared with run history, a plug PUT route bypasses the guard, or the
+fixed extra rows show slack, overflow or flicker in play.
