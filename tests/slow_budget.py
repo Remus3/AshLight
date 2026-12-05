@@ -147,6 +147,21 @@ SLOW_TABLE = {
         (SLOW_S, "an ast pass over every test file"),
     "tests/test_budgets.py::test_core_idle_cpu_under_1_percent_with_dashboard_and_overlay_streams":
         (SLOW_S, "samples real core CPU over a fixed idle window"),
+    # TEST-SLOW-BUDGET-LOAD-FLAKE-20261204: over the 6 s scaled ceiling in
+    # the busy gate on 9e630a08 (0.2 to 0.8 s alone); the scratch-root and
+    # snapshot cuts took the rest of test_version.py off the checkout scan
+    "tests/test_version.py::test_version_matches_app_package_and_lock":
+        (SLOW_S, "reads every tracked file for version stamps"),
+    "tests/test_version.py::test_every_stamped_line_holds_version":
+        (SLOW_S, "reads every tracked file for version stamps"),
+    "tests/test_version.py::test_bump_check_is_a_noop_at_head":
+        (SLOW_S, "git status of the checkout plus a stamp scan in a child"),
+    "tests/test_version.py::test_bump_refusals_write_nothing":
+        (SLOW_S, "runs release.py bump in four child processes"),
+    "tests/test_version.py::test_bump_on_scratch_changes_exactly_the_version_paths":
+        (SLOW_S, "runs release.py bump twice on a scratch git repo"),
+    "tests/test_watch_dependabot.py::test_soft_budget_gate_does_not_hold_the_row":
+        (SLOW_S, "real git commits of row files"),
 }
 
 

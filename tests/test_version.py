@@ -45,6 +45,21 @@ def _status(cwd):
     return sorted(set(p for p in changed + new if p.strip()))
 
 
+def _snapshot(repo):
+    """{rel path: bytes} of every file in a scratch repo outside .git."""
+    return {p.relative_to(repo).as_posix(): p.read_bytes()
+            for p in repo.rglob("*")
+            if p.is_file() and ".git" not in p.relative_to(repo).parts}
+
+
+def _changed(repo, before):
+    """Scratch paths changed, added or removed since `before` (the index
+    state right after _scratch): _status without two git starts per look
+    (TEST-SLOW-BUDGET-LOAD-FLAKE-20261204)."""
+    now = _snapshot(repo)
+    return sorted(p for p in set(before) | set(now) if before.get(p) != now.get(p))
+
+
 def _scratch(tmp_path, extra=None):
     """A git repo holding copies of the version files plus `extra` files."""
     repo = tmp_path / "scratch"
@@ -195,15 +210,20 @@ def test_semver_order():
             rv.parse(bad)
 
 
-def test_tag_must_equal_v_plus_version():
+def test_tag_must_equal_v_plus_version(tmp_path):
+    # the tag rule on a scratch copy: four whole-checkout stamp scans made
+    # this the slowest call under load (TEST-SLOW-BUDGET-LOAD-FLAKE-20261204);
+    # test_version_matches_app_package_and_lock checks the checkout itself
     version = rv.source_version(ROOT)
     assert rv.tag_ok("v" + version, version)
     assert not rv.tag_ok(version, version)
     assert not rv.tag_ok("v" + version + "-rc.1", version)
-    assert rv.check(ROOT, tag="v" + version) == []
-    assert rv.check(ROOT, tag="v9.9.9")
-    assert _run("bump", "--check", "--tag", "v" + version).returncode == 0
-    assert _run("bump", "--check", "--tag", "v9.9.9").returncode == 1
+    repo = _scratch(tmp_path)
+    assert rv.check(repo, tag="v" + version) == []
+    assert rv.check(repo, tag="v9.9.9")
+    root = ("--root", str(repo))
+    assert _run("bump", "--check", "--tag", "v" + version, *root).returncode == 0
+    assert _run("bump", "--check", "--tag", "v9.9.9", *root).returncode == 1
 
 
 def test_bump_on_scratch_changes_exactly_the_version_paths(tmp_path):
@@ -241,17 +261,19 @@ def test_bump_on_scratch_changes_exactly_the_version_paths(tmp_path):
 def test_bump_refusals_write_nothing(tmp_path):
     old = rv.source_version(ROOT)
     repo = _scratch(tmp_path)
+    before = _snapshot(repo)
     for version in (old, "0.0.1", "not-a-version"):
         proc = _run("bump", version, "--root", str(repo))
         assert proc.returncode == 1, (version, proc.stdout)
-        assert _status(repo) == []
+        assert _changed(repo, before) == []
     doc = json.loads((repo / rv.PKG_REL).read_text(encoding="utf-8"))
     doc["version"] = "9.9.9"
     (repo / rv.PKG_REL).write_text(json.dumps(doc, indent=2) + "\n",
                                    encoding="utf-8", newline="\n")
     proc = _run("bump", "0.99.0", "--root", str(repo))
     assert proc.returncode == 1 and "not consistent" in proc.stderr
-    assert _status(repo) == [rv.PKG_REL]
+    assert _changed(repo, before) == [rv.PKG_REL]
+    assert _status(repo) == [rv.PKG_REL]  # git agrees with the snapshot
 
 
 def test_bump_check_is_a_noop_at_head():
@@ -262,14 +284,15 @@ def test_bump_check_is_a_noop_at_head():
     assert _status(ROOT) == before
 
 
-def test_unknown_or_unbuilt_subcommand_exits_2(monkeypatch, capsys):
+def test_unknown_or_unbuilt_subcommand_exits_2(tmp_path, monkeypatch, capsys):
     assert _run("frobnicate").returncode == 2
     assert _run().returncode == 2
     assert _run("bump").returncode == 2
     monkeypatch.setitem(release.COMMANDS, "ghost", "ghost_never_built")
     assert release.main(["ghost"]) == 2
     assert "not built yet" in capsys.readouterr().err
-    assert release.main(["bump", "--check"]) == 0
+    # a scratch root: the dispatch is under test, not the checkout's stamps
+    assert release.main(["bump", "--check", "--root", str(_scratch(tmp_path))]) == 0
 
 
 def test_dispatch_table_is_fixed():
