@@ -304,6 +304,32 @@ def test_plug_holds_after_a_press_and_never_publishes_with_the_calc_off():
     assert off.state.published == [] and h2.get() is None
 
 
+def test_plug_cancels_and_starts_no_load_while_the_game_is_idle():
+    # AUDIT-61-CALC-IDLE-READS: an idle game (decision 0029) cancels a read
+    # in flight and starts no load, so TC-CALC-IDLE's reap is not undone;
+    # the read resumes by itself once the game wakes.
+    calc = FakeCalc()
+    core = FakeCore(build_xml(), calc)
+    idle = [True]
+    core.game_idle = lambda: idle[0]
+    reader = SyncReader(calc=lambda: core.tc_calc)
+    cancels = []
+    real_cancel = reader.cancel
+    reader.cancel = lambda: (cancels.append(1), real_cancel())[1]
+    holder = plug.Holder(core, reader=reader)
+    holder.tick()
+    holder.tick()
+    assert calc.loads == [] and core.state.published == []
+    assert len(cancels) >= 1
+    idle[0] = False
+    holder.tick()
+    assert len(calc.loads) == 5
+    assert core.state.published[-1][1]["state"] == ch.FINAL
+    # a broken idle read counts as not idle
+    core.game_idle = lambda: 1 / 0
+    assert holder.game_idle() is False
+
+
 def test_item_check_is_unchanged():
     import inspect
     from server.al.theorycraft import delta, evaluate, press

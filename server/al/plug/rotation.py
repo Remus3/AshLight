@@ -172,9 +172,11 @@ def situation(area_id, zone, in_hideout, in_town, guide_doc):
 
 
 class Holder:
-    def __init__(self, core, reader=None, rules=None, tags=None, clock=time.monotonic):
+    def __init__(self, core, reader=None, rules=None, tags=None, clock=time.monotonic,
+                 idle=None):
         self.core = core
         self.clock = clock
+        self._idle = idle
         self.reader = reader if reader is not None else rotread.Reader(
             calc=self._calc, gates=self._gates, pin=kindler.pob_pin)
         self._rules = rules if rules is not None else rules_cache()
@@ -202,6 +204,13 @@ class Holder:
     def _gates(self):
         gates = getattr(self.core, "exposure_gates", None)
         return gates.elements() if gates is not None else ()
+
+    def game_idle(self):
+        fn = self._idle if self._idle is not None else getattr(self.core, "game_idle", None)
+        try:
+            return bool(fn()) if callable(fn) else False
+        except Exception:  # noqa: BLE001 - unknown reads as not idle
+            return False
 
     # -- the press hook (core.press_hooks)
     def on_press(self, text, at):
@@ -268,7 +277,16 @@ class Holder:
         """The Reader answer for this tick: a running read is only polled;
         a new read starts on a change, an off calc is re-asked every
         RETRY_EVERY_S and a read a press cancelled is retried, never within
-        PRESS_HOLD_S of a press."""
+        PRESS_HOLD_S of a press. While game_idle is true a read in flight
+        is cancelled and none starts (TC-CALC-IDLE: the reaped calc is not
+        cold-started); the cancelled read is retried once the game wakes."""
+        if self.game_idle():
+            try:
+                self.reader.cancel()
+            except Exception:  # noqa: BLE001
+                pass
+            return prev if prev is not None else {"state": rotread.PENDING, "key": None,
+                                                  "result": None}
         state = prev["state"] if prev is not None else None
         stale = False
         if prev is not None and prev["key"] is not None and state == rotread.PENDING:
