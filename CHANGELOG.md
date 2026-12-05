@@ -7,7 +7,7 @@ Every AshLight version, newest first. Generated from docs/releases/<version>.md 
 This version brings internal changes only.
 <!-- /lead -->
 
-Also: 43 internal changes.
+Also: 47 internal changes.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
