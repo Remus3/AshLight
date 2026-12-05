@@ -119,3 +119,12 @@ def test_step_on_the_main_checkout_reads_root(monkeypatch, tmp_path):
     root = make(tmp_path)
     monkeypatch.setattr(step, "ROOT", root)
     assert [r["id"] for r in step.checklist(_T(root))] == ["blocked-due"]
+
+
+def test_claude_md_start_line_names_blocked_past():
+    """AL-W49-4 (decision 0112): the CLAUDE.md Session workflow Start bullet
+    lists dated BLOCKED rows past their date at session start."""
+    text = (ROOT / "CLAUDE.md").read_text(encoding="ascii")
+    sec = text.split("## Session workflow", 1)[1].split("\n## ", 1)[0]
+    start = sec.split("- Start:", 1)[1].split("\n- ", 1)[0]
+    assert "`python tools/roadmap.py blocked --past`" in " ".join(start.split())

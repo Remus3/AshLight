@@ -422,7 +422,9 @@ of the HALT check.
 ## Session workflow
 
 - Start: read `AL-NEXT-SESSION.txt`, this file, `ROADMAP.md`, `git log -10`;
-  triage `moon_sync_inbox/` with `fleet_inbox.classify()`; print the
+  triage `moon_sync_inbox/` with `fleet_inbox.classify()`; list dated
+  BLOCKED rows past their date with
+  `python tools/roadmap.py blocked --past`; print the
   `Session <n> checklist` (kit `fleet_checklist.py`).
 - Research grows in `docs/research/NNNN-<topic>.md` (index:
   `docs/research/README.md`); every claim cites a source with an access date.
