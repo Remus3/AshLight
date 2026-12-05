@@ -81,6 +81,7 @@ from server.al import acl, exepin, jsonfile, paths, webfetch  # noqa: E402
 from server.al.pinfetch import (  # noqa: E402,F401
     HashMismatch, UnsafeArchive, _NoRedirect, check_members, file_matches)
 from server.al import pinfetch  # noqa: E402
+from server.al.fsretry import rmtree_retry  # noqa: E402
 from server.al.theorycraft import bridge as calc_bridge  # noqa: E402
 
 COMPONENTS = ("pob2", "luajit")
@@ -465,8 +466,13 @@ def ensure_extracted(name, spec, archive, parent, force=False):
     tree = tree_digest(target)
     want = spec.get(CONTENT_KEY)
     if want and tree != want:
-        # our own extract of a refused archive: replaceable, never vouched for
-        shutil.rmtree(target, ignore_errors=True)
+        # our own extract of a refused archive: replaceable, never vouched for;
+        # retried past a scanner's handle on a just-extracted file (a lock
+        # that never clears leaves an unmarked tree, re-extracted next run)
+        try:
+            rmtree_retry(target)
+        except OSError:
+            pass
         raise HashMismatch(f"{name}: extracted tree does not match the pinned content "
                            f"digest ({tree} vs {want}); refusing")
     (target / MARKER).write_text(json.dumps({

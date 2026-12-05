@@ -101,11 +101,12 @@ def http_stream(url, max_bytes, hosts, purpose, max_redirects=MAX_REDIRECTS,
 
 def quarantine(path):
     """Move a bad archive aside as <name>.rejected (replaceable data; kept
-    for inspection). Returns the new path."""
+    for inspection). Returns the new path. The rename is retried while a
+    scanner holds the just-written file (TEST-TC-PIN-DIGEST-FLAKE-20261204)."""
     path = Path(path)
     bad = path.with_name(path.name + ".rejected")
     try:
-        os.replace(path, bad)
+        replace_retry(path, bad)
     except OSError:
         pass
     return bad

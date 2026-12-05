@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import sys
+import threading
 import zipfile
 from pathlib import Path
 
@@ -20,12 +21,25 @@ POB_COMMIT = "a" * 40
 LJ_COMMIT = "b" * 40
 
 
+ZIP_TIME = (2024, 1, 1, 0, 0, 0)
+
+
+def _member(name, attr):
+    """A ZipInfo with a fixed time (never the clock: the same files must
+    give the same bytes on every call, TEST-TC-PIN-DIGEST-FLAKE-20261204)
+    and the attributes writestr(name) would give."""
+    info = zipfile.ZipInfo(name, date_time=ZIP_TIME)
+    info.external_attr = attr
+    return info
+
+
 def _zip(top, files, compression=zipfile.ZIP_STORED, order=None):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=compression) as zf:
-        zf.writestr(top + "/", "")
+        zf.writestr(_member(top + "/", (0o40775 << 16) | 0x10), "")
         for name in (order or list(files)):
-            zf.writestr(f"{top}/{name}", files[name])
+            zf.writestr(_member(f"{top}/{name}", 0o600 << 16), files[name],
+                        compress_type=compression)
     return buf.getvalue()
 
 
@@ -685,6 +699,55 @@ def test_content_digest_mismatch_refuses(world):
         tc_pin.run_setup(doc, environ=env, fetch=world["fetch"], which=_no_compiler)
     assert "extracted tree" in str(e.value)
     assert not lay["pob2_checkout"].exists() and not lay["stamp"].exists()
+
+
+def test_zip_helper_bytes_do_not_depend_on_the_clock(monkeypatch):
+    # TEST-TC-PIN-DIGEST-FLAKE-20261204 root cause: writestr(name) stamps
+    # the current time (2 s DOS steps), so the "bytes match" step of
+    # test_content_digest_mismatch_refuses re-built a zip that no longer
+    # matched the fixture's pin once a slow run crossed a 2 s boundary
+    import zipfile as zf_mod
+    clock = [1_700_000_000.0]
+    monkeypatch.setattr(zf_mod.time, "time", lambda: clock[0])
+    first = _zip("t", POB_FILES)
+    clock[0] += 3600
+    assert _zip("t", POB_FILES) == first
+
+
+def _hold_briefly(path, secs=0.15):
+    """Open path (no FILE_SHARE_DELETE on Windows, like a scanner's handle)
+    and close it after secs: a transient lock on a just-written file."""
+    f = open(path, "rb")
+    threading.Timer(secs, f.close).start()
+
+
+def test_digest_refusal_survives_a_transient_lock_on_the_extracted_tree(
+        world, monkeypatch):
+    # TEST-TC-PIN-DIGEST-FLAKE-20261204: rmtree(ignore_errors=True) left the
+    # refused tree behind when a scanner held a file in it (assert at the
+    # end of test_content_digest_mismatch_refuses)
+    real = tc_pin.tree_digest
+
+    def digest(target, select=None):
+        out = real(target, select)
+        if select is None:
+            _hold_briefly(Path(target) / "src" / "HeadlessWrapper.lua")
+        return out
+    monkeypatch.setattr(tc_pin, "tree_digest", digest)
+    test_content_digest_mismatch_refuses(world)
+
+
+def test_digest_refusal_survives_a_transient_lock_on_the_rejected_part(
+        world, monkeypatch):
+    # TEST-TC-PIN-DIGEST-FLAKE-20261204: quarantine swallowed the failed
+    # rename, so no .part.rejected appeared under a scanner's handle
+    real = tc_pin.pinfetch.quarantine
+
+    def quarantine(path):
+        _hold_briefly(path)
+        return real(path)
+    monkeypatch.setattr(tc_pin.pinfetch, "quarantine", quarantine)
+    test_content_digest_mismatch_refuses(world)
 
 
 def test_luajit_source_is_rehashed_before_a_build(world):

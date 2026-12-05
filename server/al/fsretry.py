@@ -13,6 +13,7 @@ install.payload and install.selftest can all import it without a cycle.
 """
 
 import os
+import shutil
 import time
 
 # the waits between tries (about 10 s in all); the last try's error is raised
@@ -32,3 +33,35 @@ def replace_retry(src, dst, delays=None, sleep=None):
         except PermissionError:
             sleep(delay)
     os.replace(src, dst)
+
+
+# a file deleted while another handle (FILE_SHARE_DELETE) is open stays
+# "delete pending" and keeps its folder non-empty
+ERROR_DIR_NOT_EMPTY = 145
+
+
+def _transient(e):
+    return isinstance(e, PermissionError) or getattr(e, "winerror", None) == ERROR_DIR_NOT_EMPTY
+
+
+def rmtree_retry(path, delays=None, sleep=None):
+    """shutil.rmtree(path), retried after each wait in `delays` (default
+    REPLACE_DELAYS) while a scanner or indexer handle blocks it (a
+    PermissionError, or a folder kept non-empty by a delete-pending file);
+    a path already gone is done; the last try's error is raised; any other
+    error is raised at once (TEST-TC-PIN-DIGEST-FLAKE-20261204)."""
+    sleep = sleep or time.sleep
+    for delay in (REPLACE_DELAYS if delays is None else delays):
+        try:
+            shutil.rmtree(path)
+            return
+        except FileNotFoundError:
+            return
+        except OSError as e:
+            if not _transient(e):
+                raise
+            sleep(delay)
+    try:
+        shutil.rmtree(path)
+    except FileNotFoundError:
+        pass

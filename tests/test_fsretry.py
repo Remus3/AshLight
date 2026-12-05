@@ -90,7 +90,51 @@ def test_fsretry_imports_nothing_of_ashlight():
         elif isinstance(n, ast.ImportFrom):
             assert n.level == 0, "no relative import"
             mods.add(n.module)
-    assert mods <= {"os", "time"}
+    assert mods <= {"os", "shutil", "time"}
+
+
+def test_rmtree_retry_survives_transient_locks_then_raises(tmp_path, monkeypatch):
+    # TEST-TC-PIN-DIGEST-FLAKE-20261204: a sharing violation (32) or a
+    # delete-pending file keeping its folder non-empty (145) is retried
+    tree = tmp_path / "t"
+    (tree / "sub").mkdir(parents=True)
+    (tree / "sub" / "f").write_text("x", encoding="ascii")
+    real = fsretry.shutil.rmtree
+    errs = [PermissionError(13, "in use"), OSError(41, "not empty")]
+    errs[1].winerror = 145
+    calls, waits = [], []
+
+    def flaky(p):
+        calls.append(p)
+        if errs:
+            raise errs.pop(0)
+        return real(p)
+    monkeypatch.setattr(fsretry.shutil, "rmtree", flaky)
+    fsretry.rmtree_retry(tree, sleep=waits.append)
+    assert not tree.exists() and len(calls) == 3
+    assert waits == list(fsretry.REPLACE_DELAYS[:2])
+    # gone already: done, no wait
+    del waits[:]
+    fsretry.rmtree_retry(tree, sleep=waits.append)
+    assert waits == []
+
+    def locked(p):
+        raise PermissionError(13, "in use")
+    monkeypatch.setattr(fsretry.shutil, "rmtree", locked)
+    with pytest.raises(PermissionError):
+        fsretry.rmtree_retry(tmp_path, sleep=waits.append)
+    assert waits == list(fsretry.REPLACE_DELAYS)
+
+
+def test_rmtree_retry_does_not_retry_other_errors(tmp_path, monkeypatch):
+    waits = []
+
+    def bad(p):
+        raise NotADirectoryError(20, "x")
+    monkeypatch.setattr(fsretry.shutil, "rmtree", bad)
+    with pytest.raises(NotADirectoryError):
+        fsretry.rmtree_retry(tmp_path, sleep=waits.append)
+    assert waits == []
 
 
 def test_payload_site_survives_two_permission_errors(tmp_path, monkeypatch):
