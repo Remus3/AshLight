@@ -388,6 +388,66 @@ def test_the_read_never_starts_the_calc_and_ends_when_it_is_reaped(tmp_path):
     assert core.state.views[plug.VIEW]["state"] == worngap.FINAL
 
 
+class ProcBridge:
+    """A bridge double whose "process" starts on the first command, as the
+    real Bridge does; counts the starts."""
+
+    def __init__(self):
+        self.up = False
+        self.starts = 0
+
+    def _need(self):
+        if not self.up:
+            self.up, self.starts = True, self.starts + 1
+
+    def load_build(self, xml):
+        self._need()
+
+    def set_item(self, text, slot=None):
+        self._need()
+
+    def outputs(self, keys=None):
+        self._need()
+        return {"FullDPS": 100.0, "Life": 1000.0}
+
+    def running(self):
+        return self.up
+
+    def stop(self):
+        self.up = False
+
+
+def test_a_reaped_calc_plus_a_provider_call_starts_no_process(tmp_path):
+    """AUDIT-61-WORNGAP-GATE (audit 2026-12-03 P2-3): after a TC-CALC-IDLE
+    reap, a provider() call (a dashboard read, a zone entry) holds a calc
+    object again with no process; the worn-gap read waits for the process
+    and starts none (decision 0106), then runs once a press brings it up."""
+    from server.al.theorycraft import calcwire
+    t, b = [0.0], ProcBridge()
+    p = calcwire.Provider(lambda: True, available=lambda: True, get_bridge=lambda: b,
+                          clock=lambda: t[0], stop=b.stop)
+    core = FakeCore(tmp_path, None, {"Ring 2": _ring(20)})
+    core.tc_calc_enabled = lambda: True
+    core.tc_provider = p
+    now = [1000.0]
+    holder = _holder(core, now)
+    p()(_build(), {})  # a press started the process
+    assert b.starts == 1
+    t[0] = calcwire.IDLE_STOP_S + 1
+    assert p.reap() is True and not b.up
+    assert callable(p()) and p.running()  # the dashboard read: object, no process
+    for _ in range(3):
+        _settle(holder)
+    assert b.starts == 1 and not b.up  # no cold luajit start
+    assert core.state.views.get(plug.VIEW) is None
+    # the next press starts the process: the read runs by itself
+    p()(_build(), {})
+    assert b.starts == 2
+    _settle(holder)
+    assert core.state.views[plug.VIEW]["state"] == worngap.FINAL
+    assert b.starts == 2
+
+
 def test_a_better_worn_set_publishes_no_rows(tmp_path):
     core = FakeCore(tmp_path, FakeCalc(), {"Gloves": GLOVES_BETTER})
     now = [1000.0]

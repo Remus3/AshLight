@@ -2158,8 +2158,14 @@ class Core:
                       if isinstance(t, dict) and isinstance(t.get("checked_at"), (int, float))]
             book_at = max(stamps) if stamps else None
         rates_at = self.rates.doc.get("checked_at")
+        # AUDIT-61-WORNGAP-GATE: the process, not the held calc object
+        up = getattr(self.tc_provider, "process_up", None)
+        try:
+            calc_running = bool(up() if callable(up) else self.tc_provider.running())
+        except Exception:  # noqa: BLE001 - a broken provider reads as down
+            calc_running = False
         changed = self.state.set_sources(
-            calc_on=calc_on, calc_running=self.tc_provider.running(),
+            calc_on=calc_on, calc_running=calc_running,
             rates_checked_at=rates_at if isinstance(rates_at, (int, float)) else None,
             book_checked_at=book_at)
         # REL-UPDATE-WIRE: the release check rides this tick (the built-in
