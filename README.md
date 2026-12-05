@@ -24,7 +24,8 @@ rules. See [what AshLight never does](#what-ashlight-never-does) and the
 
 Status: released for Windows. [Install it with one line](#install-windows):
 it needs about 400 MB of disk and no Python or Node.js of your own. To run
-from source instead, see [Quick start](#quick-start-windows).
+from source instead, see
+[Install from source (developers)](#install-from-source-developers).
 
 AshLight runs on a Windows 10 or 11 PC. Steam Deck and Linux are not
 supported: the overlay needs a Windows desktop, and gamescope game mode shows
@@ -111,25 +112,140 @@ The overlay: a small box in the top-left corner of the screen.
 
 ## Get started
 
-Most players want the release: paste the one line in
-[Install (Windows)](#install-windows) and skip the steps below. To run from
-source:
+Paste one line: [Install (Windows)](#install-windows), right below, holds it.
+It needs no Python or Node.js of your own, and AshLight then updates
+itself ([Update](#update)). [Uninstall](#uninstall) and
+[Verify your download](#verify-your-download) follow it.
 
-1. You need Windows 10 or 11, Python and, for the overlay and the AshLight
-   window, Node.js: [Quick start](#quick-start-windows) names the versions.
-2. Get the source: download it from the green Code button (Download ZIP) and
-   unpack it, or run `git clone https://github.com/Remus3/AshLight.git` if
-   you have git.
-3. Open PowerShell in that folder and run the one command in
-   [Quick start (Windows)](#quick-start-windows). Start AshLight from its
-   shortcut. With no Node.js, run `scripts\run.ps1` and use the browser
-   dashboard.
+Developers who want to run AshLight from this repository's source: see
+[Install from source (developers)](#install-from-source-developers).
 
-## Quick start (Windows)
+## Install (Windows)
+
+Open Windows PowerShell as yourself (not with "Run as admin") and paste this
+one line:
+
+<!-- al-version-stamp: release.py bump writes the version into the line below -->
+```powershell
+irm -UserAgent 'AshLight/0.6.0 (installer)' https://github.com/Remus3/AshLight/releases/latest/download/install.ps1 | iex
+```
+
+It downloads the small installer of the latest release and runs it. The
+installer:
+
+- checks every file it downloads against the release's `SHA256SUMS.txt`
+  before it unpacks anything, and stops with nothing installed if a hash
+  is wrong or missing;
+- fetches the two runtimes AshLight runs on, a private Python from
+  python.org and the unmodified Electron from the Electron project's
+  GitHub releases, each checked against its pinned size and SHA-256;
+- installs for your user only, in `%LOCALAPPDATA%\Programs\AshLight`, and
+  never asks for admin rights;
+- adds an AshLight shortcut in the Start Menu and on the desktop and an
+  AshLight entry in Installed apps, then opens AshLight. The first window
+  asks before it reads `Client.txt`; that is the one click.
+
+It needs about 400 MB of disk. Every request names AshLight and its
+version, goes only to GitHub and python.org, and carries no cookie or
+account id. The installer never looks for the game and never reads or
+writes a game folder. To install somewhere else, run
+`$env:AL_INSTALL_DIR = '<folder>'` in the same window before the line (a
+folder inside a Steam library or the game's own folder is refused).
+
+### Install from the release files
+
+To check everything before anything runs, or to install offline: from the
+release page, download `install.ps1`, `AshLight-<version>-app.zip`,
+`release.json` and `SHA256SUMS.txt` into one folder, check them (see
+[Verify your download](#verify-your-download)), then run in that folder:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Zip .\AshLight-<version>-app.zip
+```
+
+`-ExecutionPolicy Bypass` applies to this one command only. Your Windows
+setting stays as it is. Add `-RuntimeDir <folder>` to use the two runtime
+zips you downloaded yourself (the Python embeddable zip and the Electron
+zip at the versions `release.json` names); they are checked against the
+same pins. `-InstallDir <folder>` picks the folder and `-NoStart` installs
+without opening AshLight.
+
+## Update
+
+An installed copy updates itself while web data is on. With web data on, it
+looks for a newer release every 6 hours and downloads it while the game
+looks closed. It checks
+the size and SHA-256 against the release's `SHA256SUMS.txt` and GitHub's
+own record of the file. It switches at the next start of AshLight, at least
+a few hours after the release was published. If the new version does not
+start, AshLight goes back to the previous one by itself. Test versions
+(pre-releases) are never offered. With web data off, AshLight checks
+nothing.
+
+To update at once, click Update now in Settings, About and data; AshLight
+restarts while it switches. Tick Update only when I click
+Update now there to stop the automatic download.
+
+To update by hand, paste the install line again. It upgrades in place and
+keeps your settings and data. The release-files route above, with the new
+release's files, does the same. From a source copy, see
+[Update from source](#update-from-source).
+
+## Uninstall
+
+An installed copy: open Windows Settings, then Apps, then Installed apps
+(Apps and features on Windows 10), and choose Uninstall next to AshLight. Or run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\AshLight\uninstall.ps1"
+```
+
+If you installed somewhere else, use that folder in place of
+`$env:LOCALAPPDATA\Programs\AshLight`.
+
+It asks nothing. It stops AshLight and removes the program, its runtimes,
+the two shortcuts, the logon autostart if you turned it on, and the
+Installed apps entry. Your settings and run history stay in the `data`
+folder; add `-Purge` to move that to the Recycle Bin too, or `-DryRun` to
+see what would go without removing anything. It ends by naming what stays.
+Files you saved elsewhere yourself, such as a downloaded `.build` guide or
+loot filter, are yours to delete: it never looks in your game folders.
+
+From a source copy, see [Uninstall from source](#uninstall-from-source).
+
+## Verify your download
+
+Each release is immutable: its files cannot be changed once it is
+published. Three checks, each in PowerShell in the folder that holds the
+files (the last two need the GitHub CLI, `gh`):
+
+1. Hashes. It shows the file arrived whole: run
+   `Get-FileHash .\AshLight-<version>-app.zip -Algorithm SHA256` and check
+   that the hash it prints equals the zip's line in `SHA256SUMS.txt`. Do
+   the same for `install.ps1` and `release.json`.
+2. Build attestation. It shows the project's release workflow built the
+   file from the tagged source:
+   `gh attestation verify .\AshLight-<version>-app.zip --repo Remus3/AshLight`
+3. Release asset. It shows the file is the one attached to that release:
+   `gh release verify-asset v<version> .\AshLight-<version>-app.zip --repo Remus3/AshLight`
+
+The installer makes the first check by itself. It cannot make the other
+two; [SECURITY.md](SECURITY.md#release-provenance) says what it does verify.
+
+## Install from source (developers)
 
 Most players install the release instead: see
-[Install (Windows)](#install-windows). This section runs AshLight from a copy of this repository's source (see
-steps 1-2 of [Get started](#get-started) for how to get it).
+[Install (Windows)](#install-windows). This section runs AshLight from a
+copy of this repository's source:
+
+1. You need Windows 10 or 11, Python and, for the overlay and the AshLight
+   window, Node.js (the versions are named below).
+2. Get the source: download it from the green Code button (Download ZIP) and
+   unpack it, or, if you have git, run `git clone` with the Source address
+   in Links above.
+3. Run the one setup command below in that folder, then start AshLight from
+   its shortcut. With no Node.js, run `scripts\run.ps1` and use the browser
+   dashboard.
 
 Needs Python 3.11 or newer. For a new install take 3.13 or newer, because
 python.org has no Windows installer for 3.11 or 3.12 any more. Check Python
@@ -264,118 +380,6 @@ yourself. AshLight's own folder (`python -m server.al.paths` prints it as
   Restart overlay there. The overlay hides itself after 20 minutes with no
   game activity and comes back with the next log line.
 
-## Install (Windows)
-
-Open Windows PowerShell as yourself (not with "Run as admin") and paste this
-one line:
-
-<!-- al-version-stamp: release.py bump writes the version into the line below -->
-```powershell
-irm -UserAgent 'AshLight/0.6.0 (installer)' https://github.com/Remus3/AshLight/releases/latest/download/install.ps1 | iex
-```
-
-It downloads the small installer of the latest release and runs it. The
-installer:
-
-- checks every file it downloads against the release's `SHA256SUMS.txt`
-  before it unpacks anything, and stops with nothing installed if a hash
-  is wrong or missing;
-- fetches the two runtimes AshLight runs on, a private Python from
-  python.org and the unmodified Electron from the Electron project's
-  GitHub releases, each checked against its pinned size and SHA-256;
-- installs for your user only, in `%LOCALAPPDATA%\Programs\AshLight`, and
-  never asks for admin rights;
-- adds an AshLight shortcut in the Start Menu and on the desktop and an
-  AshLight entry in Installed apps, then opens AshLight. The first window
-  asks before it reads `Client.txt`; that is the one click.
-
-It needs about 400 MB of disk. Every request names AshLight and its
-version, goes only to GitHub and python.org, and carries no cookie or
-account id. The installer never looks for the game and never reads or
-writes a game folder. To install somewhere else, run
-`$env:AL_INSTALL_DIR = '<folder>'` in the same window before the line (a
-folder inside a Steam library or the game's own folder is refused).
-
-### Install from the release files
-
-To check everything before anything runs, or to install offline: from the
-release page, download `install.ps1`, `AshLight-<version>-app.zip`,
-`release.json` and `SHA256SUMS.txt` into one folder, check them (see
-[Verify your download](#verify-your-download)), then run in that folder:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Zip .\AshLight-<version>-app.zip
-```
-
-`-ExecutionPolicy Bypass` applies to this one command only. Your Windows
-setting stays as it is. Add `-RuntimeDir <folder>` to use the two runtime
-zips you downloaded yourself (the Python embeddable zip and the Electron
-zip at the versions `release.json` names); they are checked against the
-same pins. `-InstallDir <folder>` picks the folder and `-NoStart` installs
-without opening AshLight.
-
-## Update
-
-An installed copy updates itself while web data is on. With web data on, it
-looks for a newer release every 6 hours and downloads it while the game
-looks closed. It checks
-the size and SHA-256 against the release's `SHA256SUMS.txt` and GitHub's
-own record of the file. It switches at the next start of AshLight, at least
-a few hours after the release was published. If the new version does not
-start, AshLight goes back to the previous one by itself. Test versions
-(pre-releases) are never offered. With web data off, AshLight checks
-nothing.
-
-To update at once, click Update now in Settings, About and data; AshLight
-restarts while it switches. Tick Update only when I click
-Update now there to stop the automatic download.
-
-To update by hand, paste the install line again. It upgrades in place and
-keeps your settings and data. The release-files route above, with the new
-release's files, does the same. From a source copy, see
-[Update from source](#update-from-source).
-
-## Uninstall
-
-An installed copy: open Windows Settings, then Apps, then Installed apps
-(Apps and features on Windows 10), and choose Uninstall next to AshLight. Or run:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\AshLight\uninstall.ps1"
-```
-
-If you installed somewhere else, use that folder in place of
-`$env:LOCALAPPDATA\Programs\AshLight`.
-
-It asks nothing. It stops AshLight and removes the program, its runtimes,
-the two shortcuts, the logon autostart if you turned it on, and the
-Installed apps entry. Your settings and run history stay in the `data`
-folder; add `-Purge` to move that to the Recycle Bin too, or `-DryRun` to
-see what would go without removing anything. It ends by naming what stays.
-Files you saved elsewhere yourself, such as a downloaded `.build` guide or
-loot filter, are yours to delete: it never looks in your game folders.
-
-From a source copy, see [Uninstall from source](#uninstall-from-source).
-
-## Verify your download
-
-Each release is immutable: its files cannot be changed once it is
-published. Three checks, each in PowerShell in the folder that holds the
-files (the last two need the GitHub CLI, `gh`):
-
-1. Hashes. It shows the file arrived whole: run
-   `Get-FileHash .\AshLight-<version>-app.zip -Algorithm SHA256` and check
-   that the hash it prints equals the zip's line in `SHA256SUMS.txt`. Do
-   the same for `install.ps1` and `release.json`.
-2. Build attestation. It shows the project's release workflow built the
-   file from the tagged source:
-   `gh attestation verify .\AshLight-<version>-app.zip --repo Remus3/AshLight`
-3. Release asset. It shows the file is the one attached to that release:
-   `gh release verify-asset v<version> .\AshLight-<version>-app.zip --repo Remus3/AshLight`
-
-The installer makes the first check by itself. It cannot make the other
-two; [SECURITY.md](SECURITY.md#release-provenance) says what it does verify.
-
 ## Windows may warn
 
 A source install meets only the PowerShell execution policy, and its
@@ -469,8 +473,8 @@ AshLight is built by one maintainer with AI coding assistants; every change
 is reviewed and gated. The files, the gates and the unattended reads:
 [How this repository is run](docs/guide/how-it-works.md#how-this-repository-is-run).
 To use it, install the release with the one line in
-[Install (Windows)](#install-windows), or from source (see the
-[quick start](#quick-start-windows)).
+[Install (Windows)](#install-windows), or from source (see
+[Install from source (developers)](#install-from-source-developers)).
 
 ## Disclaimer
 

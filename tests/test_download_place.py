@@ -72,7 +72,7 @@ def test_readme_line_sits_beside_the_guide_link_outside_quick_start():
     flat = _flat(text)
     line = place_line(_repo())
     at = flat.index(line)
-    assert at < flat.index("## Quick start (Windows)")
+    assert at < flat.index("## Install from source (developers)")
     assert at < flat.index("## How this repository is run")
     para = next(p for p in text.split("\n\n") if line in _flat(p))
     assert "docs/guide/" in para

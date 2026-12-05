@@ -31,7 +31,9 @@ def _section(text, heading):
 
 def test_readme_quick_start_update_uninstall_shortcut():
     text = README.read_text(encoding="ascii")
-    qs = _section(text, "## Quick start (Windows)")
+    # README-RELEASE-FIRST: the source quick start is now "Install from
+    # source (developers)", below the release install
+    qs = _section(text, "## Install from source (developers)")
     setup = re.findall(r"^powershell .*-File scripts\\setup\.ps1.*$", qs, re.M)
     assert len(setup) == 1, setup
     for word in ("Update", "Uninstall", "shortcut"):
