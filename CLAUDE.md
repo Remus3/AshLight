@@ -1027,6 +1027,13 @@ full text and win on any difference (decision 0110).
   Reverses if: a sonnet review run misses a defect opus caught, test ids
   stop parsing, players find the ask repeated, or the 30-day re-check
   floods the checklist.
+- OPERATOR-AUTONOMY: dispatch until halted, self-fill when empty; an idle
+  tick with nothing open or in flight files at most one reviewed ROADMAP
+  row per self-fill pass (3 a day, 1 per category, at most 30 of 120 runs,
+  none past 80); weekly dive unchanged; loop_push on; installs, game
+  input and loop releases stay off (decision 0113). Reverses if: rows
+  are over half rejected in 2 weeks, self-fill passes a quarter of build
+  spend, runs near the cap, or the operator or MAIN re-orders.
 - Rules file shape: one short bullet per ruling here; the decision doc and its
   dated amendments hold the full text and win; a new ruling adds a decision
   doc plus one bullet (decision 0110). Reverses if: agents miss a rule only a

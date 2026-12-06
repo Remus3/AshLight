@@ -3,11 +3,16 @@
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0112
-are taken. Numbers are reserved in the plan before a wave starts.
+package uses the number in its new_files entry. 0077 to 0113
+are taken; the next free number is 0114. Numbers are reserved in the
+plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
 
+- 0113: Operator autonomy: dispatch until halted; a capped idle
+  self-fill (tools/loop_selffill.py) files one reviewed ROADMAP row per
+  pass (3 a day, 1 per category, 30 of 120 runs, none past 80); loop
+  push on; installs, game input and loop releases stay off.
 - 0112: W49 order N51140e: review-slot rows run sonnet unless HARD:,
   WIP parks name the failing test (tools/park_causes.py counts them),
   reasonless refusals asked once for a reason, every BLOCKED row dated

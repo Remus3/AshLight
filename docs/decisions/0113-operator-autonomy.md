@@ -1,0 +1,108 @@
+# 0113 - Operator autonomy: dispatch until halted, idle self-fill
+
+Date: 2026-12-05. Operator order, typed in the interactive session on
+2026-12-05 (a sibling tree's name redacted, FLEET item 7 and Public-repo
+hygiene):
+
+> "i want the work to be done autonomously ; akin to the repo on disk
+> [a sibling tree]"
+
+Adjudicator ruling 2026-12-05 (Q1 to Q4), taken now (FLEET item 1). The
+model is a sibling tree's autonomy mode: a standing order that turns "no
+open item" into self-generated audit, hardening, UX, test and research
+work, worked until the operator halts. A read-only gap study (untracked,
+in the sidecar Scratch) found AshLight's loop healthy but idle: every open
+row BLOCKED or date-gated and the weekly dive the only self-fill.
+
+## Decision
+
+1. Q1, cadence. The operator's order supersedes the MAIN weekly-dive
+   cadence for idle work, within bounded caps. The weekly idle deep-dive
+   and DIVE_BACKOFF_DAYS stay untouched (tools/loop_roadmap.py: "W44 (MAIN
+   ORDER Nee58d0 item 3), AUTO-13: the idle deep-dive is weekly"; the note
+   text itself was not found). A SEPARATE idle self-fill generator files
+   ROADMAP rows only. Interactive sessions follow the standing order
+   "dispatch until halted; self-fill when empty". Decision 0050 fetch rules
+   and decision 0112 (sonnet unless HARD:) are unchanged.
+2. Q2, the self-fill (tools/loop_selffill.py, mixed into the tick as
+   SelfFillMixin, wired at the idle point after the dive):
+   - runs only when nothing is dispatchable and nothing is in flight, and
+     only when the idle dive did not dispatch this tick;
+   - one pass = one lane item `SF-<YYYYMMDD>-<CATEGORY>` (kind self-fill,
+     route `self-fill`: sonnet, medium; a filed row is opus only when it
+     carries HARD:, decision 0112). Its prompt asks for ONE concrete,
+     verifiable improvement and exactly ONE ROADMAP.md row with ZERO-CLICK:
+     and ACCEPT:; it writes no code;
+   - at most 3 passes a local day (config/local.json
+     `loop.selffill_max_per_day`, default 3; separate from the dive's
+     `max_new_plans_per_day`), at most 1 per category a day (the item id);
+   - categories rotate: audit, hardening, ux-review, test-gap, code-health
+     (docs-fresh / code health), research. research IS the existing idle
+     dive; the self-fill never runs a second dive, so its rotation skips it;
+   - self-fill runs (usage lines whose note names an SF- item: the lane
+     run, its verifier and fix rounds) take at most 30 of every 120 runs in
+     the 24 h window, and none once the window's runs pass 80 of 120 (both
+     scale with the tree's cap from ~/.fleet/lanes.json);
+   - HALT, a usage-limit backoff, an unreadable budget and the runs cap stop
+     it (spawn_block); 3 consecutive zero-row settled passes in a category
+     rest that category 3 days from the last of them;
+   - the review step refuses a pass that adds more or fewer than one row, a
+     row without ZERO-CLICK: or ACCEPT:, or a row duplicating an open, done
+     or archived row (docs/roadmap/archive/ included);
+   - state is the loop's own item records (ops/loop/control/loop_items/)
+     and the kit usage log; no new state file.
+   The pass's merge commit is `docs(roadmap): idle self-fill <category> row`.
+3. Q3, loop push. `"loop_push": true` is set in the gitignored
+   config/local.json (OA-11): the loop's push worker pushes main when it is
+   clean, gated and ahead of origin/main. The pre-push guards are
+   unchanged.
+4. Q4, stays OFF: desktop or game input and screen control; installs
+   without asking (decisions 0002, 0018); a blocking Stop hook or any
+   ops/fleet_kit/ edit; a local runs-cap raise; tags or releases from the
+   loop (decisions 0073, 0102); BLOCKED game-side acts stay blocked.
+   Splitting the pure-code part of a blocked row into its own row is
+   encouraged when that part never reads the clipboard or screen without a
+   press and never sends input.
+
+LOOP-SPLIT-0113: tools/al_loop.py was at its 1300-line cap
+(tests/test_loop_split.py), so the backoff / spawn-gate, stall and
+checklist helpers moved to tools/loop_status.py first, behaviour unchanged
+and re-exported from al_loop as the same objects.
+
+## Alternatives
+
+- Shorten DIVE_BACKOFF_DAYS or raise max_new_plans_per_day (rejected: the
+  weekly dive is a MAIN order; a second research path would duplicate it,
+  and 3 zero-plan dives show research alone does not fill the queue).
+- Self-fill inside the dive lane (rejected: one category per run keeps each
+  pass small, its cost countable and its rest independent).
+- A new state file for passes (rejected: the item records already hold id,
+  dispatch time and outcome; one source cannot drift).
+- An auto-continue Stop hook or a /loop in the interactive session
+  (rejected: FLEET item 15 never blocks on Stop; the loop tick is already
+  the unattended driver).
+- Adopt the sibling tree's install and desktop-control grants (rejected:
+  the game ToS floor and decisions 0002 / 0018; FLEET items 1 and 6 lift
+  no floor).
+
+## Why
+
+The operator wants unattended progress. The loop already fires every 15
+minutes but had nothing dispatchable; a capped self-fill turns idle ticks
+into reviewed, deduplicated rows that the same loop then works, while the
+caps keep self-generated work below a quarter of the run budget and away
+from the cap. Loop push removes the last manual step between a gated merge
+and origin.
+
+## Reverses if
+
+- Q1: MAIN or the operator re-orders the cadence in writing; self-fill
+  rows are more than 50 percent rejected over 2 weeks; the runs cap is
+  approached; self-fill cost passes 25 percent of build spend.
+- Q2: idle rows are never accepted; average run use passes 60 of 120; the
+  inbox-vs-build split worsens; the operator sets other caps (the per-day
+  key is the first lever).
+- Q3: a leak or identity hit from a loop push, a red or ungated push, or
+  the operator withdraws it.
+- Q4: only the operator's written word or a MAIN ORDER can move an item,
+  and none can lift the game ToS floor.
