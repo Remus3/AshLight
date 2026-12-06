@@ -47,6 +47,14 @@ def test_pace_hourly_needs_ten_minutes_and_singular():
         "Pace: about 1:00 for the last level, 1.0 level an hour.")
 
 
+def test_pace_clock_hours_branch():
+    p = pace.Pace()
+    p.on_level(10, 0.0)
+    p.on_level(11, 3725.0)
+    # a level that took over an hour reads h:mm:ss
+    assert p.view(300.0, 0.0)["text"] == "Pace: about 1:02:05 for the last level."
+
+
 def test_pace_skipped_levels_and_new_character():
     p = pace.Pace()
     p.on_level(10, 0.0)
