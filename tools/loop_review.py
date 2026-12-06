@@ -295,6 +295,9 @@ class ReviewMixin:
             return self.marker_checks(wt)
         if rec.get("kind") == "order":
             return self.order_checks(rec, wt)
+        if rec.get("kind") == "self-fill":  # decision 0113: one row, tagged, no duplicate
+            import loop_selffill
+            return loop_selffill.selffill_checks(self.d.main_tree, wt)
         if rec.get("kind") != "deep-dive":
             return []
         main_titles = plan_titles(self.d.main_tree)

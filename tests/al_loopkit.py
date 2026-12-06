@@ -207,6 +207,7 @@ def deps(root, **over):
         lane_cap=lambda: 3,
         drift=lambda root, now: None,  # TC-DRIFT: never the network in tests
         docs_watch=lambda root, now: None,  # decision 0044: never the network
+        self_fill=False,  # decision 0113: the idle self-fill tests opt in
     )
     base.update(over)
     d = al_loop.Deps(root, **base)

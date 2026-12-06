@@ -149,6 +149,8 @@ def _subject_parts(rec):
     iid = _SCOPE_BAD_RX.sub("-", str(rec.get("id", "")).lower()).strip("-") or "item"
     if kind == "deep-dive":
         return "docs", "research", f"idle deep-dive {rec.get('date', '')}".strip()
+    if kind == "self-fill":  # decision 0113
+        return "docs", "roadmap", f"idle self-fill {rec.get('category', '')} row".strip()
     if kind == "handoff":
         title = rec.get("text") or rec.get("title") or rec.get("label", "")
     else:

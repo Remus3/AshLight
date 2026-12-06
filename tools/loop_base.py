@@ -94,6 +94,8 @@ ROUTES = {
     # hand-off bullet run in the review slot is a reviewer, not a code-writing
     # lane; a row marked HARD: keeps the plan route (opus)
     "review": ("sonnet", "medium"),
+    # decision 0113: an idle self-fill pass files one row, read-only (sonnet)
+    "self-fill": ("sonnet", "medium"),
 }
 # AL-W49-1: the marker that keeps a review-slot row on the plan route
 HARD_RX = re.compile(r"(?<![A-Za-z0-9-])HARD:")

@@ -75,6 +75,10 @@ MOVED = {
     "loop_merge": ("GateCache",),
     "loop_review": ("ReviewMixin", "ROUND_LOG_CAP", "ROUND_LOG_MAX_FINDINGS"),
     "loop_work": ("WorkMixin",),
+    # LOOP-SPLIT-0113: spawn gates, stall and checklist helpers
+    "loop_status": ("backoff_until", "backoff_hit", "backoff_clear", "spawn_block",
+                    "stall_of", "STALL_FLOOR_S", "_fire_of", "fire_count",
+                    "handoff_session", "render_checklist", "lane_checklist"),
 }
 INBOX_METHODS = ("inbox", "handled", "answer", "send_batches", "dest_inbox", "deliver_note",
                  "redeliver", "write_note", "answer_order", "orders", "queue_order")

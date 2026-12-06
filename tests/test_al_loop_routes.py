@@ -34,6 +34,7 @@ EXPECTED = {
     "verify": ("sonnet", "low"),
     "inbox": ("sonnet", "low"),
     "review": ("sonnet", "medium"),
+    "self-fill": ("sonnet", "medium"),  # decision 0113
 }
 
 

@@ -41,7 +41,8 @@ One tick, under ops/loop/control/loop.lock (fleet_watch.watch_lock):
      ROADMAP.md (repo root) rows are bullets `- [ ] ID (lane) title. ACCEPT:`;
      a row's lane hint picks that lane when it is free.
   e. Idle (nothing open, nothing in flight): one Path of Exile 2 deep-dive
-     lane per day (research doc + at most loop.max_new_plans_per_day rows).
+     lane per day (research doc + at most loop.max_new_plans_per_day rows);
+     else (decision 0113) one capped self-fill pass (tools/loop_selffill.py).
   f. Spawning stops at RUNS_CAP - 3 and during a usage-limit backoff
      (ops/loop/control/backoff.json, 30 min doubling, cap 6 h). Plan 100: the
      run count is max(headless_budget.json, headless_usage.jsonl) in the
@@ -96,8 +97,8 @@ import loop_steps  # noqa: E402  AUTO-01: every tick step is a tools/loop_steps/
 # merge, review and work-list code live in tools/loop_*.py, re-exported here as
 # the same objects (tests and tools/al_tests.py read al_loop.X; unused = F401).
 from loop_base import (  # noqa: E402
-    ATTENTION_STATES, BACKOFF_BASE_S, BACKOFF_CAP_S, BACKOFF_REL, CODE, DEEP_EXTRA,
-    DONE_STATES, GATE_RETRY, GATE_TIMEOUT_S, HALT_REL, HEADROOM, HOLD_STATES, INFRA_RX,
+    ATTENTION_STATES, BACKOFF_BASE_S, BACKOFF_CAP_S, BACKOFF_REL, CODE, DEEP_EXTRA,  # noqa: F401
+    DONE_STATES, GATE_RETRY, GATE_TIMEOUT_S, HALT_REL, HEADROOM, HOLD_STATES, INFRA_RX,  # noqa: F401
     KIT_CRASH_RX,
     IN_FLIGHT, Items, LOCK_REL, MAX_ATTEMPTS, MERGE_LOCK_REL, NO_CHANGE_OPEN,
     PROGRESS_TASK, PUSH_LAST_REL, PUSH_WORKER_REL, REVIEW_LOG_KEEP,
@@ -136,6 +137,13 @@ from loop_merge import GateCache, MergeMixin, last_lines  # noqa: E402
 from loop_review import ReviewMixin  # noqa: E402
 from loop_review import ROUND_LOG_CAP, ROUND_LOG_MAX_FINDINGS  # noqa: E402,F401
 from loop_work import WorkMixin  # noqa: E402
+from loop_selffill import SelfFillMixin  # noqa: E402  decision 0113: idle self-fill
+# LOOP-SPLIT-0113: backoff / spawn gate, stall, fire and checklist helpers
+from loop_status import (  # noqa: E402
+    STALL_FLOOR_S, _fire_of, backoff_clear, backoff_hit, backoff_until,  # noqa: F401
+    fire_count, handoff_session, lane_checklist, render_checklist, spawn_block,  # noqa: F401
+    stall_of,  # noqa: F401
+)
 
 
 # ---------------------------------------------------------------- dependencies
@@ -488,6 +496,7 @@ class Deps:
         self.docs_watch = lambda r, now: __import__("ggg_docs_watch").safe_check(r, now)
         # plan 093: the machine roster FLEET_ROSTER the kit statusline reads; tests pass None
         self.roster_path = os.environ.get("FLEET_ROSTER") or None
+        self.self_fill = True  # decision 0113: the idle self-fill (tests opt in)
         for key, val in over.items():
             setattr(self, key, val)
 
@@ -505,69 +514,9 @@ def _load_watch():
     return al_lane._load("fleet_watch", "ops/fleet_kit/fleet_watch.py")
 
 
-# ---------------------------------------------------------------- backoff
-
-def backoff_until(root):
-    doc = read_json(Path(root) / BACKOFF_REL, {}) or {}
-    return float(doc.get("until", 0) or 0)
-
-
-def backoff_hit(root, now, reason):
-    doc = read_json(Path(root) / BACKOFF_REL, {}) or {}
-    prev = int(doc.get("delay_s", 0) or 0)
-    delay = min(prev * 2, BACKOFF_CAP_S) if prev else BACKOFF_BASE_S
-    doc = {"delay_s": delay, "until": now + delay, "reason": ascii_text(reason, 200),
-           "since": iso(now)}
-    atomic_write(Path(root) / BACKOFF_REL, json.dumps(doc))
-    return doc
-
-
-def backoff_clear(root):
-    p = Path(root) / BACKOFF_REL
-    if p.exists() and (read_json(p, {}) or {}).get("delay_s"):
-        atomic_write(p, json.dumps({"delay_s": 0, "until": 0}))
-
-
-def spawn_block(root, budget, now):
-    """Why spawning must stop now (item f), or None. Shared by the tick and the
-    detached lane worker, which re-checks after dispatch."""
-    if (Path(root) / HALT_REL).exists():
-        return "halted"
-    if backoff_until(root) > now:
-        return "backoff"
-    if not budget.readable():
-        return "budget unreadable"
-    if budget.used() >= budget.cap - HEADROOM:
-        return "runs cap"
-    return None
-
-
-# ---------------------------------------------------------------- plan 137 stalls
-
-STALL_FLOOR_S = 600  # a progress file is never stalled under 10 min of silence
-
-
-def stall_of(doc, now, floor_s=STALL_FLOOR_S):
-    """Seconds a running lane's progress doc has been silent when that exceeds
-    max(2 x its eta_s, floor_s) (FLEET item 12), else None. A finished,
-    failed or blocked doc never stalls; a missing doc or `updated` is unknown,
-    and unknown is not stalled."""
-    if not isinstance(doc, dict) or doc.get("status") != "running":
-        return None
-    updated = epoch_of(doc.get("updated"))
-    if updated is None:
-        return None
-    try:
-        eta_s = float(doc.get("eta_s") or 0)
-    except (TypeError, ValueError):
-        eta_s = 0.0
-    silent = now - updated
-    return int(silent) if silent > max(2 * eta_s, floor_s) else None
-
-
 # ---------------------------------------------------------------- the tick
 
-class Tick(InboxMixin, MergeMixin, ReviewMixin, WorkMixin):
+class Tick(InboxMixin, MergeMixin, ReviewMixin, WorkMixin, SelfFillMixin):
     halted = ignore_halt = False  # AUTO-01: set by tick()
 
     def __init__(self, deps, dry_run=False, no_push=False):
@@ -1033,6 +982,12 @@ class Tick(InboxMixin, MergeMixin, ReviewMixin, WorkMixin):
                 self.dispatch([dd])
             else:
                 self.step(self.dive_idle_note())
+                sf = self.self_fill_item(open_work, in_flight)  # decision 0113
+                if sf:
+                    work.append(sf)
+                    self.dispatch([sf])
+                if self.selffill_note:
+                    self.step(self.selffill_note)
         loop_steps.lines("post_work", self, rows, work, skipped)
         self.launch_push()
         lines = loop_steps.rows(self, self.checklist(rows, work, skipped))
@@ -1041,41 +996,6 @@ class Tick(InboxMixin, MergeMixin, ReviewMixin, WorkMixin):
                  "budget unreadable": "refused"}.get(why, "running" if in_flight else "idle")
         task = f"{len(in_flight)} lanes" if in_flight else "Idle"
         return self.write(state, task, lines, started)
-
-
-def _fire_of(doc):
-    """A loop.json doc's fire count; 0 for a malformed doc or value (plan 149
-    TOOLS-08: a bad loop.json never stops the tick write or the checklist)."""
-    v = doc.get("fire") if isinstance(doc, dict) else None
-    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
-        return 0
-    try:
-        return max(int(v), 0)
-    except (ValueError, OverflowError):
-        return 0
-
-
-def fire_count(prev):
-    """This tick's fire number: the previous loop.json's plus one."""
-    return _fire_of(prev) + 1
-
-
-def handoff_session(text):
-    """The `SESSION: <n>` counter of a hand-off file (CLAUDE.md loop rule 5), or None."""
-    m = re.search(r"^SESSION:\s*(\d+)\b", text or "", re.M)  # AUTO-01: `SESSION: 7   (...)`
-    return int(m.group(1)) if m else None
-
-
-def render_checklist(doc, session=None):
-    """The item-13 block for a loop.json doc: `Session <n> checklist`, one
-    line per remaining task, then the /done line (kit fleet_checklist.render).
-    n is the hand-off session counter when given (interactive session, FLEET
-    item 13 a), else the tick's fire count (a headless fire uses its run count)."""
-    cl = al_lane._load("fleet_checklist", "ops/fleet_kit/fleet_checklist.py")
-    rows = doc.get("checklist") if isinstance(doc, dict) else None
-    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
-    n = session if session is not None else _fire_of(doc)
-    return cl.render(n, rows)
 
 
 def tick(dry_run=False, no_push=False, deps=None, ignore_halt=False):
@@ -1099,15 +1019,6 @@ def tick(dry_run=False, no_push=False, deps=None, ignore_halt=False):
 
 
 # ---------------------------------------------------------------- lane worker
-
-def lane_checklist(rec):
-    """LANE-CHECKLIST (FLEET item 13 d): the dispatched item as the lane
-    progress file's one remaining row; eta_s None = the lane's live ETA."""
-    title = ascii_text(" ".join(str(rec.get("title") or rec.get("label")
-                                    or rec["id"]).split()), 70)
-    return [{"id": str(rec["id"]), "task": title or str(rec["id"]),
-             "state": f"{rec.get('lane') or 'lane'} running", "eta_s": None}]
-
 
 def lane_worker(iid, deps=None, run_lane=None):
     """The detached process for one dispatched item: one al_lane.run_lane call."""
