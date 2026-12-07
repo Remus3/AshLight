@@ -306,3 +306,5 @@ its code (license notes: 0006).
   ideas only; eleven proposed rows, top: config honesty, unmet requirement
   on swap, worn-gear gap
   ([0071-peer-tools-review.md](0071-peer-tools-review.md))
+- 0072 Deep dive 2026-12-07 - offline (web data off); no floor change, no
+  new rows ([0072-deep-dive-20261207.md](0072-deep-dive-20261207.md))
