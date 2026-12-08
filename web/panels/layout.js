@@ -107,7 +107,13 @@
       fillLayout(doc);
       $("layout-status").textContent = "Saved. The overlay moves within a second.";
     }).catch(function (e) {
-      $("layout-status").textContent = "Not saved. Try again.";
+      // SAVE-FAIL-SAY-2: the line, and once on the polite #tab-news
+      var line = "Not saved. Try again.";
+      $("layout-status").textContent = line;
+      var t = window.ALTabs;
+      if (t && typeof t.say === "function" && typeof document !== "undefined") {
+        t.say(document, line);
+      }
       console.warn("layout save failed: " + e.message);
     }).then(function () { layoutBusy = false; });
   }
