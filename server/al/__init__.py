@@ -4,7 +4,7 @@ A companion app for Path of Exile 2. It only reads the game's Client.txt log
 (after the user's opt-in) and never touches the game process or sends input.
 """
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 NAME = "AshLight"
 DISCLAIMER = ("This product isn't affiliated with or endorsed by Grinding Gear "
               "Games in any way.")

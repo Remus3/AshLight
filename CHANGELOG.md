@@ -2,6 +2,18 @@
 
 Every AshLight version, newest first. Generated from docs/releases/<version>.md by `python tools/release.py notes --changelog`; edit those files, never this one.
 
+## [0.7.0] - 2026-12-07
+<!-- lead: hand-written, kept when the notes are regenerated -->
+This version adds 1 feature.
+<!-- /lead -->
+
+### Added
+- Idle self-fill files one reviewed row per pass (decision 0113)
+
+Also: 22 internal changes.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
 ## [0.6.0] - 2026-12-05
 <!-- lead: hand-written, kept when the notes are regenerated -->
 This version brings internal changes only.
