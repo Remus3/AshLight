@@ -38,9 +38,13 @@ class Pace:
         step = 1
         if self.ups and level <= self.ups[-1][0]:
             # A lower or equal level is another character: start over.
+            # PACE-RESET-OVERCOUNT: this level-up is the window start
+            # (reset_at), earned before it, so it gains nothing; a fresh
+            # session's first level-up still counts from session start.
             self.ups.clear()
             self.gained = 0
             self.reset_at = at
+            step = 0
         elif self.ups:
             # AUDIT pass 2 (P2-P1): a skipped level (3 -> 5) is two levels
             step = level - self.ups[-1][0]
@@ -62,7 +66,8 @@ class Pace:
         per_hour = None
         base = self.reset_at if self.reset_at is not None else session_started_at
         elapsed = None if base is None or now is None else now - base
-        if self.gained >= 2 and elapsed is not None and elapsed >= MIN_HOUR_S:
+        if (len(self.ups) >= 2 and self.gained >= 1 and elapsed is not None
+                and elapsed >= MIN_HOUR_S):
             per_hour = self.gained / (elapsed / 3600.0)
         parts = []
         if per is not None:
