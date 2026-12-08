@@ -64,9 +64,23 @@ def test_pace_skipped_levels_and_new_character():
     assert p.on_level(2, 5000.0) is True   # lower level: a new character
     assert p.view(5000.0, 0.0)["per_level_s"] is None
     p.on_level(3, 5300.0)
-    # the hourly rate counts from the character change, not session start
-    assert p.view(8600.0, 0.0)["per_hour"] == 2.0
+    # the hourly rate counts from the character change, not session start;
+    # PACE-RESET-OVERCOUNT: the level-up at the change is the window start,
+    # so only level 3 is gained in 3600 s
+    assert p.view(8600.0, 0.0)["per_hour"] == 1.0
+    assert p.view(8600.0, 0.0)["text"] == (
+        "Pace: about 5:00 for the last level, 1.0 level an hour.")
     assert p.on_level(None, 600.0) is False
+
+
+def test_pace_fresh_session_first_level_counts_from_session_start():
+    """PACE-RESET-OVERCOUNT: with no character change the first level-up
+    was earned inside the session, so it counts toward the hourly rate."""
+    p = pace.Pace()
+    p.on_level(10, 1800.0)
+    assert p.view(3600.0, 0.0)["per_hour"] is None   # one level-up: no rate
+    p.on_level(11, 3000.0)
+    assert p.view(3600.0, 0.0)["per_hour"] == 2.0
 
 
 def test_snapshot_pace_counts_only_the_player():
