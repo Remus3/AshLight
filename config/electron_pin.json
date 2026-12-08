@@ -3,13 +3,13 @@
   "schema": 1,
   "version": "45.6.1",
   "eol": "2027-04-27",
-  "verified": "2026-12-06",
+  "verified": "2026-12-07",
   "arch": {
     "x64": {
       "zip_name": "electron-v45.6.1-win32-x64.zip",
       "zip_url": "https://github.com/electron/electron/releases/download/v45.6.1/electron-v45.6.1-win32-x64.zip",
       "zip_sha256": "e7677a96d51a3c6f4eb6b3d9fc68600f50720e31b9d9ce2f5afab1bbe091348d",
-      "zip_size": 156673938,
+      "zip_size": 158652403,
       "exe_sha256": "31ad458e4d8d04164652574f4cbf9cf05e3e661975110e58585bbdcd1b035f32",
       "exe_size": 250806784
     },
@@ -17,7 +17,7 @@
       "zip_name": "electron-v45.6.1-win32-arm64.zip",
       "zip_url": "https://github.com/electron/electron/releases/download/v45.6.1/electron-v45.6.1-win32-arm64.zip",
       "zip_sha256": "f359c6cd94b73532a42a4d2837994ccf52c45afb59b592dac12279f24476edc9",
-      "zip_size": 154598609,
+      "zip_size": 156351254,
       "exe_sha256": "0c4d515e63626a949d3c1a0bfa84fbd8a74f270eb3d72ee0b35f3e46e152b324",
       "exe_size": 232735232
     }
