@@ -7,8 +7,11 @@ Resistance" share "+#% to Fire Resistance"), and "reduced" / "less" read as
 
 The weights live in a per-host JSON file under the runtime dir
 (`<runtime>/theorycraft/weights.json`, gitignored ops/runtime/ by default;
-`paths.weights_file()`). A bad file never crashes the core: the defaults are
-used and the file is left alone for the user to fix.
+`paths.weights_file()`). Each write keeps one `.bak` (jsonfile); a damaged
+file is restored from it at load (SF-HARDEN-WEIGHTS-NOTE: load_error reads
+RESTORED_WORD and Checks shows one note naming the store, decision 0111).
+With no good .bak the defaults are used and the file is left alone for the
+user to fix; a bad file never crashes the core.
 
 TC-WEIGHTS-DELTA-STORE (F-134): the file (version 2) holds only the player's
 changes over the defaults: a row whose weight differs, a row the player
@@ -34,6 +37,10 @@ log = logging.getLogger("al.theorycraft")
 
 VERSION = 2
 V1_BACKUP = "weights.v1.json"
+MAX_BYTES = 1 << 20  # decision 0036: a bounded player file
+# SF-HARDEN-WEIGHTS-NOTE (decision 0111): load_error of a file restored from
+# its .bak; the document is good, plug/stores.py shows the Checks note
+RESTORED_WORD = "restored from backup"
 MAX_KEYS = 500
 MAX_KEY_LEN = 200
 MAX_WEIGHT = 1e6
@@ -279,43 +286,60 @@ class WeightsStore:
         self.doc = self._load()
 
     def _write(self, over):
-        jsonfile.write_json(self.path, over, sort_keys=True)
+        jsonfile.write_json(self.path, over, sort_keys=True, backup=True)
 
     def _load(self):
+        """SF-HARDEN-WEIGHTS-NOTE: a damaged, oversize or unreadable file
+        comes back from its .bak (jsonfile records the restore for the
+        Checks note; load_error = RESTORED_WORD); with no good .bak the
+        defaults are used and the file is left alone."""
         try:
-            text = self.path.read_text(encoding="utf-8")
-        except FileNotFoundError:
+            present = self.path.is_file()
+        except OSError:
+            present = True
+        if not present:
             doc = defaults()
             try:
                 self._write(overrides_of(doc))
             except OSError as e:
                 log.warning("default weights not written: %s", e)
             return doc
-        except OSError as e:
-            self.load_error = f"unreadable: {type(e).__name__}"
-            return defaults()
+        raw = jsonfile.read_json(self.path, max_bytes=MAX_BYTES, kind=dict)
+        restored = False
+        if raw is None:
+            raw = jsonfile.read_json(self.path, max_bytes=MAX_BYTES, kind=dict,
+                                     backup=True)
+            if raw is None:
+                self.load_error = "damaged file, defaults used"
+                log.warning("weights file not used, defaults instead")
+                return defaults()
+            restored = True
         try:
-            raw = json.loads(text)
-            version = raw.get("version", 1) if isinstance(raw, dict) else None
+            version = raw.get("version", 1)
             if version == VERSION:
-                return merge(validate_overrides(raw))
-            if version != 1:
+                doc = merge(validate_overrides(raw))
+            elif version != 1:
                 raise WeightsError(f"unknown weights file version {version!r}")
-            doc = validate(raw)
+            else:
+                doc = validate(raw)
         except (ValueError, WeightsError) as e:
             self.load_error = str(e)
             log.warning("weights file not used, defaults instead: %s", e)
             return defaults()
-        self._migrate(text, doc)
+        if restored:
+            self.load_error = RESTORED_WORD
+        if version == 1:
+            self._migrate(doc)
         return doc
 
-    def _migrate(self, text, doc):
+    def _migrate(self, doc):
         """A good version 1 file: back its bytes up once, then rewrite it as
         the player's changes. A failed step leaves the old file as it was;
         the merged document is the same either way."""
         backup = self.path.with_name(V1_BACKUP)
         try:
             if not backup.exists():
+                text = self.path.read_text(encoding="utf-8")
                 jsonfile.write_text(backup, text)
             self._write(overrides_of(doc))
         except OSError as e:
@@ -359,3 +383,11 @@ class WeightsStore:
         out["changed"] = {"weights": changed["weights"],
                           "sidegrade": changed["sidegrade"]}
         return out
+
+
+def export_block(snap):
+    """The settings export's weights block from snapshot(): the player's
+    changes, or None when the file did not load (defaults in use). A file
+    restored from its .bak loaded a good document, so it still exports."""
+    err = snap.get("load_error")
+    return None if err and err != RESTORED_WORD else snap.get("changed")

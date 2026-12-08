@@ -54,7 +54,11 @@ RESTORED_WORDS = {
     "gen_builds.json": ("Kindler tabs", True),  # KINDLER-STORE
     "ui_layout.json": ("the card layout", False),  # UI-CARD-COLLAPSE
     "saved_searches.json": ("saved searches", True),  # UTIL-SAVED-SEARCHES
+    "weights.json": ("your stat weights", True),  # SF-HARDEN-WEIGHTS-NOTE
 }
+# runtime sub-folders whose restored files are this core's too
+# (theorycraft/weights.json, SF-HARDEN-WEIGHTS-NOTE, decision 0111)
+SUB_DIRS = ("theorycraft",)
 OTHER_FILE = ("a saved file", False)
 
 UNSAVED_FIX = ("Free some space on the drive, or close any program that has "
@@ -92,7 +96,8 @@ def _name_of(core, path):
     path = Path(path)
     if path == Path(core.config_path):
         return "settings"
-    if path.parent != Path(core.runtime):
+    runtime = Path(core.runtime)
+    if path.parent != runtime and path.parent not in [runtime / d for d in SUB_DIRS]:
         return None
     return path.name
 
