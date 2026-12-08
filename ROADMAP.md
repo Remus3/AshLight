@@ -46,6 +46,7 @@ operator phrase.`
   Blocked since 2026-11-29, unblocks on 2026-12-29.
 - [ ] REL-OWN-COPY-WEBDATA (build) BLOCKED: session (live state of the operator's installed copy on 8960). Set web_data true and web_data_ack in the operator's installed home through its core's POST /api/web-data after the hello proof, citing the order of 2026-11-29; read both back with GET /api/web-data; repeat whenever its snapshot reads ack_needed true. Player copies stay default OFF. Why: decision 0102 item 6. ACCEPT: GET /api/web-data on 8960 reads web_data true, acked true, ack_needed false, recorded in docs/ops with the date. ZERO-CLICK: the session does it; no operator act.
   Blocked since 2026-11-29, unblocks on 2026-12-29.
+- [ ] PACE-RESET-OVERCOUNT (build) server/al/pace.py Pace.on_level counts the first level-up after a character change (reset_at = that level-up's own time) as gained 1, so per_hour counts a level earned at the window start and overstates the rate (levels 2 at t=5000 and 3 at t=5300, now 8600: 2.0 an hour, true 1 level in 3600 s = 1.0). Count only levels gained after reset_at (gained 0 at a reset, step from the second level-up on) and fix the pinned 2.0 in tests/test_util_pace.py. ZERO-CLICK: the Level tile pace line is right by itself after a character switch. ACCEPT: tests/test_util_pace.py test_pace_skipped_levels_and_new_character expects per_hour 1.0 for that sequence and a new test shows a fresh session's first level-up still counts from session start; the probe fails on current main.
 
 ## Lane: data
 
