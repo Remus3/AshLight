@@ -206,6 +206,7 @@ Run after DESIGN-AUDIT, ahead of DESIGN-GATE.
 ## Testing and hardening (AREA-TEST, session 4)
 
 
+- [ ] SAVE-FAIL-SAY-2 (review) Announce the failed-save lines of the Reading and web data and Overlay settings: web/panels/consent.js stopReading ("Your choice was not saved. Try again." in #consent-said) and toggleLedger (#ledger-said), and web/panels/layout.js saveLayout ("Not saved. Try again." in #layout-status) set text no screen reader hears; route each through ALTabs.say or the shared Settings status region without adding a live region past the 6-region cap of tests/test_a11y.py, per design 0001 (twin of SAVE-FAIL-SAY, which names only update, autostart and weights). ZERO-CLICK: a failed save says its line to assistive tech by itself, no player step. ACCEPT: a node test under app/test makes api() reject for each of the three clicks and asserts the ALTabs.say call carries the same sentence, and python -m pytest -q tests/test_a11y.py stays green.
 
 ## Utility (lane area-util, 2026-11-17)
 
