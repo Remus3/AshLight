@@ -32,6 +32,10 @@ Usage:
   python tools/electron_pin.py fetch            download + verify the zip
   python tools/electron_pin.py setup            fetch, unpack, verify the exe
   python tools/electron_pin.py verify-exe [--exe PATH]
+  python tools/electron_pin.py verify-published [--force]
+                                                compare the pinned zip sizes and
+                                                SHA-256 with the published release
+                                                assets (a loop gate; no zip download)
 Common options: --arch x64|arm64 (default: this machine), --app-dir DIR.
 Exit codes: 0 ok / no client, 2 refused (pin, hash, unsafe zip, exe
 mismatch), 1 other failure (network, missing package dir).
@@ -77,6 +81,14 @@ MAX_REDIRECTS = 3
 TIMEOUT_S = 60.0
 CHUNK = 1024 * 1024
 MAX_ZIP = 512 * 1024 * 1024
+# verify-published: the release API listing (about 125 KB for 45.6.1) and
+# SHASUMS256.txt (about 7 KB), bounded.
+API_RELEASE_PREFIX = "https://api.github.com/repos/electron/electron/releases/tags/v"
+PUBLISHED_HOSTS = ALLOWED_HOSTS + ("api.github.com",)
+SHASUMS_NAME = "SHASUMS256.txt"
+PUBLISHED_FILE = "electron-published-check.json"
+MAX_LISTING = 4 * 1024 * 1024
+MAX_SUMS = 1024 * 1024
 
 RC_OK = tc_pin.RC_OK
 RC_FAIL = tc_pin.RC_FAIL
@@ -260,6 +272,114 @@ def ensure_zip(spec, environ=None, fetch=None):
     return path
 
 
+# --- verify-published ---------------------------------------------------
+# ELECTRON-PIN-SIZE-CHECK (decision 0068 amendment 2026-12-07): the pinned zip
+# sizes and SHA-256 hashes are compared with what the publisher lists for the
+# release (GitHub release API asset size and digest, and SHASUMS256.txt) with
+# no zip download, so a wrong pin fails in the loop gates, before a release
+# stage. A pass is recorded per pin content in the sidecar Build dir; an
+# unchanged pin makes no request.
+
+def release_api_url(version):
+    return f"{API_RELEASE_PREFIX}{version}"
+
+
+def shasums_url(version):
+    return f"{_URL_PREFIX}{version}/{SHASUMS_NAME}"
+
+
+def parse_shasums(text):
+    """{file name: sha256} from SHASUMS256.txt lines `<hex> *<name>`."""
+    out = {}
+    for line in (text or "").splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2 and _HEX64.match(parts[0].lower()):
+            out[parts[1].lstrip("*").strip()] = parts[0].lower()
+    return out
+
+
+def published_problems(doc, release, shasums_text):
+    """A list of problems (empty when every pinned zip's size and SHA-256
+    equal the published asset size, digest and SHASUMS256.txt line)."""
+    out = []
+    if not isinstance(release, dict) or not isinstance(release.get("assets"), list):
+        return ["release listing has no assets"]
+    want_tag = "v" + doc["version"]
+    if release.get("tag_name") != want_tag:
+        out.append(f"release tag {release.get('tag_name')!r} is not {want_tag}")
+    assets = {a.get("name"): a for a in release["assets"] if isinstance(a, dict)}
+    sums = parse_shasums(shasums_text)
+    if not sums:
+        out.append(f"{SHASUMS_NAME} lists no hash")
+    for arch, spec in sorted(doc["arch"].items()):
+        name = spec["zip_name"]
+        asset = assets.get(name)
+        if asset is None:
+            out.append(f"arch {arch}: {name} is not published")
+            continue
+        size = asset.get("size")
+        if size != spec["zip_size"]:
+            out.append(f"arch {arch}: zip_size {spec['zip_size']} differs from the "
+                       f"published {size}")
+        digest = asset.get("digest")
+        if isinstance(digest, str) and digest:  # releases before 2025 carry none
+            if digest.lower() != "sha256:" + spec["zip_sha256"]:
+                out.append(f"arch {arch}: zip_sha256 differs from the published "
+                           f"digest {digest}")
+        if sums:
+            got = sums.get(name)
+            if got is None:
+                out.append(f"arch {arch}: {name} missing from {SHASUMS_NAME}")
+            elif got != spec["zip_sha256"]:
+                out.append(f"arch {arch}: zip_sha256 differs from {SHASUMS_NAME} {got}")
+    return out
+
+
+def published_file(environ=None):
+    return paths.sidecar_dir("Build", environ) / PUBLISHED_FILE
+
+
+def pin_key(doc):
+    """SHA-256 over the pin values the published check covers."""
+    core = {"version": doc["version"],
+            "arch": {a: {k: s[k] for k in ("zip_name", "zip_url", "zip_size", "zip_sha256")}
+                     for a, s in doc["arch"].items()}}
+    return hashlib.sha256(json.dumps(core, sort_keys=True).encode("ascii")).hexdigest()
+
+
+def _published_stream(url, max_bytes):
+    return http_stream(url, max_bytes, hosts=PUBLISHED_HOSTS)
+
+
+def _get(fetch, url, max_bytes):
+    return b"".join(fetch(url, max_bytes))
+
+
+def verify_published(doc, environ=None, fetch=None, force=False):
+    """Compare the pin with the published assets. HashMismatch names every
+    difference; FetchError / URLError / ValueError when the listing cannot be
+    read (fail closed). Returns True when it fetched, False when this pin
+    content passed before (recorded in the sidecar Build dir)."""
+    key = pin_key(doc)
+    pfile = published_file(environ)
+    if not force and _read_check(pfile).get("pin_key") == key:
+        return False
+    fetch = fetch or _published_stream
+    release = json.loads(_get(fetch, release_api_url(doc["version"]), MAX_LISTING)
+                         .decode("utf-8"))
+    sums = _get(fetch, shasums_url(doc["version"]), MAX_SUMS).decode("ascii", "replace")
+    problems = published_problems(doc, release, sums)
+    if problems:
+        raise HashMismatch("pin differs from the published Electron assets: "
+                           + "; ".join(problems))
+    pfile.parent.mkdir(parents=True, exist_ok=True)
+    tmpf = pfile.with_name(pfile.name + ".tmp")
+    tmpf.write_text(json.dumps({"pin_key": key, "version": doc["version"]},
+                               sort_keys=True) + "\n", encoding="ascii")
+    os.replace(tmpf, pfile)
+    return True
+
+
 # --- unpack -------------------------------------------------------------
 
 def check_members(zf):
@@ -362,7 +482,7 @@ def verify_exe(spec, exe, environ=None, record=True):
 # --- commands -----------------------------------------------------------
 
 def run(cmd, arch=None, app_dir=None, exe=None, pin_path=None, package_json=None,
-        environ=None, fetch=None):
+        environ=None, fetch=None, force=False):
     """One command; returns (rc, client) where client is False only when
     this architecture has no pin."""
     try:
@@ -373,6 +493,18 @@ def run(cmd, arch=None, app_dir=None, exe=None, pin_path=None, package_json=None
     if cmd == "check":
         log(f"pin ok: Electron {doc['version']} ({', '.join(sorted(doc['arch']))}), "
             f"line end of life {doc['eol']}")
+        return RC_OK, None
+    if cmd == "verify-published":
+        try:
+            fetched = verify_published(doc, environ=environ, fetch=fetch, force=force)
+        except HashMismatch as e:
+            log(f"refused: {e}")
+            return RC_REFUSED, None
+        except (OSError, ValueError, webfetch.FetchError, urllib.error.URLError) as e:
+            log(f"failed: could not read the published Electron assets: {e}")
+            return RC_FAIL, None
+        log(f"pin ok against the published Electron {doc['version']} assets "
+            f"({'checked now' if fetched else 'unchanged since the last check'})")
         return RC_OK, None
     spec = arch_spec(doc, arch if arch is not None else machine_arch())
     if spec is None:
@@ -400,12 +532,16 @@ def run(cmd, arch=None, app_dir=None, exe=None, pin_path=None, package_json=None
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="electron_pin", description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=("check", "fetch", "setup", "verify-exe"))
+    ap.add_argument("cmd", choices=("check", "fetch", "setup", "verify-exe",
+                                    "verify-published"))
     ap.add_argument("--arch", choices=ARCHES, default=None)
     ap.add_argument("--app-dir", default=None)
     ap.add_argument("--exe", default=None, help="verify-exe: the exe to check")
+    ap.add_argument("--force", action="store_true",
+                    help="verify-published: check even when this pin passed before")
     args = ap.parse_args(argv)
-    rc, _ = run(args.cmd, arch=args.arch, app_dir=args.app_dir, exe=args.exe)
+    rc, _ = run(args.cmd, arch=args.arch, app_dir=args.app_dir, exe=args.exe,
+                force=args.force)
     return rc
 
 

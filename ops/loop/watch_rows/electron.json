@@ -6,7 +6,7 @@
    "lane": "data",
    "priority": false,
    "blocked": null,
-   "text": "Electron <version> is at least 3 days old (pin <pin>): bump the exact pin, the lockfile and config/electron_pin.json under the written upgrade policy (decision 0070). ACCEPT: all three name <version>; npm test, the static guards, npm audit signatures and the docs freshness test pass. ZERO-CLICK: the loop works it. SOURCE: watch electron <version>, filed <YYYY-MM-DD>.",
+   "text": "Electron <version> is at least 3 days old (pin <pin>): bump the exact pin, the lockfile and config/electron_pin.json under the written upgrade policy (decision 0070). ACCEPT: all three name <version>; the pin's zip sizes and SHA-256 hashes are the published ones (the loop gate python tools/electron_pin.py verify-published checks them); npm test, the static guards, npm audit signatures and the docs freshness test pass. ZERO-CLICK: the loop works it. SOURCE: watch electron <version>, filed <YYYY-MM-DD>.",
    "tokens": {
     "MAJ": "[0-9]{2,3}",
     "MIN": "[0-9]{1,4}",

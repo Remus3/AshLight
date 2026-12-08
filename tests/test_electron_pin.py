@@ -243,6 +243,158 @@ def test_default_check_refuses_plain_http_and_foreign_hosts():
         next(electron_pin.http_stream("https://example.com/x.zip", 10))
 
 
+# --- ELECTRON-PIN-SIZE-CHECK: the pin against the published assets ------
+
+def _release_and_sums(doc, sizes=None, digests=None, sums=None):
+    """A GitHub release JSON and a SHASUMS256.txt text as the publisher
+    serves them (shape read from the real v45.6.1 release, 2026-12-07),
+    built from the pin unless an override differs."""
+    sizes, digests, sums = sizes or {}, digests or {}, sums or {}
+    assets, lines = [], ["0" * 64 + " *chromedriver-v%s-win32-x64.zip" % doc["version"]]
+    for arch, spec in sorted(doc["arch"].items()):
+        name = spec["zip_name"]
+        assets.append({"name": name, "size": sizes.get(arch, spec["zip_size"]),
+                       "digest": "sha256:" + digests.get(arch, spec["zip_sha256"]),
+                       "browser_download_url": spec["zip_url"]})
+        lines.append(f"{sums.get(arch, spec['zip_sha256'])} *{name}")
+    assets.append({"name": "SHASUMS256.txt", "size": 6740, "digest": "sha256:" + "1" * 64})
+    release = {"tag_name": "v" + doc["version"], "draft": False, "assets": assets}
+    return release, "\n".join(lines) + "\n"
+
+
+def _published_fetch(release, sums, calls):
+    def fetch(url, max_bytes):
+        calls.append(url)
+        if url == electron_pin.release_api_url(VER) or url.startswith("https://api.github.com/"):
+            yield json.dumps(release).encode("ascii")
+        else:
+            yield sums.encode("ascii")
+    return fetch
+
+
+# What GitHub published for v45.6.1, read 2026-12-07 from the release API
+# (asset size and digest) and the release's SHASUMS256.txt; both agreed.
+PUB_45_6_1 = {
+    "x64": (158652403, "e7677a96d51a3c6f4eb6b3d9fc68600f50720e31b9d9ce2f5afab1bbe091348d"),
+    "arm64": (156351254, "f359c6cd94b73532a42a4d2837994ccf52c45afb59b592dac12279f24476edc9"),
+}
+
+
+def _pin_45_6_1(sizes=None):
+    """The a7fdb240 pin values (the cdd0b60a pin with `sizes`)."""
+    sizes = sizes or {}
+    arch = {}
+    for name, (size, sha) in PUB_45_6_1.items():
+        zname = f"electron-v45.6.1-win32-{name}.zip"
+        arch[name] = {"zip_name": zname,
+                      "zip_url": f"https://github.com/electron/electron/releases/download/"
+                                 f"v45.6.1/{zname}",
+                      "zip_sha256": sha, "zip_size": sizes.get(name, size),
+                      "exe_sha256": "c" * 64, "exe_size": 1}
+    return {"version": "45.6.1", "arch": arch}
+
+
+def test_the_45_6_1_pin_passes_against_its_published_assets():
+    published = _pin_45_6_1()
+    release, sums = _release_and_sums(published)
+    assert electron_pin.published_problems(_pin_45_6_1(), release, sums) == []
+
+
+def test_the_cdd0b60a_sizes_fail_against_the_published_assets():
+    release, sums = _release_and_sums(_pin_45_6_1())
+    wrong = _pin_45_6_1(sizes={"x64": 156673938, "arm64": 154598609})
+    probs = electron_pin.published_problems(wrong, release, sums)
+    assert len(probs) == 2 and all("zip_size" in p for p in probs)
+    assert "156673938" in probs[1] and "158652403" in probs[1]
+
+
+def test_wrong_published_size_or_hash_is_named():
+    doc = electron_pin.load_pin()
+    release, sums = _release_and_sums(doc, sizes={"x64": 1})
+    assert [p for p in electron_pin.published_problems(doc, release, sums)
+            if "x64" in p and "zip_size" in p]
+    release, sums = _release_and_sums(doc, digests={"x64": "a" * 64})
+    assert [p for p in electron_pin.published_problems(doc, release, sums)
+            if "x64" in p and "digest" in p]
+    release, sums = _release_and_sums(doc, sums={"arm64": "b" * 64})
+    assert [p for p in electron_pin.published_problems(doc, release, sums)
+            if "arm64" in p and "SHASUMS256" in p]
+
+
+def test_missing_asset_tag_or_sums_line_is_a_problem():
+    doc = electron_pin.load_pin()
+    release, sums = _release_and_sums(doc)
+    release["assets"] = [a for a in release["assets"] if "arm64" not in a["name"]]
+    assert any("arm64" in p and "not published" in p
+               for p in electron_pin.published_problems(doc, release, sums))
+    release, sums = _release_and_sums(doc)
+    release["tag_name"] = "v1.0.0"
+    assert electron_pin.published_problems(doc, release, sums)
+    release, _ = _release_and_sums(doc)
+    assert any("SHASUMS256" in p for p in electron_pin.published_problems(doc, release, ""))
+    release, sums = _release_and_sums(doc)
+    release["assets"][0].pop("digest")  # an older release without digests: sums still decide
+    assert electron_pin.published_problems(doc, release, sums) == []
+    assert electron_pin.published_problems(doc, {"assets": "x"}, sums)
+
+
+def test_verify_published_refuses_a_wrong_pin_and_passes_a_right_one(world):
+    doc = world["pin"]
+    calls = []
+    release, sums = _release_and_sums(doc, sizes={"x64": doc["arch"]["x64"]["zip_size"] + 1})
+    rc, _ = electron_pin.run("verify-published", pin_path=world["pin_path"], package_json=False,
+                             fetch=_published_fetch(release, sums, calls))
+    assert rc == electron_pin.RC_REFUSED
+    assert calls[0] == electron_pin.release_api_url(VER)
+    assert calls[1] == (f"https://github.com/electron/electron/releases/download/v{VER}/"
+                        "SHASUMS256.txt")
+    assert not electron_pin.published_file().exists()  # a refusal records nothing
+    release, sums = _release_and_sums(doc)
+    calls.clear()
+    rc, _ = electron_pin.run("verify-published", pin_path=world["pin_path"], package_json=False,
+                             fetch=_published_fetch(release, sums, calls))
+    assert rc == electron_pin.RC_OK and len(calls) == 2
+    assert electron_pin.published_file() == (paths.sidecar_dir("Build")
+                                             / "electron-published-check.json")
+    # unchanged pin: no request (the loop gate runs on every finished tree)
+    rc, _ = electron_pin.run("verify-published", pin_path=world["pin_path"], package_json=False,
+                             fetch=_published_fetch(release, sums, calls))
+    assert rc == electron_pin.RC_OK and len(calls) == 2
+    # a changed size is a new pin: checked again, and refused
+    bad = json.loads(json.dumps(doc))
+    bad["arch"]["x64"]["zip_size"] += 7
+    world["pin_path"].write_text(json.dumps(bad), encoding="ascii")
+    rc, _ = electron_pin.run("verify-published", pin_path=world["pin_path"], package_json=False,
+                             fetch=_published_fetch(release, sums, calls))
+    assert rc == electron_pin.RC_REFUSED and len(calls) == 4
+
+
+def test_verify_published_network_failure_fails_closed(world):
+    def fetch(url, max_bytes):
+        raise webfetch.FetchError("offline")
+        yield b""  # pragma: no cover
+    rc, _ = electron_pin.run("verify-published", pin_path=world["pin_path"], package_json=False,
+                             fetch=fetch)
+    assert rc == electron_pin.RC_FAIL
+    assert not electron_pin.published_file().exists()
+
+
+def test_published_fetch_hosts_are_github_only():
+    assert set(electron_pin.PUBLISHED_HOSTS) == set(electron_pin.ALLOWED_HOSTS) | {"api.github.com"}
+    assert electron_pin.release_api_url("45.6.1") == (
+        "https://api.github.com/repos/electron/electron/releases/tags/v45.6.1")
+
+
+def test_the_loop_gates_run_the_published_check():
+    """ZERO-CLICK: an Electron bump row is gated by the loop like every
+    lane's tree, so a wrong pin fails before it merges or stages."""
+    gates = (ROOT / "ops" / "loop" / "gates.txt").read_text(encoding="utf-8").splitlines()
+    assert "python tools/electron_pin.py verify-published" in gates
+    rows = json.loads((ROOT / "ops" / "loop" / "watch_rows" / "electron.json")
+                      .read_text(encoding="utf-8"))
+    assert "verify-published" in rows["kinds"]["electronbump"]["text"]
+
+
 # --- architecture -------------------------------------------------------
 
 def test_unknown_arch_warns_and_reports_no_client(world, capsys, monkeypatch):
