@@ -869,9 +869,9 @@ class Core:
         """AshLight's own settings for the download (allow-list only: no
         contact, token, cookie or path). TC-WEIGHTS-DELTA-EXPORT: schema 2
         adds the player's stat weight changes from self.weights; a weights
-        file that did not load (defaults in use) adds no block."""
-        snap = self.weights.snapshot()
-        block = None if snap.get("load_error") else snap.get("changed")
+        file that did not load (defaults in use) adds no block; one
+        restored from its .bak does (SF-HARDEN-WEIGHTS-NOTE)."""
+        block = weights_mod.export_block(self.weights.snapshot())
         doc = settingsio.export_doc(self._config(), VERSION, weights=block)
         # KINDLER-STORE-EXPORT-WIRE (decision 0081 point 7): the Kindler
         # tabs block, left out with no tab or past the size cap
