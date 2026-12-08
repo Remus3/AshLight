@@ -815,13 +815,23 @@ class Core:
         else its object. AREA-AUDIT P5-1: a file the user broke by hand
         (bad JSON, not an object) raises ConfigUnreadable instead of
         reading as {}, so a write never wipes the contact and paths
-        (the layout.save rule)."""
+        (the layout.save rule). CONFIG-READ-BOUND: at most
+        paths.LOCAL_CONFIG_MAX_BYTES are read; a bigger file is unreadable
+        too (restored from the .bak when it can be)."""
+        cap = paths.LOCAL_CONFIG_MAX_BYTES
         try:
-            text = self.config_path.read_text(encoding="utf-8")
+            with open(self.config_path, "rb") as fh:
+                raw = fh.read(cap + 1)
         except FileNotFoundError:
             return {}
+        if len(raw) > cap:
+            cfg = self._config_from_bak()
+            if cfg is None:
+                raise ConfigUnreadable(
+                    "config/local.json is larger than %d bytes" % cap)
+            return cfg
         try:
-            cfg = json.loads(text)
+            cfg = json.loads(raw.decode("utf-8"))
         except ValueError as e:
             cfg = self._config_from_bak()
             if cfg is None:
@@ -836,7 +846,8 @@ class Core:
         """RUN-DURABLE-STORES: a damaged config/local.json restored from the
         .bak of its last good write (jsonfile records the restore; Checks
         then shows one note); None when there is no good .bak."""
-        return jsonfile.read_json(self.config_path, kind=dict, backup=True)
+        return jsonfile.read_json(self.config_path, kind=dict, backup=True,
+                                  max_bytes=paths.LOCAL_CONFIG_MAX_BYTES)
 
     def _write_config(self, update):
         """Merge `update` into the local config and persist it, keeping
@@ -1274,6 +1285,13 @@ class Core:
         if cache is not None and cache[0] == key and cache[3]:
             return dict(cache[1])
         read_at = time.time()
+        if st.st_size > paths.LOCAL_CONFIG_MAX_BYTES:
+            # CONFIG-READ-BOUND: an oversized hand edit is never read whole
+            # on the tick; it reads like a damaged file (.bak, else {})
+            restored = self._config_from_bak()
+            cfg = restored if restored is not None else {}
+            self._config_cache = (key, cfg, None, True)
+            return dict(cfg)
         try:
             raw = self._read_config_bytes()
         except OSError:

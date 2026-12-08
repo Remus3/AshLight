@@ -452,6 +452,11 @@ def python_cmd(module, *args, windowless=False, root=None, environ=None):
 
 _DEMO_CONFIG = None  # set only by demo.prepare (decision 0049)
 
+# CONFIG-READ-BOUND: the most config/local.json bytes any reader takes; a
+# bigger hand edit reads as {} (load_local_config) or as unreadable
+# (Core._read_config_strict), never whole
+LOCAL_CONFIG_MAX_BYTES = 1024 * 1024
+
 
 def set_demo_config(path):
     """Demo mode (decision 0049): point local_config_file at the demo's
@@ -529,11 +534,12 @@ def ensure_dirs(environ=None):
 
 
 def load_local_config():
-    """config/local.json as a dict ({} when missing or unreadable)."""
-    try:
-        return json.loads(local_config_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    """config/local.json as a dict ({} when missing, unreadable, larger
+    than LOCAL_CONFIG_MAX_BYTES or not a JSON object; CONFIG-READ-BOUND)."""
+    from . import jsonfile
+    doc = jsonfile.read_json(local_config_file(),
+                             max_bytes=LOCAL_CONFIG_MAX_BYTES, kind=dict)
+    return doc if isinstance(doc, dict) else {}
 
 
 def main(argv=None):
