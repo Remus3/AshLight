@@ -68,6 +68,20 @@
     showPill("reading", D.barStatus(snap ? snap.tailer : null, link.event, link.everLive));
   }
 
+  /* SAVE-FAIL-SAY-2: a failed save is written in its own line (not a live
+     region) and said once on the header's polite #tab-news through
+     ALTabs.say (design 0001 N6, as web/panels/webdata.js); a page without
+     tabs says only the line. */
+  var NOT_SAVED = "Your choice was not saved. Try again.";
+
+  function failed(said) {
+    said.textContent = NOT_SAVED;
+    var t = window.ALTabs;
+    if (t && typeof t.say === "function" && typeof document !== "undefined") {
+      t.say(document, NOT_SAVED);
+    }
+  }
+
   /* "Stop reading Client.txt": the opt-out click. The failure line is not
      a live region; the button points at it (aria-describedby). */
   function stopReading() {
@@ -76,7 +90,7 @@
     api("POST", "/api/consent", { consent: false }).then(function (res) {
       render(res.state);
     }).catch(function (e) {
-      said.textContent = "Your choice was not saved. Try again.";
+      failed(said);
       console.warn("consent failed: " + e.message);
     });
   }
@@ -142,7 +156,7 @@
     api("POST", "/api/consent", { ledger: ledgerSend }).then(function (res) {
       render(res.state);
     }).catch(function (e) {
-      said.textContent = "Your choice was not saved. Try again.";
+      failed(said);
       console.warn("ledger consent failed: " + e.message);
     });
   }
