@@ -135,3 +135,42 @@ gated by web_data (Q-20), and is wired into setup.ps1 and run.ps1
 (decision 0068). Reverses if: Electron stops publishing SHASUMS256.txt
 or release zips on GitHub, electron's npm package changes its dist/path.txt
 layout, or a signed release channel replaces the pin.
+
+## Amendment 2026-12-07 (ELECTRON-PIN-SIZE-CHECK): the pin is checked against the published assets
+
+The ELECTRON-45-6-1 bump (cdd0b60a) recorded x64 and arm64 zip sizes that
+did not match the publisher; the zip hashes were right, the verifier passed
+it, and the error surfaced only when `electron_pin.py fetch` refused the
+download during the 0.7.0 release stage (fixed by hand in a7fdb240).
+
+Decision: `python tools/electron_pin.py verify-published` compares, for every
+pinned architecture, zip_size with the release API asset `size`
+(api.github.com, repos/electron/electron/releases/tags/v<version>), and
+zip_sha256 with the asset `digest` (when present) and the release's
+SHASUMS256.txt line. No zip is downloaded. Any difference refuses (exit 2);
+an unreadable listing fails closed (exit 1). A pass is recorded by pin
+content (pin_key: version plus each zip's name, url, size and hash) in the
+sidecar Build\electron-published-check.json, so an unchanged pin makes no
+request. The command is a line in ops/loop/gates.txt, so the loop runs it on
+every lane's finished tree (an Electron bump row included) and on main
+before a push: a wrong pin cannot merge, and so cannot reach a release
+stage. The electronbump row template names the check in its ACCEPT.
+Same hosts and User-Agent as the fetch (github.com, its asset hosts, plus
+api.github.com for the listing); a setup-time style read, not gated by
+web_data (Q-20); CI does not run it (ci.yml keeps its own list).
+
+Deviation recorded: ops/loop/gates.txt said "Same list as CLAUDE.md
+Gates"; it now holds that list plus this one check (the lane may not edit
+CLAUDE.md; the next session may add it to the Gates section).
+
+Alternatives: (a) download both zips in the gate (`electron_pin.py fetch`):
+about 315 MB per pin change, slow, and the size check already catches the
+cdd0b60a error; (b) a pytest against a committed copy of the published
+values: written by the same lane that writes the pin, so it repeats the
+error; (c) a network test in the pytest suite: the suite stays offline;
+(d) check only in release.py stage: too late, the bug already blocked a
+release there.
+
+Reverses if: GitHub drops the asset size or digest from the release API or
+rate-limits the anonymous read so the gate flakes, Electron stops publishing
+SHASUMS256.txt, or the loop gets per-row gates (then only bump rows run it).
