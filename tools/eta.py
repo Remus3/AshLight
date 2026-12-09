@@ -51,14 +51,15 @@ def fmt(seconds):
     return f"[~{round(s / 3600)}h]"
 
 
-def record(kind, seconds, ok=True, log=LOG, clock=time.time):
+def record(kind, seconds, ok=True, log=None, clock=time.time):
     if not kind or any(c.isspace() for c in kind):
         raise ValueError("kind must be a non-empty token")
     seconds = float(seconds)
     if not math.isfinite(seconds):
         raise ValueError("seconds must be finite")
     seconds = max(seconds, 0.0)  # a wall-clock step back never records a negative run
-    log = Path(log)
+    # resolved per call (not a def-time default), so main() follows LOG
+    log = Path(log or LOG)
     log.parent.mkdir(parents=True, exist_ok=True)
     row = {"kind": kind, "seconds": round(float(seconds), 3), "ok": bool(ok),
            "ts": round(clock(), 3)}
