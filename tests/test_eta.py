@@ -68,3 +68,62 @@ def test_cli_estimate_uses_alias(tmp_path, monkeypatch, capsys):
     eta.record("lane-data-code", 900, log=log)
     assert eta.main(["estimate", "data"]) == 0
     assert capsys.readouterr().out.strip() == "[~15m]"
+
+
+def _rows(log):
+    import json
+    return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+
+
+def test_cli_record_ok_and_failed_flag(tmp_path, monkeypatch):
+    # TEST-ETA-CLI-BRANCHES: record writes to the (patched) log; --failed
+    # records ok false, its absence ok true.
+    log = tmp_path / "t.jsonl"
+    monkeypatch.setattr(eta, "LOG", log)
+    assert eta.main(["record", "pytest", "12.5"]) == 0
+    assert eta.main(["record", "pytest", "7", "--failed"]) == 0
+    rows = _rows(log)
+    assert [(r["kind"], r["seconds"], r["ok"]) for r in rows] == [
+        ("pytest", 12.5, True), ("pytest", 7.0, False)]
+
+
+def test_cli_estimate_default_override(tmp_path, monkeypatch, capsys):
+    log = tmp_path / "empty.jsonl"
+    monkeypatch.setattr(eta, "LOG", log)
+    assert eta.main(["estimate", "unknown-kind", "--default", "42"]) == 0
+    assert capsys.readouterr().out.strip() == "[~42s]"
+
+
+def test_cli_estimate_default_missing_or_bad_value(tmp_path, monkeypatch, capsys):
+    log = tmp_path / "empty.jsonl"
+    monkeypatch.setattr(eta, "LOG", log)
+    for argv in (["estimate", "x", "--default"], ["estimate", "x", "--default", "abc"]):
+        assert eta.main(argv) == 64
+        out = capsys.readouterr()
+        assert out.out == ""
+        assert "eta.py estimate" in out.err
+    assert not log.exists()
+
+
+def test_cli_run_returns_child_rc_and_records_ok(tmp_path, monkeypatch, capsys):
+    log = tmp_path / "t.jsonl"
+    monkeypatch.setattr(eta, "LOG", log)
+    py = sys.executable
+    assert eta.main(["run", "job", "--", py, "-c", "pass"]) == 0
+    err = capsys.readouterr().err
+    assert "job ETA [~60s]" in err
+    assert eta.main(["run", "job", "--", py, "-c", "import sys; sys.exit(3)"]) == 3
+    assert "job ETA" in capsys.readouterr().err
+    rows = _rows(log)
+    assert [(r["kind"], r["ok"]) for r in rows] == [("job", True), ("job", False)]
+    assert all(r["seconds"] >= 0 for r in rows)
+
+
+def test_cli_fall_through_usage(tmp_path, monkeypatch, capsys):
+    log = tmp_path / "t.jsonl"
+    monkeypatch.setattr(eta, "LOG", log)
+    for argv in ([], ["bogus"], ["record", "x"], ["estimate"],
+                 ["run", "job", "pytest"], ["run", "job", "--"]):
+        assert eta.main(argv) == 64
+        assert "eta.py record" in capsys.readouterr().err
+    assert not log.exists()
