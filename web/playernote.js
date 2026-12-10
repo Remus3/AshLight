@@ -52,7 +52,7 @@
   var NO_ZONE = "Enter a zone first, then write your note.";
   var CHAR_CHANGED = "Your character changed, so the box now shows their note. " +
     "Type your note again and save.";
-  var FAILED = "Your note wasn't saved. Try again.";
+  var FAILED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
   var OFFLINE = "Can't reach AshLight - is it running?";
 
   function str(v) { return typeof v === "string" ? v : ""; }

@@ -40,7 +40,7 @@
   "use strict";
 
   var CLEARED = "Watched items cleared.";
-  var FAILED = "That didn't save. Try again.";
+  var FAILED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
   var MARK = "moved";
   var MOVED_PAGE = "Moved prices are listed first on the card.";
   var TAB = "build";

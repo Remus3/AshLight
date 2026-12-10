@@ -47,7 +47,7 @@
   var STATUS = "layout-status";   // the overlay group's polite region
   var PLAY_REGION = "play-c";
   var PLAY_LINE = "overlay-off-line";
-  var FAILED = "Nothing changed. Try again.";
+  var FAILED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
   var OFFLINE = "Can't reach AshLight - is it running?";
   var OFF_NO_KEY = "Overlay off. Turn it on from the tray icon.";
 

@@ -56,7 +56,8 @@ every sentence below word for word against the module (PN-6, PLAY-F-186B).
     this zone.` (SAVED), `Note removed.` (REMOVED), `Enter a zone first,
     then write your note.` (NO_ZONE), `Your character changed, so the box
     now shows their note. Type your note again and save.` (CHAR_CHANGED),
-    `Your note wasn't saved. Try again.` (FAILED).
+    `Not saved. Try again.` (FAILED; the one failed-save sentence,
+    docs/design/copy/save-failure.md).
   - Note box help line: `Up to 200 characters. It shows in the zone guide
     each time you enter this zone and stays on this computer. Save an
     empty box to remove it.`

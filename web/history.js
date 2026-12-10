@@ -51,7 +51,10 @@
   /* rows a page: 9 x 22 + pager 24 = 222 of the 244 px under the title at
      1280x760 (compact 8 x 22 + 24 = 200 of 204 at 1024x700) */
   var ROWS = { full: 9, compact: 8 };
-  var FAILED = "That didn't save. Try again.";
+  /* SAVE-FAIL-WORDS: design 0001 section 9; this card holds two saves
+     (the keep toggle and the clear), so the clear names its own. */
+  var FAILED = "Not saved. Try again.";
+  var NOT_CLEARED = "Not cleared. Try again.";
   var PENDING = "Cleared.";
   var UNDO = "Undo";
   var UNDO_LABEL = "Undo clear run history";
@@ -212,7 +215,7 @@
           settle(false, CLEARED);
         }, function () {
           showData();
-          settle(false, FAILED);
+          settle(false, NOT_CLEARED);
         });
       }, UNDO_MS);
       pending = { timer: timer };
@@ -231,6 +234,6 @@
   return { duration: duration, deltaText: deltaText,
     bestRows: bestRows, deathRows: deathRows, bestLine: bestLine, listRows: listRows,
     emptyText: emptyText, paint: paint, wire: wire, ROWS: ROWS,
-    CLEARED: CLEARED, FAILED: FAILED, PENDING: PENDING, UNDO: UNDO,
+    CLEARED: CLEARED, FAILED: FAILED, NOT_CLEARED: NOT_CLEARED, PENDING: PENDING, UNDO: UNDO,
     UNDO_LABEL: UNDO_LABEL, KEPT: KEPT, OFF_WHERE: OFF_WHERE, UNDO_MS: UNDO_MS };
 }));

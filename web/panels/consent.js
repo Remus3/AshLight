@@ -72,7 +72,7 @@
      region) and said once on the header's polite #tab-news through
      ALTabs.say (design 0001 N6, as web/panels/webdata.js); a page without
      tabs says only the line. */
-  var NOT_SAVED = "Your choice was not saved. Try again.";
+  var NOT_SAVED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
 
   function failed(said) {
     said.textContent = NOT_SAVED;

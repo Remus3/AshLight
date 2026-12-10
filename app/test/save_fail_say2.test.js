@@ -51,8 +51,8 @@ test("a failed Stop reading says its line through ALTabs.say", async () => {
   const p = page("panels/consent.js", (doc, text) => said.push(text));
   p.$("consent-no").fire("click");
   await tick();
-  assert.equal(p.$("consent-said").textContent, "Your choice was not saved. Try again.");
-  assert.deepEqual(said, ["Your choice was not saved. Try again."]);
+  assert.equal(p.$("consent-said").textContent, "Not saved. Try again.");
+  assert.deepEqual(said, ["Not saved. Try again."]);
 });
 
 test("a failed log record switch says its line through ALTabs.say", async () => {
@@ -60,8 +60,8 @@ test("a failed log record switch says its line through ALTabs.say", async () => 
   const p = page("panels/consent.js", (doc, text) => said.push(text));
   p.$("ledger-allow").fire("click");
   await tick();
-  assert.equal(p.$("ledger-said").textContent, "Your choice was not saved. Try again.");
-  assert.deepEqual(said, ["Your choice was not saved. Try again."]);
+  assert.equal(p.$("ledger-said").textContent, "Not saved. Try again.");
+  assert.deepEqual(said, ["Not saved. Try again."]);
 });
 
 test("a failed layout save says its line through ALTabs.say", async () => {

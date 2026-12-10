@@ -41,7 +41,7 @@
      player edits). */
   var TOO_BIG = "That file is over 16 KB, so it isn't an AshLight settings backup. Nothing changed.";
   var NOT_JSON = "That file isn't an AshLight settings backup. Nothing changed.";
-  var FAILED = "Nothing changed. Try again.";
+  var FAILED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
   var OFFLINE = "Can't reach AshLight - is it running?";
   var SAVED = "Downloaded your settings backup, " + FILE_NAME + ". It holds " +
     "AshLight's settings only: no contact, password or file paths.";

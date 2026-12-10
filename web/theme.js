@@ -57,7 +57,7 @@
   var CHOICES = ["dark", "system", "light"]; // settingsio.THEMES; "system" = Follow Windows
   var DEFAULT = "dark";
   var PATH = "/api/theme";
-  var NOT_SAVED = "Your choice was not saved. Try again.";
+  var NOT_SAVED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
   var IDS = { pick: "theme-pick", said: "theme-said", importSaid: "settings-said",
     news: "tab-news" };
 
