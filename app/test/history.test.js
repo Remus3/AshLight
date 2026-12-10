@@ -142,7 +142,8 @@ test("history undo: a failed clear shows the data again and says so", async () =
   await tickle();
   assert.equal(clears(api).length, 1);
   assert.equal(d.getElementById("historybox").getAttribute("data-clearing"), null);
-  assert.equal(d.getElementById("history-said").textContent, H.FAILED);
+  assert.equal(d.getElementById("history-said").textContent, H.NOT_CLEARED);
+  assert.equal(H.NOT_CLEARED, "Not cleared. Try again.");
 });
 
 test("history undo: no modal; the line is in place and focusable", () => {

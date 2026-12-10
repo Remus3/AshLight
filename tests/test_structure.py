@@ -299,6 +299,10 @@ COPY_SKIP = ("__init__", "common")
 # Sheets whose words live in a web module, not server/al/text/ (KT-8); a
 # sheet may also have a text module (kindler: the server words).
 WEB_SHEETS = {"kindler": "web/kindler.js"}
+# Sheets shared by every web/ card, with no one module (SAVE-FAIL-WORDS):
+# the value names the test that holds its words (a note; self-checks run on
+# copies without tests/); still linked from section 9.
+SHARED_SHEETS = {"save-failure": "tests/test_save_fail_words.py"}
 
 
 def check_copy_sheets(root):
@@ -318,10 +322,10 @@ def check_copy_sheets(root):
         if not (root / WEB_SHEETS[s]).is_file():
             out.append("%s/%s.md: web module %s is missing"
                        % (COPY_DIR, s, WEB_SHEETS[s]))
-    for s in sorted(sheets - mods - set(WEB_SHEETS)):
+    for s in sorted(sheets - mods - set(WEB_SHEETS) - set(SHARED_SHEETS)):
         out.append("%s/%s.md: no text module server/al/text/%s.py"
                    % (COPY_DIR, s, s))
-    for s in sorted(sheets & (mods | set(WEB_SHEETS))):
+    for s in sorted(sheets & (mods | set(WEB_SHEETS) | set(SHARED_SHEETS))):
         if "](copy/%s.md)" % s not in s9:
             out.append("%s/%s.md: not linked from design 0001 section 9"
                        % (COPY_DIR, s))

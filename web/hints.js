@@ -28,7 +28,7 @@
 }(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var FAILED = "That didn't save. Try again.";
+  var FAILED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
 
   function wire(doc, api) {
     var btn = doc.getElementById("hints-reset");

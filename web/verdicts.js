@@ -42,7 +42,7 @@
   var ALL_DONE = "Every in-game check worked. Thank you.";
   var SAVED = { worked: "Saved: worked.", refused: "Saved: refused.",
                 reason: "Saved: reason." };
-  var SAVE_FAILED = "That didn't save. Try again.";
+  var SAVE_FAILED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
   var LOAD_FAILED = "Couldn't load the in-game checks. Reload the page to try again.";
   var MAX_NOTE = 200;
   // AL-1 (W48): a refusal needs a reason; the core refuses one without

@@ -165,7 +165,7 @@ test("a change the core refuses goes back to the saved choice and says so", asyn
   assert.equal(p.root.getAttribute("data-theme"), "dark");
   assert.equal(pick.value, "dark");
   assert.equal(p.ids["theme-said"].textContent, T.NOT_SAVED);
-  assert.equal(T.NOT_SAVED, "Your choice was not saved. Try again.");
+  assert.equal(T.NOT_SAVED, "Not saved. Try again.");
   // THM-2: the same line is said in the page's shared polite region (the
   // header's #tab-news, through ALTabs.say), never a new live region
   assert.equal(T.IDS.news, "tab-news");

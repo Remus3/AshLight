@@ -87,7 +87,7 @@
      these numbers */
   var ROWS = { full: 5, compact: 4 };
   var PIN_LABEL = "This is my character";
-  var PIN_FAILED = "AshLight couldn't save the pin. Try again.";
+  var PIN_FAILED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
   var PIN_PATH = "/api/character";
   /* the last painted snapshot and pick, and the click's api (wire) */
   var pinState = { snap: null, picked: "", api: null, busy: false };
