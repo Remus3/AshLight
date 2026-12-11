@@ -311,6 +311,8 @@ its code (license notes: 0006).
 - 0073 Deep dive 2026-12-10 - passive tree export 0.5.5 -> 1.0.0, offline
   (web data off); no floor change, no new rows
   ([0073-deep-dive-20261210.md](0073-deep-dive-20261210.md))
-- 0074 PoE2 1.0 notes 2026-12-11 - runbook step 1, offline (no allowed
-  source readable); all claims unverified, no floor change
+- 0074 PoE2 1.0 notes 2026-12-11 - runbook step 1; offline first, then
+  amended the same day with web data on: four ascendancy names and the
+  1.0 tree verified from PoB-PoE2 v0.25.0, act names and syntax still
+  unverified; no floor change
   ([0074-poe2-1-0-notes-20261211.md](0074-poe2-1-0-notes-20261211.md))

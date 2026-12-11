@@ -96,6 +96,73 @@ patch notes when they appear (typically days before launch).
 8. When PoB-PoE2 ships a 1.0 release: run TC-DRIFT, bump config/tc_pins.json
    (decision 0018).
 
+## 4. Launch-day read-back (2026-12-11, UTIL-10-NOTES-REDO)
+
+Runbook step 1. Read on 2026-12-11 with web data on, every fetch through
+`python tools/webfetch.py get` (decision 0050 allow-list, AshLight
+User-Agent). No operator-pasted patch notes were available, so the game
+facts below come only from public non-GGG repositories and GGG's two
+developer docs pages; anything else stays UNVERIFIED. Detail and the
+per-item verdicts: research 0074 section 6.
+
+Launch state: no allowed source shows PoE2 1.0 live at the time of this
+read. GGG's tree export head is titled "1.0.0 preview" (watcher metadata
+record, commit 73854d1d, 2026-12-11T00:09:41Z) and its 1.0.0 tag sits on
+that preview; GATE-POE2-10 had flipped on it at 00:01 local and was
+re-opened (GATE-PREVIEW-CHECK, tools/watch_sources/launch.py).
+
+Verified (source, accessed 2026-12-11):
+- PoB-PoE2 v0.25.0 "Release 0.25.0", published 2026-12-11T12:29:48Z, not a
+  prerelease; section "1.0 Updates": 1.0 passive tree (#2699), a third
+  weapon set (#2684), Critical Weakness / Withered / Inevitable Crits
+  updated for 1.0, "many 1.0 mods and conditions" (#2706), Fully Broken
+  armour to 25% (#2662), new keystones Arcane Archery (#2680) and
+  Trarthan Ingenuity (partial, #2698); also pob.codes sharing (#2641)
+  (GitHub API releases/tags/v0.25.0 and raw CHANGELOG.md). v0.24.0
+  (2026-12-08) added the PoE2 BuildPlanner (.build) export (#2432).
+- PoB-PoE2 PR #2699 (merged 2026-12-11T05:23:42Z) says GGG published the
+  official export as release 1.0.0 of grindinggear/poe2-skilltree-export;
+  PoB loads it as tree version `1_0`: 5422 nodes, 1326 notables, 38
+  keystones, 26 ascendancies, "including the new Assassin, Infiltrator,
+  Knight and Master at Arms", 10 classes with ascendancies. Export format
+  changes it names: the global `edges` array and `node.edges` are gone,
+  arcs live in `node.connections` ({to, orbit, orbitX, orbitY});
+  `unlockConstraint` is no longer Oracle-only; constraint ids 19007, 19993
+  and 20051 are missing from the export; sprites are .webp. New 1.0
+  mechanics PoB cannot parse yet: Infusions, Surpassing chance, Boosted
+  skills, Ambush (15.8 percent of stat lines unparsed). Game data (gems,
+  items, mods) was not updated in that PR (GitHub API pulls/2699).
+- repoe-fork/poe2: master head 4eb02627 "[skip ci] Version 0.5.5.10"
+  (2026-11-29), no tags: no 1.0 data yet, so no Act 5 / 6 world_areas
+  (GitHub API commits/master and tags).
+- GGG Data Exports page: PoE2 still lists only the passive tree export
+  (github.com/grindinggear/poe2-skilltree-export); no 1.0 note
+  (https://www.pathofexile.com/developer/docs/data).
+- GGG API Reference: still "There are currently limited APIs that return
+  PoE2 game information"; a keyword scan found no 1.0 entry
+  (https://www.pathofexile.com/developer/docs/reference).
+
+Impact to check (no row filed here; the carriers are UTIL-10-DATA and
+UTIL-10-LOG):
+- Tree snapshot and id_match: the export's `edges` removal and the new
+  `node.connections` shape must be handled by the snapshot reader
+  (runbook step 7); the export is a preview until GGG's head drops the
+  word.
+- Ascendancy names (runbook step 6): the four names above are verified;
+  their base classes are not stated by any source read here.
+- PoB pin (runbook step 8 / TC-DRIFT): v0.25.0 is the first release with
+  the 1.0 tree; the pin moves only through `tc_drift.py apply` after a
+  live-green trial (decision 0025).
+- A third weapon set: swap and slot code that assumes two sets needs a
+  check once a 1.0 PoB export is in hand.
+
+Still UNVERIFIED (needs the operator's pasted 1.0 patch notes or a live
+log): Act 5 / 6 area names and ids (G5_ / G6_ prefixes, the
+return-to-Oriath id); ascendancy-to-class mapping; chat, log and filter
+syntax changes; whether the display mode is still "Windowed
+Fullscreen"; the league name and mechanics; the unique counts; league
+end and Standard migration; the death summary; the launch hour.
+
 ## Sources
 
 - https://www.keengamer.com/articles/news/path-of-exile-2-adds-the-shadow-and-conquerors-of-wraeclast-league-at-its-december-11-launch/ (accessed 2026-11-17)
@@ -108,3 +175,9 @@ patch notes when they appear (typically days before launch).
 - https://www.mmoexp.com/News/path-of-exile-2-1-0-patch-notes-new-classes-death-recap-swords-daggers-and-more.html (accessed 2026-11-17)
 - https://poe.ninja/docs/api (accessed 2026-11-17)
 - https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases (accessed 2026-11-17)
+- https://api.github.com/repos/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tags/v0.25.0 (accessed 2026-12-11)
+- https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/dev/CHANGELOG.md (accessed 2026-12-11)
+- https://api.github.com/repos/PathOfBuildingCommunity/PathOfBuilding-PoE2/pulls/2699 (accessed 2026-12-11)
+- https://api.github.com/repos/repoe-fork/poe2/commits/master and /tags (accessed 2026-12-11)
+- https://www.pathofexile.com/developer/docs/data (accessed 2026-12-11)
+- https://www.pathofexile.com/developer/docs/reference (accessed 2026-12-11)
