@@ -342,6 +342,26 @@ def test_save_refuses_to_clobber_broken_config(tmp_path):
     assert cfg.read_text(encoding="ascii") == "{not json"
 
 
+@pytest.mark.parametrize("name,text", [
+    ("deep", "[" * 100000),
+    ("huge", '{"pad": "' + "a" * (layout.CONFIG_MAX_BYTES + 10) + '"}'),
+    ("list", "[1, 2]"),
+])
+def test_save_bounds_and_refuses_bad_config(tmp_path, name, text):
+    cfg = tmp_path / "local.json"
+    cfg.write_text(text, encoding="ascii")
+    with pytest.raises(layout.LayoutError):
+        layout.save(cfg, {})
+    assert cfg.read_text(encoding="ascii") == text
+
+
+def test_save_missing_config_writes_fresh(tmp_path):
+    cfg = tmp_path / "local.json"
+    got = layout.save(cfg, {"corner": "top-left"})
+    assert got["corner"] == "top-left"
+    assert json.loads(cfg.read_text(encoding="ascii"))["overlay"] == got
+
+
 def test_layout_survives_restart(tmp_path):
     rt = tmp_path / "rt"
     core = Core(runtime=rt, tail=False)

@@ -10,7 +10,6 @@ The overlay main process lists the monitors it sees in ops/runtime/
 displays.json so the dashboard can offer them; the core only reads that file.
 """
 
-import json
 import math
 from pathlib import Path
 
@@ -33,6 +32,7 @@ SCHEMA = 2
 V1_OPACITY_MIN, V1_OPACITY_MAX = 0.9, 1.0
 MARGIN_MAX = 400
 MAX_DISPLAYS = 16
+CONFIG_MAX_BYTES = 1024 * 1024  # save() refuses a larger config/local.json
 
 # OVL-OVERLAY-KEYS (plan 03 section 5.4): the overlay parts the player can
 # switch off, all on by default. A failure word (offline, no Client.txt,
@@ -226,14 +226,18 @@ def save(config_path, layout):
     layout = normalize(layout)
     path = Path(config_path)
     try:
-        cfg = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(cfg, dict):
-            cfg = {}
-    except FileNotFoundError:
-        cfg = {}
-    except (OSError, ValueError) as e:
-        # Never overwrite a config file the user broke by hand.
+        present = path.exists()
+    except OSError as e:
         raise LayoutError(f"config/local.json is unreadable: {e}") from e
+    if present:
+        # Bounded read; a missing, oversized, deeply nested, non-JSON or
+        # non-object file is None and is never overwritten.
+        cfg = jsonfile.read_json(path, max_bytes=CONFIG_MAX_BYTES, kind=dict)
+        if cfg is None:
+            raise LayoutError("config/local.json is unreadable "
+                              "(too large, not valid JSON or not an object)")
+    else:
+        cfg = {}
     cfg[CONFIG_KEY] = layout
     jsonfile.write_json(path, cfg, indent=2, backup=True)
     return layout
