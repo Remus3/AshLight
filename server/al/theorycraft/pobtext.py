@@ -17,9 +17,10 @@ into the sidecar Cache (the optional calc component, decision 0018):
   that name agrees; absent otherwise). Act numbers and levels are not
   passed on (PoB files endgame areas under act 10, which is not a fact a
   player can use).
-- src/Data/CurrencyNames.lua (named in decision 0083) is not in the
-  pinned checkout; nothing is read for it until a pin move brings it and
-  a parser for its real shape lands.
+- src/Data/CurrencyNames.lua (named in decision 0083): PoB v0.25.0 brings
+  it, but it only maps currency base type ids to names (for PoB's own
+  exchange query); it holds no where-found fact, so nothing is read from
+  it (POB-V0-25-0, ITEM-INFO-POB-CURRENCY).
 
 - src/Data/Gems.lua (KINDLER-GEM-VARIANT, for Kindler's composer, not the
   popover): the `name`, `grantedEffectId` and `weaponRequirements` lines
@@ -33,8 +34,13 @@ into the sidecar Cache (the optional calc component, decision 0018):
   `\t["<augment name>"] = {` block per rune, soul core, idol or other
   augment, holding one `\t\t["<slot key>"] = {` block per slot key with
   its `type`, stat line strings, `statOrder`, `tradeHashes`,
-  `isSocketBound` and `rank` lines. A slot block with any other line or a
-  missing field is left out, and an augment left with no slot, or named
+  `isSocketBound` and `rank` lines. POB-V0-25-0: from PoB v0.25.0 a slot
+  writes `isSocketBound` only when true, `levelReq` instead of `rank`
+  (given as rank [levelReq]), its bonded effect as a nested `bonded`
+  block (folded in as "Bonded: <line>" lines and their statOrder, the
+  v0.23.1 shape), and `limit`, `limitId`, `localMod` and `canSocketIn*`
+  lines, which are checked for shape and dropped. A slot block with any
+  other line or a missing field is left out, and an augment left with no slot, or named
   twice, is left out: nothing is guessed. Capped at AUGMENTS_MAX_BYTES.
   The tradeHashes numbers are used only as the rune.stat_<n> trade ids of
   decision 0037; no price, no trade2 call (decision 0017). Read by
@@ -103,6 +109,15 @@ _NUM = r"\d{1,9}(?:\.\d{1,3})?"
 _AUG_INTS = re.compile(r"^\t{3,}(statOrder|rank)\s*=\s*\{\s*"
                        r"(" + _NUM + r"(?:\s*,\s*" + _NUM + r")*)\s*,?\s*\},\s*$")
 _AUG_BOUND = re.compile(r"^\t{3,}isSocketBound\s*=\s*(true|false),\s*$")
+# POB-V0-25-0: the v0.25.0 slot shape (isSocketBound only when true, no rank,
+# levelReq instead, a nested bonded block, and slot rule fields read and
+# dropped)
+_AUG_LEVEL = re.compile(r"^\t{3,}(levelReq|limit)\s*=\s*(\d{1,3}),\s*$")
+_AUG_LIMIT_ID = re.compile(r'^\t{3,}limitId\s*=\s*"[A-Za-z0-9_]{1,80}",\s*$')
+_AUG_FLAG = re.compile(r"^\t{3,}(localMod|canSocketIn[A-Za-z]{1,40})\s*=\s*(?:true|false),\s*$")
+_BONDED_OPEN = re.compile(r"^\t{3,}bonded\s*=\s*\{\s*$")
+_BONDED_CLOSE = re.compile(r"^\t{3,}\},\s*$")
+_BONDED_PREFIX = "Bonded: "
 _AUG_HASHES = re.compile(r"^\t{3,}tradeHashes\s*=\s*\{(.*)\},\s*$")
 _HASH_ITEM = re.compile(r'\s*\[(\d{1,12})\]\s*=\s*\{\s*'
                         r'("[^"\\]*"(?:\s*,\s*"[^"\\]*")*)\s*,?\s*\}\s*,')
@@ -274,9 +289,55 @@ def _number(text):
 _SLOT_FIELDS = ("type", "statOrder", "tradeHashes", "isSocketBound", "rank")
 
 
+def _bonded_line(cur, line):
+    """Fold one line of an open bonded block (v0.25.0): its stat lines join
+    the slot's lines as "Bonded: <line>" (the v0.23.1 shape), its statOrder
+    follows the slot's; anything else marks the slot bad."""
+    if _BONDED_CLOSE.match(line):
+        if not cur["bonded"]["lines"]:
+            cur["bad"] = True
+        cur["bonded"]["open"] = False
+        return
+    m = _AUG_INTS.match(line)
+    if m and m.group(1) == "statOrder" and "order" not in cur["bonded"]:
+        cur["bonded"]["order"] = [_number(x) for x in m.group(2).split(",")]
+        return
+    m = _AUG_LINE.match(line)
+    text = _stat_line(_BONDED_PREFIX + m.group(1)) if m else None
+    if text is None:
+        cur["bad"] = True
+    else:
+        cur["bonded"]["lines"].append(text)
+
+
 def _slot_line(cur, line):
     """Fold one line into the open slot block; any other shape, a bad
     value, or a field given twice marks the block bad."""
+    if cur.get("bonded", {}).get("open"):
+        _bonded_line(cur, line)
+        return
+    if _BONDED_OPEN.match(line):
+        if "bonded" in cur:
+            cur["bad"] = True
+        cur["bonded"] = {"open": True, "lines": []}
+        return
+    m = _AUG_LEVEL.match(line)
+    if m:
+        name = m.group(1)
+        if name in cur.get("seen", ()):
+            cur["bad"] = True
+        cur.setdefault("seen", set()).add(name)
+        if name == "levelReq":
+            cur["levelReq"] = int(m.group(2))
+        return
+    for rx in (_AUG_LIMIT_ID, _AUG_FLAG):
+        m = rx.match(line)
+        if m:
+            name = m.group(1) if rx.groups else "limitId"
+            if name in cur.get("seen", ()):
+                cur["bad"] = True
+            cur.setdefault("seen", set()).add(name)
+            return
     value = None
     m = _AUG_TYPE.match(line)
     if m:
@@ -307,6 +368,18 @@ def _slot_line(cur, line):
 def _slot_row(cur):
     """The finished slot dict of a slot block, or None when it is bad, has
     no stat line or misses a field."""
+    bonded = cur.get("bonded")
+    if bonded is not None:
+        if bonded["open"] or "order" not in bonded:
+            return None
+        cur["lines"] = cur["lines"] + bonded["lines"]
+        # a slot of bonded lines only has no statOrder of its own
+        cur["statOrder"] = cur.get("statOrder", []) + bonded["order"]
+    if "levelReq" in cur:               # v0.25.0: levelReq stands for rank
+        if "rank" in cur:
+            return None
+        cur["rank"] = [cur["levelReq"]]
+        cur.setdefault("isSocketBound", False)
     if cur.get("bad") or not cur["lines"] or any(k not in cur for k in _SLOT_FIELDS):
         return None
     row = {"type": cur["type"], "lines": cur["lines"]}

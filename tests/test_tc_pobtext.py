@@ -408,6 +408,99 @@ def test_parse_augments_fixture_shape():
     assert pobtext.parse_augments("\n" * (pobtext.MAX_LINES + 1)) == {}
 
 
+# POB-V0-25-0: the v0.25.0 slot shape drops isSocketBound when false and
+# rank, and adds limit, limitId, localMod, canSocketIn* flags, levelReq and
+# a nested bonded block (own words again).
+RUNES_025 = "\n".join([
+    "-- spell-checker: disable",
+    "return {",
+    T + '["Test Rune of Embers"] = {',
+    T * 2 + '["weapon"] = {',
+    T * 4 + 'type = "Rune",',
+    T * 4 + "limit = 1,",
+    T * 4 + 'limitId = "TestLimit1",',
+    T * 4 + "localMod = true,",
+    T * 4 + '"Adds 1 to 2 Test Damage",',
+    T * 4 + "statOrder = { 832 },",
+    T * 4 + 'tradeHashes = { [709] = { "Adds 1 to 2 Test Damage" },  },',
+    T * 4 + "bonded = {",
+    T * 5 + '"30% increased Test Magnitude",',
+    T * 5 + "statOrder = { 1077 },",
+    T * 4 + "},",
+    T * 4 + "canSocketInChakraSlots = true,",
+    T * 4 + "canSocketInUniqueItems = true,",
+    T * 4 + "canSocketInJewellery = true,",
+    T * 4 + "canSocketInCorruptedSanctified = true,",
+    T * 4 + "levelReq = 15,",
+    T * 2 + "},",
+    T * 2 + '["helmet"] = {',
+    T * 4 + 'type = "SoulCore",',
+    T * 4 + "localMod = false,",
+    T * 4 + '"1% test spirit",',
+    T * 4 + "statOrder = { 10058 },",
+    T * 4 + 'tradeHashes = { [2247] = { "1% test spirit" },  },',
+    T * 4 + "isSocketBound = true,",
+    T * 4 + "levelReq = 50,",
+    T * 2 + "},",
+    T * 2 + '["wand"] = {',               # bonded lines only (real in v0.25.0)
+    T * 4 + 'type = "Rune",',
+    T * 4 + "localMod = true,",
+    T * 4 + "tradeHashes = {  },",
+    T * 4 + "bonded = {",
+    T * 5 + '"+100 to Test Armour",',
+    T * 5 + "statOrder = { 881 },",
+    T * 4 + "},",
+    T * 4 + "levelReq = 0,",
+    T * 2 + "},",
+    T * 2 + '["boots"] = {',              # no levelReq and no rank: drops
+    T * 4 + 'type = "Rune",',
+    T * 4 + '"+1 to Boots Stat",',
+    T * 4 + "statOrder = { 7 },",
+    T * 4 + 'tradeHashes = { [7] = { "+1 to Boots Stat" },  },',
+    T * 2 + "},",
+    T * 2 + '["gloves"] = {',             # an unclosed bonded block: drops
+    T * 4 + 'type = "Rune",',
+    T * 4 + '"+1 to Gloves Stat",',
+    T * 4 + "statOrder = { 8 },",
+    T * 4 + 'tradeHashes = { [8] = { "+1 to Gloves Stat" },  },',
+    T * 4 + "bonded = {",
+    T * 5 + '"1% test",',
+    T * 4 + "levelReq = 5,",
+    T * 2 + "},",
+    T + "},",
+    "}",
+    ""])
+
+
+def test_parse_augments_v025_shape():
+    idx = pobtext.parse_augments(RUNES_025)
+    entry = idx["test rune of embers"]
+    assert list(entry["slots"]) == ["weapon", "helmet", "wand"]
+    assert entry["slots"]["weapon"] == {
+        "type": "Rune",
+        "lines": ["Adds 1 to 2 Test Damage", "Bonded: 30% increased Test Magnitude"],
+        "statOrder": [832, 1077],
+        "tradeHashes": [{"hash": 709, "lines": ["Adds 1 to 2 Test Damage"]}],
+        "isSocketBound": False, "rank": [15]}
+    helm = entry["slots"]["helmet"]
+    assert helm["isSocketBound"] is True and helm["rank"] == [50]
+    assert helm["lines"] == ["1% test spirit"]
+    assert entry["slots"]["wand"] == {
+        "type": "Rune", "lines": ["Bonded: +100 to Test Armour"], "statOrder": [881],
+        "tradeHashes": [], "isSocketBound": False, "rank": [0]}
+
+
+def test_parse_augments_v025_rejects_bad_new_fields():
+    for bad in ("limit = x,", 'limitId = "a b",', "localMod = maybe,",
+                "levelReq = -1,", "canSocketInEverything = 1,"):
+        text = RUNES_025.replace(T * 4 + "localMod = false,", T * 4 + bad, 1)
+        slots = pobtext.parse_augments(text)["test rune of embers"]["slots"]
+        assert "helmet" not in slots, bad
+    both = RUNES_025.replace(T * 4 + "levelReq = 50,",
+                             T * 4 + "levelReq = 50,\n" + T * 4 + "rank = { 50 },", 1)
+    assert "helmet" not in pobtext.parse_augments(both)["test rune of embers"]["slots"]
+
+
 def test_parse_augments_drops_an_unclosed_block():
     cut = RUNES.replace(T * 2 + "},\n" + T + "},\n" + T + '["Odd Core"]',
                         T + '["Odd Core"]', 1)
@@ -504,12 +597,20 @@ def test_augments_parse_runs_nothing(monkeypatch):
         assert word not in src, word
 
 
-def test_real_pinned_mod_runes_gives_287_augments():
+# (augments, slot rows) per pinned PoB commit: v0.23.1, v0.25.0
+REAL_AUGMENTS = {
+    "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41": (287, 570),
+    "9a094f80853e72e5ca4a71530363dd5ea478dcb0": (305, 627),
+}
+
+
+def test_real_pinned_mod_runes_gives_every_augment():
     from server.al import paths
     pins = json.loads(paths.tc_pins_file().read_text(encoding="ascii"))
     root = pobtext.checkout_root(pins)
     if root is None or not root.joinpath(*pobtext.AUGMENTS.split("/")).is_file():
         pytest.skip("pinned PoB checkout absent (setup.ps1 -TcCalc)")
+    want = REAL_AUGMENTS[pins["pob2"]["commit"]]
     idx = pobtext.load_augments(root, pins)
-    assert len(idx) == 287, "ModRunes.lua misses its pob2_files sha256 or the marker"
-    assert sum(len(e["slots"]) for e in idx.values()) == 570
+    assert len(idx) == want[0], "ModRunes.lua misses its pob2_files sha256 or the marker"
+    assert sum(len(e["slots"]) for e in idx.values()) == want[1]

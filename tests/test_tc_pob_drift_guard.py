@@ -17,6 +17,7 @@ import re
 
 import pytest
 
+import tc_live_util
 from tc_live_util import LIVE_CALC, LIVE_REF, reference
 
 from server.al.theorycraft import bridge, calcwire
@@ -41,8 +42,10 @@ FIX_HINT = ("Update server/al/theorycraft/bridge.lua (and this guard) before "
 # TC-BRIDGE-NEXT: the launch object rows accept either launch shape: the
 # pinned `local mainObject` read through runCallback's upvalue, or a global
 # `__mainObject__` (the expected 1.0-era shape), set in HeadlessWrapper.lua
-# or Launch.lua.
-LAUNCH_FILES = "HeadlessWrapper.lua|Launch.lua"
+# or Launch.lua. POB-V0-25-0: v0.25.0 moved SetMainObject() (which sets the
+# global `__mainObject__`) into _SimpleGraphic.def.lua, which its
+# HeadlessWrapper.lua loads first.
+LAUNCH_FILES = "HeadlessWrapper.lua|Launch.lua|_SimpleGraphic.def.lua"
 MAIN_OBJ = r"(?:mainObject|__mainObject__)"
 SHAPE = [
     (LAUNCH_FILES, r"^\s*(local\s+)?" + MAIN_OBJ + r"\b", "the launch object "
@@ -68,8 +71,18 @@ SHAPE = [
     ("Modules/Build.lua", r"self\.calcsTab\s*=\s*new\(\"CalcsTab\"", "build.calcsTab",
      "calcsTab"),
     ("Modules/Build.lua", r"self\.buildFlag\s*=\s*true", "build.buildFlag", "buildFlag"),
-    ("Modules/Common.lua", r"function\s+new\s*\(\s*className", "new(className, ...)",
-     'new("Item"'),
+    # POB-V0-25-0: v0.25.0 refuses constructor arguments to new() (an
+    # "Extra argument" error) and builds an item by new("Item"):Item(raw);
+    # v0.23.1 took new("Item", raw). bridge.lua's new_item() picks the shape
+    # from common.classes.Item; both rows below must hold for one of them.
+    ("Modules/Common.lua", r"function\s+new\s*\(\s*className\s*,\s*(?:\.\.\.|extraArg)",
+     "new(className, ...) or new(className, extraArg)", 'new("Item"'),
+    ("Classes/Item.lua",
+     r"newClass\(\"Item\",\s*function\s*\(\s*self\s*,\s*raw\b|"
+     r"function\s+ItemClass:Item\s*\(\s*raw\b",
+     "the Item constructor taking the raw item text (old or new style)", "ItemClass"),
+    ("Modules/Common.lua", r"^common\.classes\s*=", "the common.classes registry",
+     "common.classes"),
     ("Classes/ItemsTab.lua", r"self\.slots\s*=", "itemsTab.slots", ".slots["),
     ("Classes/ItemsTab.lua", r"function\s+ItemsTabClass:AddItem\s*\(\s*item\s*,\s*noAutoEquip",
      "ItemsTab:AddItem(item, noAutoEquip, ...)", "AddItem(item, true)"),
@@ -86,9 +99,17 @@ SHAPE = [
     # fills on its calcs-tab pass, its attack passes and its own line labels
     ("Classes/CalcsTab.lua", r"self\.calcsEnv\s*=\s*self\.calcs\.buildOutput\([^)]*\"CALCS\"\)",
      "calcsTab.calcsEnv (the CALCS pass)", "calcsEnv"),
+    # POB-V0-25-0: v0.25.0 gates the fill on env.buildBreakdown, which
+    # CalcSetup.lua sets for the MAIN and CALCS passes (and clears for the
+    # per-skill sub-passes); v0.23.1 gated it on env.mode == "CALCS"
     ("Modules/CalcPerform.lua",
-     r"env\.mode\s*==\s*\"CALCS\"[\s\S]{0,300}env\.player\.breakdown\s*=\s*breakdown",
+     r"(?:env\.mode\s*==\s*\"CALCS\"|env\.buildBreakdown)[\s\S]{0,300}"
+     r"env\.player\.breakdown\s*=\s*breakdown",
      "env.player.breakdown filled on the CALCS pass", "env.player.breakdown"),
+    ("Modules/CalcSetup.lua|Modules/CalcPerform.lua",
+     r"env\.buildBreakdown\s*=[^\n]*\"CALCS\"|"
+     r"env\.mode\s*==\s*\"CALCS\"[\s\S]{0,300}env\.player\.breakdown\s*=",
+     "the breakdown gate open on the CALCS pass", "calcsEnv"),
     ("Modules/CalcOffence.lua", r"breakdown\.MainHand\s*=",
      "the attack pass breakdown under MainHand / OffHand", '"MainHand"'),
     ("Modules/CalcBreakdown.lua", r"\^8\(base\)", "PoB's \"(base)\" line label", '"(base)"'),
@@ -281,6 +302,21 @@ def test_live_launch_object_and_output_keys(warm_bridge):
     gone = sorted(set(ref["outputs"]) - set(out))
     assert not gone, f"PoB output key drift: reference keys {gone} gone. {FIX_HINT}"
     mapped = calcwire.map_outputs(out)
+    assert mapped["dps"] == pytest.approx(out["FullDPS"]) and mapped["ehp"] == pytest.approx(
+        out["TotalEHP"]), "calcwire no longer maps FullDPS / TotalEHP to dps / ehp"
+    # LOOP-DRIFT-REF (decision 0028 amendment 2026-11-18): the numbers are
+    # compared only against a reference recorded for the tag under test; a
+    # reference of another tag needs the session's dated acceptance there
+    # (test_tc_bridge.py test_live_outputs_match_pob_gui_within_0_1_percent
+    # prints the per-key deltas)
+    tag = tc_live_util.tested_tag()
+    if ref["pob"] != tag:
+        assert tc_live_util.accepted_for(ref, tag) is not None, (
+            f"no GUI reference recorded for {tag} (newest is {ref['pob']}) and no "
+            f"dated acceptance of its deltas: "
+            + "; ".join(tc_live_util.delta_lines(tc_live_util.reference_deltas(
+                {k: ref["outputs"][k] for k in ("FullDPS", "TotalEHP")}, out))))
+        return
     assert mapped["dps"] == pytest.approx(ref["outputs"]["FullDPS"], rel=1e-3)
     assert mapped["ehp"] == pytest.approx(ref["outputs"]["TotalEHP"], rel=1e-3)
 
@@ -442,7 +478,19 @@ def test_pinned_mod_runes_shape_and_hash():
     assert hashlib.sha256(raw).hexdigest() == row["sha256"], (
         f"PoB data drift: {pobtext.AUGMENTS} sha256 differs from the pin. {AUGMENT_HINT}")
     idx = pobtext.load_augments(SRC.parent, pins)
-    assert len(idx) == 287, f"PoB data drift: {len(idx)} augments parsed. {AUGMENT_HINT}"
+    want = AUGMENTS_BY_COMMIT.get(pins["pob2"]["commit"])
+    assert want is not None, (
+        f"PoB data drift: no augment count recorded for this commit; read "
+        f"{pobtext.AUGMENTS} and add it to AUGMENTS_BY_COMMIT. {AUGMENT_HINT}")
+    assert len(idx) == want, f"PoB data drift: {len(idx)} augments parsed. {AUGMENT_HINT}"
+
+
+# augments in ModRunes.lua per pinned PoB commit (v0.23.1, v0.25.0); a pin
+# move adds its own count after reading the file
+AUGMENTS_BY_COMMIT = {
+    "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41": 287,
+    "9a094f80853e72e5ca4a71530363dd5ea478dcb0": 305,
+}
 
 
 # TC-ROT-GATES (decision 0100 item 4): the rotation read ticks only the

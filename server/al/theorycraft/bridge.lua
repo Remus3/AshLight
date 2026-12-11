@@ -404,12 +404,25 @@ handlers["load_build"] = function(req)
   return { loaded = true }
 end
 
+-- POB-V0-25-0: PoB v0.25.0 refuses constructor arguments to new() and
+-- builds an item by new("Item"):Item(raw) (ItemClass:Item); v0.23.1 took
+-- new("Item", raw). The shape is read from PoB's own common.classes
+-- registry, never guessed from an error.
+local function new_item(text)
+  local classes = type(common) == "table" and common.classes
+  local ItemClass = type(classes) == "table" and classes["Item"]
+  if type(ItemClass) == "table" and type(rawget(ItemClass, "Item")) == "function" then
+    return new("Item"):Item(text)
+  end
+  return new("Item", text)
+end
+
 handlers["set_item"] = function(req)
   local build = build_mode()
   if not build or not build.itemsTab then error("no build loaded", 0) end
   if type(req.text) ~= "string" or req.text == "" then error("text required", 0) end
   local text = req.text:gsub("\r\n", "\n")
-  local item = new("Item", text)
+  local item = new_item(text)
   if not item or not item.base then error("PoB did not recognise the item", 0) end
   if item.NormaliseQuality then item:NormaliseQuality() end
   local slotName = req.slot

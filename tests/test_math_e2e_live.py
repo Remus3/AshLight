@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 import math_live_items as items
+import tc_live_util
 from tc_live_util import (BUDGET, CALC_GROUP_B, LIVE_CALC, LIVE_REF, keep_warm, lease_port,
                           reference)
 
@@ -63,6 +64,18 @@ def _req(port, method, path, body=None, timeout=120):
 @pytest.fixture(scope="module")
 def live(tmp_path_factory, warm_bridge):
     ref, xml = reference()
+    # LOOP-DRIFT-REF (decision 0028 amendment 2026-11-18): the base figures
+    # are the GUI's only for a reference recorded for the tag under test; a
+    # reference of another tag with the session's dated acceptance compares
+    # them with PoB's own output for the same build (POB-V0-25-0)
+    tag = tc_live_util.tested_tag()
+    base = dict(ref["outputs"])
+    if ref["pob"] != tag:
+        assert tc_live_util.accepted_for(ref, tag) is not None, (
+            f"no GUI reference recorded for {tag} (newest is {ref['pob']}) and no "
+            "dated acceptance of its deltas")
+        warm_bridge.load_build(xml)
+        base.update(warm_bridge.outputs(["FullDPS", "TotalEHP"]))
     tmp = tmp_path_factory.mktemp("e2e_live")
     rt = tmp / "rt"
     rt.mkdir()
@@ -86,7 +99,7 @@ def live(tmp_path_factory, warm_bridge):
                      daemon=True).start()
     status, snap = _req(port, "POST", "/api/build-code", {"code": codec.encode(xml)})
     assert status == 200, snap
-    ctx = {"port": port, "core": core, "ref": ref, "times": {}}
+    ctx = {"port": port, "core": core, "ref": ref, "base": base, "times": {}}
     try:
         yield ctx
     finally:
@@ -167,7 +180,7 @@ def _check_deltas(live, name):
     verdict, dps_sign, ehp_sign = items.EXPECT[name]
     best = _best(result)
     # the base figures are PoB's own: equal to the PoB GUI sidebar
-    out = live["ref"]["outputs"]
+    out = live["base"]
     assert best["dps"]["old"] == pytest.approx(out["FullDPS"], rel=1e-3)
     assert best["ehp"]["old"] == pytest.approx(out["TotalEHP"], rel=1e-3)
     assert result["verdict"] == verdict, (name, best)

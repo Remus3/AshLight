@@ -57,8 +57,12 @@ def test_live_flask_and_charm_outputs_reach_the_build_view(warm_bridge):
         assert key in out, key
     rows = {r["id"] for r in health.defence(out, True)}
     assert set(FLASK_KEYS) <= rows
-    # a keyless read is unchanged: the main table alone
-    assert "FlaskChargeGen" not in warm_bridge.outputs()
+    # a keyless read is unchanged: the main table alone (POB-V0-25-0: from
+    # PoB v0.25.0 the main pass carries the flask rows itself, so only the
+    # calcs-pass fallback keys a v0.23.1 main table lacked are checked)
+    keyless = warm_bridge.outputs()
+    if "FlaskChargeGen" not in keyless:
+        assert not set(FLASK_KEYS) & set(keyless)
 
 
 # ---- P7-2 ---------------------------------------------------------------
