@@ -12,7 +12,7 @@
    "defence": "life",
    "weapon": "Wooden Club",
    "src": "AshLight-authored. Node ids from snapshot:skilltree (GGG tree export), gem names and the weapon base from snapshot:base_items, support fit from PoB-PoE2 gem data at the pinned commit.",
-   "checked": "2026-11-23",
+   "checked": "2026-12-11",
    "stages": [
     {
      "id": "first_zone",
@@ -48,7 +48,7 @@
       ]
      },
      "src": "AshLight-authored. Zone id G1_1 from snapshot:world_areas; the plan level is an AshLight pick.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act1",
@@ -150,7 +150,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 15 is the top Act 1 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act2",
@@ -254,7 +254,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act3",
@@ -368,7 +368,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act4",
@@ -405,11 +405,11 @@
       }
      ],
      "passives": [
+      9941,
       53996,
       17686,
       43575,
       41512,
-      9941,
       38888,
       37450,
       43383
@@ -468,7 +468,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 53 is the top Act 4 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "interludes",
@@ -565,7 +565,7 @@
       ]
      },
      "src": "AshLight-authored. Interlude zones are area level 54 to 56 in snapshot:world_areas; the band runs to 64.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "maps",
@@ -674,7 +674,7 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     }
    ]
   },
@@ -688,7 +688,7 @@
    ],
    "defence": "es",
    "src": "AshLight-authored. Node ids from snapshot:skilltree (GGG tree export), gem names from snapshot:base_items, support fit from PoB-PoE2 gem data at the pinned commit.",
-   "checked": "2026-11-23",
+   "checked": "2026-12-11",
    "stages": [
     {
      "id": "first_zone",
@@ -725,7 +725,7 @@
       ]
      },
      "src": "AshLight-authored. Zone id G1_1 from snapshot:world_areas; the plan level is an AshLight pick.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act1",
@@ -830,7 +830,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 15 is the top Act 1 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act2",
@@ -937,7 +937,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act3",
@@ -1060,7 +1060,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act4",
@@ -1109,9 +1109,9 @@
       3472,
       26682,
       10398,
-      21560,
-      44405,
-      60878
+      14543,
+      49512,
+      21560
      ],
      "ascendancy": {
       "trial": 2,
@@ -1170,7 +1170,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 53 is the top Act 4 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "interludes",
@@ -1216,9 +1216,9 @@
       }
      ],
      "passives": [
-      58329,
-      31950,
-      7405
+      44405,
+      60878,
+      58329
      ],
      "ascendancy": {
       "trial": 3,
@@ -1277,7 +1277,7 @@
       ]
      },
      "src": "AshLight-authored. Interlude zones are area level 54 to 56 in snapshot:world_areas; the band runs to 64.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "maps",
@@ -1324,6 +1324,9 @@
       }
      ],
      "passives": [
+      31950,
+      8569,
+      7405,
       4850,
       35503,
       23764,
@@ -1334,10 +1337,7 @@
       8045,
       51871,
       41877,
-      33463,
-      58593,
-      18314,
-      60239
+      33463
      ],
      "ascendancy": {
       "trial": 4,
@@ -1396,7 +1396,7 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     }
    ]
   },
@@ -1410,7 +1410,7 @@
    ],
    "defence": "hybrid",
    "src": "AshLight-authored. Node ids from snapshot:skilltree (GGG tree export), gem names from snapshot:base_items, support fit from PoB-PoE2 gem data at the pinned commit.",
-   "checked": "2026-11-23",
+   "checked": "2026-12-11",
    "stages": [
     {
      "id": "first_zone",
@@ -1446,7 +1446,7 @@
       ]
      },
      "src": "AshLight-authored. Zone id G1_1 from snapshot:world_areas; the plan level is an AshLight pick.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act1",
@@ -1498,7 +1498,7 @@
       40783,
       15358,
       44255,
-      41905
+      10320
      ],
      "ascendancy": null,
      "focus": {
@@ -1551,7 +1551,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 15 is the top Act 1 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act2",
@@ -1590,6 +1590,7 @@
       }
      ],
      "passives": [
+      41905,
       28573,
       59541,
       4748,
@@ -1604,8 +1605,7 @@
       3443,
       55180,
       45530,
-      17394,
-      49088
+      17394
      ],
      "ascendancy": null,
      "focus": {
@@ -1658,7 +1658,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act3",
@@ -1709,6 +1709,7 @@
       }
      ],
      "passives": [
+      49088,
       63009,
       37593,
       63739,
@@ -1721,8 +1722,7 @@
       3463,
       26885,
       59775,
-      20782,
-      52191
+      20782
      ],
      "ascendancy": {
       "trial": 1,
@@ -1781,7 +1781,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act4",
@@ -1825,14 +1825,14 @@
       }
      ],
      "passives": [
+      52191,
       44628,
       20820,
       40166,
       32399,
-      46857,
-      52971,
       8908,
-      13711
+      13711,
+      22613
      ],
      "ascendancy": {
       "trial": 2,
@@ -1891,7 +1891,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 53 is the top Act 4 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "interludes",
@@ -1937,9 +1937,9 @@
       }
      ],
      "passives": [
+      52971,
       30562,
-      29240,
-      10881
+      29240
      ],
      "ascendancy": {
       "trial": 3,
@@ -1998,7 +1998,7 @@
       ]
      },
      "src": "AshLight-authored. Interlude zones are area level 54 to 56 in snapshot:world_areas; the band runs to 64.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "maps",
@@ -2045,6 +2045,7 @@
       }
      ],
      "passives": [
+      10881,
       33112,
       11838,
       31977,
@@ -2057,8 +2058,7 @@
       59362,
       50720,
       30523,
-      45885,
-      54521
+      45885
      ],
      "ascendancy": {
       "trial": 4,
@@ -2117,7 +2117,7 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     }
    ]
   },
@@ -2132,7 +2132,7 @@
    "defence": "life",
    "weapon": "Crude Bow",
    "src": "AshLight-authored. Node ids from snapshot:skilltree (GGG tree export), gem names and the weapon base from snapshot:base_items, support fit from PoB-PoE2 gem data at the pinned commit.",
-   "checked": "2026-11-23",
+   "checked": "2026-12-11",
    "stages": [
     {
      "id": "first_zone",
@@ -2169,7 +2169,7 @@
       ]
      },
      "src": "AshLight-authored. Zone id G1_1 from snapshot:world_areas; the plan level is an AshLight pick.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act1",
@@ -2275,7 +2275,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 15 is the top Act 1 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act2",
@@ -2327,9 +2327,9 @@
       33053,
       17726,
       11826,
-      26520,
-      37190,
-      35855
+      49657,
+      63526,
+      28370
      ],
      "ascendancy": null,
      "focus": {
@@ -2383,7 +2383,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act3",
@@ -2424,7 +2424,10 @@
       }
      ],
      "passives": [
-      49657,
+      7628,
+      26520,
+      37190,
+      35855,
       43578,
       41210,
       28556,
@@ -2434,10 +2437,7 @@
       44836,
       47150,
       56910,
-      4844,
-      58013,
-      50795,
-      42250
+      4844
      ],
      "ascendancy": {
       "trial": 1,
@@ -2497,7 +2497,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "act4",
@@ -2534,9 +2534,9 @@
       }
      ],
      "passives": [
-      10927,
-      9272,
-      12906,
+      58013,
+      50795,
+      42250,
       61312,
       56841,
       13341,
@@ -2601,7 +2601,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 53 is the top Act 4 area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "interludes",
@@ -2640,9 +2640,9 @@
       }
      ],
      "passives": [
-      18923,
-      46402,
-      50342
+      10927,
+      9272,
+      12906
      ],
      "ascendancy": {
       "trial": 3,
@@ -2702,7 +2702,7 @@
       ]
      },
      "src": "AshLight-authored. Interlude zones are area level 54 to 56 in snapshot:world_areas; the band runs to 64.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     },
     {
      "id": "maps",
@@ -2742,13 +2742,13 @@
       }
      ],
      "passives": [
+      18923,
+      46402,
+      50342,
       5227,
       37220,
       17955,
       24922,
-      64345,
-      49968,
-      20008,
       34201,
       30143,
       22057,
@@ -2815,7 +2815,7 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
-     "checked": "2026-11-23"
+     "checked": "2026-12-11"
     }
    ]
   }
