@@ -21,6 +21,10 @@ from server.al import paths, webfetch  # noqa: E402
 REPO = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
 NEW_SHA = "a" * 40
 NOW = 1_790_000_000.0
+# the tests run against the real pin: PIN_TAG is its tag, NEXT_TAG the next
+# minor release (POB-V0-25-0: no tag literal to edit at each pin move)
+PIN_TAG = tc_pin.load_pins()["pob2"]["tag"]
+NEXT_TAG = "v{}.{}.0".format(tc_drift.parse_tag(PIN_TAG)[0], tc_drift.parse_tag(PIN_TAG)[1] + 1)
 
 
 def _root(tmp_path):
@@ -45,9 +49,10 @@ def _cand_zip(commit=NEW_SHA, files=None):
     return buf.getvalue()
 
 
-def _fake(latest="v0.24.0", status=200, headers=None, sha=NEW_SHA, calls=None,
+def _fake(latest=None, status=200, headers=None, sha=NEW_SHA, calls=None,
           notes=None):
     calls = [] if calls is None else calls
+    latest = NEXT_TAG if latest is None else latest
 
     def fetch(method, url, hdrs, body=None):
         calls.append((method, url, dict(hdrs)))
@@ -84,7 +89,7 @@ def test_parse_and_compare_tags():
 def test_latest_release_sends_truthful_ua_no_cookie_and_only_api_host():
     f = _fake()
     rel = tc_drift.latest_release(REPO, fetch=f)
-    assert rel["tag"] == "v0.24.0" and rel["published"] == "2026-12-10T12:00:00Z"
+    assert rel["tag"] == NEXT_TAG and rel["published"] == "2026-12-10T12:00:00Z"
     method, url, hdrs = f.calls[0]
     assert method == "GET"
     assert url == f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -114,28 +119,28 @@ def test_build_export_named_reads_only_an_export_line_with_dot_build():
 def test_release_body_naming_build_export_raises_note(tmp_path):
     """F-187: the daily release read raises the .build exit note itself."""
     root = _root(tmp_path)
-    f = _fake(latest="v0.24.0", notes=EXPORT_NOTES)
+    f = _fake(latest=NEXT_TAG, notes=EXPORT_NOTES)
     line = tc_drift.loop_check(root, NOW, fetch=f,
                                launch=lambda r, tag, live=False: 777)
     st = tc_drift.load_state(root)
-    assert st["build_export"] == {"tag": "v0.24.0", "seen": tc_drift.iso(NOW)[:10]}
+    assert st["build_export"] == {"tag": NEXT_TAG, "seen": tc_drift.iso(NOW)[:10]}
     assert "body" not in st and "notes" not in st
-    assert tc_drift.BUILD_EXPORT_NOTE in line and "v0.24.0" in line
+    assert tc_drift.BUILD_EXPORT_NOTE in line and NEXT_TAG in line
     assert "0034" in tc_drift.BUILD_EXPORT_NOTE
-    assert "0034" in tc_drift.hold_note(st) and "v0.24.0" in tc_drift.hold_note(st)
+    assert "0034" in tc_drift.hold_note(st) and NEXT_TAG in tc_drift.hold_note(st)
     # one request only: the body rides the same releases read (decision 0025)
     assert [c[1] for c in f.calls] == [f"https://api.github.com/repos/{REPO}/releases/latest"]
     # sticky: a later release whose notes do not repeat it keeps the note
     tc_drift.save_state(root, dict(st, next_check=0))
-    line = tc_drift.loop_check(root, NOW + 60, fetch=_fake(latest="v0.23.1",
+    line = tc_drift.loop_check(root, NOW + 60, fetch=_fake(latest=PIN_TAG,
                                                            notes=QUIET_NOTES))
     assert "current" in line and tc_drift.BUILD_EXPORT_NOTE in line
-    assert tc_drift.load_state(root)["build_export"]["tag"] == "v0.24.0"
+    assert tc_drift.load_state(root)["build_export"]["tag"] == NEXT_TAG
 
 
 def test_release_body_without_build_export_raises_no_note(tmp_path):
     root = _root(tmp_path)
-    line = tc_drift.loop_check(root, NOW, fetch=_fake(latest="v0.23.1",
+    line = tc_drift.loop_check(root, NOW, fetch=_fake(latest=PIN_TAG,
                                                       notes=QUIET_NOTES))
     assert "build_export" not in tc_drift.load_state(root)
     assert tc_drift.BUILD_EXPORT_NOTE not in line
@@ -164,11 +169,11 @@ def test_rate_limit_headers_are_obeyed():
 
 
 def test_resolve_commit_requires_a_full_sha():
-    assert tc_drift.resolve_commit(REPO, "v0.24.0", fetch=_fake()) == NEW_SHA
+    assert tc_drift.resolve_commit(REPO, NEXT_TAG, fetch=_fake()) == NEW_SHA
     with pytest.raises(webfetch.FetchError):
-        tc_drift.resolve_commit(REPO, "v0.24.0", fetch=_fake(sha="not-a-sha"))
+        tc_drift.resolve_commit(REPO, NEXT_TAG, fetch=_fake(sha="not-a-sha"))
     with pytest.raises(ValueError):
-        tc_drift.resolve_commit(REPO, "v0.24.0/../x", fetch=_fake())
+        tc_drift.resolve_commit(REPO, NEXT_TAG + "/../x", fetch=_fake())
 
 
 # --- candidate pins -----------------------------------------------------------
@@ -177,7 +182,7 @@ def test_candidate_pins_validate_and_keep_luajit(tmp_path):
     doc = tc_pin.load_pins()
     archive = tmp_path / "cand.zip"
     archive.write_bytes(_cand_zip())
-    cand = tc_drift.candidate(doc, "v0.24.0", NEW_SHA, "b" * 64, 400_000_000, "2026-12-11",
+    cand = tc_drift.candidate(doc, NEXT_TAG, NEW_SHA, "b" * 64, 400_000_000, "2026-12-11",
                               archive=archive)
     assert tc_pin.validate_pins(cand) == []
     # TC-CALC-VERIFY-PIN: the candidate carries its own archive's digests
@@ -186,16 +191,16 @@ def test_candidate_pins_validate_and_keep_luajit(tmp_path):
     assert cand["pob2"]["lua_sha256"] == want["lua_sha256"]
     assert cand["pob2"]["content_sha256"] != doc["pob2"]["content_sha256"]
     # without an archive the old digests are dropped, never carried over
-    bare = tc_drift.candidate(doc, "v0.24.0", NEW_SHA, "b" * 64, 400, "2026-12-11")
+    bare = tc_drift.candidate(doc, NEXT_TAG, NEW_SHA, "b" * 64, 400, "2026-12-11")
     assert "content_sha256" not in bare["pob2"] and "lua_sha256" not in bare["pob2"]
     assert any("content_sha256" in p for p in tc_pin.validate_pins(bare))
     pob = cand["pob2"]
-    assert pob["tag"] == "v0.24.0" and pob["commit"] == NEW_SHA
+    assert pob["tag"] == NEXT_TAG and pob["commit"] == NEW_SHA
     assert pob["archive_url"].endswith(f"/archive/{NEW_SHA}.zip")
     assert pob["top_dir"] == f"PathOfBuilding-PoE2-{NEW_SHA}"
     assert pob["verified"] == "2026-12-11"
     assert cand["luajit"] == doc["luajit"]
-    assert doc["pob2"]["tag"] == "v0.23.1"  # the input is not mutated
+    assert doc["pob2"]["tag"] == PIN_TAG  # the input is not mutated
 
 
 def test_pins_file_env_override(tmp_path):
@@ -223,9 +228,9 @@ def test_p3_8_pins_env_ignored_outside_a_test_run(tmp_path):
 
 def test_check_current_writes_state_and_throttles(tmp_path):
     root = _root(tmp_path)
-    f = _fake(latest="v0.23.1")
+    f = _fake(latest=PIN_TAG)
     st = tc_drift.check(root, NOW, fetch=f)
-    assert st["status"] == "current" and st["pinned"] == "v0.23.1"
+    assert st["status"] == "current" and st["pinned"] == PIN_TAG
     assert st["next_check"] == NOW + tc_drift.CHECK_EVERY_S
     assert json.loads(tc_drift.state_file(root).read_text(encoding="ascii"))["status"] == "current"
     # the loop hook does nothing (no request) until the next check is due
@@ -241,22 +246,22 @@ def test_loop_check_launches_one_trial_per_new_tag(tmp_path):
     launched = []
     line = tc_drift.loop_check(root, NOW, fetch=_fake(),
                                launch=lambda r, tag, live=False: launched.append(tag) or 777)
-    assert launched == ["v0.24.0"]
-    assert "v0.24.0" in line and "trial launched" in line
+    assert launched == [NEXT_TAG]
+    assert NEXT_TAG in line and "trial launched" in line
     st = tc_drift.load_state(root)
-    assert st["trial"]["tag"] == "v0.24.0" and st["trial"]["state"] == "launched"
+    assert st["trial"]["tag"] == NEXT_TAG and st["trial"]["state"] == "launched"
     # a still-running trial is not relaunched before it goes stale
     tc_drift.save_state(root, dict(tc_drift.load_state(root), next_check=0))
     tc_drift.loop_check(root, NOW + 60, fetch=_fake(),
                         launch=lambda r, tag, live=False: launched.append(tag))
-    assert launched == ["v0.24.0"]
+    assert launched == [NEXT_TAG]
     # a finished trial for the same tag is never re-run
     st = tc_drift.load_state(root)
-    st["trial"] = {"tag": "v0.24.0", "state": "done", "verdict": "red"}
+    st["trial"] = {"tag": NEXT_TAG, "state": "done", "verdict": "red"}
     tc_drift.save_state(root, st)
     line = tc_drift.loop_check(root, NOW + 2 * tc_drift.CHECK_EVERY_S, fetch=_fake(),
                                launch=lambda r, tag, live=False: launched.append(tag))
-    assert launched == ["v0.24.0"] and "trial red, hold" in line
+    assert launched == [NEXT_TAG] and "trial red, hold" in line
 
 
 def test_loop_check_relaunches_a_dead_trial_a_bounded_number_of_times(tmp_path):
@@ -381,14 +386,14 @@ def _trial(root, junit, sizes=((400, "c" * 64), (400, "c" * 64)), tmp=None, live
         seen["live"].append(live)
         cand = json.loads(Path(cand_path).read_text(encoding="ascii"))
         seen["cand"].append(cand)
-        assert cand["pob2"]["tag"] == "v0.24.0"
+        assert cand["pob2"]["tag"] == NEXT_TAG
         return tc_drift.parse_junit(junit)
 
     def fake_recycle(path):
         seen["recycled"].append(Path(path).name)
         return False  # never a real Recycle Bin call from a test
     env = {"AL_SIDECAR_ROOT": str(tmp or root / "sidecar")}
-    res = tc_drift.trial(root, "v0.24.0", environ=env, fetch=_fake(), download=download,
+    res = tc_drift.trial(root, NEXT_TAG, environ=env, fetch=_fake(), download=download,
                          setup=setup, run_tests=run_tests, today="2026-12-11", live=live,
                          recycle=recycle or fake_recycle)
     return res, seen
@@ -398,9 +403,9 @@ def test_trial_green_records_ready_candidate(tmp_path):
     root = _root(tmp_path)
     res, seen = _trial(root, JUNIT_GREEN)
     assert res["verdict"] == "live-green", res
-    assert seen["setup"] == ["v0.24.0"] and len(seen["tests"]) == 1
+    assert seen["setup"] == [NEXT_TAG] and len(seen["tests"]) == 1
     st = tc_drift.load_state(root)
-    assert st["trial"]["verdict"] == "live-green" and st["trial"]["tag"] == "v0.24.0"
+    assert st["trial"]["verdict"] == "live-green" and st["trial"]["tag"] == NEXT_TAG
     cand = json.loads(Path(st["trial"]["candidate"]).read_text(encoding="ascii"))
     assert cand["pob2"]["archive_sha256"] == "c" * 64 and cand["pob2"]["archive_size"] == 400
     digests = tc_pin.archive_digests(io.BytesIO(_cand_zip()), cand["pob2"]["top_dir"])
@@ -416,7 +421,7 @@ def test_trial_with_an_unreadable_archive_is_an_error(tmp_path):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(b"not a zip")
         return "c" * 64, 9
-    res = tc_drift.trial(root, "v0.24.0", environ=env, fetch=_fake(), download=download,
+    res = tc_drift.trial(root, NEXT_TAG, environ=env, fetch=_fake(), download=download,
                          setup=lambda d, e: pytest.fail("no setup without digests"),
                          run_tests=lambda *a, **k: pytest.fail("no tests"),
                          today="2026-12-11", recycle=lambda p: False)
@@ -477,7 +482,7 @@ def test_trial_rehashes_pob2_files_and_records_old_new_and_rows(tmp_path):
     trade = [line for line in lines if POB_REL in line]
     assert len(trade) == 1 and pin["sha256"] in trade[0] and new_sha in trade[0]
     assert "2 rows parsed" in trade[0]
-    assert tc_drift.apply(root) == "v0.24.0"
+    assert tc_drift.apply(root) == NEXT_TAG
     moved = json.loads((root / "config" / "tc_pins.json").read_text(encoding="ascii"))
     assert moved["pob2_files"][POB_REL]["sha256"] == new_sha
 
@@ -507,7 +512,7 @@ def test_trial_rehashes_pob2_files_and_records_old_new_and_rows(tmp_path):
 
 def test_rehash_refuses_a_path_outside_the_checkout(tmp_path):
     env = {"AL_SIDECAR_ROOT": str(tmp_path / "sidecar")}
-    cand = tc_drift.candidate(tc_pin.load_pins(), "v0.24.0", NEW_SHA, "c" * 64, 400,
+    cand = tc_drift.candidate(tc_pin.load_pins(), NEXT_TAG, NEW_SHA, "c" * 64, 400,
                               "2026-12-11")
     _fake_checkout(cand, env)
     for bad in ("../outside.lua", "/abs.lua", "src/a:b.lua", "src\\x.lua", ""):
@@ -560,7 +565,7 @@ def test_candidates_other_than_pin_and_newest_are_pruned(tmp_path):
     present = {p.name for p in cache.iterdir()} | {p.name for p in work.iterdir()}
     assert set(keep) <= present and set(others) <= present
     assert not (set(gone) & present)
-    assert "v0.24.0-pins.json" in present  # the newest candidate stays
+    assert f"{NEXT_TAG}-pins.json" in present  # the newest candidate stays
     assert tc_drift.load_state(root)["trial"]["prune"]["pruned"] == res["prune"]["pruned"]
 
     # a recycle that fails leaves the item in place (no direct unlink)
@@ -575,7 +580,7 @@ def test_prune_skipped_before_a_commit_is_known_and_recycle_off_windows(tmp_path
     root = _root(tmp_path)
     env = {"AL_SIDECAR_ROOT": str(tmp_path / "sidecar")}
     called = []
-    res = tc_drift.trial(root, "v0.24.0", environ=env, fetch=_fake(sha="not-a-sha"),
+    res = tc_drift.trial(root, NEXT_TAG, environ=env, fetch=_fake(sha="not-a-sha"),
                          download=lambda u, d: ("c" * 64, 1), setup=lambda d, e: None,
                          run_tests=lambda *a, **k: {}, recycle=lambda p: called.append(p))
     assert res["verdict"] == "error" and "prune" not in res and called == []
@@ -598,12 +603,12 @@ def test_apply_moves_pin_only_after_green_trial(tmp_path):
         tc_drift.apply(root)
     _trial(root, JUNIT_GREEN)
     tag = tc_drift.apply(root)
-    assert tag == "v0.24.0"
+    assert tag == NEXT_TAG
     raw = (root / "config" / "tc_pins.json").read_bytes()
     assert raw.isascii() and b"\r\n" not in raw
     moved = json.loads(raw)
     assert tc_pin.validate_pins(moved) == []
-    assert moved["pob2"]["tag"] == "v0.24.0" and moved["_doc"].startswith("TC-PIN")
+    assert moved["pob2"]["tag"] == NEXT_TAG and moved["_doc"].startswith("TC-PIN")
     assert tc_drift.load_state(root)["trial"]["state"] == "applied"
 
 
@@ -621,7 +626,7 @@ def test_p3_9_default_trial_is_static_and_never_applies(tmp_path):
     with pytest.raises(tc_drift.DriftError):
         tc_drift.apply(root)  # static-green never moves the pin
     assert "--live" in tc_drift.summary(dict(tc_drift.load_state(root), status="new",
-                                             latest="v0.24.0"))
+                                             latest=NEXT_TAG))
     # a static run that somehow executed live tests is an error, not a pass
     res, _ = _trial(root, JUNIT_GREEN, live=False)
     assert res["verdict"] == "error"
@@ -719,7 +724,7 @@ def test_trial_ref_is_static_by_default_and_apply_refuses_it(tmp_path):
         encoding="ascii"))["pob2"]["tag"] == pin["tag"]  # the pin never moved
     st["trial"] = release
     tc_drift.save_state(root, st)
-    assert tc_drift.apply(root) == "v0.24.0"  # the real release still applies
+    assert tc_drift.apply(root) == NEXT_TAG  # the real release still applies
 
     # refs that could bend the API path are refused before any request
     for bad in ("../x", "a//b", "-x", "x/", "x.lock", "a b", "", "x?y=1"):
@@ -727,7 +732,7 @@ def test_trial_ref_is_static_by_default_and_apply_refuses_it(tmp_path):
         assert res["verdict"] == "error" and seen["calls"] == [], bad
     # the CLI takes exactly one of --tag / --ref
     with pytest.raises(SystemExit):
-        tc_drift.main(["trial", "--tag", "v0.24.0", "--ref", "main"])
+        tc_drift.main(["trial", "--tag", NEXT_TAG, "--ref", "main"])
     with pytest.raises(ValueError):
         tc_drift.trial(root, environ={}, fetch=_fake())
 
@@ -739,13 +744,13 @@ def test_rehearsal_prune_keeps_the_release_candidate(tmp_path):
     rt = paths.all_runtime_paths(env)
     name = tc_pin.load_pins()["pob2"]["repo"].split("/")[1]
     rel = "c" * 40
-    tc_drift.save_state(root, {"trial": {"tag": "v0.24.0", "commit": rel,
+    tc_drift.save_state(root, {"trial": {"tag": NEXT_TAG, "commit": rel,
                                          "verdict": "live-green"}})
     cache, work = rt["pob2_cache"], rt["build"] / "tc-drift"
     work.mkdir(parents=True)
     cache.mkdir(parents=True)
     (cache / f"{name}-{rel}.zip").write_bytes(b"zip")
-    (work / "v0.24.0-pins.json").write_text("{}", encoding="ascii")
+    (work / f"{NEXT_TAG}-pins.json").write_text("{}", encoding="ascii")
     (work / "ref-bbbbbbbbbbbb-pins.json").write_text("{}", encoding="ascii")
     recycled = []
     res, _ = _rehearse(root, JUNIT_STATIC, side=side,
@@ -810,11 +815,11 @@ def test_gui_reference_is_keyed_by_tag(tmp_path):
 
 
 def test_hold_note_is_dated():
-    st = {"checked": "2026-12-11T09:00:00", "pinned": "v0.23.1", "latest": "v0.24.0",
-          "trial": {"tag": "v0.24.0", "verdict": "red", "detail": "1 failed"}}
+    st = {"checked": "2026-12-11T09:00:00", "pinned": PIN_TAG, "latest": NEXT_TAG,
+          "trial": {"tag": NEXT_TAG, "verdict": "red", "detail": "1 failed"}}
     note = tc_drift.hold_note(st)
-    assert note.startswith("2026-12-11 HOLD") and "v0.24.0" in note and "1 failed" in note
-    cur = {"checked": "2026-11-17T09:00:00", "pinned": "v0.23.1", "latest": "v0.23.1",
+    assert note.startswith("2026-12-11 HOLD") and NEXT_TAG in note and "1 failed" in note
+    cur = {"checked": "2026-11-17T09:00:00", "pinned": PIN_TAG, "latest": PIN_TAG,
            "status": "current"}
     assert tc_drift.hold_note(cur).startswith("2026-11-17 HOLD")
 
@@ -857,5 +862,5 @@ def test_status_text_before_first_check_says_so(tmp_path):
 
 def test_status_text_after_check_prints_state(tmp_path):
     root = _root(tmp_path)
-    tc_drift.check(root, NOW, fetch=_fake(latest="v0.23.1"))
+    tc_drift.check(root, NOW, fetch=_fake(latest=PIN_TAG))
     assert json.loads(tc_drift.status_text(root))["status"] == "current"

@@ -124,6 +124,15 @@ One dated line per drift check that changed nothing or moved the pin;
   PoE2 releases. LuaJIT `v2.1` branch head read back as 63c8f1a9 (committed
   2026-11-11), equal to the pin. No bridge tests exist yet (TC-BRIDGE open),
   so nothing to re-run. Next check: the next PoB-PoE2 release tag `v0.*`.
+- 2026-12-11 MOVED v0.23.1 -> v0.25.0 (commit 9a094f80, released
+  2026-12-11; POB-V0-25-0, v0.24.0 skipped). Read back: `tc_drift.py
+  trial --tag v0.25.0 --live` live-green (117 tests, 8 live), then
+  `tc_drift.py apply` and `tc_pin.py check` (pins ok). Bridge unchanged
+  (PoB now sets the global `__mainObject__`); the drift guard and the
+  ModRunes text parser follow the v0.25.0 shapes. The v0.23.1 GUI
+  reference carries the session's dated acceptance of the v0.25.0 deltas
+  (14 of 17 outputs equal; FullDPS +0.253%, TotalEHP -0.537%); a v0.25.0
+  GUI reference is still owed (runbook 9a step 3).
 
 ## Reverses if
 

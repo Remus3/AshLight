@@ -113,7 +113,7 @@ def _fake_build(lay):
 
 def test_real_pin_file_is_complete_and_well_formed():
     doc = tc_pin.load_pins()
-    assert doc["pob2"]["tag"] == "v0.23.1"
+    assert doc["pob2"]["tag"] == "v0.25.0"
     assert doc["luajit"]["version"].startswith("2.1.")
     assert tc_pin.validate_pins(doc) == []
     # TC-CALC-VERIFY-PIN: a content digest per component, PoB's Lua digest

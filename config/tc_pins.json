@@ -4,119 +4,119 @@
   "pob2": {
     "name": "Path of Building Community (PoE2)",
     "repo": "PathOfBuildingCommunity/PathOfBuilding-PoE2",
-    "tag": "v0.23.1",
-    "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41",
-    "archive_url": "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/archive/7d6f530cbdab20389ff8bc6ba97a37ac27f74e41.zip",
-    "archive_sha256": "67de3bbfe2bdbf43db3e138445e1dce56a58eb4302bac03605b4681ad46b5b9e",
-    "archive_size": 390011097,
-    "content_sha256": "256f70fe4084a071776b51fbc8ec2f6301f292edede2ac5d78408944a19e8bd2",
-    "lua_sha256": "dbafae872785da4198f8cfdf317149b72d5ff41a5c330b9b5c3566436b83ab8d",
-    "top_dir": "PathOfBuilding-PoE2-7d6f530cbdab20389ff8bc6ba97a37ac27f74e41",
+    "tag": "v0.25.0",
+    "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0",
+    "archive_url": "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/archive/9a094f80853e72e5ca4a71530363dd5ea478dcb0.zip",
+    "archive_sha256": "0135b252ed4ed7de47c514ab2c07fe0e81f9eb3d1304204e70f01a5e1984a9f1",
+    "archive_size": 427998741,
+    "top_dir": "PathOfBuilding-PoE2-9a094f80853e72e5ca4a71530363dd5ea478dcb0",
     "license": "MIT",
     "license_file": "LICENSE.md",
-    "verified": "2026-11-17"
+    "verified": "2026-12-11",
+    "content_sha256": "203f1a509091880a392331084cfb97902fa27387f81d3227748dc636e300f420",
+    "lua_sha256": "879b43348c819065c1d3168b744c13ed1532f445c0ecf32d5d65e240618a6003"
   },
   "pob2_files": {
     "_doc": "Decision 0037 amendment (MATH-TRADESTAT-POB) and decision 0083 point 3 (ITEM-INFO-POB-TEXT). sha256 of single files inside the pinned pob2 checkout that AshLight reads as data (never runs): TradeSiteStats.lua for trade stat ids, WorldAreas.lua and every src/Data/Uniques/<slot>.lua holding a Source line for the item info popover's where-found rows (server/al/theorycraft/pobtext.py), and Gems.lua for Kindler's per-variant skill ids (KINDLER-GEM-VARIANT, pobtext.load_gem_variants), and ModRunes.lua for augment effects, values and slot rules (decision 0091, DATA-AUGMENT-POB-TEXT, pobtext.load_augments), and src/Modules/ConfigOptions.lua for the enemy exposure options PoB flag-gates (decision 0100 item 4, TC-ROT-GATES, theorycraft/pobconfig.py). Outside the setup pin digest. Re-read and update with every pob2 pin move (tools/tc_drift.py re-hashes each entry); tests/test_tc_pob_drift_guard.py fails on a mismatch and when a Uniques slot file with a Source line has no entry.",
     "src/Data/TradeSiteStats.lua": {
-      "sha256": "00f5f45376a726ac93e5c129933c681a63e9fcaa368db17c4c15cb0cbc8cac53",
-      "size": 1139860,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "aaa6a77e28138a6df6e4747d394c28675499656e41eef023f2db42f483100172",
+      "size": 1151733,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/WorldAreas.lua": {
-      "sha256": "fb053e3d2c69005ca482affb6b26f04205be6030ddab4a281a2620cf835423d4",
-      "size": 147506,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "694049e29b1e19f48edaa97bf8fb0c099d6a99e617a3fdfbd9f855951761f7d2",
+      "size": 147885,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Gems.lua": {
-      "sha256": "1ccea00a77c66dded39ee6c5d477d705c0e2602348d752982d075ac56136ffe1",
-      "size": 513395,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "28649ca509d1356fc44be7c020611c09bd189e385e6908955ae92d8855cf5ff6",
+      "size": 516362,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/ModRunes.lua": {
-      "sha256": "85d5f1d2d9e559fc62b79f46c8f9e7e0bfad4f666914dd2919570e558a6fb387",
-      "size": 188915,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "d3dac48143209d7d9a02a8c03bd86f21604a0961a8ced49290d6a1d243f8223a",
+      "size": 305620,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Modules/ConfigOptions.lua": {
-      "sha256": "276c6b9c26b3ec3df4ff82f67d3dfc457d240d3204b0d6d3058c4a9d1cc03002",
-      "size": 234561,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "0f76d3ffee851a26df7c9a94e124fec0e48215da5d66f6301d930e786b64a58d",
+      "size": 238677,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/amulet.lua": {
-      "sha256": "b51175583441db3cff5ab0e02d59d4370c489befd5546a151e3632dfbc12048b",
-      "size": 9625,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "556ac5e21582457e9f02ace34a50af1cdf6d6d0132a3f62e9ce1f06965d8298a",
+      "size": 9770,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/belt.lua": {
-      "sha256": "2555c396153f6260fc912fe04c49386afe84ecf7a7e8e906c494c3033fb481a3",
+      "sha256": "4f1050dc4a7ac721e4cf0035574f00cc079c96dd2b14a1c3517f06c18464db5c",
       "size": 8494,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/body.lua": {
-      "sha256": "62a4f4ae7685f7a299d87eb3393e3faf38ca3f503cca6ebcce8092fdb2c4df65",
-      "size": 26965,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "4d0aa11d0d0f0970177ab094e71ab10a82b98ab98bf1cb26a101fa6402d62913",
+      "size": 27652,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/boots.lua": {
       "sha256": "8983b511ebf73f5fcbd30abd52a44077c33ecadc903729294c266227e6527035",
       "size": 8097,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/flask.lua": {
-      "sha256": "18296399fe7efb033087e46b20dd3e26fa94d3a33ec8e817de2488bf5ea974cf",
-      "size": 5158,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "44e60ec02046da8d983f64f5eee6ea491198740508c9aa92768a487a890156c0",
+      "size": 5350,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/gloves.lua": {
-      "sha256": "626da04d72736e826789f600c332936bebab4e9369514d098e9177e3c9a67b39",
-      "size": 11968,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "6c08f57e13bf4a4e0cfb930b89de31f31626eb69defac348b282a06bac94a3ed",
+      "size": 11963,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/helmet.lua": {
-      "sha256": "139ece059e07d554dd68c23c84914eec39b431833143af78be99df169cbbb9f0",
-      "size": 16748,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "eb069d4441184a296c5db8d2a947bc7c575251a39d8ed9affde542f12261aff3",
+      "size": 16778,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/jewel.lua": {
-      "sha256": "d517fb32e951c2afaa37ec98cf2e403bbde8e75144b9d67d81d288bd01612e23",
-      "size": 3883,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "184d761ca21e0a11a74947f54b53ba1bf1c0e2ebc24dba2714ca1f5bf280e7e4",
+      "size": 3937,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/mace.lua": {
-      "sha256": "50c5adaaead9dc21b9df0271dfcb67ba67e52be5617a7ebc233b1b19a9eab532",
-      "size": 8656,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "51098c2b12f911ab67d6fae1ca5acd08c6f4c89bce064ec4a3186fea93e8d993",
+      "size": 8607,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/quiver.lua": {
       "sha256": "b2cac7a008da6e821d974927f0185872a2b0f7eaaf41e6e650a934182a574146",
       "size": 3119,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/ring.lua": {
-      "sha256": "deb1e74b74b312fdaef48d112e061654c64df1db2da635ce231aaf60c9d8571e",
-      "size": 14676,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "6aa15bbe4e79d78d2f0b17f4494eeeb033c13a536bbf943ac2a30828e553ef41",
+      "size": 14736,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/sceptre.lua": {
       "sha256": "c08e6fa99cdc943fa0698c599ff016e17f9fbb12bd7e4e9c8bc903aba30ec387",
       "size": 4190,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/shield.lua": {
-      "sha256": "b308c284182324c7bea3b3b149b747f7f42044c2b8c6b5c6dc33352501dd9b5b",
-      "size": 12469,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "b7e2e3718bc2b7745e06150173bf19b641a9a7b619bbda3fb97a0d62d1ee59d0",
+      "size": 12599,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/spear.lua": {
       "sha256": "db246334741bc140b87ed24a9d2a2831b32184e22f714ec15cbda27a832da731",
       "size": 4006,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     },
     "src/Data/Uniques/staff.lua": {
-      "sha256": "207d803e0bbd55f501d2058bea88b3dae573b3c11b9a7afaddcf189b34a5fb42",
-      "size": 7854,
-      "commit": "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41"
+      "sha256": "8f6ba2a96ee877ae8fb73634a9f9c3b7351063657e25387cbdbf0b3bd0d52289",
+      "size": 8012,
+      "commit": "9a094f80853e72e5ca4a71530363dd5ea478dcb0"
     }
   },
   "luajit": {
