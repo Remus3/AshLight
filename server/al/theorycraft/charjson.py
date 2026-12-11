@@ -43,18 +43,24 @@ MAX_JSON_CHARS = 2 * 1024 * 1024
 BASE_CLASSES = ("Warrior", "Ranger", "Huntress", "Mercenary", "Sorceress", "Witch",
                 "Monk", "Druid", "Duelist", "Shadow")
 
-# PoE2 ascendancy -> base class (game facts, names only).
+# PoE2 ascendancy -> base class (game facts, names only). The 1.0 names
+# (UTIL-10-DATA, runbook step 6) come from GGG's passive tree export 1.0.0
+# classes[].ascendancies (checked 2026-12-11); its placeholder entries
+# (Ranger2, Duelist3, Shadow3, Druid3) are not names and stay out.
 ASCENDANCY_CLASS = {
     "Titan": "Warrior", "Warbringer": "Warrior", "Smith of Kitava": "Warrior",
     "Deadeye": "Ranger", "Pathfinder": "Ranger",
-    "Amazon": "Huntress", "Ritualist": "Huntress",
+    "Amazon": "Huntress", "Ritualist": "Huntress", "Spirit Walker": "Huntress",
     "Witchhunter": "Mercenary", "Gemling Legionnaire": "Mercenary",
     "Tactician": "Mercenary",
     "Stormweaver": "Sorceress", "Chronomancer": "Sorceress",
     "Disciple of Varashta": "Sorceress",
     "Infernalist": "Witch", "Blood Mage": "Witch", "Lich": "Witch",
-    "Invoker": "Monk", "Acolyte of Chayula": "Monk",
+    "Abyssal Lich": "Witch",
+    "Invoker": "Monk", "Acolyte of Chayula": "Monk", "Martial Artist": "Monk",
     "Oracle": "Druid", "Shaman": "Druid",
+    "Master at Arms": "Duelist", "Knight": "Duelist",
+    "Assassin": "Shadow", "Infiltrator": "Shadow",
 }
 
 # GGG inventoryId -> PoB slot name. Flasks / charms are indexed by x: a

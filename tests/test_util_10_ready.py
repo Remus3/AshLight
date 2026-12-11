@@ -64,6 +64,29 @@ def test_base_classes_include_duelist_and_shadow():
     assert {"Duelist", "Shadow"} <= set(charjson.BASE_CLASSES)
 
 
+# UTIL-10-DATA (runbook step 6): names confirmed by GGG's passive tree
+# export 1.0.0 (classes[].ascendancies, head "1.0.0 preview", checked
+# 2026-12-11). Placeholder entries there (Ranger2, Duelist3, Shadow3,
+# Druid3) are not names and stay out.
+TREE_10_ASCENDANCIES = {
+    "Master at Arms": "Duelist", "Knight": "Duelist",
+    "Assassin": "Shadow", "Infiltrator": "Shadow",
+    "Spirit Walker": "Huntress", "Martial Artist": "Monk",
+    "Abyssal Lich": "Witch",
+}
+
+
+@pytest.mark.parametrize("asc,base", sorted(TREE_10_ASCENDANCIES.items()))
+def test_tree_10_ascendancies_map_to_their_base_class(asc, base):
+    assert charjson.ASCENDANCY_CLASS[asc] == base
+    assert base in charjson.BASE_CLASSES
+
+
+@pytest.mark.parametrize("name", ["Ranger2", "Duelist3", "Shadow3", "Druid3"])
+def test_tree_placeholders_are_not_ascendancies(name):
+    assert name not in charjson.ASCENDANCY_CLASS
+
+
 @pytest.mark.parametrize("cls", ["Duelist", "Shadow", "Unknown Ascendancy"])
 def test_pob_export_passes_new_classes_through(cls):
     xml = charjson.to_xml({"class": cls, "level": 12})

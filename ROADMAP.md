@@ -141,6 +141,10 @@ recorded in research 0018 section 3.
 
 - [ ] GATE-POE2-10 (data) Gate: PoE2 1.0 is live. BLOCKED: gate,
   flipped by the launch watcher (date and one upstream signal).
+  Re-opened 2026-12-11 (GATE-PREVIEW-CHECK): the 00:01 flip read the
+  ggg-tree "1.0.0 preview" record (preview true, its tag as
+  live_version); launch.py now skips a live_version equal to a pending
+  preview's version.
   Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] GATE-ACT5-SEEN (data) Gate: the operator's own log shows Act
   5. BLOCKED: gate, flipped by the launch watcher (run history or
@@ -149,7 +153,12 @@ recorded in research 0018 section 3.
 - [ ] UTIL-10-DATA (data) (priority) PoE2 1.0 data refresh: runbook
   steps 4, 6, 7 and 8. ACCEPT: the zone table has Act 5 and 6 rows;
   id_match passes; read-back per step. DEPENDS: GATE-POE2-10.
-  ZERO-CLICK: the loop works it.
+  ZERO-CLICK: the loop works it. Done 2026-12-11: step 7 (GGG tree
+  export 1.0.0, a preview head, id_match 145/146 ok) and step 6 (7
+  ascendancies from that export). BLOCKED: repoe-fork world_areas is
+  still 0.5.5.10 (no G5_ / G6_ area ids) as of 2026-12-11; re-fetch
+  then do steps 4 and 8.
+  Blocked since 2026-12-11, unblocks on 2026-12-14.
 - [ ] UTIL-10-NOTES (review) PoE2 1.0 notes: runbook step 1 from
   the allowed sources only (pasted text, public repositories, the
   API Reference and Data Exports pages). ACCEPT: a dated research
