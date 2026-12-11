@@ -308,3 +308,6 @@ its code (license notes: 0006).
   ([0071-peer-tools-review.md](0071-peer-tools-review.md))
 - 0072 Deep dive 2026-12-07 - offline (web data off); no floor change, no
   new rows ([0072-deep-dive-20261207.md](0072-deep-dive-20261207.md))
+- 0073 Deep dive 2026-12-10 - passive tree export 0.5.5 -> 1.0.0, offline
+  (web data off); no floor change, no new rows
+  ([0073-deep-dive-20261210.md](0073-deep-dive-20261210.md))
