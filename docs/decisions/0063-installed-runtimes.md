@@ -11,9 +11,9 @@ installed copy proves its own), 0041 point 8 (shortcut target).
 
 1. An installed copy runs on two private runtimes: CPython at the exact
    version and sha256 in config/runtime_pins.json (the embeddable amd64
-   zip; today 3.14.10, 12,619,664 bytes, SHA-256
-   90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159,
-   re-read from www.python.org on 2026-11-19 by downloading the zip with
+   zip; today 3.14.11, 12,663,205 bytes, SHA-256
+   52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964,
+   re-read from www.python.org on 2026-12-08 by downloading the zip with
    the AshLight User-Agent and hashing it), and the unmodified Electron
    zip at the exact version and sha256 in config/electron_pin.json
    (OVL-ELECTRON-PIN). Never a version range.

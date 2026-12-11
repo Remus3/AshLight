@@ -532,9 +532,10 @@ def test_pins_from_release_checks_each_pin():
 def test_the_tracked_runtime_pins_pass_the_release_check():
     pins = {name: pinfetch.load_runtime_pin(name) for name in pinfetch.RUNTIME_NAMES}
     assert payload.pins_from_release({"runtimes": pins}) == pins
+    version = pins["python"]["version"]
     assert payload.runtime_folder("python", pins["python"]) \
-        == "python-3.14.10-" + pins["python"]["sha256"][:8]
-    assert payload.legacy_runtime_folder("python", pins["python"]) == "python-3.14.10"
+        == "python-" + version + "-" + pins["python"]["sha256"][:8]
+    assert payload.legacy_runtime_folder("python", pins["python"]) == "python-" + version
 
 
 def test_runtime_from_the_runtime_dir_needs_no_request(tmp_path):
