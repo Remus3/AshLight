@@ -18,6 +18,7 @@ from server.al.theorycraft import calcwire, genstore, kindler
 
 
 @LIVE_CALC
+@pytest.mark.slow  # two full PoB reference-build loads, ~3 s after other live calc files (TEST-SLOW-BUDGET)
 def test_live_reference_build_through_kindler_matches_the_bridge(warm_bridge):
     ref = tc_live_util.reference()
     if ref is None:
