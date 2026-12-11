@@ -4,10 +4,10 @@ preview. On 2026-12-11 the ggg-tree record read version 1.0.0, title
 "1.0.0 preview", preview true and live_version 1.0.0 (GGG tagged the
 preview commit), and GATE-POE2-10 flipped before launch.
 
-Hermetic: the helpers of tests/test_watch_launch.py (scratch root, fake
-clock, a transport that refuses every request)."""
+Hermetic: the shared helpers of tests/launch_watch_util.py (scratch root,
+fake clock, a transport that refuses every request)."""
 
-import test_watch_launch as twl
+import launch_watch_util as twl
 import upstream_watch as uw
 
 
