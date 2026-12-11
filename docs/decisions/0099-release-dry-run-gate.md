@@ -102,3 +102,42 @@ GitHub drops workflow_dispatch inputs or run-name, the dry run and the
 tag run diverge in practice (a green dry run followed by a red tag run on
 the same commit), a dispatched run needs a write scope, or the operator
 rules publish must not start CI runs (then the gate only reads).
+
+## Amendment 2026-12-11 - the lock ignores action SHAs (adjudicator ruling)
+
+### Decision
+
+The release.yml lock in tests/test_workflows.py is a normalised hash:
+the sha256 of release.yml after every `uses: <owner>/<name>@<40-hex>`
+pin (and its trailing `# v<tag>` comment) is replaced by `<sha>`
+(RELEASE_NORMALISED_SHA256). A SHA-only action bump, such as
+actions/setup-node 7.1.0 -> 7.2.0 (SHA
+8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce, Dependabot PR 6), no longer
+moves it. The pin tests carry the pin guard: every uses: is pinned by a
+full commit SHA, release-dry.yml uses the same pins and toolchain as
+release.yml, and a test checks that the substitution count equals the
+number of uses: lines. Any other release.yml change still needs a
+decision and a new hash. The ruling's regex was widened to also mask the
+`# v<tag>` comment, because Dependabot moves that comment with the SHA
+and the lock would otherwise still move on every bump.
+
+### Alternatives
+
+- (a) Move the byte hash with each bump. Rejected: it repeats every
+  Dependabot cycle and makes the reapply tool edit a test.
+- (c) Leave release.yml unbumped. Rejected: it splits the pins between
+  release.yml and release-dry.yml (their pin tests fail) and blocks the
+  re-apply of every grouped actions bump.
+
+### Why
+
+The lock protects the workflow's scope and shape (triggers, permissions,
+steps). Action versions are guarded by the SHA-pin and cross-file pin
+tests and by the 0099 dry run itself, which runs the bumped toolchain
+before any tag.
+
+### Reverses if
+
+A SHA-only change hides a harmful release.yml edit, the regex misses a
+pin form (the uses-count test fails), GitHub changes the uses: syntax,
+or the operator rules each bump needs its own decision.

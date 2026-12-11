@@ -313,11 +313,19 @@ def test_a_rerun_reuses_the_draft_and_never_a_published_release():
 # kind. release.yml itself stays byte-for-byte what it was.
 
 DRY = WF_DIR / "release-dry.yml"
-# sha256 of release.yml when decision 0099 landed; the ruling keeps it
-# unchanged. A deliberate release.yml change records a new decision and
-# moves this value with it.
-RELEASE_SHA256 = (
-    "898f021fb439bce1237c4e63656a963c722d76bbaae58ded812322f8d8a7a05c")
+# sha256 of release.yml with every action SHA (and its trailing "# v<tag>"
+# comment) replaced by "<sha>" (decision 0099 amendment 2026-12-11). The
+# lock covers everything except the 40-hex action SHAs, which the pin tests
+# guard (every uses: pinned by full SHA, release-dry.yml on the same pins).
+# Any other release.yml change records a new decision and moves this value.
+PIN_SUB_RX = re.compile(
+    rb"(uses:\s*[\w.-]+/[\w./-]+)@[0-9a-f]{40}(?:[ \t]+#[ \t]*v[0-9][\w.+-]*)?")
+RELEASE_NORMALISED_SHA256 = (
+    "b856f8401b784478ef57639b79a2ce90bb4cc18dd82edd5a0819d35424251a07")
+
+
+def _release_normalised():
+    return PIN_SUB_RX.subn(rb"\1@<sha>", RELEASE.read_bytes())
 
 
 def _dry():
@@ -333,8 +341,16 @@ def _load_rel_publish():
 
 
 def test_release_yml_is_unchanged_by_the_dry_gate():
-    assert hashlib.sha256(RELEASE.read_bytes()).hexdigest() == RELEASE_SHA256
+    normalised, _count = _release_normalised()
+    assert (hashlib.sha256(normalised).hexdigest()
+            == RELEASE_NORMALISED_SHA256)
     assert "workflow_dispatch" not in _text()
+
+
+def test_release_yml_lock_masks_every_uses_line():
+    _normalised, count = _release_normalised()
+    uses = re.findall(rb"(?m)^\s*(?:-\s*)?uses:", RELEASE.read_bytes())
+    assert count == len(uses) > 0
 
 
 def test_dry_ascii_lf():
