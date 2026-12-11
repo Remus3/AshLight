@@ -24,7 +24,9 @@ Findings (templates in ops/loop/watch_rows/launch.json):
 - gatepoe210 (act gate, row GATE-POE2-10): the local date is 2026-12-11 or
   later and the repoe-fork or ggg-tree record shows a version of 1.0 or
   higher that is not a preview (live_version, or version while preview is
-  false). Key "poe2-10:<source>:<version>".
+  false; a live_version equal to the version of a pending preview is the
+  preview's own tag and does not count, GATE-PREVIEW-CHECK 2026-12-11).
+  Key "poe2-10:<source>:<version>".
 - gateact5seen (act gate, row GATE-ACT5-SEEN): the first Act 5 split (act
   key G5) in the run-history file; else, when that file shows none (run
   history off or empty), the ledger's first 'area.act.G5' hit. Key
@@ -75,6 +77,20 @@ def version_key(text):
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
+def _same_version(a, b):
+    """True when a and b are the same plain version ('1.0.0' == '1.0.0.0')."""
+    def parts(text):
+        text = str(text or "").strip()
+        if not VERSION_RX.match(text):
+            return None
+        nums = [int(x) for x in text.split(".")]
+        while len(nums) > 2 and nums[-1] == 0:
+            nums.pop()
+        return tuple(nums)
+    pa = parts(a)
+    return pa is not None and pa == parts(b)
+
+
 def _root(ctx):
     root = ctx.get("root")
     if root:
@@ -101,6 +117,8 @@ def upstream_signal(root):
     for name in UPSTREAMS:
         data = (recs.get(name) or {}).get("data") or {}
         found = [data.get("live_version")]
+        if data.get("preview") is True and _same_version(found[0], data.get("version")):
+            found = []  # a tag on the preview commit is still the preview
         if data.get("preview") is False:
             found.append(data.get("version"))
         for version in found:
