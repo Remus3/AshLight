@@ -93,7 +93,10 @@ NEVER = ("ggg-docs", "npm-audit")
 # moves a value after it has acted on the finding (the issue then closes).
 BASELINE = {
     "repoe-fork": {"live_version": "0.5.5.10"},
-    "ggg-tree": {"live_version": "0.5.5"},
+    # 1.0.0 acted on 2026-12-11 (CI-WATCH-GGG-TREE-1-0-0): the export head
+    # is titled "1.0.0 preview", the tag 1.0.0; skilltree snapshot refreshed
+    # and id_match re-checked.
+    "ggg-tree": {"live_version": "1.0.0"},
 }
 
 EXIT_OK, EXIT_FAIL, EXIT_REFUSED = 0, 1, 2
