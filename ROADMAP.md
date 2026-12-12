@@ -83,7 +83,7 @@ operator phrase.`
 - [ ] OVL-ROT-LINE (review) Decide whether the rotation gets an overlay line (decision 0100 item 7). ACCEPT: decisions 0014 and 0075 hold a dated amendment or a recorded no. ZERO-CLICK: One operator ruling; nothing for the player. DEPENDS: PLAY-ROT-VIEW. BLOCKED: needs an operator ruling to amend the 2 HUD lines plus one card rule; unblocks when the hand-off holds the operator's own line on it (operator).
   Blocked since 2026-11-29, unblocks on 2026-12-29.
 - [ ] REL-AUTO-E2E (review) After the first release published by release.py auto, read back on the operator's installed copy: the check found it within 6 h, staged it, held 2 h, applied while game_idle and confirmed (logs/reports/last-update.json, Checks Installed copy row); record in docs/ops with the times; file a fix row on any miss. Why: decision 0102. DEPENDS: REL-AUTO-RUN REL-UPDATE-IDLE-APPLY REL-UPDATE-CHECK-6H REL-OWN-COPY-WEBDATA. ACCEPT: a dated docs/ops record shows published, staged, applied and confirmed times. ZERO-CLICK: read-back only.
-- [ ] NINJA-POLICY-20261211 (review) poe.ninja docs changed a policy line (1 lines): re-read decisions 0013 and 0026 against it. ACCEPT: a dated note in both decisions. BLOCKED: session. SOURCE: watch ninja-docs policy, filed 2026-12-11.
+- [ ] NINJA-POLICY-20261211 (review) poe.ninja docs changed a policy line (1 lines): re-read decisions 0013 and 0026 against it. ACCEPT: a dated note in both decisions. BLOCKED: session. Blocked since 2026-12-11, unblocks on 2026-12-11. SOURCE: watch ninja-docs policy, filed 2026-12-11.
 
 
 ## Theorycraft and item optimization (decision 0004, research 0010)
