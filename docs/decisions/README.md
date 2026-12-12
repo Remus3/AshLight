@@ -3,12 +3,21 @@
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
 reverses if). Numbers 0047 to 0076 are reserved for the packages of
 docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0113
-are taken; the next free number is 0114. Numbers are reserved in the
+package uses the number in its new_files entry. 0077 to 0116
+are taken; the next free number is 0117. Numbers are reserved in the
 plan before a wave starts.
 Numbers are reserved per package in docs/plan/packages.json before a
 wave starts; the wave integrator adds the index line. 0035 stays unused.
 
+- 0116: Gem and socket parity: own socket shapes coloured by gem type,
+  no icons, popover gaps only from permitted caches (GEM-SOCKET-SHAPES,
+  GEM-POPOVER-GAPS).
+- 0115: Kindler endgame stage, text respec advice and the no-uniques
+  toggle (KINDLER-ENDGAME-STAGE, KINDLER-RESPEC-ADVICE,
+  KINDLER-NO-UNIQUES).
+- 0114: Tree interaction: full interactive tree with direct pan and
+  zoom, and player-picked path-to-node (TREE-INTERACTIVE,
+  TREE-PATH-TO-NODE).
 - 0113: Operator autonomy: dispatch until halted; a capped idle
   self-fill (tools/loop_selffill.py) files one reviewed ROADMAP row per
   pass (3 a day, 1 per category, 30 of 120 runs, none past 80); loop

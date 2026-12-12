@@ -1068,3 +1068,13 @@ All accessed 2026-11-16.
     blame): https://learn.microsoft.com/en-us/windows/win32/debug/error-message-guidelines
 13. W3C, Understanding WCAG 2.2 SC 2.5.8 Target Size (Minimum):
     https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
+
+## Amendment 2026-12-12 (decisions 0114 and 0116)
+
+- Tree view (decision 0114): pan and zoom by direct pointer manipulation
+  are not motion under principle 3 (no easing, inertia or animated
+  transition); allocate and deallocate are instant.
+- Gems and sockets (decision 0116): sockets are own shapes (circle,
+  diamond) coloured by gem type from the kit tokens, colour only
+  reinforcing shape (C4); links as lines; gems by name, no icon. In-game
+  parity means layout, hierarchy and information, never GGG art.

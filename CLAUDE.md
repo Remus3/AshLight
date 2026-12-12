@@ -1034,6 +1034,25 @@ full text and win on any difference (decision 0110).
   input and loop releases stay off (decision 0113). Reverses if: rows
   are over half rejected in 2 weeks, self-fill passes a quarter of build
   spend, runs near the cap, or the operator or MAIN re-orders.
+- TREE-INTERACTIVE / TREE-PATH-TO-NODE: a full dashboard tree, culled,
+  direct pan / zoom with no easing, instant allocate, never in game; a
+  click on a far node fills the fewest-node BFS route (lowest-id ties, no
+  scoring, unordered); the player picks the target (decision 0114, amends
+  0081, 0092, 0097). Reverses if: the path reads as advice or misleads on
+  a real tree, a 0002 budget breaches, the drag lags, design 0001 changes,
+  or the operator rules it out.
+- KINDLER-ENDGAME / NO-UNIQUES: templates gain an authored endgame stage
+  (PoB-scored, never optimised) and text respec advice as a set
+  difference; a "no uniques" toggle filters unique-needing picks and
+  labels a template "needs a unique", never hides it (decision 0115,
+  amends 0081). Reverses if: PoB drift breaks stage XML, the lists go
+  stale each patch, the advice misleads, too few templates survive, or
+  the filter hides a legit result.
+- GEM-PARITY: sockets as own shapes coloured by gem type, links as lines,
+  gems by name with no icon; popover gaps only from permitted local
+  caches, unknown omitted; parity is layout and information, not art
+  (decision 0116, amends 0083 and design 0001). Reverses if: a permitted
+  icon source appears, or GGG states the shapes are too close to its art.
 - Rules file shape: one short bullet per ruling here; the decision doc and its
   dated amendments hold the full text and win; a new ruling adds a decision
   doc plus one bullet (decision 0110). Reverses if: agents miss a rule only a

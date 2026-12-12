@@ -286,3 +286,12 @@ card gains rows that break the measured slack, the compact two-column
 split feels cramped in use, `@media not (...)` fails in the pinned
 Electron, or PoB renames its gem skill ids or drops Gems.lua
 (KINDLER-GEM-VARIANT).
+
+## Amendment 2026-12-12 (decisions 0114 and 0115)
+
+Point 18: a player-picked path-to-node route (fewest nodes, BFS over the
+tree export, lowest-id ties, no scoring) is not an own tree search;
+decision 0114 part A. Points 9 and 15 and the template schema: a final
+"endgame" stage kind, text respec advice as a set difference, and the
+"no uniques" toggle with constraints.no_uniques and per-slot
+allows_unique; decision 0115.

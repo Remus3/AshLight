@@ -49,3 +49,9 @@ Path of Building exports gain a per-node allocation order, players ask
 for a nearest-first hint with distinct wording and it is shown not to
 read as a plan, or the operator rules an AshLight-authored order
 acceptable.
+
+## Amendment 2026-12-12 (decision 0114)
+
+Path-to-node (decision 0114 part A) adds the fewest-node route to a
+player-picked target as an unordered set; AshLight still orders no
+nodes, so this decision stands unchanged in effect.

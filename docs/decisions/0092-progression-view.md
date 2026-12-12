@@ -173,3 +173,13 @@ Reverses if: the export drops or reshapes `orbitX` / `orbitY`,
 that part); an arc is seen bending the wrong way against the game; the
 hole in an Attribute dot proves unreadable at the smallest size; or the
 hub or frame lines are read as part of the plan in play.
+
+## Amendment 2026-12-12 (decision 0114)
+
+Points 3, 9 and 10: the full interactive tree view (TREE-INTERACTIVE)
+lifts the 700-node cap and the single-svg 10-path limit for that view
+(layered SVG or canvas with viewport culling, positions from the
+export); pan and zoom are direct pointer manipulation only, with no
+easing, inertia or animated transition; allocate and deallocate are
+instant. Point 9 no-motion otherwise stands; own shapes only; the overlay
+is untouched; decision 0002 budgets must hold. See decision 0114.

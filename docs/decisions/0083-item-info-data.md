@@ -231,3 +231,12 @@ reshapes its Source lines, a pin brings CurrencyNames.lua, a shown gem
 line proves different from the game's tooltip in play, archetypes.json
 authors real gem levels (then Kindler buttons send them), or the
 operator asks for drop_level.
+
+## Amendment 2026-12-12 (decision 0116)
+
+Amendment 2026-11-28 point 4: the left-out gem lines (quality lines,
+attack speed multipliers, requirements, granted skills) are filled only
+where a permitted local cache holds a safe reading; unknown stays
+omitted. Gem icons stay out (no permitted source; GGG art barred);
+sockets are AshLight's own shapes coloured by gem type. See decision
+0116.
