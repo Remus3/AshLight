@@ -273,9 +273,21 @@
     return int(n) !== null && n >= 1 && n <= ORDINALS.length ? ORDINALS[n - 1] : "";
   }
 
+  /* gemLevel: the gem level the template authors for this gem
+     (KINDLER-GEM-LEVELS), null when it authors none; the gem's button
+     sends it to the popover. */
   function gemOf(g) {
     g = obj(g) || {};
-    return { name: str(g.name), level: int(g.level), checked: g.checked === true };
+    var gl = int(g.gem_level);
+    return { name: str(g.name), level: int(g.level), checked: g.checked === true,
+             gemLevel: gl !== null && gl >= 1 ? gl : null };
+  }
+
+  /* A gem name part; it carries the authored gem level when there is one. */
+  function gemItem(name, gemLevel) {
+    var p = { item: name };
+    if (int(gemLevel) !== null) { p.level = gemLevel; }
+    return p;
   }
 
   function nodeOf(n) {
@@ -344,14 +356,16 @@
 
   /* One gem step as parts: {text} and {item} (a gem name, a popover
      button on the page). The level is the gems snapshot's when checked,
-     else AshLight's planned level (decision 0081 point 16). */
+     else AshLight's planned level (decision 0081 point 16); the gem's
+     button carries its authored gem level (KINDLER-GEM-LEVELS). */
   function gemStep(g) {
     var lvl = g.level === null ? "" : (g.checked ? ", usable from level " : ", planned for level ") + g.level;
+    var gem = gemItem(g.name, g.gemLevel);
     if (g.action === "swap" && g.forName) {
-      return [{ text: "Swap " }, { item: g.forName }, { text: " for " }, { item: g.name }, { text: lvl }];
+      return [{ text: "Swap " }, { item: g.forName }, { text: " for " }, gem, { text: lvl }];
     }
-    if (g.action === "drop") { return [{ text: "Drop " }, { item: g.name }]; }
-    return [{ text: "Pick up " }, { item: g.name }, { text: lvl }];
+    if (g.action === "drop") { return [{ text: "Drop " }, gem]; }
+    return [{ text: "Pick up " }, gem, { text: lvl }];
   }
 
   /* The three values the follow resolver reads from a snapshot, or null. */
@@ -1024,17 +1038,19 @@
   }
 
   /* An item or gem name: the shared popover's button (decision 0082 part
-     1), plain text when the popover script is not there. No gem level is
-     sent: the plan's gem levels are character levels, so the popover
-     shows gem level 1 rather than a guess (GEM-LEVEL-WIRE). */
-  function itemNode(s, name) {
+     1), plain text when the popover script is not there. A gem sends the
+     gem level its template authors (KINDLER-GEM-LEVELS, decision 0083
+     amendment 2026-12-12); with none authored no level is sent and the
+     popover shows gem level 1 rather than a guess (GEM-LEVEL-WIRE). */
+  function itemNode(s, name, level) {
     var info = itemInfo();
-    return info && typeof info.button === "function" ? info.button(s.doc, name) : el(s.doc, "span", "", name);
+    if (!(info && typeof info.button === "function")) { return el(s.doc, "span", "", name); }
+    return int(level) !== null ? info.button(s.doc, name, level) : info.button(s.doc, name);
   }
 
   function addParts(s, node, parts) {
     parts.forEach(function (p) {
-      if (p.item) { node.appendChild(itemNode(s, p.item)); } else if (p.text) {
+      if (p.item) { node.appendChild(itemNode(s, p.item, p.level)); } else if (p.text) {
         node.appendChild(el(s.doc, "span", "", p.text));
       }
     });
@@ -1104,12 +1120,12 @@
         });
         li.appendChild(G.chain(s.doc, marks));
       }
-      addParts(s, li, [{ item: sk.name }]);
+      addParts(s, li, [gemItem(sk.name, sk.gemLevel)]);
       if (sk.supports.length) {
         var bits = [{ text: " Links: " }];
         sk.supports.forEach(function (x, i) {
           if (i) { bits.push({ text: ", " }); }
-          bits.push({ item: x.name });
+          bits.push(gemItem(x.name, x.gemLevel));
           if (x.applies === false) { bits.push({ text: " (" + PLAN_WORDS.noApply + ")" }); }
         });
         li.appendChild(addParts(s, el(s.doc, "span", "row-meta kindler-links"), bits));

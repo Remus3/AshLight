@@ -12,7 +12,10 @@ a plan document, stage by stage from levelling to maps:
 - gem steps (pick / swap / drop) with the stage trigger they belong to and
   the level the gem can be used at (the gems snapshot's level when the
   snapshot names it, checked=True; else the authored level, checked=False;
-  point 16);
+  point 16); KINDLER-GEM-LEVELS: a skill, support or step gem the stage
+  authors a gem level for also carries "gem_level" and
+  "gem_level_checked" (archetypes.resolve), which the plan card's gem
+  buttons send to the item popover;
 - the passives this stage adds, in the authored allocation order, the
   running point count and the stage's point budget; ascendancy nodes apart
   with the trial number ("after your Nth Ascendancy trial", worded by the
@@ -189,8 +192,13 @@ def focus_weights(calc, xml, base, keys):
 
 # --- the plan --------------------------------------------------------------------
 
+GEM_LEVEL_KEYS = ("gem_level", "gem_level_checked")  # KINDLER-GEM-LEVELS, when authored
+
+
 def _gem(info):
-    return {"name": info["name"], "level": info["level"], "checked": info["checked"]}
+    out = {"name": info["name"], "level": info["level"], "checked": info["checked"]}
+    out.update((k, info[k]) for k in GEM_LEVEL_KEYS if k in info)
+    return out
 
 
 def _applies(fit, skill, supports):
@@ -233,9 +241,8 @@ def build_plan(template, weights=None, fit=None, tree=None, note=""):
             "id": st["id"], "label": st["label"], "kind": kind,
             "trigger": dict(st["trigger"]),
             "level": st["level"], "skills": skills,
-            "gems": [{"name": g["name"], "action": g["action"], "for": g["for"],
-                      "level": g["level"], "checked": g["checked"],
-                      "trigger": dict(st["trigger"])} for g in st["gems"]],
+            "gems": [dict(_gem(g), action=g["action"], trigger=dict(st["trigger"]),
+                          **{"for": g["for"]}) for g in st["gems"]],
             "passives": [_node(tree, n) for n in st["passives"]],
             "points": points,
             "budget": archetypes.point_budget(st["level"], st.get("bonus_points") or 0),

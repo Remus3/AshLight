@@ -152,6 +152,8 @@ class Sources:
                                         name=words.ENGINE_BASES_NAME,
                                         default=None, registry=False)
         self._pins = pins_path
+        # KINDLER-GEM-LEVELS: the derived gem_details beside the gems file
+        self._details = archetypes.GemLevelCheck(archetypes.details_dir(gems_file))
         # KINDLER-GEM-VARIANT: the pinned PoB Gems.lua, read as text
         self._variants = variants if variants is not None else \
             pobtext.GemVariants(pins_path)
@@ -166,7 +168,8 @@ class Sources:
         data, graph, tree_sha = tree if tree else (None, None, "")
         return {"view": archetypes.resolve(doc, tree=graph, gems=gems,
                                            bases=self._bases.get(),
-                                           variants=self._variants.get()),
+                                           variants=self._variants.get(),
+                                           details=self._details),
                 "table_sha": table_sha, "tree": data, "tree_version": tree_sha,
                 "pin": pob_pin(self._pins)}
 

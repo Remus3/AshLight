@@ -218,7 +218,7 @@ function bodyView(doc) {
     heads: all.filter((n) => n.tagName === "H4").map((n) => n.textContent),
     items: all.filter((n) => n.className.indexOf("iteminfo-name") >= 0).map((n) => ({
       item: n.getAttribute("data-item"), controls: n.getAttribute("aria-controls"),
-      type: n.type, expanded: n.getAttribute("aria-expanded") })),
+      type: n.type, expanded: n.getAttribute("aria-expanded"), level: n.getAttribute("data-level") })),
     lists: all.filter((n) => n.tagName === "OL" || n.tagName === "UL").map((n) => n.children.length) };
 }
 function stageView(doc) {
@@ -242,7 +242,12 @@ async function main() {
     gems: [K.gemStep({ name: "Spark", action: "pick", level: 3, checked: true, forName: "" }),
       K.gemStep({ name: "Arc", action: "swap", level: 8, checked: false, forName: "Spark" }),
       K.gemStep({ name: "Arc", action: "drop", level: null, checked: false, forName: "" }),
-      K.gemStep({ name: "Arc", action: "pick", level: null, checked: false, forName: "" })],
+      K.gemStep({ name: "Arc", action: "pick", level: null, checked: false, forName: "" }),
+      K.gemStep({ name: "Arc", action: "pick", level: null, checked: false, forName: "", gemLevel: 7 })],
+    gemLevels: [K.planView({ plan: { stages: [{ skills: [{ name: "Arc", gem_level: 9,
+      supports: [{ name: "Pierce I", gem_level: 1 }, { name: "Chain I", gem_level: 0 }] }],
+      gems: [{ name: "Arc", action: "pick", gem_level: "9" }] }] } }).stages[0]].map((st) => [
+      st.skills[0].gemLevel, st.skills[0].supports.map((x) => x.gemLevel), st.gems[0].gemLevel]),
     ordinals: [K.ordinal(1), K.ordinal(2), K.ordinal(0), K.ordinal(9), K.ordinal("2")],
     here: [K.hereOf(null), K.hereOf({ area_id: "G1_1", area_level: 2, level: 3.5, zone: "x" })]
   };
@@ -434,7 +439,10 @@ def test_plan_view_checks_every_field_and_drops_weights(run, fx):
     assert st["label"] == "Stage" and st["skills"] == [] and st["gems"] == [] and st["focus"] == []
     assert p["none"]["plan"] is False and p["none"]["stages"] == []
     assert p["triggers"] == ["For character level 1 to 12", "For Act 2", "For area level 65 to 70", "", ""]
-    pick, swap, drop, bare = p["gems"]
+    pick, swap, drop, bare, levelled = p["gems"]
+    # KINDLER-GEM-LEVELS: the authored gem level rides on the gem's part
+    assert levelled == [{"text": "Pick up "}, {"item": "Arc", "level": 7}, {"text": ""}]
+    assert p["gemLevels"] == [[9, [1, None], None]]
     assert pick == [{"text": "Pick up "}, {"item": "Spark"}, {"text": ", usable from level 3"}]
     assert swap == [{"text": "Swap "}, {"item": "Spark"}, {"text": " for "}, {"item": "Arc"},
                     {"text": ", planned for level 8"}]
@@ -469,8 +477,15 @@ def test_snapshot_reads_the_plan_once_and_shows_the_matched_stage(run, fx):
     body = f["body"]
     assert body["heads"] == ["Skills", "Gem changes"]
     gem = first["skills"][0]["name"]
-    assert {"item": gem, "controls": "iteminfo-pop", "type": "button", "expanded": "false"} in body["items"]
+    # KINDLER-GEM-LEVELS: the button carries the template's authored gem level
+    level = archetypes.load()["templates"][0]["stages"][0]["gem_levels"][gem]
+    assert level == first["skills"][0]["gem_level"] and level >= 1
+    assert {"item": gem, "controls": "iteminfo-pop", "type": "button", "expanded": "false",
+            "level": str(level)} in body["items"]
     assert "Pick up " + gem in body["text"]
+    # every gem button of the stage sends its authored level (skills, links, steps)
+    buttons = [x for x in body["items"] if x["item"] == gem]
+    assert len(buttons) >= 2 and all(x["level"] == str(level) for x in buttons)
     # an unchanged guidance reads nothing new
     assert run["same"] == 1
 
