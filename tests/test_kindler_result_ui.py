@@ -395,6 +395,30 @@ async function main() {
   }
   out.parts = { seen: seen, focus: doc.activeElement === pn, cut: K.parts([{ head: "A", rows: 1 },
     { para: "x", rows: 9 }, { head: "B", rows: 1 }, { li: 1, rows: 1 }]).map((p) => p.length) };
+  // 12. the endgame stage shows the respec advice from the levelling spec
+  const nd = (id, name) => ({ id: id, name: name });
+  const eg = { template: "eg", label: "Eg", stages: [{ id: "end", label: "Endgame", kind: "endgame",
+    trigger: { kind: "act", act: 1 }, level: 30, skills: [], gems: [], passives: [nd(1, "Alpha")], points: 1,
+    budget: 30, ascendancy: null, focus: [],
+    respec: { refund: [nd(2, "Beta"), nd(3, "Gamma")], take: [nd(4, "Delta")], refund_count: 2, take_count: 1 } },
+    { id: "same", label: "Same", trigger: { kind: "act", act: 2 }, level: 31, skills: [], gems: [],
+      passives: [], points: 0, budget: 30, ascendancy: null, focus: [],
+      respec: { refund: [], take: [], refund_count: 0, take_count: 0 } }] };
+  doc = makeDoc();
+  core = fakeCore([{ id: "k1", result: { template: "eg", at: 1, scored: false, partial: false, stale: false, key: "e" } }]);
+  const inner3 = core.request;
+  core.request = (m, p, b) => (b && b.op === "plan" ? Promise.resolve({ status: 200, body: { state: "done",
+    plan: eg, focus: "calc_off", current: null } }) : inner3(m, p, b));
+  K.attach(doc, { request: core.request, store: memStore("kindler"), later: () => {}, leagues: () => null });
+  await settle();
+  K.follow(FX.here1);
+  await settle();
+  K.planPage("passives");
+  K.stage(0);
+  const rv = bodyView(doc);
+  K.stage(1);
+  out.respec = { heads: rv.heads, text: rv.text, same: bodyView(doc).text,
+    view: K.planView({ plan: eg }).stages[0].respec };
   process.stdout.write(JSON.stringify(out));
 }
 main().catch((e) => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });
@@ -522,6 +546,17 @@ def test_item_focus_and_passive_pages(run, fx):
     assert run["asc"]["heads"] == ["Ascendancy"]
     # no score digits anywhere: names and plan counts only, never DPS / EHP
     assert "DPS" not in run["asc"]["text"] and "EHP" not in it["body"]["text"]
+
+
+def test_endgame_stage_shows_the_respec_refund_and_take_sets(run):
+    r = run["respec"]
+    assert r["heads"] == ["Respec from levelling"]
+    assert "Refund 2 passives:" in r["text"] and "Take 1 passive:" in r["text"]
+    for name in ("Beta", "Gamma", "Delta"):
+        assert name in r["text"]
+    assert r["view"]["refund"] == ["Beta", "Gamma"] and r["view"]["take"] == ["Delta"]
+    assert "Your levelling passives already match this stage." in r["same"]
+    assert "Refund" not in r["same"]
 
 
 def test_follow_toggle_is_one_store_change_and_drops_the_now_badge(run):

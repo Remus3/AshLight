@@ -92,6 +92,11 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
   passives added at this stage.`; head `Ascendancy`; `After your <first
   to eighth> Ascendancy trial:` or `After an Ascendancy trial:`; unknown
   node `Unnamed passive`.
+- Respec (endgame stage only, decision 0115 point 3): head `Respec from
+  levelling`; `Refund <n> passive:` or `Refund <n> passives:`; `Take <n>
+  passive:` or `Take <n> passives:` (each only when n is above 0), bulleted
+  names in the authored order; `Your levelling passives already match this
+  stage.` when both sets are empty.
 - Item focus page: `No item focus for this stage.`; notes `Stats ranked by
   Path of Building for this build.`, `AshLight's own order for now. Path
   of Building is ranking these stats.`, `AshLight's own order (calc off).
