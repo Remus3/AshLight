@@ -485,6 +485,12 @@
     var shown = rows.slice(0, count);
     shown.forEach(function (r) {
       var li = el(doc, "li", "row-meta pg-wrap pg-skill");
+      var G = root && root.ALGemSocket;
+      if (G) {
+        var marks = [{ role: "skill", kind: r.kind }];
+        (r.supports || []).forEach(function (s) { marks.push({ role: "support", kind: s.applies === false ? "nofit" : s.kind }); });
+        li.appendChild(G.chain(doc, marks));
+      }
       li.appendChild(info && typeof info.button === "function" ? info.button(doc, r.name, gemLevel(r))
         : el(doc, "span", "", r.name));
       var rest = " " + r.meta + "; " + r["with"];

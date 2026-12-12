@@ -1092,10 +1092,19 @@
   }
 
   function bodySkills(s, st) {
+    var G = typeof window !== "undefined" ? window.ALGemSocket : null;
     var rows = [head("Skills")];
     if (!st.skills.length) { rows.push(para(PLAN_WORDS.noSkills, "row-meta muted")); }
     st.skills.forEach(function (sk) {
-      var li = addParts(s, el(s.doc, "li"), [{ item: sk.name }]);
+      var li = el(s.doc, "li");
+      if (G) {
+        var marks = [{ role: "skill" }];
+        sk.supports.forEach(function (x) {
+          marks.push({ role: "support", kind: x.applies === false ? "nofit" : x.kind });
+        });
+        li.appendChild(G.chain(s.doc, marks));
+      }
+      addParts(s, li, [{ item: sk.name }]);
       if (sk.supports.length) {
         var bits = [{ text: " Links: " }];
         sk.supports.forEach(function (x, i) {
@@ -1109,8 +1118,17 @@
     });
     rows.push(head("Gem changes"));
     if (!st.gems.length) { rows.push(para(PLAN_WORDS.noGems, "row-meta muted")); }
+    var sups = {};
+    var skillNames = {};
+    st.skills.forEach(function (sk) { skillNames[sk.name] = true; sk.supports.forEach(function (x) { sups[x.name] = true; }); });
     st.gems.forEach(function (g) {
-      rows.push({ li: addParts(s, el(s.doc, "li"), gemStep(g)), list: "ul", cls: "kindler-list", rows: 1 });
+      var gli = el(s.doc, "li");
+      // the role is known only for a gem the stage's skills name; else a blank
+      if (G) {
+        gli.appendChild(sups[g.name] || skillNames[g.name]
+          ? G.chain(s.doc, [{ role: sups[g.name] ? "support" : "skill" }]) : G.blank(s.doc));
+      }
+      rows.push({ li: addParts(s, gli, gemStep(g)), list: "ul", cls: "kindler-list", rows: 1 });
     });
     return rows;
   }

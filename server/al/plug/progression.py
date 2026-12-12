@@ -115,6 +115,20 @@ class Holder:
         except Exception:  # noqa: BLE001
             return None
 
+    def _kinds(self):
+        """name -> gem kind from the cached gem_details, or None (decision
+        0116); one small file read a gem, only on a full rebuild."""
+        info = getattr(self.core, "item_info", None)
+        gems = getattr(info, "gems", None)
+        look = getattr(gems, "lookup", None)
+        if not callable(look):
+            return None
+
+        def kind(name):
+            hit = look(name)
+            return hit.get("kind") if isinstance(hit, dict) else None
+        return kind
+
     def _kindler_tab(self):
         """(tab id, label, follow, result key) of the first Kindler tab whose
         last result this core holds, or None."""
@@ -180,7 +194,7 @@ class Holder:
         model = progression.build_model(
             build=build, tree=tree, level=quick[1], area_id=quick[2], zone=quick[3],
             guide=guide, kindler=self._kindler(tab), gems=gems,
-            picker=spec_picker(self.core), prev=self.model)
+            picker=spec_picker(self.core), prev=self.model, kinds=self._kinds())
         with self._lock:
             self.model = model
         # with nothing to show the snapshot gets no "progression" key at
