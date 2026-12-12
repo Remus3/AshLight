@@ -46,6 +46,7 @@ operator phrase.`
   Blocked since 2026-11-29, unblocks on 2026-12-29.
 - [ ] REL-OWN-COPY-WEBDATA (build) BLOCKED: session (live state of the operator's installed copy on 8960). Set web_data true and web_data_ack in the operator's installed home through its core's POST /api/web-data after the hello proof, citing the order of 2026-11-29; read both back with GET /api/web-data; repeat whenever its snapshot reads ack_needed true. Player copies stay default OFF. Why: decision 0102 item 6. ACCEPT: GET /api/web-data on 8960 reads web_data true, acked true, ack_needed false, recorded in docs/ops with the date. ZERO-CLICK: the session does it; no operator act.
   Blocked since 2026-11-29, unblocks on 2026-12-29.
+- [ ] TEST-MAPSTATS-HOUR-CAP (build) server/al/mapstats.py has two branches no test reaches: clock_text's h:mm:ss form (tests/test_map_stats.py only reaches m:ss medians, and tests/test_util_runs.py covers runs.clock_text, a separate copy) and table()'s MAX_COUNT clamp on runs and deaths (only MAX_AREAS is bounded). A map whose median passes an hour, or a hand-edited saved store with huge counts, is unpinned. ZERO-CLICK: a pure pytest file on in-memory rows; nothing for the player. ACCEPT: tests/test_map_stats.py gains a table() case with one finished row of time_s 3725 expecting median_text "1:02:05", a direct clock_text check that agrees with runs.clock_text on 0, 59.9, 3725 and -5, and a case of MAX_COUNT + 5 rows plus a deaths value over MAX_COUNT expecting runs and deaths equal MAX_COUNT.
 
 ## Lane: data
 
