@@ -273,3 +273,4 @@
 2026-12-12 | scope=web/panels/gemsocket.js web/panels/gemsocket.css web/panels/progression.js web/kindler.js | verdict=PASS WITH FINDINGS S1=0 S2=1 S3=2 S4=1 | GEM-SOCKET-SHAPES | audit=-
 2026-12-12 | scope=web/panels/gemsocket.js web/panels/gemsocket.css web/panels/progression.js web/kindler.js | verdict=PASS WITH FINDINGS S1=0 S2=0 S3=3 S4=1 | GEM-SOCKET-SHAPES refute 1: S2 fixed (type titles, forced-colors, unknown kind neutral, accent dropped, nofit dashed, blank placeholder) | audit=-
 2026-12-12 | scope=web/kindler.js,docs/design/copy/kindler.md | verdict=PASS WITH FINDINGS S1=0 S2=0 S3=2 S4=1 | KINDLER-RESPEC-ADVICE (S3 fixed: bullets, copy sheet) | audit=-
+2026-12-12 | scope=web/kindler.js web/panels/progression.js server/al/theorycraft/progression.py | verdict=PASS WITH FINDINGS S1=0 S2=0 S3=1 S4=1 | KINDLER-GEM-LEVELS | audit=-

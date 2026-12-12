@@ -174,10 +174,150 @@ def test_gem_steps_follow_the_skills_in_use(table):
 
 
 def test_gem_levels_are_left_out(table):
-    """Point 16: no gem level is authored (the gems snapshot gives it)."""
+    """Point 16: no character level is authored on a gem step (the gems
+    snapshot gives it); the gem level is KINDLER-GEM-LEVELS' gem_levels."""
     for t in table["templates"]:
         for st in t["stages"]:
             assert all(g["level"] is None for g in st["gems"]), f"{t['id']} {st['id']}"
+
+
+# --- KINDLER-GEM-LEVELS (decision 0083 amendment 2026-12-12) ---------------
+
+class FakeDetails:
+    """A GemDetails stand-in: {name key: (max level, {level: char req})}."""
+
+    def __init__(self, gems):
+        self.gems = gems
+        self.asked = []
+
+    def lookup(self, name_key, level=None):
+        self.asked.append((name_key, level))
+        hit = self.gems.get(name_key)
+        if hit is None:
+            return None
+        top, reqs = hit
+        at = min(level or 1, top)
+        out = {"kind": "active", "max_level": top, "level": at}
+        if at in reqs:
+            out["requirements"] = {"level": reqs[at]}
+        return out
+
+
+def test_every_stage_authors_a_gem_level_for_each_gem_in_use(table):
+    for t in table["templates"]:
+        held = {}
+        for st in t["stages"]:
+            where = f"{t['id']} {st['id']}"
+            assert set(st["gem_levels"]) == set(_gem_names(st)), where
+            for name, level in st["gem_levels"].items():
+                assert 1 <= level <= archetypes.GEM_LEVEL_MAX, where
+                # a gem kept from the stage before never goes down a level
+                assert level >= held.get(name, 0), f"{where}: {name}"
+            held = dict(st["gem_levels"])
+        # supports are level 1 gems (the export's supports have one level)
+        sups = {n for st in t["stages"] for s in st["skills"] for n in s["supports"]}
+        assert all(st["gem_levels"][n] == 1 for st in t["stages"] for n in st["gem_levels"]
+                   if n in sups), t["id"]
+
+
+def test_main_skill_gem_level_rises_with_the_stages(table):
+    for t in table["templates"]:
+        main = t["stages"][0]["skills"][0]["name"]
+        levels = [st["gem_levels"][main] for st in t["stages"] if main in st["gem_levels"]]
+        assert levels == sorted(levels) and levels[-1] > levels[0], t["id"]
+
+
+def _mini(gem_levels, level=10):
+    return {"schema": 1, "templates": [{
+        "id": "mini", "label": "Mini", "class": "Witch", "ascendancy": None,
+        "toggles": ["spell"], "src": "test", "checked": "2026-12-12",
+        "stages": [{"id": "one", "label": "One", "trigger": {"kind": "act", "act": 1},
+                    "level": level,
+                    "skills": [{"name": "Spark", "sockets": 1, "supports": ["Pierce I"]}],
+                    "gems": [{"name": "Spark", "action": "pick"}],
+                    "gem_levels": gem_levels, "passives": [], "focus": {},
+                    "src": "test", "checked": "2026-12-12"}]}]}
+
+
+def test_validator_refuses_a_bad_gem_level():
+    for bad, why in (({"Arc": 3}, "does not use"), ({"Spark": 0}, "not 1 to"),
+                     ({"Spark": archetypes.GEM_LEVEL_MAX + 1}, "not 1 to"),
+                     ({"Spark": "3"}, "not 1 to"), (["Spark"], "not an object")):
+        with pytest.raises(ValueError, match=why):
+            archetypes.validate(_mini(bad))
+    st = archetypes.validate(_mini({"Spark": 3, "Pierce I": 1}))["templates"][0]["stages"][0]
+    assert st["gem_levels"] == {"Spark": 3, "Pierce I": 1}
+    assert archetypes.validate(_mini({}))["templates"][0]["stages"][0]["gem_levels"] == {}
+
+
+def test_resolve_marks_a_gem_level_checked_only_when_the_details_confirm_it():
+    table = archetypes.validate(_mini({"Spark": 3, "Pierce I": 2}, level=10))
+    # no details cached: the authored level stays, unchecked
+    st = archetypes.resolve(table)["templates"][0]["stages"][0]
+    sk = st["skills"][0]
+    assert (sk["gem"]["gem_level"], sk["gem"]["gem_level_checked"]) == (3, False)
+    assert (st["gems"][0]["gem_level"], st["gems"][0]["gem_level_checked"]) == (3, False)
+    # Spark holds level 3 (needs character level 6); Pierce I has one level
+    details = FakeDetails({"spark": (40, {3: 6}), "pierce i": (1, {})})
+    st = archetypes.resolve(table, details=details)["templates"][0]["stages"][0]
+    sk = st["skills"][0]
+    assert sk["gem"]["gem_level"] == 3 and sk["gem"]["gem_level_checked"] is True
+    assert st["gems"][0]["gem_level_checked"] is True
+    sup = sk["supports"][0]
+    assert sup["gem_level"] == 2 and sup["gem_level_checked"] is False  # never replaced
+    # one look per gem and level, even though Spark shows twice
+    assert details.asked.count(("spark", 3)) == 1
+    # a stated requirement past the stage's character level is not confirmed
+    late = FakeDetails({"spark": (40, {3: 12}), "pierce i": (1, {})})
+    st = archetypes.resolve(table, details=late)["templates"][0]["stages"][0]
+    assert st["skills"][0]["gem"]["gem_level_checked"] is False
+    # a gem with no authored gem level has neither key
+    bare = archetypes.resolve(archetypes.validate(_mini({})), details=details)
+    gem = bare["templates"][0]["stages"][0]["skills"][0]["gem"]
+    assert "gem_level" not in gem and "gem_level_checked" not in gem
+
+
+def test_plan_carries_the_authored_gem_level():
+    from server.al.theorycraft import kindlerplan
+    table = archetypes.validate(_mini({"Spark": 3, "Pierce I": 1}))
+    details = FakeDetails({"spark": (40, {}), "pierce i": (1, {})})
+    template = archetypes.resolve(table, details=details)["templates"][0]
+    st = kindlerplan.build_plan(template)["stages"][0]
+    assert st["skills"][0]["gem_level"] == 3 and st["skills"][0]["gem_level_checked"] is True
+    assert st["skills"][0]["supports"][0]["gem_level"] == 1
+    assert st["gems"][0]["gem_level"] == 3 and st["gems"][0]["action"] == "pick"
+    assert st["gems"][0]["for"] is None and st["gems"][0]["trigger"] == {"kind": "act", "act": 1}
+
+
+def test_gem_level_check_rereads_after_a_snapshot_refresh(tmp_path):
+    from server.al.theorycraft import gemdetail
+    d = tmp_path / gemdetail.DIR_NAME
+    d.mkdir()
+    doc = {"schema": gemdetail.SCHEMA, "name": "Spark", "kind": "active",
+           "max_level": 2, "levels": {"1": {}, "2": {}}}
+    (d / f"{gemdetail.file_key('Spark')}.json").write_text(json.dumps(doc), encoding="ascii")
+    (d / gemdetail.STAMP).write_text('{"a": 1}', encoding="ascii")
+    check = archetypes.GemLevelCheck(d)
+    assert archetypes.gem_level_confirmed(check, "Spark", 2, 10) is True
+    assert archetypes.gem_level_confirmed(check, "Spark", 3, 10) is False
+    doc["levels"]["3"] = {}
+    (d / f"{gemdetail.file_key('Spark')}.json").write_text(json.dumps(doc), encoding="ascii")
+    assert archetypes.gem_level_confirmed(check, "Spark", 3, 10) is False  # kept answer
+    (d / gemdetail.STAMP).write_text('{"a": 22}', encoding="ascii")
+    assert archetypes.gem_level_confirmed(check, "Spark", 3, 10) is True
+    assert archetypes.details_dir(tmp_path / "gems.json") == d
+
+
+def test_every_authored_gem_level_is_confirmed_by_the_cached_gem_details(table):
+    d = archetypes.details_dir(datacredit.cache_dir() / archetypes.GEMS_FILE)
+    if not d.is_dir():
+        pytest.skip("no cached gem_details")
+    view = archetypes.resolve(table, details=archetypes.GemLevelCheck(d))
+    for t in view["templates"]:
+        for st in t["stages"]:
+            for sk in st["skills"]:
+                for g in [sk["gem"]] + sk["supports"]:
+                    assert g["gem_level_checked"] is True, f"{t['id']} {st['id']}: {g['name']}"
 
 
 # --- ascendancy and passives -------------------------------------------

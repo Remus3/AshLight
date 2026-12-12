@@ -240,3 +240,36 @@ where a permitted local cache holds a safe reading; unknown stays
 omitted. Gem icons stay out (no permitted source; GGG art barred);
 sockets are AshLight's own shapes coloured by gem type. See decision
 0116.
+
+## Amendment 2026-12-12 (KINDLER-GEM-LEVELS)
+
+The GEM-LEVEL-WIRE reverse clause is met: archetypes.json now authors a
+real gem level per gem in use. Decision: each stage may hold
+"gem_levels" ({gem name: 1..40}, names from that stage's own skills,
+supports and gem steps only; theorycraft/archetypes.py validates it).
+The tracked table authors one for every skill and support gem of every
+stage: supports 1 (the cached export gives each support one level),
+skill gems AshLight's own pick for the stage's character level, rising
+stage by stage and never going down for a kept gem. archetypes.resolve
+copies it as "gem_level" (never replaced) with "gem_level_checked": True
+only when the cached gem_details folder (DATA-GEMS-SNAP, read through
+gemdetail.GemDetails, answers kept until its stamp file changes) holds
+that very level for the gem and, where the export states one, its
+character level requirement is at most the stage's level; else False.
+kindlerplan passes both keys on; the plan card's gem buttons (web/
+kindler.js) and Progression's Kindler rows send the authored gem level
+to GET /api/iteminfo, a gem with none still sends none. The character
+level words ("usable from level", "planned for level") are unchanged.
+Kindler's PoB composer keeps FULL_GEM_LEVEL for scoring (decision 0081,
+not this row).
+Alternatives: keep sending none (the ruling's default; the popover then
+shows level 1 lines for a level-45 stage); derive the level from the
+snapshot at run time (no requirement per gem level is cached today, so
+it would be a guess); replace the step "level" field (it is the
+character level of decision 0081 point 16, other readers use it).
+Why: the reverse clause named this exact change, and an authored value
+plus a separate confirmation flag keeps "never guessed" honest.
+Reverses if: the cached export starts stating gem level requirements
+that contradict the authored levels across a patch, players read the
+popover level as a promise, or the operator rules authored gem levels
+unwanted.

@@ -22,6 +22,10 @@ field can carry an expression. Schema 1:
                "gems": [{"name", "action": pick|swap|drop, "level"
                          (optional authored), "for" (swap only: the gem
                          it replaces)}],
+               "gem_levels" (optional, KINDLER-GEM-LEVELS: {gem name:
+                         the gem level, 1 to GEM_LEVEL_MAX, the stage
+                         plans that gem at}; names from this stage's
+                         skills, supports and gem steps only),
                "passives": [node ids, in allocation order; each stage
                             continues the earlier stages' list],
                "ascendancy": null or {"trial": 1..4, "nodes": [ids]}
@@ -61,6 +65,13 @@ Three layers:
   class, else the one variant that lists it (skill_id()). With no checked
   weapon, no variant data or no single fit the key is absent and the
   composer writes the gem by name only, as before (never guessed).
+  KINDLER-GEM-LEVELS (decision 0083 amendment 2026-12-12): a gem the
+  stage authors a gem level for carries "gem_level" (that authored level,
+  never replaced) and "gem_level_checked": True only when the cached gem
+  details (gemdetail.GemDetails, the gems snapshot's derived folder) hold
+  that very gem level for the gem and, where the snapshot states one, its
+  character level requirement is at most the stage's level; else False.
+  A gem with no authored gem level has neither key.
 - `check`: the validator, for tests and the template package only. It
   runs the breadth-first connectivity check from the class start (and the
   ascendancy start), the allocation-order check and the point budget at
@@ -82,7 +93,7 @@ from pathlib import Path
 
 from .. import hotreload
 from ..text import kindler as words
-from . import datacredit, model, pobtext, treedata
+from . import datacredit, gemdetail, model, pobtext, treedata
 
 PATH = Path(__file__).resolve().parent.parent / "data" / "archetypes.json"
 GEMS_FILE = "gems.json"
@@ -102,6 +113,7 @@ MAX_TRIALS = 4
 MAX_FOCUS_STATS = 12
 MAX_BONUS_POINTS = 40
 MIN_LEVEL, MAX_LEVEL = 1, 100
+GEM_LEVEL_MAX = gemdetail.LEVEL_MAX   # the item info route's gem level range
 MAX_ACT = 10
 LABEL_MAX = 40
 NAME_MAX = 60
@@ -131,7 +143,7 @@ _SLOTS = {s.lower(): s for s in model.SLOTS}
 _TEMPLATE_KEYS = {"id", "label", "class", "ascendancy", "toggles", "defence",
                   "weapon", "stages", "src", "checked"}
 _STAGE_KEYS = {"id", "label", "kind", "trigger", "level", "bonus_points", "skills",
-               "gems", "passives", "ascendancy", "focus", "src", "checked"}
+               "gems", "gem_levels", "passives", "ascendancy", "focus", "src", "checked"}
 _SKILL_KEYS = {"name", "sockets", "supports"}
 _GEM_KEYS = {"name", "action", "level", "for"}
 _ASC_KEYS = {"trial", "nodes"}
@@ -223,6 +235,22 @@ def _gem_step(g, where):
             "for": g.get("for")}
 
 
+def _gem_levels(levels, where, names):
+    """KINDLER-GEM-LEVELS: {gem name: gem level} of one stage; every name
+    one of the stage's own gem names `names`, every level 1 to
+    GEM_LEVEL_MAX."""
+    if not (isinstance(levels, dict) and len(levels) <= len(names)):
+        raise ValueError(f"{where} gem_levels is not an object of gem names")
+    out = {}
+    for name, level in levels.items():
+        if name not in names:
+            raise ValueError(f"{where} gem_levels names a gem the stage does not use")
+        if not _int(level, 1, GEM_LEVEL_MAX):
+            raise ValueError(f"{where} gem level of {name} is not 1 to {GEM_LEVEL_MAX}")
+        out[name] = level
+    return out
+
+
 def _ids(values, where, limit):
     if not (isinstance(values, list) and len(values) <= limit
             and all(_int(v, 0, 2 ** 31 - 1) for v in values)):
@@ -273,6 +301,9 @@ def _stage(st, where, seen):
     if not (isinstance(gems, list) and len(gems) <= MAX_GEM_STEPS):
         raise ValueError(f"{where} gems is not a list")
     gems = [_gem_step(g, f"{where} gem {i}") for i, g in enumerate(gems, 1)]
+    own = {s["name"] for s in skills} | {n for s in skills for n in s["supports"]}
+    own |= {g["name"] for g in gems} | {g["for"] for g in gems if g["for"]}
+    gem_levels = _gem_levels(st.get("gem_levels", {}), where, own)
     passives = _ids(st.get("passives", []), f"{where} passives", MAX_PASSIVES)
     asc = st.get("ascendancy")
     if asc is not None:
@@ -288,7 +319,8 @@ def _stage(st, where, seen):
         seen.add(nid)
     return {"id": st["id"], "label": st["label"], "kind": kind, "trigger": trig,
             "level": st["level"], "bonus_points": bonus, "skills": skills,
-            "gems": gems, "passives": passives, "ascendancy": asc,
+            "gems": gems, "gem_levels": gem_levels, "passives": passives,
+            "ascendancy": asc,
             "focus": _focus(st.get("focus", {}), where),
             "src": st["src"], "checked": st["checked"]}
 
@@ -564,6 +596,65 @@ def _gem(name, gems, notes, where, authored=None):
     return {"name": hit["name"], "level": level, "checked": True}
 
 
+def gem_level_confirmed(details, name, gem_level, char_level):
+    """KINDLER-GEM-LEVELS: True only when `details` (a GemDetails-like
+    reader: lookup(name_key, level) -> the popover's gem field or None)
+    holds gem `name` at exactly `gem_level` and, where it states one, that
+    level's character level requirement is at most `char_level`."""
+    if details is None:
+        return False
+    try:
+        got = details.lookup(gemdetail.key(name), gem_level)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(got, dict) or got.get("level") != gem_level:
+        return False
+    req = got.get("requirements")
+    need = req.get("level") if isinstance(req, dict) else None
+    return not (_int(need, MIN_LEVEL, MAX_LEVEL) and need > char_level)
+
+
+def _with_gem_level(info, name, st, details, memo):
+    """`info` plus the stage's authored gem level of `name` (and whether
+    the cached gem details confirm it); unchanged when none is authored."""
+    level = st.get("gem_levels", {}).get(name)
+    if level is None:
+        return info
+    key = (gemdetail.key(name), level, st["level"])
+    if key not in memo:
+        memo[key] = gem_level_confirmed(details, name, level, st["level"])
+    return dict(info, gem_level=level, gem_level_checked=memo[key])
+
+
+class GemLevelCheck:
+    """The core's GemDetails reader for gem level checks, with its answers
+    kept until the folder's stamp file changes (one small file per gem a
+    look, not one per resolve)."""
+
+    def __init__(self, directory):
+        self._details = gemdetail.GemDetails(directory)
+        self._stamp = Path(directory) / gemdetail.STAMP
+        self._seen, self._memo = None, {}
+
+    def lookup(self, name_key, level=None):
+        try:
+            st = self._stamp.stat()
+            seen = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            seen = None
+        if seen != self._seen:
+            self._seen, self._memo = seen, {}
+        if (name_key, level) not in self._memo:
+            self._memo[(name_key, level)] = self._details.lookup(name_key, level)
+        return self._memo[(name_key, level)]
+
+
+def details_dir(gems_file=None):
+    """The derived gem_details folder beside a given gems file (one cache
+    folder), else the cache's own."""
+    return Path(gems_file or gems_path()).parent / gemdetail.DIR_NAME
+
+
 def _known(ids, tree, notes, where):
     if tree is None:
         return list(ids)
@@ -615,35 +706,43 @@ def _skill_gem(name, gems, notes, where, weapon, variants):
     return dict(info, skill_id=sid) if sid else info
 
 
-def resolve(table, tree=None, gems=None, bases=None, variants=None):
+def resolve(table, tree=None, gems=None, bases=None, variants=None, details=None):
     """The run-time view of a validated table: unknown node ids dropped
     with a note, each gem with checked and a level (snapshot first, else
     the authored one), the weapon base checked against `bases`, a skill
-    gem's PoB skill id from `variants` (skill_id()). `tree` is a TreeGraph
-    or None, `gems` a gem_index or None, `bases` a base_index or None,
-    `variants` pobtext gem variants or None. Lookups only; the route search
-    lives in check()."""
-    notes, out = [], []
+    gem's PoB skill id from `variants` (skill_id()), an authored gem level
+    checked against `details` (gem_level_confirmed()). `tree` is a
+    TreeGraph or None, `gems` a gem_index or None, `bases` a base_index or
+    None, `variants` pobtext gem variants or None, `details` a GemDetails
+    reader or None. Lookups only; the route search lives in check()."""
+    notes, out, memo = [], [], {}
     for t in (table or {}).get("templates", ()):
         stages = []
         weapon = _weapon(t.get("weapon"), bases, [], t["id"])
         for st in t["stages"]:
             where = f"{t['id']} {st['id']}"
-            skills = [{"gem": _skill_gem(s["name"], gems, notes, where, weapon, variants),
+
+            def lv(info, name, st=st):
+                return _with_gem_level(info, name, st, details, memo)
+            skills = [{"gem": lv(_skill_gem(s["name"], gems, notes, where, weapon,
+                                            variants), s["name"]),
                        "sockets": s["sockets"],
-                       "supports": [_gem(n, gems, notes, where) for n in s["supports"]]}
+                       "supports": [lv(_gem(n, gems, notes, where), n)
+                                    for n in s["supports"]]}
                       for s in st["skills"]]
             steps = []
             for g in st["gems"]:
                 info = _gem(g["name"], gems, notes, where, authored=g["level"])
-                steps.append({"name": info["name"], "action": g["action"],
-                              "level": info["level"], "for": g["for"],
-                              "checked": info["checked"]})
+                step = {"name": info["name"], "action": g["action"],
+                        "level": info["level"], "for": g["for"],
+                        "checked": info["checked"]}
+                steps.append(lv(step, g["name"]))
             asc = st["ascendancy"]
             if asc is not None:
                 asc = {"trial": asc["trial"],
                        "nodes": _known(asc["nodes"], tree, notes, where)}
             stages.append(dict(st, skills=skills, gems=steps, ascendancy=asc,
+                               gem_levels=dict(st.get("gem_levels", {})),
                                passives=_known(st["passives"], tree, notes, where),
                                focus={k: list(v) for k, v in st["focus"].items()}))
         out.append(dict(t, toggles=list(t["toggles"]), stages=stages,
@@ -669,6 +768,7 @@ class Sources:
         self._bases = hotreload.Watched(
             bases_file or default_bases(gems_file), self._load_bases_strict,
             name=words.BASES_NAME, default=None, registry=False)
+        self._details = GemLevelCheck(details_dir(gems_file))
 
     @staticmethod
     def _load_tree(path):
@@ -693,7 +793,7 @@ class Sources:
 
     def view(self):
         return resolve(self._table.get(), tree=self._tree.get(), gems=self._gems.get(),
-                       bases=self._bases.get())
+                       bases=self._bases.get(), details=self._details)
 
 
 # --- validator only: breadth-first route and point budget -----------------

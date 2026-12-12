@@ -532,17 +532,24 @@ def pob_skills(build, gems, level):
     return rows
 
 
+def _gem_level(gem):
+    n = _int(gem.get("gem_level")) if isinstance(gem, dict) else None
+    return n if n is not None and n >= 1 else None
+
+
 def kindler_skills(plan, stage_i, level):
     stages = plan.get("stages") or []
     if not stages:
         return []
     st = stages[stage_i if stage_i is not None else 0]
     rows = []
+    # KINDLER-GEM-LEVELS: a row's gem level is the template's authored one
+    # (kindlerplan "gem_level"), else none; never the character level
     for sk in (st.get("skills") or [])[:MAX_SKILLS]:
-        row = _gem_row(sk.get("name") or "", None, _int(sk.get("level")),
+        row = _gem_row(sk.get("name") or "", _gem_level(sk), _int(sk.get("level")),
                        sk.get("checked"), level)
-        row["supports"] = [dict(_gem_row(s.get("name") or "", None, _int(s.get("level")),
-                                         s.get("checked"), level),
+        row["supports"] = [dict(_gem_row(s.get("name") or "", _gem_level(s),
+                                         _int(s.get("level")), s.get("checked"), level),
                                 applies=s.get("applies") if isinstance(s.get("applies"), bool)
                                 else None)
                            for s in (sk.get("supports") or [])[:MAX_SUPPORTS]]

@@ -373,15 +373,27 @@ def test_gem_buttons_carry_the_socket_level_only():
     assert got == [3, "none", "none", "none", "none"]
     src = VIEW.read_text(encoding="utf-8")
     assert "info.button(doc, r.name, gemLevel(r))" in src
+    # KINDLER-GEM-LEVELS: a plan gem with an authored gem level sends it
+    plan = pf.plan(t)
+    plan["stages"][2]["skills"][0]["gem_level"] = 7
+    plan["stages"][2]["skills"][0]["supports"][0]["gem_level"] = 1
+    kin = progression.build_model(tree=t, level=29, kindler={"plan": plan, "stage": 2,
+                                                             "label": "Demo"})
+    row = kin["skills"][0]
+    assert row["level"] == 7 and row["supports"][0]["level"] == 1
+    assert row["supports"][1]["level"] is None and kin["skills"][1]["level"] is None
+    assert run(GEM_LEVEL_JS, [row]) == [7]
 
 
-def test_kindler_gem_buttons_send_no_level():
-    """GEM-LEVEL-WIRE: the Kindler plan knows no gem level (its gem levels
-    are the character level a gem is usable from), so its buttons name the
-    gem only and never guess one."""
+def test_kindler_gem_buttons_send_the_authored_gem_level():
+    """KINDLER-GEM-LEVELS (decision 0083 amendment 2026-12-12, reversing
+    GEM-LEVEL-WIRE's Kindler half): the plan card's gem buttons send the
+    template's authored gem level when there is one, else the name only;
+    never the character level."""
     src = (ROOT / "web" / "kindler.js").read_text(encoding="utf-8")
     calls = re.findall(r"info\.button\(([^)]*)\)", src)
-    assert calls == ["s.doc, name"]
+    assert calls == ["s.doc, name, level", "s.doc, name"]
+    assert "gemLevel: gl !== null && gl >= 1 ? gl : null" in src
 
 
 ASC_NONE_JS = r"""

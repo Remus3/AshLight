@@ -473,8 +473,9 @@
   }
 
   /* The gem level of a skill row for the popover: the pasted PoB build's
-     socket level ("level"); a Kindler row has none (its levels are
-     character levels), so it sends none and the popover shows level 1. */
+     socket level ("level"), or a Kindler row's authored gem level
+     (KINDLER-GEM-LEVELS); a row without one sends none and the popover
+     shows level 1. */
   function gemLevel(r) {
     return typeof r.level === "number" && r.level >= 1 ? r.level : undefined;
   }

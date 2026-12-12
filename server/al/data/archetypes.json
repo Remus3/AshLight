@@ -35,6 +35,9 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Mace Strike": 2
+     },
      "passives": [
       3936,
       13397
@@ -88,6 +91,12 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Mace Strike": 5,
+      "Brutality I": 1,
+      "Rolling Slam": 5,
+      "Stun I": 1
+     },
      "passives": [
       1207,
       38323,
@@ -188,6 +197,13 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Boneshatter": 9,
+      "Brutality I": 1,
+      "Stun I": 1,
+      "Rolling Slam": 9,
+      "Concentrated Area": 1
+     },
      "passives": [
       26532,
       46023,
@@ -298,6 +314,15 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Boneshatter": 11,
+      "Brutality I": 1,
+      "Stun I": 1,
+      "Close Combat I": 1,
+      "Earthquake": 11,
+      "Concentrated Area": 1,
+      "Aftershock I": 1
+     },
      "passives": [
       23993,
       42981,
@@ -404,6 +429,16 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Boneshatter": 13,
+      "Brutality I": 1,
+      "Stun I": 1,
+      "Close Combat I": 1,
+      "Earthquake": 13,
+      "Concentrated Area": 1,
+      "Aftershock I": 1,
+      "Enduring Impact I": 1
+     },
      "passives": [
       9941,
       53996,
@@ -506,6 +541,17 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Boneshatter": 13,
+      "Brutality I": 1,
+      "Stun I": 1,
+      "Close Combat I": 1,
+      "Execute I": 1,
+      "Earthquake": 13,
+      "Concentrated Area": 1,
+      "Aftershock I": 1,
+      "Enduring Impact I": 1
+     },
      "passives": [
       11916,
       50609,
@@ -604,6 +650,18 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Boneshatter": 16,
+      "Brutality I": 1,
+      "Stun I": 1,
+      "Close Combat I": 1,
+      "Execute I": 1,
+      "Earthquake": 16,
+      "Concentrated Area": 1,
+      "Aftershock I": 1,
+      "Enduring Impact I": 1,
+      "Fist of War I": 1
+     },
      "passives": [
       52392,
       36170,
@@ -709,6 +767,18 @@
       }
      ],
      "gems": [],
+     "gem_levels": {
+      "Boneshatter": 20,
+      "Brutality I": 1,
+      "Stun I": 1,
+      "Close Combat I": 1,
+      "Execute I": 1,
+      "Earthquake": 20,
+      "Concentrated Area": 1,
+      "Aftershock I": 1,
+      "Enduring Impact I": 1,
+      "Fist of War I": 1
+     },
      "passives": [
       3936, 13397, 1207, 38323, 5710, 58528, 45363, 6529, 32416, 27726,
       7721, 54232, 44659, 36629, 26532, 46023, 26324, 27950, 16725, 54811,
@@ -817,6 +887,9 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Spark": 2
+     },
      "passives": [
       44871,
       56216
@@ -871,6 +944,12 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Spark": 5,
+      "Pierce I": 1,
+      "Arc": 5,
+      "Chain I": 1
+     },
      "passives": [
       9485,
       60685,
@@ -974,6 +1053,14 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Spark": 9,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Arc": 9,
+      "Chain I": 1,
+      "Rapid Casting I": 1
+     },
      "passives": [
       12925,
       61196,
@@ -1093,6 +1180,17 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Spark": 11,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Lightning Mastery": 1,
+      "Arc": 11,
+      "Chain I": 1,
+      "Rapid Casting I": 1,
+      "Orb of Storms": 11,
+      "Controlled Destruction": 1
+     },
      "passives": [
       1826,
       39037,
@@ -1209,6 +1307,18 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Spark": 13,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Lightning Mastery": 1,
+      "Arc": 13,
+      "Chain I": 1,
+      "Rapid Casting I": 1,
+      "Arcane Surge": 1,
+      "Orb of Storms": 13,
+      "Controlled Destruction": 1
+     },
      "passives": [
       8616,
       46819,
@@ -1321,6 +1431,19 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Spark": 13,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Lightning Mastery": 1,
+      "Multishot I": 1,
+      "Arc": 13,
+      "Chain I": 1,
+      "Rapid Casting I": 1,
+      "Arcane Surge": 1,
+      "Orb of Storms": 13,
+      "Controlled Destruction": 1
+     },
      "passives": [
       44405,
       60878,
@@ -1429,6 +1552,20 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Spark": 16,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Lightning Mastery": 1,
+      "Multishot I": 1,
+      "Arc": 16,
+      "Chain I": 1,
+      "Rapid Casting I": 1,
+      "Arcane Surge": 1,
+      "Overcharge": 1,
+      "Orb of Storms": 16,
+      "Controlled Destruction": 1
+     },
      "passives": [
       31950,
       8569,
@@ -1544,6 +1681,20 @@
       }
      ],
      "gems": [],
+     "gem_levels": {
+      "Spark": 20,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Lightning Mastery": 1,
+      "Multishot I": 1,
+      "Arc": 20,
+      "Chain I": 1,
+      "Rapid Casting I": 1,
+      "Arcane Surge": 1,
+      "Overcharge": 1,
+      "Orb of Storms": 20,
+      "Controlled Destruction": 1
+     },
      "passives": [
       44871, 56216, 9485, 60685, 42736, 4203, 42076, 17706, 30555, 53960,
       49220, 36778, 36479, 12925, 61196, 56045, 24647, 43691, 21746, 32701,
@@ -1655,6 +1806,9 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Skeletal Warrior": 2
+     },
      "passives": [
       44871,
       30346
@@ -1708,6 +1862,12 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Skeletal Warrior": 5,
+      "Minion Mastery": 1,
+      "Skeletal Arsonist": 5,
+      "Meat Shield I": 1
+     },
      "passives": [
       29695,
       43736,
@@ -1811,6 +1971,14 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Skeletal Warrior": 9,
+      "Minion Mastery": 1,
+      "Feeding Frenzy I": 1,
+      "Skeletal Arsonist": 9,
+      "Meat Shield I": 1,
+      "Elemental Army": 1
+     },
      "passives": [
       41905,
       28573,
@@ -1930,6 +2098,17 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Skeletal Warrior": 11,
+      "Minion Mastery": 1,
+      "Feeding Frenzy I": 1,
+      "Hulking Minions": 1,
+      "Skeletal Arsonist": 11,
+      "Meat Shield I": 1,
+      "Elemental Army": 1,
+      "Skeletal Frost Mage": 11,
+      "Muster": 1
+     },
      "passives": [
       49088,
       63009,
@@ -2046,6 +2225,18 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Skeletal Warrior": 13,
+      "Minion Mastery": 1,
+      "Feeding Frenzy I": 1,
+      "Hulking Minions": 1,
+      "Skeletal Arsonist": 13,
+      "Meat Shield I": 1,
+      "Elemental Army": 1,
+      "Infernal Legion I": 1,
+      "Skeletal Frost Mage": 13,
+      "Muster": 1
+     },
      "passives": [
       52191,
       44628,
@@ -2158,6 +2349,19 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Skeletal Warrior": 13,
+      "Minion Mastery": 1,
+      "Feeding Frenzy I": 1,
+      "Hulking Minions": 1,
+      "Skeletal Arsonist": 13,
+      "Meat Shield I": 1,
+      "Elemental Army": 1,
+      "Infernal Legion I": 1,
+      "Skeletal Frost Mage": 13,
+      "Muster": 1,
+      "Bidding I": 1
+     },
      "passives": [
       52971,
       30562,
@@ -2266,6 +2470,20 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Skeletal Warrior": 16,
+      "Minion Mastery": 1,
+      "Feeding Frenzy I": 1,
+      "Hulking Minions": 1,
+      "Crazed Minions": 1,
+      "Skeletal Arsonist": 16,
+      "Meat Shield I": 1,
+      "Elemental Army": 1,
+      "Infernal Legion I": 1,
+      "Skeletal Frost Mage": 16,
+      "Muster": 1,
+      "Bidding I": 1
+     },
      "passives": [
       10881,
       33112,
@@ -2381,6 +2599,20 @@
       }
      ],
      "gems": [],
+     "gem_levels": {
+      "Skeletal Warrior": 20,
+      "Minion Mastery": 1,
+      "Feeding Frenzy I": 1,
+      "Hulking Minions": 1,
+      "Crazed Minions": 1,
+      "Skeletal Arsonist": 20,
+      "Meat Shield I": 1,
+      "Elemental Army": 1,
+      "Infernal Legion I": 1,
+      "Skeletal Frost Mage": 20,
+      "Muster": 1,
+      "Bidding I": 1
+     },
      "passives": [
       44871, 30346, 29695, 43736, 2254, 14666, 9642, 517, 39037, 11672,
       40783, 15358, 44255, 10320, 41905, 28573, 59541, 4748, 17973, 48030,
@@ -2493,6 +2725,9 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Lightning Arrow": 2
+     },
      "passives": [
       56651,
       35234
@@ -2547,6 +2782,12 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Lightning Arrow": 5,
+      "Pierce I": 1,
+      "Rain of Arrows": 5,
+      "Concentrated Area": 1
+     },
      "passives": [
       6789,
       4313,
@@ -2651,6 +2892,14 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Lightning Arrow": 9,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Rain of Arrows": 9,
+      "Concentrated Area": 1,
+      "Rapid Attacks I": 1
+     },
      "passives": [
       10909,
       16489,
@@ -2761,6 +3010,15 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Lightning Arrow": 11,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Lightning Mastery": 1,
+      "Tornado Shot": 11,
+      "Concentrated Area": 1,
+      "Rapid Attacks I": 1
+     },
      "passives": [
       7628,
       26520,
@@ -2871,6 +3129,16 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Lightning Arrow": 13,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Lightning Mastery": 1,
+      "Tornado Shot": 13,
+      "Concentrated Area": 1,
+      "Rapid Attacks I": 1,
+      "Projectile Acceleration I": 1
+     },
      "passives": [
       58013,
       50795,
@@ -2977,6 +3245,17 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Lightning Arrow": 13,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Lightning Mastery": 1,
+      "Multishot I": 1,
+      "Tornado Shot": 13,
+      "Concentrated Area": 1,
+      "Rapid Attacks I": 1,
+      "Projectile Acceleration I": 1
+     },
      "passives": [
       10927,
       9272,
@@ -3079,6 +3358,18 @@
        "action": "pick"
       }
      ],
+     "gem_levels": {
+      "Lightning Arrow": 16,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Lightning Mastery": 1,
+      "Multishot I": 1,
+      "Tornado Shot": 16,
+      "Concentrated Area": 1,
+      "Rapid Attacks I": 1,
+      "Projectile Acceleration I": 1,
+      "Elemental Focus": 1
+     },
      "passives": [
       18923,
       46402,
@@ -3188,6 +3479,18 @@
       }
      ],
      "gems": [],
+     "gem_levels": {
+      "Lightning Arrow": 20,
+      "Pierce I": 1,
+      "Lightning Penetration": 1,
+      "Lightning Mastery": 1,
+      "Multishot I": 1,
+      "Tornado Shot": 20,
+      "Concentrated Area": 1,
+      "Rapid Attacks I": 1,
+      "Projectile Acceleration I": 1,
+      "Elemental Focus": 1
+     },
      "passives": [
       56651, 35234, 6789, 4313, 28992, 22795, 42781, 43923, 19104, 29582,
       35987, 29843, 20831, 48401, 10909, 16489, 48568, 26786, 14340, 58109,
