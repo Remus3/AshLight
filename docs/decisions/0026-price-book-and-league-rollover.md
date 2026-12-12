@@ -87,3 +87,16 @@ a press matched the type in the last 24 h (at most 200 overview GETs a day
 with no press); a type cached for another league is asked within the hour;
 a release build makes no poe.ninja request until a decision records
 poe.ninja's yes.
+
+## Amendment 2026-12-11 (NINJA-POLICY-20261211, no change)
+
+The poe.ninja API docs page change the watcher filed as policy on
+2026-12-11 is one added exchange overview type row, "Forgemarks |
+Forgemarks & Bloodmarks"; no polling, caching, contact, blocking or
+permission wording changed, so no reverses-if above is met and the
+cadence of decision 0072 (Currency hourly, the rest every 3 h, at most
+200 overview GETs a day) and its release-build gate (no poe.ninja
+request until poe.ninja's yes is recorded) stand. The price book does
+not ask for the new type yet; adding it to server/al/data/price_types.json
+is row DATA-PRICE-TYPE-FORGEMARKS, which keeps the 200-a-day cap and
+needs the category page slug read, not guessed (server/al/ninjalink.py).

@@ -203,3 +203,17 @@ game is idle; an opt-in given before that wording makes no update request
 until it is acknowledged once (Q-21 unchanged). The operator's own
 installed copy has web data set on by a session under the order of
 2026-11-29; player copies stay default OFF. Full record: decision 0102.
+
+## Amendment 2026-12-11 (NINJA-POLICY-20261211, no change)
+
+The upstream watcher (source ninja-docs, decision 0069) filed one
+changed "policy" line on the poe.ninja API docs page on 2026-12-11.
+The line is "Forgemarks | Forgemarks & Bloodmarks": a new row in the
+PoE 2 exchange overview type table, added after "Verisium | Verisium".
+It is a type, not a policy: the source's fallback tags a line that
+matches no rule as policy, and the "PoE 2" sub-heading does not read
+as a type heading. No proxy, User-Agent, contact, cache, rate, blocking
+or permission text changed. The one web_data opt-in, default OFF, and
+everything above stand unchanged. Follow-ups filed as rows:
+DATA-PRICE-TYPE-FORGEMARKS (whether the price book asks for the new
+type) and WATCH-NINJA-TYPE-TABLE (tag type-table rows as types).
