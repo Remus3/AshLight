@@ -79,6 +79,7 @@ REFUSED_WORDS = ("poe2db", "wiki", "fandom")
 HOSTS = (GGG_HOST, GITHUB_API, GITHUB_WEB, GITHUB_RAW)  # the transport's host list; allowed() narrows it
 MAX_BYTES = 2 * 1024 * 1024
 RATE_MIN_S = 3600  # a 429 / 503 without a usable Retry-After waits this long
+RATE_MAX_S = 24 * 3600  # the longest wait a Retry-After can set (never a lock-out)
 LOG_DIR = "dive_fetch"
 LOG_NAME = "hosts.log"
 RATE_NAME = "ratelimit.json"
@@ -266,16 +267,21 @@ def _save_rate(logs, doc):
 
 
 def _retry_after(value, now):
-    if not value:
+    """The epoch a Retry-After asks us to wait until, capped at now +
+    RATE_MAX_S; None for an absent or unusable value (ASCII seconds or an
+    HTTP date only: a Unicode digit such as U+00B2 is no header)."""
+    if not value or not isinstance(value, str):
         return None
     value = value.strip()
-    if value.isdigit():
-        return now + int(value)
+    if value.isascii() and value.isdigit():
+        secs = int(value) if len(value) <= 12 else RATE_MAX_S
+        return now + min(secs, RATE_MAX_S)
     try:
         dt = email.utils.parsedate_to_datetime(value)
-    except (TypeError, ValueError):
+        until = dt.timestamp() if dt else None
+    except (TypeError, ValueError, OverflowError, OSError):
         return None
-    return dt.timestamp() if dt else None
+    return None if until is None else min(until, now + RATE_MAX_S)
 
 
 # --- fetch ----------------------------------------------------------------
