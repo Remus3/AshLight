@@ -573,7 +573,7 @@
      "trigger": {
       "kind": "area_level",
       "min": 65,
-      "max": 100
+      "max": 79
      },
      "level": 70,
      "skills": [
@@ -674,6 +674,112 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
+     "checked": "2026-12-11"
+    },
+    {
+     "id": "endgame",
+     "label": "Endgame",
+     "kind": "endgame",
+     "trigger": {
+      "kind": "area_level",
+      "min": 80,
+      "max": 100
+     },
+     "level": 90,
+     "skills": [
+      {
+       "name": "Boneshatter",
+       "sockets": 4,
+       "supports": [
+        "Brutality I",
+        "Stun I",
+        "Close Combat I",
+        "Execute I"
+       ]
+      },
+      {
+       "name": "Earthquake",
+       "sockets": 4,
+       "supports": [
+        "Concentrated Area",
+        "Aftershock I",
+        "Enduring Impact I",
+        "Fist of War I"
+       ]
+      }
+     ],
+     "gems": [],
+     "passives": [
+      3936, 13397, 1207, 38323, 5710, 58528, 45363, 6529, 32416, 27726,
+      7721, 54232, 44659, 36629, 26532, 46023, 26324, 27950, 16725, 54811,
+      34210, 64939, 30123, 6923, 1087, 51921, 13241, 48670, 41646, 14091,
+      23993, 42981, 7628, 28370, 10247, 28510, 56910, 47150, 44836, 38779,
+      44605, 59881, 28556, 9941, 53996, 17686, 43575, 41512, 38888, 37450,
+      11916, 50609, 26092, 52392, 36170, 53853, 53443, 59767, 18742, 62732,
+      18629, 64327, 41657, 45992, 6015, 35426, 16168, 55478, 48006, 14997,
+      47856, 32561, 51825, 47363, 57703, 19674, 41493, 50253, 51299, 46475,
+      6626, 32354, 8406, 48305, 6898, 17517, 13233
+     ],
+     "ascendancy": {
+      "trial": 4,
+      "nodes": [
+       51690,
+       12000,
+       29323,
+       24807,
+       35453,
+       42275,
+       38014,
+       3762
+      ]
+     },
+     "focus": {
+      "Weapon 1": [
+       "physical damage",
+       "attack speed",
+       "added physical damage"
+      ],
+      "Body Armour": [
+       "maximum life",
+       "armour"
+      ],
+      "Helmet": [
+       "maximum life",
+       "armour",
+       "resistances"
+      ],
+      "Gloves": [
+       "attack speed",
+       "maximum life",
+       "resistances"
+      ],
+      "Boots": [
+       "movement speed",
+       "maximum life",
+       "resistances"
+      ],
+      "Amulet": [
+       "strength",
+       "maximum life",
+       "physical damage"
+      ],
+      "Ring 1": [
+       "maximum life",
+       "resistances",
+       "accuracy"
+      ],
+      "Ring 2": [
+       "maximum life",
+       "resistances",
+       "accuracy"
+      ],
+      "Belt": [
+       "maximum life",
+       "armour",
+       "resistances"
+      ]
+     },
+     "src": "AshLight-authored endgame tree (decision 0115). Node ids from snapshot:skilltree; area level 80 and plan level 90 are AshLight picks; scored by PoB only, never optimised.",
      "checked": "2026-12-11"
     }
    ]
@@ -1285,7 +1391,7 @@
      "trigger": {
       "kind": "area_level",
       "min": 65,
-      "max": 100
+      "max": 79
      },
      "level": 70,
      "skills": [
@@ -1396,6 +1502,122 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
+     "checked": "2026-12-11"
+    },
+    {
+     "id": "endgame",
+     "label": "Endgame",
+     "kind": "endgame",
+     "trigger": {
+      "kind": "area_level",
+      "min": 80,
+      "max": 100
+     },
+     "level": 90,
+     "skills": [
+      {
+       "name": "Spark",
+       "sockets": 4,
+       "supports": [
+        "Pierce I",
+        "Lightning Penetration",
+        "Lightning Mastery",
+        "Multishot I"
+       ]
+      },
+      {
+       "name": "Arc",
+       "sockets": 4,
+       "supports": [
+        "Chain I",
+        "Rapid Casting I",
+        "Arcane Surge",
+        "Overcharge"
+       ]
+      },
+      {
+       "name": "Orb of Storms",
+       "sockets": 1,
+       "supports": [
+        "Controlled Destruction"
+       ]
+      }
+     ],
+     "gems": [],
+     "passives": [
+      44871, 56216, 9485, 60685, 42736, 4203, 42076, 17706, 30555, 53960,
+      49220, 36778, 36479, 12925, 61196, 56045, 24647, 43691, 21746, 32701,
+      26598, 54176, 55463, 27875, 11604, 17088, 51416, 26596, 17254, 1826,
+      39037, 11672, 48030, 62436, 3215, 41372, 6715, 57710, 53975, 33254,
+      55104, 19125, 8616, 46819, 3472, 26682, 10398, 14543, 49512, 21560,
+      44405, 60878, 58329, 31950, 8569, 7405, 4850, 35503, 23764, 42750,
+      9050, 24958, 52464, 8045, 41877, 33463, 2254, 47307, 36302, 517,
+      9642, 22691, 17973, 49996, 38215, 61921, 4456, 4776, 14363, 61338,
+      56935, 39886, 47555, 51184, 15885, 11679, 7424, 36994, 27491
+     ],
+     "ascendancy": {
+      "trial": 4,
+      "nodes": [
+       49759,
+       2857,
+       65413,
+       12882,
+       7998,
+       39640,
+       64789,
+       8867
+      ]
+     },
+     "focus": {
+      "Weapon 1": [
+       "spell damage",
+       "lightning damage",
+       "cast speed",
+       "level of lightning spell skills"
+      ],
+      "Weapon 2": [
+       "energy shield",
+       "spell damage",
+       "resistances"
+      ],
+      "Body Armour": [
+       "energy shield",
+       "maximum life"
+      ],
+      "Helmet": [
+       "energy shield",
+       "resistances"
+      ],
+      "Gloves": [
+       "energy shield",
+       "resistances"
+      ],
+      "Boots": [
+       "movement speed",
+       "energy shield",
+       "resistances"
+      ],
+      "Amulet": [
+       "level of lightning spell skills",
+       "intelligence",
+       "energy shield"
+      ],
+      "Ring 1": [
+       "resistances",
+       "maximum mana",
+       "cast speed"
+      ],
+      "Ring 2": [
+       "resistances",
+       "maximum mana",
+       "cast speed"
+      ],
+      "Belt": [
+       "maximum life",
+       "resistances"
+      ]
+     },
+     "src": "AshLight-authored endgame tree (decision 0115). Node ids from snapshot:skilltree; area level 80 and plan level 90 are AshLight picks; scored by PoB only, never optimised.",
      "checked": "2026-12-11"
     }
    ]
@@ -2006,7 +2228,7 @@
      "trigger": {
       "kind": "area_level",
       "min": 65,
-      "max": 100
+      "max": 79
      },
      "level": 70,
      "skills": [
@@ -2117,6 +2339,122 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
+     "checked": "2026-12-11"
+    },
+    {
+     "id": "endgame",
+     "label": "Endgame",
+     "kind": "endgame",
+     "trigger": {
+      "kind": "area_level",
+      "min": 80,
+      "max": 100
+     },
+     "level": 90,
+     "skills": [
+      {
+       "name": "Skeletal Warrior",
+       "sockets": 4,
+       "supports": [
+        "Minion Mastery",
+        "Feeding Frenzy I",
+        "Hulking Minions",
+        "Crazed Minions"
+       ]
+      },
+      {
+       "name": "Skeletal Arsonist",
+       "sockets": 3,
+       "supports": [
+        "Meat Shield I",
+        "Elemental Army",
+        "Infernal Legion I"
+       ]
+      },
+      {
+       "name": "Skeletal Frost Mage",
+       "sockets": 2,
+       "supports": [
+        "Muster",
+        "Bidding I"
+       ]
+      }
+     ],
+     "gems": [],
+     "passives": [
+      44871, 30346, 29695, 43736, 2254, 14666, 9642, 517, 39037, 11672,
+      40783, 15358, 44255, 10320, 41905, 28573, 59541, 4748, 17973, 48030,
+      62436, 3215, 41372, 6715, 116, 14548, 3443, 55180, 45530, 17394,
+      63009, 37593, 47155, 35896, 55668, 25557, 24165, 4328, 3463, 26885,
+      59775, 20782, 44628, 20820, 40166, 32399, 8908, 13711, 22613, 52971,
+      30562, 29240, 10881, 33112, 11838, 31977, 10159, 3567, 25026, 36379,
+      46554, 62677, 59362, 50720, 30523, 45885, 48611, 4271, 62887, 11376,
+      29009, 45570, 43713, 27009, 50816, 37974, 62230, 39567, 54521, 22141,
+      51797, 23939, 58789, 13307, 3894, 13537, 49455, 44299
+     ],
+     "ascendancy": {
+      "trial": 4,
+      "nodes": [
+       23880,
+       13174,
+       7793,
+       18348,
+       8854,
+       46644,
+       46016,
+       24039
+      ]
+     },
+     "focus": {
+      "Weapon 1": [
+       "level of minion skills",
+       "spirit",
+       "minion damage"
+      ],
+      "Weapon 2": [
+       "energy shield",
+       "maximum life",
+       "resistances"
+      ],
+      "Body Armour": [
+       "maximum life",
+       "energy shield",
+       "spirit"
+      ],
+      "Helmet": [
+       "maximum life",
+       "energy shield",
+       "resistances"
+      ],
+      "Gloves": [
+       "maximum life",
+       "energy shield",
+       "resistances"
+      ],
+      "Boots": [
+       "movement speed",
+       "maximum life",
+       "resistances"
+      ],
+      "Amulet": [
+       "spirit",
+       "level of minion skills",
+       "maximum life"
+      ],
+      "Ring 1": [
+       "maximum life",
+       "resistances"
+      ],
+      "Ring 2": [
+       "maximum life",
+       "resistances"
+      ],
+      "Belt": [
+       "maximum life",
+       "resistances"
+      ]
+     },
+     "src": "AshLight-authored endgame tree (decision 0115). Node ids from snapshot:skilltree; area level 80 and plan level 90 are AshLight picks; scored by PoB only, never optimised.",
      "checked": "2026-12-11"
     }
    ]
@@ -2710,7 +3048,7 @@
      "trigger": {
       "kind": "area_level",
       "min": 65,
-      "max": 100
+      "max": 79
      },
      "level": 70,
      "skills": [
@@ -2815,6 +3153,116 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
+     "checked": "2026-12-11"
+    },
+    {
+     "id": "endgame",
+     "label": "Endgame",
+     "kind": "endgame",
+     "trigger": {
+      "kind": "area_level",
+      "min": 80,
+      "max": 100
+     },
+     "level": 90,
+     "skills": [
+      {
+       "name": "Lightning Arrow",
+       "sockets": 4,
+       "supports": [
+        "Pierce I",
+        "Lightning Penetration",
+        "Lightning Mastery",
+        "Multishot I"
+       ]
+      },
+      {
+       "name": "Tornado Shot",
+       "sockets": 4,
+       "supports": [
+        "Concentrated Area",
+        "Rapid Attacks I",
+        "Projectile Acceleration I",
+        "Elemental Focus"
+       ]
+      }
+     ],
+     "gems": [],
+     "passives": [
+      56651, 35234, 6789, 4313, 28992, 22795, 42781, 43923, 19104, 29582,
+      35987, 29843, 20831, 48401, 10909, 16489, 48568, 26786, 14340, 58109,
+      59281, 1221, 35743, 62237, 33053, 17726, 11826, 49657, 63526, 28370,
+      7628, 26520, 37190, 43578, 41210, 28556, 59881, 44605, 38779, 44836,
+      47150, 4844, 58013, 50795, 42250, 61312, 56841, 13341, 63255, 16484,
+      10927, 9272, 12906, 18923, 46402, 50342, 5227, 37220, 17955, 24922,
+      34201, 30143, 22057, 17118, 27493, 19342, 30905, 64140, 3985, 62510,
+      56818, 43423, 51336, 53965, 12337, 64488, 61347, 47157, 48215, 44014,
+      11855, 30829, 56999, 46296, 61976, 7526, 43044, 21495, 31433
+     ],
+     "ascendancy": {
+      "trial": 4,
+      "nodes": [
+       24295,
+       37336,
+       35801,
+       23508,
+       49165,
+       59913,
+       29871,
+       24226
+      ]
+     },
+     "focus": {
+      "Weapon 1": [
+       "added lightning damage",
+       "attack speed",
+       "level of projectile skills",
+       "physical damage"
+      ],
+      "Weapon 2": [
+       "number of arrows",
+       "maximum life"
+      ],
+      "Body Armour": [
+       "maximum life",
+       "evasion"
+      ],
+      "Helmet": [
+       "maximum life",
+       "evasion",
+       "resistances"
+      ],
+      "Gloves": [
+       "attack speed",
+       "added lightning damage",
+       "resistances"
+      ],
+      "Boots": [
+       "movement speed",
+       "maximum life",
+       "resistances"
+      ],
+      "Amulet": [
+       "level of projectile skills",
+       "dexterity",
+       "maximum life"
+      ],
+      "Ring 1": [
+       "added lightning damage",
+       "resistances",
+       "accuracy"
+      ],
+      "Ring 2": [
+       "added lightning damage",
+       "resistances",
+       "accuracy"
+      ],
+      "Belt": [
+       "maximum life",
+       "resistances"
+      ]
+     },
+     "src": "AshLight-authored endgame tree (decision 0115). Node ids from snapshot:skilltree; area level 80 and plan level 90 are AshLight picks; scored by PoB only, never optimised.",
      "checked": "2026-12-11"
     }
    ]

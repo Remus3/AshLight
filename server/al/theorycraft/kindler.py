@@ -14,7 +14,8 @@ one tab of the Kindler store (theorycraft.genstore). The engine:
    authored order. At most MAX_CANDIDATES in all.
 2. The scored stage is the level band's: the last stage whose plan level
    is at or under the band's top (the first stage when none is); with no
-   known character level the band is BAND_ALL and the last stage is scored.
+   known character level the band is BAND_ALL and the last stage is scored
+   (the template's endgame stage when it has one, decision 0115).
 3. Composes each candidate as PoB XML (compose_xml): the class and the
    ascendancy by the cached GGG tree export's own class index and
    ascendancy id (never guessed; no export means nothing is composed), the
@@ -309,9 +310,13 @@ def compose_xml(template, stage, variant, ids):
     """PoB XML of one candidate: `stage` is the stage index, `variant` the
     main skill index, `ids` tree_ids(). Passives and ascendancy nodes of
     every stage up to `stage`, in authored order; the template's checked
-    weapon base in WEAPON_SLOT."""
+    weapon base in WEAPON_SLOT. An endgame stage (KINDLER-ENDGAME-STAGE,
+    decision 0115 point 1) is a whole own tree: only its own passives and
+    ascendancy nodes."""
     class_idx, asc_id = ids
     stages = template["stages"][:stage + 1]
+    if stages[-1].get("kind") == archetypes.ENDGAME:
+        stages = stages[-1:]
     nodes = [n for st in stages for n in st["passives"]]
     nodes += [n for st in stages for n in ((st["ascendancy"] or {}).get("nodes") or ())]
     st = stages[-1]

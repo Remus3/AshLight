@@ -166,6 +166,26 @@ def template(**over):
     return doc
 
 
+def endgame_stage(**over):
+    """KINDLER-ENDGAME-STAGE (decision 0115 point 1): the final stage of
+    kind "endgame", a complete own spec (not a continuation): it keeps 101,
+    105, 106 and 102 and leaves 103 and 104 out; the ascendancy apart."""
+    doc = stage(id="endgame", label="Endgame", kind="endgame",
+                trigger={"kind": "area_level", "min": 81, "max": 100},
+                level=30, gems=[], passives=[101, 105, 106, 102],
+                ascendancy={"trial": 1, "nodes": [301, 302]},
+                focus={"Body Armour": ["life"]})
+    doc.update(over)
+    return doc
+
+
+def endgame_template(**over):
+    """template() with endgame_stage() appended as its last stage."""
+    t = template(**over)
+    t["stages"].append(endgame_stage())
+    return t
+
+
 def table_doc(*templates):
     return {"schema": 1,
             "templates": [copy.deepcopy(t) for t in (templates or (template(),))]}
