@@ -202,34 +202,126 @@
     return circle(p[0], p[1], r);
   }
 
+  /* -- TREE-INTERACTIVE (decision 0114 part B) ----------------------
+     The full Progression card draws the whole main tree (GET
+     /api/progression?view=tree) and the player moves it by direct pointer
+     only: a drag pans, the wheel or a pinch zooms at the pointer, keys
+     step the same way. Every call returns the final export-unit box at
+     once: no easing, no inertia, no animated transition (design 0001
+     principle 3; decision 0114 point 7). paths() culls to the viewport
+     (nodes outside it, links that cannot cross it), so a frame costs the
+     visible part and the element count never moves (10 paths). */
+  var MIN_VIEW_SPAN = 1200;  // export units: the closest zoom's shorter side
+  var MAX_VIEW_SCALE = 1.5;  // the farthest zoom: the whole tree's box times this
+
+  /* The box grown on one axis to the w x h aspect, about its centre, so
+     the mapper's scale is the same on both axes with no offset. */
+  function fit(box, w, h) {
+    var bw = box[2], bh = box[3], cx = box[0] + bw / 2, cy = box[1] + bh / 2;
+    if (bw / bh < w / h) { bw = bh * w / h; } else { bh = bw * h / w; }
+    return [cx - bw / 2, cy - bh / 2, bw, bh];
+  }
+
+  /* The box moved by (dx, dy) screen px: the picture follows the pointer. */
+  function pan(box, w, h, dx, dy) {
+    var b = fit(box, w, h), k = w / b[2];
+    return [b[0] - dx / k, b[1] - dy / k, b[2], b[3]];
+  }
+
+  /* The box zoomed by f (above 1: closer) about the screen point (px, py),
+     which keeps its export point. The closest zoom keeps MIN_VIEW_SPAN on
+     the shorter side; with `whole` (the full tree's box) the farthest
+     shows MAX_VIEW_SCALE times its longer side. */
+  function zoom(box, w, h, px, py, f, whole) {
+    var b = fit(box, w, h);
+    if (!(f > 0) || !num(f)) { return b; }
+    var lo = Math.min(b[2], b[3]) / MIN_VIEW_SPAN;
+    if (f > lo) { f = Math.max(1, lo); }
+    if (whole && whole[2] > 0 && whole[3] > 0) {
+      var hi = Math.max(b[2], b[3]) / (MAX_VIEW_SCALE * Math.max(whole[2], whole[3]));
+      if (f < hi) { f = Math.min(1, hi); }
+    }
+    var ex = b[0] + px / w * b[2], ey = b[1] + py / h * b[3];
+    var nw = b[2] / f, nh = b[3] / f;
+    return [ex - px / w * nw, ey - py / h * nh, nw, nh];
+  }
+
+  /* The plan copy: {node id: state} over the model's states, made by the
+     player's clicks in the page only (never in game, never saved; decision
+     0114 point 10). */
+  function stateOf(view, over, i) {
+    var r = view && view.n && view.n[i];
+    if (!r) { return "o"; }
+    var o = over && Object.prototype.hasOwnProperty.call(over, r[0]) ? over[r[0]] : null;
+    return o || r[4];
+  }
+
+  /* A click on node i: a node not in the plan is planned, a planned one
+     taken out; a second click undoes it. A class or ascendancy start is no
+     passive: the same `over` comes back. Returns a new map on a change. */
+  function toggle(view, over, i) {
+    var r = view && view.n && view.n[i];
+    if (!r || RING[r[3]]) { return over; }
+    var next = {};
+    Object.keys(over || {}).forEach(function (k) { next[k] = over[k]; });
+    var want = stateOf(view, over, i) === "o" ? "h" : "o";
+    if (want === r[4]) { delete next[r[0]]; } else { next[r[0]] = want; }
+    return next;
+  }
+
+  /* {added, removed}: the plan copy's changes against the model. */
+  function planCounts(view, over) {
+    var c = { added: 0, removed: 0 };
+    Object.keys(over || {}).forEach(function (k) {
+      if (over[k] === "h") { c.added += 1; } else { c.removed += 1; }
+    });
+    return c;
+  }
+
+  function edgeState(a, b) {
+    if (a === "h" && b === "h") { return "h"; }
+    if (a === "o" || b === "o") { return "o"; }
+    if (a === "d" || b === "d") { return "d"; }
+    return "l";
+  }
+
   /* {edges: {state: d}, nodes: {state: d}, fresh: d, rings: d, context: d}
      for a view shown in a w x h px area; nodes outside the area are left
      out, and links that cannot cross it. `mini` uses the Play size floors
      and draws no context circle (the hub and frame read as noise in the
-     small framed view). render() paints `context` in the dim link path. */
-  function paths(view, box, w, h, fresh, mini) {
+     small framed view). `over` is the plan copy (TREE-INTERACTIVE): a node
+     in it takes its state, and its links follow. render() paints
+     `context` in the dim link path. */
+  function paths(view, box, w, h, fresh, mini, over) {
     var out = { edges: { o: "", l: "", h: "", d: "" }, nodes: { o: "", l: "", h: "", d: "" },
                 fresh: "", rings: "", context: "" };
     if (!goodView(view) || !box || !(w > 0) || !(h > 0)) { return out; }
     var map = mapper(box, w, h);
     var isNew = {};
     (fresh || []).forEach(function (id) { isNew[id] = true; });
+    var mixed = !!(over && Object.keys(over).length);
+    var sts = view.n.map(function (r, i) { return mixed ? stateOf(view, over, i) : r[4]; });
     var pos = view.n.map(function (r) { return map(r[1], r[2]); });
     var shown = function (p) { return p[0] >= -8 && p[1] >= -8 && p[0] <= w + 8 && p[1] <= h + 8; };
     (view.e || []).forEach(function (e) {
       var a = pos[e[0]], b = pos[e[1]];
       if (!a || !b) { return; }
+      /* a link whose chord box, grown by half the chord (the most a short
+         arc bulges), misses the area is culled before any arc maths */
+      var half = (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])) / 2;
+      if (!crosses(a, b, w, h, 8 + half)) { return; }
       var c = e.length >= 5 && num(e[3]) && num(e[4]) ? map(e[3], e[4]) : null;
       var ln = link(a, b, c);
       if (!crosses(a, ln.mid, w, h, 8) && !crosses(ln.mid, b, w, h, 8)) { return; }
-      var st = out.edges[e[2]] !== undefined ? e[2] : "o";
+      var st = mixed ? edgeState(sts[e[0]], sts[e[1]]) : e[2];
+      if (out.edges[st] === undefined) { st = "o"; }
       out.edges[st] += ln.d;
     });
     if (!mini) { out.context = context(view.hub, map, w, h) + context(view.frame, map, w, h); }
     view.n.forEach(function (r, i) {
       var p = pos[i];
       if (!shown(p)) { return; }
-      var st = out.nodes[r[4]] !== undefined ? r[4] : "o";
+      var st = out.nodes[sts[i]] !== undefined ? sts[i] : "o";
       var rad = radius(r[3], map.k, mini);
       if (RING[r[3]]) { out.rings += shape(p[0], p[1], r[3], rad); }
       var kind = RING[r[3]] || (HOLED[r[3]] && !holed(r[3], st, rad, mini)) ? "s" : r[3];
@@ -276,11 +368,12 @@
   function render(doc, svg, view, opts) {
     var o = opts || {};
     var w = Math.max(1, Math.round(o.width || 0)), h = Math.max(1, Math.round(o.height || 0));
-    var box = frame(view, o.mode);
+    var box = o.box && o.box.length === 4 && o.box[2] > 0 && o.box[3] > 0 ? o.box
+      : frame(view, o.mode);
     var parts = ensure(doc, svg);
     var vb = "0 0 " + w + " " + h;
     if (svg.getAttribute("viewBox") !== vb) { svg.setAttribute("viewBox", vb); }
-    var p = paths(view, box, w, h, o.fresh, o.mode === "mini");
+    var p = paths(view, box, w, h, o.fresh, o.mode === "mini", o.over);
     STATES.forEach(function (st) {
       setD(parts.edges[st], st === "o" ? p.context + p.edges.o : p.edges[st]);
       setD(parts.nodes[st], p.nodes[st]);
@@ -302,19 +395,37 @@
     return best;
   }
 
+  /* The index of the node nearest to (px, py) with no distance limit, or
+     -1 (the keyboard's target: the node nearest the view centre). */
+  function nearest(view, box, w, h, px, py) {
+    if (!goodView(view) || !box) { return -1; }
+    var map = mapper(box, w, h), best = -1, bestD = Infinity;
+    view.n.forEach(function (r, i) {
+      if (RING[r[3]]) { return; }
+      var p = map(r[1], r[2]);
+      var dx = p[0] - px, dy = p[1] - py, d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    return best;
+  }
+
   /* The hover line of one node: "Name: first stat" (names of the model),
      else the kind word. */
   var KIND_WORDS = { s: "Passive", n: "Notable passive", k: "Keystone", j: "Jewel socket",
                      c: "Class start", a: "Ascendancy start", t: "Attribute" };
   var STATE_WORDS = { h: "planned by this level", d: "take next", l: "planned later",
                       o: "not in the plan" };
-  function label(view, i) {
+  /* a node the player changed in the plan copy says so (TREE-INTERACTIVE) */
+  var PLAN_WORDS = { h: "planned here", o: "taken out here" };
+  function label(view, i, over) {
     var r = view && view.n && view.n[i];
     if (!r) { return ""; }
     var named = view.names && view.names[String(r[0])];
     var head = named && named[0] ? named[0] : (KIND_WORDS[r[3]] || KIND_WORDS.s);
     var stat = named && named[1] ? ": " + named[1] : "";
-    return head + " (" + (STATE_WORDS[r[4]] || STATE_WORDS.o) + ")" + stat;
+    var st = stateOf(view, over, i);
+    var word = st !== r[4] ? PLAN_WORDS[st] : STATE_WORDS[st];
+    return head + " (" + (word || STATE_WORDS.o) + ")" + stat;
   }
 
   function counts(view) {
@@ -328,6 +439,8 @@
     MIN_PX_MINI: MIN_PX_MINI, MINI_NEAR: MINI_NEAR, crosses: crosses,
     MINI_SPAN: MINI_SPAN, KIND_WORDS: KIND_WORDS, link: link, context: context, holed: holed,
     STATE_WORDS: STATE_WORDS, frame: frame, mapper: mapper, paths: paths, render: render,
-    hit: hit, label: label, counts: counts
+    hit: hit, label: label, counts: counts,
+    MIN_VIEW_SPAN: MIN_VIEW_SPAN, MAX_VIEW_SCALE: MAX_VIEW_SCALE, PLAN_WORDS: PLAN_WORDS,
+    fit: fit, pan: pan, zoom: zoom, stateOf: stateOf, nearest: nearest, toggle: toggle, planCounts: planCounts
   };
 }));

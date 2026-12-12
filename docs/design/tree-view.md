@@ -157,6 +157,52 @@ TC-UNCUT-GEM and TC-GEM-UNLOCK add next-up steps with
   region I keeps its size; the swap is a state change inside it.
 - O1 to O8: the overlay is unchanged.
 - S2: the three buttons are 24 px; S3: 320 px without horizontal scroll;
-  S4: native buttons, focus ring of the page; the trees are role="img"
-  with a label and every fact on them is also in text (strip, points).
+  S4: native buttons, focus ring of the page; the mini and ascendancy
+  trees are role="img" with a label; the full tree is a labelled role="application"
+  and a plan change is said on the page's shared polite line; every fact on them is
+  also in text (strip, points).
 - Motion: none (principle 3); see decision 0092 point 9.
+
+## 7. The interactive full tree (TREE-INTERACTIVE, 2026-12-12)
+
+Decision [0114](../decisions/0114-tree-interaction.md) part B and its
+2026-12-12 amendment.
+
+- Data: GET /api/progression?view=tree (the same token-gated route)
+  answers progression.full_view(): every drawable main-tree node and every
+  export link among them, no 700 / 1,400 cap, the model's plan states,
+  names with one stat line, "key" of the model, under 768 KB. The plug
+  builds it on the first request for a model and keeps it until the next
+  model; the tick never builds it. The page reads it only while the
+  Progression card is open, at most 2 tries a key; until then the model's
+  framed tree is drawn.
+- Viewport: it opens on the model's own box (where the plan is). tree.js
+  pan(), zoom() and fit() return the final export-unit box at once; the
+  closest zoom keeps 1,200 units on the shorter side, the farthest 1.5x
+  the whole tree. paths() culls nodes outside the area and links whose
+  chord box (grown by half the chord) misses it before any arc maths. The
+  svg keeps its 10 paths at every zoom.
+- Input, direct only: drag pans (a press moving under 4 px is a click;
+  the cursor reads grabbing meanwhile), the wheel zooms 1.25x a step at
+  the pointer while the tree is engaged (focused or pressed; a passing
+  wheel scrolls the page, Ctrl / Meta wheel is the page's), two pointers
+  pinch (the spread zooms, the midpoint pans; touch pinch in the cockpit
+  only, the flow page keeps vertical touch scroll), and the focused tree
+  (tabindex 0, role application, its label names the keys) pans 60 px
+  with the arrows, zooms with + and -, resets with 0 / Home, and Enter or
+  Space plans the passive nearest the centre, which the hover line names
+  after every key move; Ctrl / Meta / Alt keys pass to the page. Each
+  step paints in the same event: no timer, no animation frame, no easing.
+  The tree's edge is --al-control-edge (a control now, design 5.2).
+- Plan copy: a click plans a passive not in the plan (filled, as planned)
+  or takes a planned one out (a dim dot); a second click undoes it; class
+  and ascendancy starts do not toggle. The copy lives in the page only
+  (never sent, never saved, never in game). One line under the tree
+  counts it, "Planned here: n added, m taken out. Only on this page,
+  never in game.", with one "Undo my changes" button; the hover line
+  names a changed node "planned here" or "taken out here". A new model
+  drops entries it already holds.
+- Measured (tests/test_budgets.py, 4,866 nodes, 9,706 links, 2026-12-12):
+  4.6 ms a frame for the whole tree and 0.7 ms zoomed in (budget 8 ms,
+  half a 60 Hz frame), 2.1 MB page heap (ceiling 12 MB), 4.0 MB core
+  peak building it (ceiling 10 MB), 516 KB reply.

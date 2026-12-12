@@ -47,6 +47,44 @@ B. Full interactive dashboard tree (TREE-INTERACTIVE).
     only (the Kindler or pasted-build plan copy), never written into a
     game folder (decision 0034).
 
+## Amendment 2026-12-12 (TREE-INTERACTIVE built)
+
+Self-adjudicated by the build lane (decision 0113), recorded here.
+
+Decision: (a) the full tree rides the existing token-gated route as GET
+/api/progression?view=tree, built on request and kept per model key, not
+a new route and not inside the 160 KB model; (b) the plan copy is page
+state only (a {node id: state} map over the model's states): never sent,
+never saved, dropped on a page reload, its entries pruned when a new
+model already holds them; (c) the focused tree (role application) also
+pans and zooms with keys (arrows, + / -, 0 / Home to reset), each step as
+direct as a drag, and Enter or Space plans the passive nearest the
+centre (design review D1); Ctrl / Meta / Alt keys and a wheel over an
+unengaged tree stay the page's (D2, D5); two S3 findings stay open for a
+later row: a shape cue for page-changed nodes (D6; today the hover word
+and the count line tell them apart) and a polite status for the plan
+line (D7; the page's live-region budget); (d) the
+measured budgets are a JS frame of the 10 tree paths under 8 ms for the
+whole tree and zoomed in, a 12 MB page heap ceiling, a 10 MB core
+allocation ceiling and a 768 KB reply cap (tests/test_budgets.py;
+measured 4.6 ms, 0.7 ms, 2.1 MB, 4.0 MB, 516 KB on a 4,866-node tree).
+
+Alternatives: a new /api/progression/tree route (rejected: one more
+surface row for the same data and guard); the full tree in the model
+(rejected: every level-up would re-send 0.5 MB to Play); saving the plan
+copy to a runtime file or the Kindler plan (rejected for this row: point
+10 allows AshLight state, but a store, its bounds and an export rule are
+their own change, and the pointer-only row asks for none); pointer only
+with no keys (rejected: a keyboard user could not move the view).
+
+Why: the page already reads the model by key from this route; a request
+parameter adds no surface, and building on request keeps the tick cheap.
+A page-only copy cannot leak into a report or export and needs no store.
+
+Reverses if: players want the plan copy kept across reloads (then a
+bounded store row), the full reply passes 768 KB on a real tree, a frame
+passes 8 ms on the dev host, or the keys clash with a page shortcut.
+
 ## Alternatives
 
 - Refuse interaction and keep the read-only view (rejected: the operator

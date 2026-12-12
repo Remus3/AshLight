@@ -33,7 +33,9 @@
      then Next up, Skills and supports, Ascendancy and Points stacked. Gem
      names are the shared item info popover's buttons (web/iteminfo.js), as
      on the Kindler plan card; a tree node is read on the one hover line
-     under the tree. Skill and point rows wrap; when the column would
+     under the tree. The tree is the whole main tree, moved and planned
+     by direct pointer (TREE-INTERACTIVE, decision 0114 part B; see
+     interact() below). Skill and point rows wrap; when the column would
      overflow, the last rows leave for a "+n more" line (measured, no
      scroll).
 
@@ -73,6 +75,10 @@
   var MAX_FAILS = 2;    // failed model reads per key before it waits for a new key
   var STEPS = 3;
   var MINI_W = 480, MINI_H = 170, FULL_W = 560, FULL_H = 420, ASC_W = 300, ASC_H = 128;
+  var FULL_PATH = PATH + "?view=tree";  // TREE-INTERACTIVE: the whole main tree
+  var DRAG_PX = 4;      // a press that moves less is a click
+  var WHEEL = 1.25;     // one wheel step's zoom factor
+  var KEY_PX = 60;      // one arrow key's pan, in px
 
   var WORDS = {
     miniHead: "Next up",
@@ -90,7 +96,11 @@
     skills: "Skills and supports",
     asc: "Ascendancy",
     points: "Points",
-    tip: "Hover a node to read it.",
+    tip: "Click a passive to plan it. Drag to move. Click, then scroll to zoom.",
+    treeKeys: "Arrow keys move it. Plus and minus zoom. 0 or Home resets " +
+      "the view. Enter plans the passive nearest the centre.",
+    plan: "Planned here: {a} added, {r} taken out. Only on this page, never in game.",
+    planReset: "Undo my changes",
     fullLegend: "Filled: planned by this level. Dashed ring: take next. Thin ring: later. " +
       "Dot: not in the plan. Grey lines: context. Outer ring: new since the last change.",
     treeLabel: "Passive tree",
@@ -98,6 +108,16 @@
     noTree: "No tree to draw yet.",
     more: "+{n} more"
   };
+
+  /* A plan change is said once on the page's one shared polite line
+     (ALTabs.say); this panel makes no live region of its own. */
+  function announce(doc, text) {
+    var t = root && root.ALTabs;
+    if (!t && typeof module === "object" && module.exports && typeof require === "function") {
+      try { t = require("../tabs.js"); } catch (e) { t = null; }
+    }
+    if (t && typeof t.say === "function") { try { t.say(doc, text); } catch (e) { /* no line */ } }
+  }
 
   function tree() {
     if (root && root.ALTree) { return root.ALTree; }
@@ -116,7 +136,9 @@
     return { doc: null, ctx: null, key: null, model: null, loading: null, fails: {},
              mode: null, lastEval: null, evalAt: null, lastLevel: null, lastLine: null,
              pending: false, resync: false, stepped: null, open: false,
-             drawn: {}, boxes: {}, args: {}, filled: null };
+             drawn: {}, boxes: {}, args: {}, filled: null,
+             full: null, fullLoading: null, fullFails: {}, vbox: null, over: {}, overN: 0,
+             ptrs: {}, drag: null, engaged: false };
   }
   var S = fresh();
 
@@ -419,6 +441,25 @@
     var tip = el(doc, "p", "row-meta one-line pg-tip", WORDS.tip);
     tip.id = "pg-tip";
     c1.appendChild(tip);
+    var planRow = el(doc, "div", "pg-plan-row");
+    planRow.id = "pg-plan-row";
+    planRow.hidden = true;
+    var plan = el(doc, "p", "row-meta pg-plan");
+    plan.id = "pg-plan";
+    plan.hidden = true;
+    planRow.appendChild(plan);
+    var undo = el(doc, "button", "secondary btn-24 pg-plan-reset", WORDS.planReset);
+    undo.type = "button";
+    undo.id = "pg-plan-reset";
+    undo.hidden = true;
+    undo.addEventListener("click", function () {
+      S.over = {};
+      S.overN += 1;
+      drawBig(doc);
+      if (big.focus) { big.focus(); }
+    });
+    planRow.appendChild(undo);
+    c1.appendChild(planRow);
     c1.appendChild(el(doc, "p", "row-meta muted pg-legend", WORDS.fullLegend));
     var c2 = el(doc, "div", "pg-col pg-col-side");
     c2.id = "pg-side";
@@ -445,7 +486,8 @@
     body.appendChild(c2);
     card.appendChild(body);
     panel.appendChild(card);
-    hover(big, tip, "tree");
+    interact(doc, big, tip);
+    follow(doc, big, function () { drawBig(doc); });
     hover(asc, tip, "asc");
     follow(doc, c2, function () { S.filled = null; fitSide(doc); });
     var info = itemInfo();
@@ -463,9 +505,231 @@
       var r = node.getBoundingClientRect();
       var i = T.hit(view, box, r.width, r.height, e.clientX - r.left, e.clientY - r.top);
       setText(tip, i >= 0 ? T.label(view, i) : WORDS.tip);
+      if (i < 0) { tip.removeAttribute("title"); }
       if (i >= 0) { tip.setAttribute("title", T.label(view, i)); }
     });
-    node.addEventListener("pointerleave", function () { setText(tip, WORDS.tip); });
+    node.addEventListener("pointerleave", function () {
+      setText(tip, WORDS.tip);
+      tip.removeAttribute("title");
+    });
+  }
+
+  /* -- the interactive tree (TREE-INTERACTIVE, decision 0114 part B) --
+
+     The full card's tree is the whole main tree once GET
+     /api/progression?view=tree answered for the shown model's key (read
+     only while the card is open, at most MAX_FAILS tries a key); until
+     then the model's own framed tree is drawn. It opens framed where the
+     model framed it. Direct manipulation only, each step painted at once
+     in the same event (no timer, no animation frame, no easing): a drag
+     pans, the wheel or a two-finger pinch zooms at the pointer, arrow
+     keys pan, plus and minus zoom, 0 fits it back. A click (a press that
+     moved under DRAG_PX) plans a passive not in the plan or takes a
+     planned one out, in the page's plan copy S.over only: never sent,
+     never saved, never in game (decision 0114 point 10). One line under
+     the tree counts the changes, with one button to undo them. */
+
+  function currentView() {
+    var m = S.model;
+    if (S.full && m && S.full.key === m.key) { return S.full; }
+    return m && m.tree ? m.tree : null;
+  }
+
+  function wholeBox() {
+    var v = S.full && S.model && S.full.key === S.model.key ? S.full : (S.model && S.model.tree);
+    return v ? v.box : null;
+  }
+
+  function loadFull(doc) {
+    var m = S.model;
+    if (!S.open || !m || !m.tree || !S.ctx || typeof S.ctx.api !== "function") { return; }
+    if ((S.full && S.full.key === m.key) || S.fullLoading === m.key) { return; }
+    if ((S.fullFails[m.key] || 0) >= MAX_FAILS) { return; }
+    var key = m.key;
+    S.fullLoading = key;
+    S.ctx.api("GET", FULL_PATH).then(function (f) {
+      S.fullLoading = null;
+      if (!f || f.key !== key || !Array.isArray(f.n) || !Array.isArray(f.box)) {
+        S.fullFails[key] = (S.fullFails[key] || 0) + 1;
+        return;
+      }
+      S.full = f;
+      prune(f);
+      if (!doc.hidden) { drawBig(doc); }
+    }, function () {
+      S.fullLoading = null;
+      S.fullFails[key] = (S.fullFails[key] || 0) + 1;
+    });
+  }
+
+  /* A new model may already hold what the player planned here: those
+     entries are no change any more. */
+  function prune(view) {
+    var keep = {}, base = {};
+    view.n.forEach(function (r) { base[r[0]] = r[4]; });
+    Object.keys(S.over).forEach(function (k) {
+      if (base[k] !== undefined && base[k] !== S.over[k]) { keep[k] = S.over[k]; }
+    });
+    if (Object.keys(keep).length !== Object.keys(S.over).length) { S.over = keep; S.overN += 1; }
+  }
+
+  function paintPlan(doc) {
+    var T = tree(), line = doc.getElementById("pg-plan"), undo = doc.getElementById("pg-plan-reset");
+    if (!T || !line) { return; }
+    var c = T.planCounts(currentView(), S.over), any = c.added + c.removed > 0;
+    setText(line, any ? WORDS.plan.replace("{a}", String(c.added)).replace("{r}", String(c.removed))
+      : "");
+    show(line, any);
+    show(undo, any);
+    show(doc.getElementById("pg-plan-row"), any);
+  }
+
+  function drawBig(doc) {
+    var T = tree(), node = doc.getElementById("pg-tree"), view = currentView();
+    if (!T || !node || !view) { return; }
+    if (!S.vbox) { S.vbox = S.model.tree.box.slice(); }
+    var wh = size(node, FULL_W, FULL_H);
+    var sig = [S.key, view === S.full ? "f" : "m", S.vbox.join(","), S.overN,
+               Math.round(wh[0]), Math.round(wh[1])].join(" ");
+    if (S.drawn[node.id] !== sig) {
+      S.drawn[node.id] = sig;
+      var newIds = S.model && Array.isArray(S.model["new"]) ? S.model["new"] : [];
+      S.boxes[node.id] = T.render(doc, node, view, { mode: "full", width: wh[0], height: wh[1],
+                                                    box: S.vbox, fresh: newIds, over: S.over });
+    }
+    paintPlan(doc);
+  }
+
+  function interact(doc, node, tip) {
+    var T = tree();
+    if (!T || !node.addEventListener) { return; }
+    node.setAttribute("tabindex", "0");
+    /* it takes its own keys, so screen readers pass them through */
+    node.setAttribute("role", "application");
+    node.setAttribute("aria-label", WORDS.treeLabel);
+    node.setAttribute("aria-description", WORDS.treeKeys);
+    /* the wheel zooms only an engaged tree (focused, or pressed): over a
+       page that scrolls, a passing wheel still scrolls the page */
+    node.addEventListener("focus", function () { S.engaged = true; });
+    node.addEventListener("blur", function () { S.engaged = false; });
+    function rect() {
+      var r = node.getBoundingClientRect();
+      return r && r.width > 1 && r.height > 1 ? r : { left: 0, top: 0, width: FULL_W, height: FULL_H };
+    }
+    function move(b) { S.vbox = b; drawBig(doc); }
+    function hoverAt(e) {
+      var view = currentView(), box = S.boxes[node.id];
+      if (!view || !box) { return; }
+      var r = rect();
+      var i = T.hit(view, box, r.width, r.height, e.clientX - r.left, e.clientY - r.top);
+      var text = i >= 0 ? T.label(view, i, S.over) : WORDS.tip;
+      setText(tip, text);
+      if (i >= 0) { tip.setAttribute("title", text); } else { tip.removeAttribute("title"); }
+    }
+    function centre() {
+      var view = currentView(), box = S.boxes[node.id], r = rect();
+      return view && box ? T.nearest(view, box, r.width, r.height, r.width / 2, r.height / 2) : -1;
+    }
+    function click(e) {
+      var view = currentView(), box = S.boxes[node.id];
+      if (!view || !box) { return; }
+      var r = rect();
+      plan(view, T.hit(view, box, r.width, r.height, e.clientX - r.left, e.clientY - r.top));
+    }
+    function plan(view, i) {
+      var next = i >= 0 ? T.toggle(view, S.over, i) : S.over;
+      if (next === S.over) { return; }
+      S.over = next;
+      S.overN += 1;
+      drawBig(doc);
+      var said = T.label(view, i, S.over);
+      setText(tip, said);
+      announce(doc, said);
+    }
+    node.addEventListener("pointerdown", function (e) {
+      if (!S.vbox || (typeof e.button === "number" && e.button !== 0)) { return; }
+      S.ptrs[e.pointerId] = [e.clientX, e.clientY];
+      S.engaged = true;
+      if (Object.keys(S.ptrs).length === 1) {
+        S.drag = { x: e.clientX, y: e.clientY, moved: false };
+      } else if (S.drag) {
+        S.drag.moved = true;  // a second finger: a pinch, never a click
+      }
+      if (node.setPointerCapture) { try { node.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } }
+    });
+    node.addEventListener("pointermove", function (e) {
+      var p = S.ptrs[e.pointerId];
+      if (!p) { hoverAt(e); return; }
+      var r = rect(), ids = Object.keys(S.ptrs);
+      if (ids.length >= 2) {
+        /* a pinch: the midpoint's move pans, the fingers' spread zooms
+           about the new midpoint */
+        var q = S.ptrs[ids[0] === String(e.pointerId) ? ids[1] : ids[0]];
+        var d0 = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        var d1 = Math.hypot(e.clientX - q[0], e.clientY - q[1]);
+        var mx = (e.clientX + q[0]) / 2 - r.left, my = (e.clientY + q[1]) / 2 - r.top;
+        var b = T.pan(S.vbox, r.width, r.height, (e.clientX - p[0]) / 2, (e.clientY - p[1]) / 2);
+        if (d0 > 0 && d1 > 0) { b = T.zoom(b, r.width, r.height, mx, my, d1 / d0, wholeBox()); }
+        S.ptrs[e.pointerId] = [e.clientX, e.clientY];
+        move(b);
+        return;
+      }
+      var dx = e.clientX - p[0], dy = e.clientY - p[1];
+      S.ptrs[e.pointerId] = [e.clientX, e.clientY];
+      var d = S.drag;
+      if (d && !d.moved) {
+        if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < DRAG_PX) { return; }
+        dx = e.clientX - d.x;
+        dy = e.clientY - d.y;
+        d.moved = true;
+        node.setAttribute("data-drag", "on");
+      }
+      move(T.pan(S.vbox, r.width, r.height, dx, dy));
+    });
+    function end(e, cancel) {
+      var had = S.ptrs[e.pointerId], d = S.drag;
+      delete S.ptrs[e.pointerId];
+      if (node.releasePointerCapture) { try { node.releasePointerCapture(e.pointerId); } catch (x) { /* gone */ } }
+      if (!Object.keys(S.ptrs).length) {
+        S.drag = null;
+        node.removeAttribute("data-drag");
+      }
+      if (had && d && !d.moved && !cancel) { click(e); }
+    }
+    node.addEventListener("pointerup", function (e) { end(e, false); });
+    node.addEventListener("pointercancel", function (e) { end(e, true); });
+    node.addEventListener("pointerleave", function () {
+      if (!Object.keys(S.ptrs).length) { setText(tip, WORDS.tip); tip.removeAttribute("title"); }
+    });
+    node.addEventListener("wheel", function (e) {
+      if (!S.vbox || !e.deltaY || !S.engaged || e.ctrlKey || e.metaKey) { return; }
+      if (e.preventDefault) { e.preventDefault(); }
+      var r = rect();
+      move(T.zoom(S.vbox, r.width, r.height, e.clientX - r.left, e.clientY - r.top,
+                  e.deltaY < 0 ? WHEEL : 1 / WHEEL, wholeBox()));
+    }, { passive: false });
+    node.addEventListener("keydown", function (e) {
+      /* the page's own keys (browser zoom and its reset) pass by */
+      if (!S.vbox || e.ctrlKey || e.metaKey || e.altKey) { return; }
+      if (e.key === "Enter" || e.key === " ") {
+        if (e.preventDefault) { e.preventDefault(); }
+        plan(currentView(), centre());
+        return;
+      }
+      var r = rect(), w = r.width, h = r.height, b = null;
+      var steps = { ArrowLeft: [KEY_PX, 0], ArrowRight: [-KEY_PX, 0],
+                    ArrowUp: [0, KEY_PX], ArrowDown: [0, -KEY_PX] };
+      if (steps[e.key]) { b = T.pan(S.vbox, w, h, steps[e.key][0], steps[e.key][1]); }
+      else if (e.key === "+" || e.key === "=") { b = T.zoom(S.vbox, w, h, w / 2, h / 2, WHEEL, wholeBox()); }
+      else if (e.key === "-" || e.key === "_") { b = T.zoom(S.vbox, w, h, w / 2, h / 2, 1 / WHEEL, wholeBox()); }
+      else if ((e.key === "0" || e.key === "Home") && S.model && S.model.tree) { b = S.model.tree.box.slice(); }
+      if (!b) { return; }
+      if (e.preventDefault) { e.preventDefault(); }
+      move(b);
+      /* the tip names the passive Enter would plan */
+      var i = centre();
+      if (i >= 0) { setText(tip, T.label(currentView(), i, S.over)); }
+    });
   }
 
   function moreRow(doc, n) {
@@ -547,7 +811,10 @@
     fitSide(doc);
     var big = doc.getElementById("pg-tree");
     show(big, !!m.tree);
-    if (m.tree) { draw(doc, big, m.tree, "full", FULL_W, FULL_H); }
+    if (m.tree) {
+      loadFull(doc);
+      drawBig(doc);
+    }
     setText(doc.getElementById("pg-tip"), m.tree ? WORDS.tip : WORDS.noTree);
     var asc = doc.getElementById("pg-asc");
     show(asc, !!m.asc);

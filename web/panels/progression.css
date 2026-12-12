@@ -102,6 +102,20 @@
 .pg-asc { height: 8rem; border: 1px solid var(--fk-border); border-radius: var(--al-radius-control);
   background: var(--fk-surface); }
 .pg-legend { margin: 0; }
+/* TREE-INTERACTIVE: the tree is a control now, so its edge is the
+   measured control edge; the pointer drives pan and pinch itself in the
+   cockpit (which does not scroll), while the flow page keeps vertical
+   touch scroll over it */
+.pg-tree { border-color: var(--al-control-edge); touch-action: pan-y; cursor: grab; }
+.pg-tree[data-drag="on"] { cursor: grabbing; }
+@media (min-width: 64em) and (min-height: 43.75em) {
+  .pg-tree { touch-action: none; }
+}
+/* text spacing on: the page is the only scroller, so the tree must not trap touch */
+[data-text-spacing="user"] .pg-tree { touch-action: pan-y; }
+.pg-plan-row { display: flex; align-items: center; gap: var(--al-space-2); min-width: 0; }
+.pg-plan { flex: 1 1 auto; min-width: 0; margin: 0; }
+.pg-plan-row .pg-plan-reset { flex: none; }
 @media (min-width: 64em) and (min-height: 43.75em) {
   #panel-build > .pg-card { grid-row: 2 / span 2; min-height: 0; overflow: hidden; }
   .pg-head .pg-source { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

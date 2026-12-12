@@ -85,12 +85,21 @@ Shown in place of the ascendancy drawing when there is nothing to draw
   button `Back to build`.
 - Column headings: `Next up`, `Skills and supports`, `Ascendancy`
   (`Ascendancy: {name}` when known), `Points`.
-- Hover line: `Hover a node to read it.`; empty tree: `No tree to draw
+- Hover line: `Click a passive to plan it. Drag to move. Click, then scroll to zoom.`;
+  empty tree: `No tree to draw
   yet.`; a node reads `<name> (<state>): <first stat>`, the state one of
   `planned by this level`, `take next`, `planned later`, `not in the
-  plan`; a nameless node reads its kind: `Passive`, `Notable passive`,
+  plan`, or for a node changed on the page `planned here`, `taken out
+  here`; a nameless node reads its kind: `Passive`, `Notable passive`,
   `Keystone`, `Jewel socket`, `Class start`, `Ascendancy start`,
   `Attribute`.
+- Interactive tree (TREE-INTERACTIVE, role application): its aria-label
+  is `Passive tree` and its aria-description `Arrow keys move it. Plus and
+  minus zoom. 0 or Home resets the view. Enter plans the passive nearest
+  the centre.`; a plan change is also said once on the shared polite line; after a
+  key move the hover line names that passive; the plan line (wraps)
+  `Planned here: {a} added, {r} taken out. Only on this page, never in game.`
+  (shown only after a change) and its button `Undo my changes`.
 - Legend: `Filled: planned by this level. Dashed ring: take next. Thin
   ring: later. Dot: not in the plan. Grey lines: context. Outer ring: new
   since the last change.` (14 px, muted)

@@ -460,3 +460,91 @@ def test_core_working_set_in_a_child(tmp_path):
           f"{size / 1e6:.1f} MB of data files")
     assert steady < 60, f"steady {steady:.1f} MB"
     assert peak < 80, f"peak {peak:.1f} MB"
+
+
+# TREE-INTERACTIVE (decision 0114 point 9): the whole main tree on the
+# dashboard. A frame is one repaint of the 10 tree paths (tree.js paths()
+# plus render() setting the d attributes) on a direct pan or zoom step; it
+# must fit inside half a 60 Hz frame. The RAM ceiling is the page's heap
+# growth for holding the full view and painting it, and the core's peak
+# Python allocation building it; the reply has its own byte cap.
+FULL_TREE_FRAME_MS = 8.0
+# measured 2026-12-12: 4.6 ms whole / 0.7 ms zoomed, 2.1 MB page heap,
+# 4.0 MB core peak, 516 KB reply (decision 0114 amendment 2026-12-12)
+FULL_TREE_PAGE_HEAP_MB = 12.0
+FULL_TREE_CORE_PEAK_MB = 10.0
+FULL_TREE_RINGS = 28  # 4,872 main passives plus 6 starts: a real tree's size
+
+_TREE_FRAME_JS = r"""
+const T = require("./web/panels/tree.js");
+function fake() {
+  return { createElementNS: () => ({ attrs: {}, kids: [],
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k] === undefined ? null : this.attrs[k]; },
+    appendChild(c) { this.kids.push(c); return c; } }) };
+}
+let data = "";
+process.stdin.on("data", (c) => { data += c; });
+process.stdin.on("end", () => {
+  global.gc(); global.gc();
+  const h0 = process.memoryUsage().heapUsed;
+  const v = JSON.parse(data);
+  data = "";
+  const doc = fake(), svg = doc.createElementNS(T.NS, "svg");
+  const W = 1100, H = 820;
+  const frames = (boxes) => boxes.map((b, i) => {
+    const over = {}; over[v.n[i % v.n.length][0]] = "h";
+    const t0 = process.hrtime.bigint();
+    T.render(doc, svg, v, { width: W, height: H, box: b, over: over });
+    return Number(process.hrtime.bigint() - t0) / 1e6;
+  });
+  const whole = [], near = [];
+  for (let i = 0; i < 40; i++) { whole.push(T.pan(v.box, W, H, i, -i)); }
+  let z = T.zoom(v.box, W, H, W / 2, H / 2, 4);
+  for (let i = 0; i < 40; i++) { z = T.pan(z, W, H, 9, 4); near.push(z); }
+  frames(whole.slice(0, 5));
+  const fw = frames(whole).sort((a, b) => a - b), fn = frames(near).sort((a, b) => a - b);
+  global.gc(); global.gc();
+  const h1 = process.memoryUsage().heapUsed;
+  process.stdout.write(JSON.stringify({
+    nodes: v.n.length, edges: v.e.length, kids: svg.kids.length,
+    whole: fw[fw.length >> 1], near: fn[fn.length >> 1], heap: (h1 - h0) / 1048576 }));
+});
+"""
+
+
+def test_full_tree_frame_cost_and_ram_ceiling():
+    import json
+    import shutil
+    import subprocess
+    import tracemalloc
+
+    import progression_fixtures as pf
+    from server.al.theorycraft import progression
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not found")
+    root = Path(__file__).resolve().parents[1]
+    t = pf.tree(rings=FULL_TREE_RINGS)
+    m = progression.build_model(build=pf.build(t, 120), tree=t, level=90)
+    tracemalloc.start()
+    full = progression.full_view(t, m)
+    peak = tracemalloc.get_traced_memory()[1] / 2 ** 20
+    tracemalloc.stop()
+    raw = json.dumps(full, separators=(",", ":"))
+    assert len(full["n"]) >= 4800 and len(raw) <= progression.FULL_MAX_BYTES, len(raw)
+    proc = subprocess.run([node, "--expose-gc", "-e", _TREE_FRAME_JS], input=raw,
+                          capture_output=True, text=True, encoding="utf-8", timeout=120,
+                          cwd=str(root))
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    out = json.loads(proc.stdout)
+    print(f"full tree {out['nodes']} nodes, {out['edges']} links, {len(raw) / 1024:.0f} KB; "
+          f"frame {out['whole']:.2f} ms whole, {out['near']:.2f} ms zoomed; page heap "
+          f"{out['heap']:.1f} MB; core peak {peak:.1f} MB")
+    assert out["kids"] == 10  # the element budget does not move (decision 0002)
+    assert out["heap"] <= FULL_TREE_PAGE_HEAP_MB, out
+    assert peak <= FULL_TREE_CORE_PEAK_MB, f"{peak:.1f} MB"
+    skip_if_ci_timing("full tree frame", f"{out['whole']:.2f} / {out['near']:.2f} ms")
+    assert out["whole"] < fleet_test_guard.budget(FULL_TREE_FRAME_MS / 1000) * 1000, out
+    assert out["near"] < fleet_test_guard.budget(FULL_TREE_FRAME_MS / 1000) * 1000, out
