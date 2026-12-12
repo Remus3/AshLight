@@ -181,6 +181,27 @@ def test_unfinished_map_has_no_median_and_says_so():
     assert bog["here"] == "1 run here, 0 deaths"
 
 
+def test_median_past_an_hour_reads_h_mm_ss():
+    (crypt,) = mapstats.table([_row("MapCrypt", 1.0, 3725)], "This session")["areas"]
+    assert crypt["median_s"] == 3725 and crypt["median_text"] == "1:02:05"
+
+
+def test_clock_text_agrees_with_runs_clock_text():
+    for s in (0, 59.9, 3725, -5):
+        assert mapstats.clock_text(s) == runs.clock_text(s)
+    assert mapstats.clock_text(3725) == "1:02:05"
+    assert mapstats.clock_text(-5) == "0:00"
+
+
+def test_runs_and_deaths_clamp_at_max_count():
+    n = mapstats.MAX_COUNT + 5
+    rows = [_row("MapBog", float(i), 60.0) for i in range(n)]
+    rows[0]["deaths"] = mapstats.MAX_COUNT + 1
+    (bog,) = mapstats.table(rows, "This session")["areas"]
+    assert bog["runs"] == mapstats.MAX_COUNT
+    assert bog["deaths"] == mapstats.MAX_COUNT
+
+
 def test_empty_table_says_so():
     st = mapstats.table([], "This session")
     assert st == {"areas": [], "text": "", "empty_text": text.EMPTY_TEXT}
