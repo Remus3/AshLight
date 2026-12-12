@@ -1,0 +1,29 @@
+/* GEM-SOCKET-SHAPES (decision 0116): own socket shapes, colours from the
+   kit tokens only (never the status colours: red and green keep their
+   failure and ok meaning, design 0001 C5; never the accent, which means
+   "you can act here"). The shape says the role (circle: skill gem,
+   diamond: support gem); the fill only reinforces the gem type: text
+   filled (active), muted filled (support), hollow (spirit), plain muted
+   (type not known), dashed (support that does not fit). Each mark has a
+   title with the type word. Links are lines. No motion. */
+.gem-chain { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center;
+  margin-right: var(--al-space-1); vertical-align: middle; }
+.gem-chain-blank { width: 0.75rem; height: 0.75rem; }
+.gem-socket { display: inline-block; width: 0.75rem; height: 0.75rem; flex: none;
+  box-sizing: border-box; border: 2px solid var(--fk-text-muted); background: var(--fk-surface); }
+.gem-socket-circle { border-radius: 50%; }
+.gem-socket-diamond { width: 0.5625rem; height: 0.5625rem; transform: rotate(45deg);
+  border-radius: 0; margin: 0 var(--al-space-0); }
+.gem-kind-active { border-color: var(--fk-text); background: var(--fk-text); }
+.gem-kind-support { border-color: var(--fk-text-muted); background: var(--fk-text-muted); }
+.gem-kind-spirit { border-color: var(--fk-text); background: var(--fk-surface); }
+.gem-kind-nofit { border-style: dashed; }
+.gem-link { display: inline-block; width: 0.5rem; height: 0; flex: none;
+  border-top: 2px solid var(--fk-text-muted); }
+@media (forced-colors: active) {
+  .gem-kind-active { border-color: Highlight; background: Highlight; }
+  .gem-kind-support { border-color: CanvasText; background: CanvasText; }
+  .gem-kind-spirit { border-color: Highlight; background: Canvas; }
+  .gem-kind-unknown, .gem-kind-nofit { border-color: GrayText; background: Canvas; }
+  .gem-link { border-top-color: CanvasText; }
+}

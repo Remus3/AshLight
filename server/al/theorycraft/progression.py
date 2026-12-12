@@ -674,8 +674,26 @@ def _due_names(tree, ids):
     return [n for n in out if n]
 
 
+def tag_kinds(rows, kinds):
+    """GEM-SOCKET-SHAPES (decision 0116): add "kind" (active / support /
+    spirit, from the cached gem_details) to each skill row and support
+    where `kinds(name)` knows it; an unknown gem gets no key (the page
+    falls back to the role). Never raises."""
+    if not callable(kinds):
+        return rows
+    for row in rows:
+        for g in [row] + list(row.get("supports") or []):
+            try:
+                k = kinds(g.get("name") or "")
+            except Exception:  # noqa: BLE001 - optional data never breaks the view
+                k = None
+            if k in ("active", "support", "spirit"):
+                g["kind"] = k
+    return rows
+
+
 def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guide=None,
-                kindler=None, gems=None, picker=None, prev=None):
+                kindler=None, gems=None, picker=None, prev=None, kinds=None):
     """The whole Progression model (see the module docstring).
 
     `kindler` is None or {"plan", "stage" (index or None), "label"}; it is
@@ -765,7 +783,7 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
     model = {
         "schema": SCHEMA, "source": source, "source_line": line, "level": level,
         "note": note, "tree": tview, "asc": aview, "asc_note": asc_note, "new": new,
-        "due": all_due, "skills": _lines(skills), "empty": empty,
+        "due": all_due, "skills": _lines(tag_kinds(skills, kinds)), "empty": empty,
         "points": _points(source, main, asc, level, build, spec, trial, guide_books)
         if source != "none" else [],
         "next": strip,
