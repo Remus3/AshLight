@@ -38,7 +38,10 @@ Tagging each changed line (research 0036 layer 2): routes (a line starting
 GET / POST ... /, or naming /poe2/api), policy (POLICY_RX: proxy, blocked,
 User-Agent, contact, cache, hourly, replicate, versioning, rate limit,
 backend, terms, commercial, permission), types (a line under a heading
-naming 'type', or a bare CamelCase word). Order: routes, policy, types; a
+naming 'type', a bare CamelCase word, or a type-table row: a
+'<CamelCase> | <label>' line next to another such line, whatever its
+heading - WATCH-NINJA-TYPE-TABLE, after the 'PoE 2' sub-heading filed
+NINJA-POLICY-20261211 for one added type). Order: routes, policy, types; a
 line matching none counts as policy (the stricter reading: a human reads
 it; ruling recorded with this package).
 
@@ -106,6 +109,7 @@ POLICY_RX = re.compile(
     r"commercial\w*|permi\w*|allowed|forbid\w*|abuse)\b", re.I)
 TYPE_HEAD_RX = re.compile(r"\btypes?\b", re.I)
 TYPE_WORD_RX = re.compile(r"^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)*$")
+TYPE_ROW_RX = re.compile(r"^(\S+) \| ([^|]+)$")
 
 
 def _uw():
@@ -219,7 +223,22 @@ def headings_of(lines):
     return out
 
 
-def tag_line(line, heading):
+def is_type_row(line):
+    """A '<CamelCase> | <label>' table row (two cells, the first one word)."""
+    m = TYPE_ROW_RX.match(line)
+    return bool(m and TYPE_WORD_RX.match(m.group(1)))
+
+
+def type_tables_of(lines):
+    """Per line: True when it is a type-table row, i.e. a '<CamelCase> |
+    <label>' row next to another such row (a run of 2 or more)."""
+    rows = [is_type_row(ln) for ln in lines]
+    n = len(rows)
+    return [rows[i] and ((i > 0 and rows[i - 1]) or (i + 1 < n and rows[i + 1]))
+            for i in range(n)]
+
+
+def tag_line(line, heading, in_type_table=False):
     """'routes', 'policy' or 'types' for one changed line."""
     m = HEADING_RX.match(line)
     body = m.group(2) if m else line
@@ -229,7 +248,7 @@ def tag_line(line, heading):
         return "policy"
     if TYPE_HEAD_RX.search(heading or "") or TYPE_HEAD_RX.search(body if m else ""):
         return "types"
-    if TYPE_WORD_RX.match(body):
+    if TYPE_WORD_RX.match(body) or in_type_table:
         return "types"
     return "policy"
 
@@ -237,13 +256,14 @@ def tag_line(line, heading):
 def changed(old, new):
     """[(sign, line, tag)] of every removed ('-') and added ('+') line."""
     oh, nh = headings_of(old), headings_of(new)
+    ot, nt = type_tables_of(old), type_tables_of(new)
     out = []
     sm = difflib.SequenceMatcher(a=old, b=new, autojunk=False)
     for op, i1, i2, j1, j2 in sm.get_opcodes():
         if op in ("replace", "delete"):
-            out += [("-", old[i], tag_line(old[i], oh[i])) for i in range(i1, i2)]
+            out += [("-", old[i], tag_line(old[i], oh[i], ot[i])) for i in range(i1, i2)]
         if op in ("replace", "insert"):
-            out += [("+", new[j], tag_line(new[j], nh[j])) for j in range(j1, j2)]
+            out += [("+", new[j], tag_line(new[j], nh[j], nt[j])) for j in range(j1, j2)]
     return out
 
 
