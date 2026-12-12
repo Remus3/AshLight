@@ -27,7 +27,7 @@ median), so a tick inside a map rebuilds nothing.
 
 from pathlib import Path
 
-from . import jsonfile, mapstats, num, runhistory
+from . import clock, jsonfile, mapstats, num, runhistory
 
 FILE_NAME = "map_ladder.json"
 SCHEMA = 1
@@ -46,10 +46,7 @@ MEDIAN_NOTE = "Median time counts finished maps."
 
 
 def _clock(s):
-    s = int(max(0, s))
-    h, rem = divmod(s, 3600)
-    m, sec = divmod(rem, 60)
-    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+    return clock.clock_text(s)
 
 
 def _int(v):

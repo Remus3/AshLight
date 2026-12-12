@@ -9,6 +9,8 @@ like the rest of the session (decision 0008). No network, no game input.
 
 import collections
 
+from . import clock
+
 LAST_LEVELS = 5
 MIN_HOUR_S = 600.0  # levels an hour shows after 10 minutes of session
 # TEST-FUZZ (FUZZ-6): the log parser takes any digit run as a level; a
@@ -18,10 +20,7 @@ MAX_LEVEL = 1000
 
 
 def _clock(s):
-    s = max(0, int(s))
-    h, rem = divmod(s, 3600)
-    m, sec = divmod(rem, 60)
-    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+    return clock.clock_text(s)
 
 
 class Pace:

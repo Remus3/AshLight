@@ -31,7 +31,7 @@ area level, the character level and the time spent in the zone before it.
 import collections
 import re
 
-from . import acts, mapladder
+from . import acts, clock, mapladder
 from .text import runview
 
 MAX_MAPS = 200
@@ -53,10 +53,7 @@ def clock_text(s):
     """Seconds as m:ss or h:mm:ss, the dashboard's timer form."""
     if s is None:
         return "--:--"
-    s = max(0, int(s))
-    h, rem = divmod(s, 3600)
-    m, sec = divmod(rem, 60)
-    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+    return clock.clock_text(s)
 
 
 def map_name(area_id, scene):

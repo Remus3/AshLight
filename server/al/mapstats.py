@@ -18,7 +18,7 @@ server/al/text/mapstats.py. Pure, stdlib only.
 import re
 import statistics
 
-from . import num
+from . import clock, num
 from .text import mapstats as text
 
 # table rows, the most recently opened map first; 20 keeps the snapshot's
@@ -30,12 +30,8 @@ MAX_NAME = 48
 
 
 def clock_text(s):
-    """Seconds as m:ss or h:mm:ss (runs.clock_text's form; kept here so
-    this module needs no runs import, as runs imports mapladder)."""
-    s = max(0, int(s))
-    h, rem = divmod(s, 3600)
-    m, sec = divmod(rem, 60)
-    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+    """Seconds as m:ss or h:mm:ss (the shared server/al/clock.py form)."""
+    return clock.clock_text(s)
 
 
 def area_name(area_id):
