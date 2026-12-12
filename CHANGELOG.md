@@ -2,6 +2,20 @@
 
 Every AshLight version, newest first. Generated from docs/releases/<version>.md by `python tools/release.py notes --changelog`; edit those files, never this one.
 
+## [0.8.0] - 2026-12-11
+<!-- lead: hand-written, kept when the notes are regenerated -->
+This version fixes 3 problems.
+<!-- /lead -->
+
+### Fixed
+- Launch gate skips a pending preview's own tag (GATE-PREVIEW-CHECK)
+- Bounded, fail-closed config read in layout.save (SF-20261210-HARDENING)
+- Bridge, drift guard and ModRunes parser for PoB v0.25.0 (POB-V0-25-0)
+
+Also: 38 internal changes.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
 ## [0.7.0] - 2026-12-07
 <!-- lead: hand-written, kept when the notes are regenerated -->
 This version adds 1 feature.
