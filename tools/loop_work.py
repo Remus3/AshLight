@@ -215,6 +215,23 @@ class WorkMixin:
         except OSError:
             return []
 
+    def split_reasons(self):
+        """ROADMAP-ROW-INTEGRITY roadmap preflight: {id: reason} for the rows
+        of the main tree's ROADMAP.md that roadmap.split_rows finds split (the
+        cut row and the row its continuation now attaches to); each split is
+        one step line. {} when ROADMAP.md cannot be read."""
+        try:
+            text = (Path(self.d.main_tree) / roadmap.ROADMAP_REL).read_bytes().decode(
+                "utf-8", errors="replace")
+        except OSError:
+            return {}
+        out = {}
+        for s in roadmap.split_rows(text):
+            self.step(roadmap.split_problem(f"{roadmap.ROADMAP_REL}:{s['line']}", s))
+            out.setdefault(s["id"], f"split row: cut by {s['intruder']} (roadmap lint)")
+            out.setdefault(s["holder"], f"split row: holds {s['id']}'s continuation")
+        return out
+
     def closed_ids(self, rows):
         """Ids that count as done for a DEPENDS wait: the done rows, plus the
         rows tools/roadmap_fold.py archived (cached per tick)."""
@@ -280,9 +297,14 @@ class WorkMixin:
         # with no row at all, waits (skipped, shown, never dispatched)
         row_open = {r["id"]: r["open"] for r in rows}
         self.open_ids = {iid for iid, is_open in row_open.items() if is_open}
+        split = self.split_reasons()
         waiting = {}
         for r in open_rows:
             if r["id"] in resolving:
+                continue
+            if r["id"] in split:  # ROADMAP-ROW-INTEGRITY: never a half row
+                skipped.append({"id": r["id"], "text": r["title"], "skip": "split",
+                                "reason": split[r["id"]]})
                 continue
             if BLOCKED_RX.search(r.get("text") or ""):
                 skipped.append({"id": r["id"], "text": r["title"], "skip": "blocked",
