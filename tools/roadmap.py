@@ -12,7 +12,9 @@ finished row, composed by one loader.
         exit 0 and "roadmap lint: ok <n> rows", else exit 1 and one line per
         problem; every '- [' bullet of ROADMAP.md and every row file is
         checked (--open-only: the '- [ ]' bullets of ROADMAP.md only, plus
-        every row file); docs/roadmap/archive/ is history and is not linted
+        every row file); docs/roadmap/archive/ is history and is not linted;
+        an open row split from its continuation lines by another row header
+        fails, naming both rows (ROADMAP-ROW-INTEGRITY)
     roadmap.py blocked [--past] [--today YYYY-MM-DD] [--json] [--root R]
         AL-W49-4: one line per open BLOCKED row, '<id>: <state> (since
         <date>, unblocks on <date>)', state waiting / past / undated, read
@@ -308,12 +310,65 @@ def done_file_problems(rel, text):
     return []
 
 
+# ROADMAP-ROW-INTEGRITY: a continuation line attaches to the nearest row header
+# above it (ROW_CONT_RX), so a row filed between an open row's header and its
+# continuation steals that continuation. A whole row's header line ends a
+# sentence (or a done mark) or has its continuation right below it. An open
+# header that does neither, followed by a run of row headers whose last one
+# ends a sentence yet has continuation lines below it, was cut: those lines
+# are the cut row's. A terse title with no full stop and no orphaned
+# continuation (a test fixture's '- [ ] 013 Season pass tracker') is no split.
+HEADER_ENDS = ".!?)\"'`"
+
+
+def _ends_sentence(line):
+    return line.rstrip()[-1:] in HEADER_ENDS
+
+
+def split_rows(text):
+    """[{"id", "line", "intruder", "holder"}] of the open rows of text whose
+    header line is cut: no continuation line right below it, no sentence end
+    (HEADER_ENDS), another row header next, and continuation lines right
+    after that run of headers under a last header that ends a sentence.
+    intruder is the row right below the cut header; holder the row the
+    orphaned continuation now attaches to. [] for a clean text."""
+    lines = (text or "").splitlines()
+    out = []
+    for i, line in enumerate(lines):
+        m = ROW_RX.match(line)
+        if not m or m.group(1) != " " or _ends_sentence(line):
+            continue
+        nxt = ROW_RX.match(lines[i + 1]) if i + 1 < len(lines) else None
+        if not nxt:
+            continue
+        j = i + 1
+        while j < len(lines) and ROW_RX.match(lines[j]):
+            j += 1
+        if j >= len(lines) or not ROW_CONT_RX.match(lines[j]):
+            continue
+        if not _ends_sentence(lines[j - 1]):
+            continue  # a wrapped holder: its own continuation, nothing stolen
+        out.append({"id": m.group(2), "line": i + 1, "intruder": nxt.group(2),
+                    "holder": ROW_RX.match(lines[j - 1]).group(2)})
+    return out
+
+
+def split_problem(where, s):
+    """The one lint line of a split_rows entry, naming both rows."""
+    return (f"{where}: split row {s['id']}: its header line is cut and row "
+            f"{s['intruder']} is filed between it and its continuation, which "
+            f"now attaches to row {s['holder']} (move the filed rows below the "
+            f"continuation)")
+
+
 def lint(root=ROOT, open_only=False):
     """Problems of ROADMAP.md and the row files, one string each ([] = clean).
 
     Every '- [' bullet of ROADMAP.md must parse as a row (ROW_RX), carry no
     unknown lane hint and hold an id no other row holds; open_only lints the
-    '- [ ]' bullets only (a repeat counts when one of its rows is open).
+    '- [ ]' bullets only (a repeat counts when one of its rows is open). An
+    open row split from its continuation by another row header fails, naming
+    both rows (split_rows, ROADMAP-ROW-INTEGRITY).
     Every new file must hold one open row named by its file name, every done
     file one done line whose row exists. docs/roadmap/archive/ is history and
     is not linted."""
@@ -333,6 +388,8 @@ def lint(root=ROOT, open_only=False):
         m = ROW_RX.match(line)
         if m:
             seen.setdefault(m.group(2), []).append((where, m.group(1) == " "))
+    for s in split_rows(text):  # ROADMAP-ROW-INTEGRITY: cut rows are open rows
+        probs.append(split_problem(f"{ROADMAP_REL}:{s['line']}", s))
     if open_only:  # the done rows still count as holders of their ids
         for n, line in enumerate(text.splitlines(), 1):
             m = ROW_RX.match(line)
