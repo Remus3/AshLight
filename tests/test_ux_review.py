@@ -610,6 +610,67 @@ def test_pager_buttons_and_weight_inputs_carry_the_24px_floor():
                 (sel, body)
 
 
+# --- UX-HIT-TARGET-SCAN: the 24 px floor on every control rule ---------------
+
+WEB_CSS = sorted((ROOT / "web").rglob("*.css"))
+_CONTROL_SEL = re.compile(
+    r"(?<![-\w.#])(?:button|input|select|summary)(?![-\w])"
+    r"|\[\s*role\s*=\s*[\"']?button[\"']?\s*\]"
+    r"|\.btn-[\w-]+")
+_HEIGHT_DECL = re.compile(
+    r"(?<![-\w])(min-height|height)\s*:\s*([^;]+?)\s*(?:!important\s*)?(?:;|$)")
+_LITERAL = re.compile(r"(\d+(?:\.\d+)?|\.\d+)(px|rem)", re.I)
+
+
+def _small_hit_targets(css):
+    """(selector, declaration) pairs of control rules whose literal height or
+    min-height is under 24 px (rem at 16 px). A rule carrying
+    max(24px, 1.5rem) passes; var(--...), calc and other non-literal values
+    and units other than px / rem are skipped."""
+    hits = []
+    for sel, body in _rules(css):
+        if not _CONTROL_SEL.search(sel) or re.search(_FLOOR, body):
+            continue
+        for prop, value in _HEIGHT_DECL.findall(body):
+            m = _LITERAL.fullmatch(value)
+            if not m:
+                continue
+            px = float(m.group(1)) * (16 if m.group(2).lower() == "rem" else 1)
+            if px < 24:
+                hits.append((sel, prop + ": " + value))
+    return hits
+
+
+def test_hit_target_scan_flags_a_small_button_and_skips_the_rest():
+    assert _small_hit_targets("button { min-height: 20px }") == \
+        [("button", "min-height: 20px")]
+    assert _small_hit_targets(".x .btn-go{height:1rem;}") == [(".x .btn-go", "height: 1rem")]
+    assert _small_hit_targets('a[role="button"] { height: 12px; }')
+    assert _small_hit_targets("details > summary { min-height: 1.25rem }")
+    for ok in ("button { min-height: 24px }",
+               "button { min-height: 1.5rem }",
+               "button { min-height: max(24px, 1.5rem); height: 10px }",
+               "button { height: var(--al-row) }",
+               "button { height: calc(1rem + 2px) }",
+               "button { height: 1em }",
+               "button { max-height: 4px; line-height: 10px }",
+               ".input-row { height: 10px }",
+               ".rebutton { height: 10px }",
+               "#select { height: 10px }",
+               "p { height: 10px }"):
+        assert _small_hit_targets(ok) == [], ok
+
+
+def test_every_web_control_rule_keeps_the_24px_hit_target():
+    """Design 0001 section 11 (S2), WCAG 2.2 SC 2.5.8: no button, input,
+    select, summary, [role=button] or .btn-* rule in any web/ stylesheet
+    sets a literal height or min-height under 24 px."""
+    assert WEB_CSS and any(p.parent.name == "panels" for p in WEB_CSS)
+    hits = [(p.relative_to(ROOT).as_posix(),) + h
+            for p in WEB_CSS for h in _small_hit_targets(_css(p))]
+    assert hits == [], hits
+
+
 def test_disabled_pager_edge_is_2px_dashed_without_a_shift():
     """Review D-2 (PLAY-TD-19D-ITEMS-GRID): the 1 px dashed end-button edge
     read faint; it is 2 px, and the side padding gives the extra pixel back
