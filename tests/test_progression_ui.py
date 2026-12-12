@@ -579,7 +579,10 @@ process.stdin.on("end", () => {
   out.cull = [sum(near) < sum(all), esum(near) < esum(all)];
   // the plan copy: a dim node allocates, a planned one deallocates, a
   // second click undoes; a class start is not a passive
-  const dim = v.n.findIndex((r) => r[4] === "o" && r[3] === "s");
+  // (a dim node next to the plan: a far one fills its route, TREE-PATH-TO-NODE)
+  const nextTo = (k) => v.e.concat(v.x || []).some((x) => (x[0] === k && v.n[x[1]][4] !== "o")
+    || (x[1] === k && v.n[x[0]][4] !== "o"));
+  const dim = v.n.findIndex((r, k) => r[4] === "o" && r[3] === "s" && nextTo(k));
   const have = v.n.findIndex((r) => r[4] === "h" && r[3] === "s");
   const start = v.n.findIndex((r) => r[3] === "c");
   let over = {};
@@ -626,7 +629,7 @@ def test_the_viewport_pans_zooms_culls_and_plans_instantly():
     assert out["maxOk"] is True
     assert out["cull"] == [True, True]
     assert out["add"] == "h" and out["drop"] == "o"
-    assert out["counts"] == {"added": 1, "removed": 1}
+    assert out["counts"]["added"] == 1 and out["counts"]["removed"] == 1
     assert out["startSame"] is True
     assert out["moved"] == 0  # one in, one out of the planned path
     assert "(planned here)" in out["label"]
@@ -768,5 +771,7 @@ def test_the_full_tree_is_named_briefly_and_plan_changes_use_the_shared_line():
     src = VIEW.read_text(encoding="ascii")
     assert 'node.setAttribute("aria-label", WORDS.treeLabel)' in src
     assert 'node.setAttribute("aria-description", WORDS.treeKeys)' in src
-    assert "announce(doc, said)" in src and "t.say(doc, text)" in src
+    assert "announce(doc, said" in src and "t.say(doc, text)" in src
+    # TREE-PATH-TO-NODE (design review TP-1): a route fill is said too
+    assert 'WORDS.planRoute.replace("{k}"' in src and "overWords(view, c)" in src
     assert '[data-text-spacing="user"] .pg-tree { touch-action: pan-y; }' in CSS.read_text(encoding="ascii")

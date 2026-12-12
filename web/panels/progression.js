@@ -100,6 +100,8 @@
     treeKeys: "Arrow keys move it. Plus and minus zoom. 0 or Home resets " +
       "the view. Enter plans the passive nearest the centre.",
     plan: "Planned here: {a} added, {r} taken out. Only on this page, never in game.",
+    planOver: " {n} past the {cap} points you have at this level.",
+    planRoute: "Also planned {k} on the way.",
     planReset: "Undo my changes",
     fullLegend: "Filled: planned by this level. Dashed ring: take next. Thin ring: later. " +
       "Dot: not in the plan. Grey lines: context. Outer ring: new since the last change.",
@@ -524,7 +526,9 @@
      in the same event (no timer, no animation frame, no easing): a drag
      pans, the wheel or a two-finger pinch zooms at the pointer, arrow
      keys pan, plus and minus zoom, 0 fits it back. A click (a press that
-     moved under DRAG_PX) plans a passive not in the plan or takes a
+     moved under DRAG_PX) plans a passive not in the plan, with the
+     fewest-node route that joins it to the plan (TREE-PATH-TO-NODE,
+     tree.js route()), or takes a
      planned one out, in the page's plan copy S.over only: never sent,
      never saved, never in game (decision 0114 point 10). One line under
      the tree counts the changes, with one button to undo them. */
@@ -573,12 +577,19 @@
     if (Object.keys(keep).length !== Object.keys(S.over).length) { S.over = keep; S.overN += 1; }
   }
 
+  /* the over-the-points sentence (TREE-PATH-TO-NODE), "" within them;
+     planCounts gives over 0 with no cap */
+  function overWords(view, c) {
+    return c.over > 0 ? WORDS.planOver.replace("{n}", String(c.over))
+      .replace("{cap}", String(view.cap)) : "";
+  }
+
   function paintPlan(doc) {
     var T = tree(), line = doc.getElementById("pg-plan"), undo = doc.getElementById("pg-plan-reset");
     if (!T || !line) { return; }
     var c = T.planCounts(currentView(), S.over), any = c.added + c.removed > 0;
     setText(line, any ? WORDS.plan.replace("{a}", String(c.added)).replace("{r}", String(c.removed))
-      : "");
+      + overWords(currentView(), c) : "");
     show(line, any);
     show(undo, any);
     show(doc.getElementById("pg-plan-row"), any);
@@ -639,12 +650,16 @@
     function plan(view, i) {
       var next = i >= 0 ? T.toggle(view, S.over, i) : S.over;
       if (next === S.over) { return; }
+      var before = T.planCounts(view, S.over);
       S.over = next;
       S.overN += 1;
       drawBig(doc);
       var said = T.label(view, i, S.over);
       setText(tip, said);
-      announce(doc, said);
+      // a far click plans a whole route: say how many more, and the points
+      var c = T.planCounts(view, S.over), k = c.added - before.added - c.removed + before.removed - 1;
+      announce(doc, said + (k > 0 ? " " + WORDS.planRoute.replace("{k}", String(k)) : "") +
+        overWords(view, c));
     }
     node.addEventListener("pointerdown", function (e) {
       if (!S.vbox || (typeof e.button === "number" && e.button !== 0)) { return; }

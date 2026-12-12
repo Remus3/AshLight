@@ -529,7 +529,8 @@ def test_the_copy_sheet_lists_every_template():
                  "Skills and supports",
                  "Click a passive to plan it. Drag to move. Click, then scroll to zoom.",
                  "Planned here: {a} added, {r} taken out. Only on this page, never in game.",
-                 "Undo my changes"):
+                 "Undo my changes", " {n} past the {cap} points you have at this level.",
+                 "Also planned {k} on the way."):
         assert word in js and f"`{word}`" in sheet, word
 
 
