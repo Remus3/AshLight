@@ -10,7 +10,8 @@ survive a reload and an app exit.
 Per tab: a stable id, the player's label (at most MAX_LABEL characters,
 control characters stripped; empty means the default label), the class,
 the league, the toggle values (TOGGLES, each tri-state with "unsure" =
-no constraint; DEFENCE for the defence toggle), the chosen template id,
+no constraint; DEFENCE for the defence toggle; NO_UNIQUES, decision 0115
+point 4), the chosen template id,
 the follow flag (point 17, on by default), the candidate count and a
 result summary (template id, PoB headline numbers, time, partial,
 scored, stale; set only by the engine through set_result; decision 0096
@@ -50,7 +51,8 @@ TOGGLES = ("melee", "spell", "minion", "bow", "crit")
 TRI = ("yes", "no", "unsure")
 DEFENCE = ("life", "energy_shield", "hybrid", "unsure")
 UNSURE = "unsure"
-TOGGLE_KEYS = TOGGLES + ("defence",)
+NO_UNIQUES = "no_uniques"  # decision 0115 point 4: tri-state, "unsure" = no limit
+TOGGLE_KEYS = TOGGLES + ("defence", NO_UNIQUES)
 RESULT_NUMBERS = ("dps", "ehp")
 TAB_FIELDS = ("id", "label", "class", "league", "toggles", "template", "follow",
               "candidates", "result")

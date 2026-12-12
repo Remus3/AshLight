@@ -13,6 +13,12 @@ field can carry an expression. Schema 1:
                "weapon" (optional: one authored weapon base name, KINDLER-
                WEAPON-BASE; an attack template, toggle melee or bow, needs
                one so Path of Building has a weapon to attack with),
+               "constraints" (optional: {"no_uniques": true when the
+               template works on rare items alone; default false}),
+               "slots" (optional: {slot: {"allows_unique": bool}}; a slot
+               that allows a unique makes a template without
+               constraints.no_uniques "need a unique", KINDLER-NO-UNIQUES,
+               decision 0115 points 5 and 6),
                "stages": [<stage>, ...], "src", "checked" (YYYY-MM-DD)}
     stage:    {"id", "label", "kind" (optional: "levelling", the default,
                or "endgame"), "trigger", "level" (the character level the
@@ -129,7 +135,9 @@ _ZONE = re.compile(r"^[A-Za-z0-9_]{1,40}$")
 _SLOTS = {s.lower(): s for s in model.SLOTS}
 
 _TEMPLATE_KEYS = {"id", "label", "class", "ascendancy", "toggles", "defence",
-                  "weapon", "stages", "src", "checked"}
+                  "weapon", "constraints", "slots", "stages", "src", "checked"}
+_CONSTRAINT_KEYS = {"no_uniques"}
+_SLOT_KEYS = {"allows_unique"}
 _STAGE_KEYS = {"id", "label", "kind", "trigger", "level", "bonus_points", "skills",
                "gems", "passives", "ascendancy", "focus", "src", "checked"}
 _SKILL_KEYS = {"name", "sockets", "supports"}
@@ -247,6 +255,49 @@ def _focus(focus, where):
     return out
 
 
+def _constraints(raw, where):
+    """KINDLER-NO-UNIQUES (decision 0115 point 5): {"no_uniques": bool},
+    default off."""
+    if raw is None:
+        return {"no_uniques": False}
+    _keys(raw, _CONSTRAINT_KEYS, f"{where} constraints")
+    flag = raw.get("no_uniques", False)
+    if not isinstance(flag, bool):
+        raise ValueError(f"{where} constraints no_uniques is not true or false")
+    return {"no_uniques": flag}
+
+
+def _slots(raw, where):
+    """KINDLER-NO-UNIQUES (decision 0115 point 5): {slot: {"allows_unique":
+    bool}} over model.SLOTS; a slot left out allows none."""
+    if raw is None:
+        return {}
+    if not (isinstance(raw, dict) and len(raw) <= len(_SLOTS)):
+        raise ValueError(f"{where} slots is not an object of slots")
+    out = {}
+    for slot, spec in raw.items():
+        name = _SLOTS.get(slot.lower()) if isinstance(slot, str) else None
+        if name is None:
+            raise ValueError(f"{where} slots has an unknown slot")
+        if name in out:
+            raise ValueError(f"{where} slots repeats slot {name}")
+        _keys(spec, _SLOT_KEYS, f"{where} slot {name}")
+        if not isinstance(spec.get("allows_unique"), bool):
+            raise ValueError(f"{where} slot {name} allows_unique is not true or false")
+        out[name] = {"allows_unique": spec["allows_unique"]}
+    return out
+
+
+def needs_unique(template):
+    """KINDLER-NO-UNIQUES (decision 0115 point 6): True when the template
+    cannot work without a unique: a slot allows one and the template does
+    not claim constraints.no_uniques (it works on rares alone). Authored
+    flags only; nothing guessed."""
+    if (template.get("constraints") or {}).get("no_uniques"):
+        return False
+    return any(s.get("allows_unique") for s in (template.get("slots") or {}).values())
+
+
 def _stage(st, where, seen):
     _keys(st, _STAGE_KEYS, where)
     if not (isinstance(st.get("id"), str) and _ID.match(st["id"])):
@@ -315,6 +366,8 @@ def _template(t, where):
     weapon = t.get("weapon")
     if weapon is not None and not _text(weapon, NAME_MAX):
         raise ValueError(f"{where} weapon is not a base name")
+    constraints = _constraints(t.get("constraints"), where)
+    slots = _slots(t.get("slots"), where)
     stages = t.get("stages")
     if not (isinstance(stages, list) and 0 < len(stages) <= MAX_STAGES):
         raise ValueError(f"{where} has no stages")
@@ -339,6 +392,7 @@ def _template(t, where):
             "ascendancy": asc, "toggles": list(toggles),
             "defence": t.get("defence"),
             "weapon": " ".join(weapon.split()) if weapon is not None else None,
+            "constraints": constraints, "slots": slots,
             "stages": cleaned,
             "src": t["src"], "checked": t["checked"]}
 
@@ -647,6 +701,8 @@ def resolve(table, tree=None, gems=None, bases=None, variants=None):
                                passives=_known(st["passives"], tree, notes, where),
                                focus={k: list(v) for k, v in st["focus"].items()}))
         out.append(dict(t, toggles=list(t["toggles"]), stages=stages,
+                        constraints=dict(t.get("constraints") or {"no_uniques": False}),
+                        slots={k: dict(v) for k, v in (t.get("slots") or {}).items()},
                         weapon=_weapon(t.get("weapon"), bases, notes, t["id"])))
     return {"schema": SCHEMA, "templates": out, "notes": notes,
             "tree": tree is not None, "gems": gems is not None,

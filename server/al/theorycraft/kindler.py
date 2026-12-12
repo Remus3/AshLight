@@ -8,7 +8,11 @@ one tab of the Kindler store (theorycraft.genstore). The engine:
    (theorycraft.archetypes; unknown node ids already dropped): templates of
    the tab's class (any class while it is empty), none carrying a toggle
    the tab says "no" to, none of another defence than the tab's (unless
-   "unsure"), ordered by how many of the tab's "yes" toggles they cover
+   "unsure"), with "no uniques" on none that needs a unique (KINDLER-NO-
+   UNIQUES, decision 0115 point 6: those are named in the result's
+   "needs_unique" rows instead, never silently hidden; AshLight composes
+   no unique item, so no item swap is left to filter), ordered by how many
+   of the tab's "yes" toggles they cover
    (most first), then template id. Each template gives one variant per
    skill of its scored stage (variant i = skill i is the main skill), in
    authored order. At most MAX_CANDIDATES in all.
@@ -212,9 +216,7 @@ def match_count(template, toggles):
     return sum(1 for k in genstore.TOGGLES if toggles.get(k) == "yes" and k in own)
 
 
-def ordered_templates(templates, cls, toggles):
-    """[(match count, template)] that pass the filters, most matches first,
-    then template id."""
+def _fits(templates, cls, toggles):
     out = []
     for t in templates:
         if cls and t["class"].lower() != cls.lower():
@@ -224,6 +226,41 @@ def ordered_templates(templates, cls, toggles):
             out.append((n, t))
     out.sort(key=lambda nt: (-nt[0], nt[1]["id"]))
     return out
+
+
+def rare_only(toggles):
+    """KINDLER-NO-UNIQUES (decision 0115 point 4): the tab's "no uniques"
+    toggle is "yes"."""
+    return toggles.get(genstore.NO_UNIQUES) == "yes"
+
+
+def ordered_templates(templates, cls, toggles):
+    """[(match count, template)] that pass the filters, most matches first,
+    then template id. With "no uniques" on, a template that needs a unique
+    (archetypes.needs_unique) is left out here and named by
+    needs_unique_rows instead (decision 0115 point 6)."""
+    fits = _fits(templates, cls, toggles)
+    if rare_only(toggles):
+        fits = [nt for nt in fits if not archetypes.needs_unique(nt[1])]
+    return fits
+
+
+def needs_unique_rows(templates, cls, toggles):
+    """[{"template", "label"}] of the templates that would fit but need a
+    unique, in candidate order; [] unless "no uniques" is on. They stay
+    listed with the label "needs a unique", never silently hidden
+    (decision 0115 point 6)."""
+    if not rare_only(toggles):
+        return []
+    return [{"template": t["id"], "label": t["label"]}
+            for _n, t in _fits(templates, cls, toggles) if archetypes.needs_unique(t)]
+
+
+def _with_held(doc, templates, cls, toggles):
+    held = needs_unique_rows(templates, cls, toggles)
+    if held:
+        doc["needs_unique"] = held
+    return doc
 
 
 def stage_index(template, band):
@@ -414,6 +451,11 @@ def generate(inputs, tab, level, calc, clock=time.monotonic, budget_s=BUDGET_S,
     key = result_key(cls, toggles, inputs["table_sha"], inputs["pin"],
                      inputs["tree_version"], band)
     templates = inputs["view"]["templates"]
+    return _with_held(_generate(templates, cls, toggles, key, band, inputs, calc,
+                                clock, budget_s, limit), templates, cls, toggles)
+
+
+def _generate(templates, cls, toggles, key, band, inputs, calc, clock, budget_s, limit):
     if calc is None:
         return unscored(templates, cls, toggles, key, band, CALC_OFF)
     tree = inputs["tree"]

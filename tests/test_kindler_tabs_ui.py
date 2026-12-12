@@ -238,7 +238,7 @@ function fakeCore(tabs, opts) {
     return { tabs: core.tabs.map((t) => Object.assign({}, t, {
       label: t.label || ("Kindler " + t.id.slice(1)), custom_label: !!t.label,
       toggles: Object.assign({ melee: "unsure", spell: "unsure", minion: "unsure", bow: "unsure",
-        crit: "unsure", defence: "unsure" }, t.toggles) })),
+        crit: "unsure", defence: "unsure", no_uniques: "unsure" }, t.toggles) })),
       shown: core.shown, max: 6, full: full,
       full_text: full ? "You can keep 6 Kindler tabs. Close one to add another." : "" };
   }
@@ -321,7 +321,13 @@ async function main() {
       { result: { best: { template: "bow_a", label: "Lightning bow" } } }).text,
     K.resultText({ result: { template: "bow_a", scored: false, dps: null, ehp: null, partial: false, stale: true } },
       { result: { best: { template: "bow_a", label: "Lightning bow" }, note: "calc_off" } }),
-    K.resultText({ result: { template: "bow_a", scored: false, dps: 5, ehp: 5, partial: false, stale: false } }, null).text
+    K.resultText({ result: { template: "bow_a", scored: false, dps: 5, ehp: 5, partial: false, stale: false } }, null).text,
+    // KINDLER-NO-UNIQUES: a build that needs a unique is named, never hidden
+    K.resultText({ result: null }, { result: { best: null, note: "no_match",
+      needs_unique: [{ template: "w_a", label: "Axe warrior" }] } }).text,
+    K.resultText({ result: { template: "bow_a", scored: true, dps: 10, ehp: 20, partial: false, stale: false } },
+      { result: { best: { template: "bow_a", label: "Lightning bow" },
+        needs_unique: [{ template: "w_a", label: "Axe warrior" }, { template: "w_b", label: "Mace warrior" }] } }).text
   ];
 
   // 1. load: Pasted build first, the store's order, New last; Pasted shown
@@ -346,7 +352,7 @@ async function main() {
     sub: doc.getElementById("panel-build").getAttribute("data-sub"),
     title: doc.getElementById("kindler-title").textContent,
     posts: core.log.filter((l) => l.method === "POST").map((l) => l.body), stored: store.m["ashlight.buildsub"],
-    checked: ["melee", "spell", "minion", "bow", "crit", "defence"].map((k) =>
+    checked: ["melee", "spell", "minion", "bow", "crit", "defence", "no_uniques"].map((k) =>
       doc.getElementById("kt-" + k + "-unsure").checked),
     leftOff: doc.getElementById("kindler-left").getAttribute("aria-disabled"),
     rightOff: doc.getElementById("kindler-right").getAttribute("aria-disabled") };
@@ -484,7 +490,12 @@ def test_pure_helpers(run):
     assert run["cleanEmpty"] == ""
     assert run["step"] == ["pasted", "k1", "pasted", "k2", None]
     assert run["leagues"] == [["Standard"], ["Standard"], ["Dawn", "Standard"]]
-    none, nomatch, scored, unscored, plain = run["results"]
+    none, nomatch, scored, unscored, plain, held, heldtwo = run["results"]
+    assert held == ("No build fits these choices. Set one to Not sure and press Generate "
+                    "again. Axe warrior needs a unique item, so it was not scored.")
+    assert heldtwo == ("Lightning bow: 10 DPS, 20 EHP. Scored by Path of Building. Axe warrior, "
+                       "Mace warrior need a unique item, so they were not scored.")
+    assert "unique" not in nomatch and "unique" not in scored
     assert none == "No result yet. Pick what you want, then press Generate."
     assert nomatch.startswith("No build fits these choices.")
     assert scored.startswith("Lightning bow: 12,346 DPS, 6,789 EHP. Scored by Path of Building.")
@@ -501,7 +512,9 @@ def test_load_puts_pasted_build_first_in_the_store_order(run):
     assert load["labels"] == ["Pasted build", "Kindler 1", "Bow idea", "New Kindler tab"]
     assert load["current"] == ["kindler-pasted"] and load["stops"] == ["kindler-pasted"]
     assert load["card"] is None and load["sub"] is None  # built on first show
-    assert run["toggleInputs"] == [["yes", "no", "unsure"]] * 5 + [["life", "energy_shield", "hybrid", "unsure"]]
+    assert run["toggleInputs"] == ([["yes", "no", "unsure"]] * 5
+                                   + [["life", "energy_shield", "hybrid", "unsure"]]
+                                   + [["yes", "no", "unsure"]])  # no uniques, decision 0115
     assert run["classOptions"][0] == "" and "Ranger" in run["classOptions"]
     assert run["cardPlace"] == {"last": True, "labelled": "kindler-title",
                                 "cls": "card kindler-card"}
@@ -517,7 +530,7 @@ def test_arrow_keys_move_and_show_with_one_tab_stop(run):
     assert r["posts"] == [{"op": "show", "id": "k1"}]
     assert r["stored"] == "kindler"
     # every toggle starts at Not sure
-    assert r["checked"] == [True] * 6
+    assert r["checked"] == [True] * 7
     assert r["leftOff"] == "true" and r["rightOff"] is None
     assert run["end"]["current"] == ["kindler-tab-k2"] and run["end"]["focus"] == "kindler-tab-k2"
     assert run["end"]["blurs"] == 0  # a repaint never moves the focused sub-tab
