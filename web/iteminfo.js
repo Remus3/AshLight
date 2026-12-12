@@ -35,6 +35,9 @@
    the game words them, under "At gem level <n>" (a button made with
    button(doc, name, level) asks for that level, else level 1). The words
    are the repoe-fork export's; a field the reply lacks is left out.
+   GEM-POPOVER-GAPS (decision 0116 point 3) adds a "Requires" row (level
+   and attributes, only as the export states them for that gem level) and
+   an "Also grants" row (the other skills the gem grants, by name).
 
    TC-CALC-WHY (decision 0104): the Build card's DPS and EHP figures are
    buttons made with whyButton(doc, text, stat, title) (stat "dps" or
@@ -94,6 +97,7 @@
   var COSTS = { Mana: "Mana", Life: "Life", Ward: "Ward", ManaPerMinute: "Mana a minute",
                 LifePerMinute: "Life a minute", WardPerMinute: "Ward a minute" };
   var LEVEL_MAX = 40;
+  var REQ_ATTRS = [["strength", "Str"], ["dexterity", "Dex"], ["intelligence", "Int"]];
   /* TC-CALC-WHY: the breakdown body kind */
   var WHY_PATH = "/api/calcwhy?stat=";
   var WHY_STATS = ["dps", "ehp"];
@@ -186,6 +190,19 @@
 
   function secs(v) { return num(Math.round(v * 100) / 100) + " s"; }
 
+  /* GEM-POPOVER-GAPS: "Character level 12, 7 Dex, 20 Int" (the game's
+     order; "Character" so it does not read as the gem level); an
+     unknown key or a value that is not a positive number is left out. */
+  function reqText(r) {
+    if (!r || typeof r !== "object") { return ""; }
+    var out = [];
+    if (isNum(r.level) && r.level > 0) { out.push("Character level " + num(r.level)); }
+    REQ_ATTRS.forEach(function (a) {
+      if (isNum(r[a[0]]) && r[a[0]] > 0) { out.push(num(r[a[0]]) + " " + a[1]); }
+    });
+    return out.join(", ");
+  }
+
   /* A gem's rows and stat-line sections ({rows, sets}); an unknown cost
      type or field is left out. */
   function gemView(g) {
@@ -198,6 +215,7 @@
     add("Tags", tags.join(", "));
     var many = isNum(g.max_level) && g.max_level > 1;
     if (many && isNum(g.level)) { add("Gem level", num(g.level)); }
+    add("Requires", reqText(g.requirements));
     var costs = (Array.isArray(g.costs) ? g.costs : []).filter(function (c) {
       return c && COSTS[c.type] && isNum(c.amount);
     }).map(function (c) { return num(c.amount) + " " + COSTS[c.type]; });
@@ -208,6 +226,8 @@
     if (isNum(g.cost_multiplier) && g.cost_multiplier > 0) {
       add("Cost multiplier", num(g.cost_multiplier) + "%");
     }
+    add("Also grants", (Array.isArray(g.grants) ? g.grants : []).map(str).filter(Boolean)
+      .join(", "));
     var level = many && isNum(g.level) ? "At gem level " + num(g.level) : "Effect";
     var list = Array.isArray(g.sets) ? g.sets : [];
     list.forEach(function (st, i) {
