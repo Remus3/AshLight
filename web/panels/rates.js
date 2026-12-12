@@ -170,7 +170,7 @@
       // the player's click in their browser; AshLight requests nothing
       if (v.ninjaLink) {
         rows.push({ text: v.ninjaLink.text,
-          link: { href: v.ninjaLink.href, label: "poe.ninja", aria: v.ninjaLink.label },
+          link: { href: v.ninjaLink.href, label: "Price site", aria: v.ninjaLink.label },
           linkName: v.item || "this item" });
       }
       v.rows.forEach(function (r) {
