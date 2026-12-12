@@ -13,3 +13,25 @@ RELEASED 0.2.0 (session 52, operator phrase 'release 0.2.0'): prep a6150399, sta
 RELEASED 0.5.0 (session 60, release.py auto, decision 0102): prep b74adde6, tag v0.5.0 on origin, release-dry 47240672469 and release.yml 47244036295 green, immutable, 6 assets, attestation verified. The cadence gate allows one release a local day: never re-publish 0.5.0.
 - OPERATOR ANSWERS 2026-11-26 (session 29): OA-5 answered, default kept (the gh account as holder, name AshLight; rows GP-03, GP-09 need nothing more). OA-9 answered, decision 0017 kept (trade link only) for now. OA-8 DONE: POST /api/web-data on the running core (hello proof first) set web_data true, the contact to the project's issues page (webfetch.default_contact of config/public_repo.json; no personal value) and web_data_ack 1; read back by GET /api/web-data: web_data true, contact_set true, acked true, ack_needed false, blocked null; config/local.json reads web_data true, web_data_ack 1, contact equal to the issues page. Every other OA / open decision: default in force.
 
+SESSION 69 /done (2026-12-11): moved from AL-NEXT-SESSION.txt (session 68 Do NOT redo, session 68 /done In flight, NOTE and Status lines, the closed NINJA-POLICY-20261211 bullet).
+Do NOT redo (session 68, pushed): CPython 3.14.11 pin 5844e9d0; layout.save 9d5c2059; audit fixes 2c7f95c0, c779bca7; launch.py preview fix 51ade173, e8d1b7a4 (do not re-flip GATE-POE2-10 on a preview record); research read-back 0058a166; ggg-tree snapshot d4f40cbd; Kindler re-route 33d2a9ce; charjson 102d1386; PoB v0.25.0 pin 1876a888, 91c8ac84, 509a958a and GUI ref ecc76b35; Dependabot PR 6 d443045a (PR closed, DEPBOT-PR-6 closed in the fold); Kindler slow mark 371a728b; release 0.8.0 63568dbc, tag v0.8.0, b43a68f9 (one release a local day, never re-publish); CI-TEST-RUNTIME-RED filed 62b8527a (do not re-file).
+In flight (session 68 /done): nothing from this session; only the loop. Lane driver running (lane-driver.json 2026-12-11 19:37, tick 1 idle, 0 dispatched, runs 19/120, backoff 0); loop task Ready, enabled, next run 19:48; HALT and REG_OPEN absent.
+NOTE (session 68 /done): inbox triage: no new notes since the 2026-12-07 23:00 v37 kit FIX (adopted 65cbd5f4 2026-12-08). reap --apply: reap applied: 0 removed, 3 kept, 1 listed (base main) (lane-0, lane-1, lane-2 kept; adj-reroll listed, outside the fleet worktree roots). roadmap_fold: applied 9 new and 19 done row files (DEPBOT-PR-6 closed this /done, PR 6 read back CLOSED), pruned 19 done rows into docs/roadmap/archive/2026-12.md (7513df1f); roadmap lint ok 50 rows; blocked --past: NINJA-POLICY-20261211 undated. Board skipped (opt-out, not asked).
+Status (session 68 /done, 2026-12-11, fresh): gated whole suite GREEN on main c779bca7 (parallel 7419 passed, 9 skipped in 87.03 s; timing-calc-a 5 passed, timing-calc-b 5 passed, timing-rest 13 passed); npm 983/983; leak sweep ARMED needles=44, no HALT; /done commits: fold 7513df1f, the hand-off and archive block; main pushed through the git lock.
+- NINJA-POLICY-20261211 (session 68, row BLOCKED: session, undated): poe.ninja docs changed a policy line; a session re-reads decisions 0013 and 0026 against it and adds a dated note to both; `roadmap.py blocked --past` lists it undated (decision 0112 wants a date).
+
+SESSION 69 /done (2) (2026-12-11): moved from AL-NEXT-SESSION.txt to keep it under the 30 KB cap (closed bullets KIT DEFECT for MAIN, DEV-PORT, GO-PUBLIC STATUS; Do NOT redo (sessions 47-49)).
+- KIT DEFECT for MAIN: SENT 2026-11-29 as REPORT note
+  2026-11-29-1752-from-AL-REPORT-to-MAIN-kit-v33-defects.md (draft items 1-6
+  re-read on kit v33, plus FIFO loss, loop suite in slot 2, reap --apply
+  branch delete); read back: delivery.jsonl reached true 1/1, MAIN copy
+  sha256 e661d586... equal to the outbox copy; LOOP-KIT-REPORT-SEND closed.
+  A new gate traceback goes in a fresh note, not here.
+- DEV-PORT (ruled 2026-11-21): done at the cutover 2026-11-29: config
+  "port": 8961 read back, probe 8961 mode checkout, 8960 the installed copy.
+  Reverses if: an installed copy or installer self-test starts on 8960
+  while the checkout runs there.
+- GO-PUBLIC STATUS (sessions 32-33): repository PUBLIC 2026-11-27, GP-12,
+  GP-13, GP-15, GP-16 done; record docs/ops/public-flip-2026-11-27.md.
+Do NOT redo (sessions 47-49, pushed): full lines in archive blocks "SESSION 48 /done", "SESSION 49 /done", "SESSION 50 /done" of AL-2026-11-29.txt (rc.2 publish d88cd4c1, 94b2c7dc, 27c2fdf0; W63-PLAN 76fda8f2, waves 63-65 7520ca9d, f79c9530, 53c45f8e, decision 0098, fold ba1ac631; W66-PLAN 823054ce, wave 66 4a91f9d2, d854e0dc, soak c50d8905). Never delete or move tag v0.2.0-rc.1; never re-publish rc.2.
+
