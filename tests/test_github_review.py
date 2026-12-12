@@ -147,3 +147,19 @@ def test_security_names_the_help_version_line():
     assert '"AshLight <version> core server"' in flat
     src = (ROOT / "server" / "al" / "__main__.py").read_text(encoding="utf-8")
     assert 'description=f"{NAME} {VERSION} core server"' in src
+
+
+# REVIEW-GH-20261212: v0.8.0 placeholder and source-only script names
+
+def test_third_record_exists():
+    assert (REVIEWS / "2026-12-12.md").is_file()
+
+
+def test_bug_form_placeholder_is_current():
+    assert 'placeholder: "0.5.0"' not in _text(".github/ISSUE_TEMPLATE/bug.yml")
+
+
+def test_quick_start_optional_scripts_say_source_copy():
+    text = " ".join(_text("docs/guide/quick-start.md").split())
+    assert "in a source copy, `scripts\\setup.ps1 -TcCalc`" in text
+    assert "in a source copy, `scripts\\autostart.ps1 -Enable`" in text
