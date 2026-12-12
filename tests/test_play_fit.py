@@ -1871,6 +1871,381 @@ def test_the_kindler_editor_card_fits_at_compact_and_full_size(kindler_measures)
     assert not fails, "\n".join(fails[:40]) + "\n\n" + "\n".join(kindler_figures(kindler_measures))
 
 
+# -- DESIGN-DN-4-PAGER-FIT: the Last item card's pager with a long item name ---
+#
+# Design finding DN-4 (docs/design/reviews.log, wave 38): the compact pager
+# fit with a long item name was never measured. The Last item card's rows
+# (web/panels/itemcheck.js "eval-rows") page through ALSearch.rowPager; the
+# price rows of web/panels/rates.js renderPrice carry the item name in their
+# text ("Search the official trade site for <name>", the rolls and poe.ninja
+# rows) and end in a link control. This part fills the card on a static page
+# (the whole assembled page with Build and items shown, the real
+# web/pager.js, web/search.js and web/prices.js; no core, no network, no
+# port) with LONG_ITEM and walks every list page and every Full text page.
+# In the cockpit a list row is one 24 px line: the text takes the ellipsis
+# (its whole text in title) and the link stays whole inside the list; a Full
+# text line is never cut (it is the page that shows the whole text). Flow
+# sizes wrap, so there no part may run past the list or scroll the page.
+# Each size is a srcdoc iframe, as CP-1's picker, read back by the browser's
+# own --dump-dom run.
+
+PAGER_OUT = "al-pager-out"
+PAGER_SIZES = COCKPIT + FLOW
+# a long rare name plus its base (the core's price.text.item): 69 characters
+LONG_ITEM = "Wanderingblademaster's Everlasting Torment, Advanced Sacrificial Garb"
+PAGER_CHECK_ROWS = (
+    "Upgrade for Body Armour: more life and more fire resistance than what you wear.",
+    "Path of Building: +4.2 percent DPS, +6.8 percent EHP against your worn item.",
+    "Body Armour: +38 maximum life (+12.4)",
+    "Body Armour: +21 percent fire resistance (+6.1)")
+
+
+def eval_rows_size():
+    """web/panels/itemcheck.js EVAL_ROWS {full, compact}, read from the
+    source so a stale copy fails here."""
+    src = srcpaths.path("panels/itemcheck.js").read_text(encoding="utf-8")
+    m = re.search(r"var EVAL_ROWS = \{ full: (\d+), compact: (\d+) \};", src)
+    assert m, "web/panels/itemcheck.js EVAL_ROWS moved"
+    return {"full": int(m.group(1)), "compact": int(m.group(2))}
+
+
+def pager_price():
+    """A price card answer with all three links for LONG_ITEM (the shapes
+    web/prices.js priceView accepts)."""
+    q = "%7B%22query%22%3A%7B%7D%7D"
+    return {"id": 7, "status": "link", "at": 1,
+            "url": f"https://www.pathofexile.com/trade2/search/poe2/Standard?q={q}",
+            "reroll_url": f"https://www.pathofexile.com/trade2/search/poe2/Standard?q={q}",
+            "ninja_url": "https://poe.ninja/poe2/economy/standard/body-armours",
+            "listings": [],
+            "text": {"item": LONG_ITEM,
+                     "sentence": "No listings yet for " + LONG_ITEM + "; open the trade site.",
+                     "rows": ["Asking 12 exalted, listed 2 hours ago",
+                              "Asking 15 exalted, listed 5 hours ago"]}}
+
+
+_PAGER_JS = r"""
+(function () {
+  var doc = document;
+  var send = function (o) {
+    o.vw = innerWidth; o.vh = innerHeight;
+    parent.document.getElementById(__OUT__).textContent += JSON.stringify(o) + "\n";
+  };
+  window.addEventListener("load", function () {
+    try {
+      Array.prototype.forEach.call(doc.querySelectorAll("[role=tabpanel]"), function (p) {
+        p.hidden = p.id !== "panel-build";
+      });
+      Array.prototype.forEach.call(doc.querySelectorAll("[role=tab]"), function (t) {
+        t.setAttribute("aria-selected", String(t.getAttribute("aria-controls") === "panel-build"));
+      });
+      var name = __NAME__;
+      doc.getElementById("eval-empty").hidden = true;
+      doc.getElementById("eval-body").hidden = false;
+      var word = doc.getElementById("eval-word");
+      word.textContent = "Upgrade"; word.setAttribute("data-verdict", "upgrade");
+      var item = doc.getElementById("eval-item");
+      item.textContent = name; item.setAttribute("title", name);
+      doc.getElementById("price-body").hidden = false;
+      doc.querySelector("#price-badge .word").textContent = "Search";
+      doc.getElementById("eval-when").textContent = "Checked at 12:34";
+      // web/panels/rates.js renderPrice, the rows in its order
+      var v = window.ALPrices.priceView(__PRICE__, null, null);
+      var rows = __CHECK__.map(function (t) { return { text: t }; });
+      if (v.sentence) { rows.push({ text: v.sentence }); }
+      rows.push({ text: v.link.text, link: { href: v.link.href, label: "Trade site" },
+                  linkName: v.item });
+      rows.push({ text: v.rerollLink.text, link: { href: v.rerollLink.href,
+                  label: "Trade site (rolls)", aria: v.rerollLink.label }, linkName: v.item });
+      rows.push({ text: v.ninjaLink.text, link: { href: v.ninjaLink.href,
+                  label: "poe.ninja", aria: v.ninjaLink.label }, linkName: v.item });
+      v.rows.forEach(function (r) { rows.push({ text: r.text }); });
+      // web/panels/pager.js linkOut
+      var linkOut = function (l, n) {
+        var a = doc.createElement("a");
+        a.className = "out"; a.textContent = l.label; a.href = l.href;
+        a.target = "_blank"; a.rel = "noopener noreferrer";
+        a.setAttribute("aria-label", l.aria || n + " on " + l.label + " (opens in a new tab)");
+        return a;
+      };
+      var S = window.ALSearch;
+      var pg = S.rowPager(doc, {
+        label: "the item check", size: __SIZE__,
+        sizeClass: function () { return S.sizeClass(doc); },
+        text: function (r) { return r.text; },
+        controls: function (d, r) { return r.link ? [linkOut(r.link, r.linkName)] : []; }
+      });
+      doc.getElementById("eval-rows").replaceChildren(pg.node);
+      pg.set(rows);
+      var rect = function (e) { var r = e.getBoundingClientRect();
+        return { t: r.top, b: r.bottom, l: r.left, r: r.right, w: r.width, h: r.height }; };
+      var shown = function (e) { return e.getClientRects().length > 0; };
+      var part = function (e) {
+        var cs = getComputedStyle(e), o = rect(e);
+        o.sw = e.scrollWidth; o.cw = e.clientWidth; o.text = e.textContent;
+        o.title = e.getAttribute("title"); o.ellipsis = cs.textOverflow === "ellipsis";
+        return o;
+      };
+      var card = doc.getElementById("evalbox");
+      var fit = function () {
+        var cs = getComputedStyle(card), cr = card.getBoundingClientRect();
+        var inner = cr.bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
+        var last = cr.top;
+        Array.prototype.forEach.call(card.querySelectorAll(".card-page:not([hidden]) > *"),
+          function (k) { if (shown(k)) { last = Math.max(last, k.getBoundingClientRect().bottom); } });
+        return { slack: Math.floor(inner) - Math.ceil(last),
+                 clip: card.scrollHeight - card.clientHeight };
+      };
+      var pages = [];
+      var walk = function (mode) {
+        for (var i = 0; i < 20; i++) {
+          var st = pg.state(), lis = [];
+          Array.prototype.forEach.call(pg.list.children, function (li) {
+            var o = part(li);
+            var span = li.className.indexOf("al-row-ctl") >= 0 ? li.firstChild : li;
+            o.ctl = span !== li;
+            o.span = part(span);
+            var a = li.querySelector("a.out");
+            o.link = a ? part(a) : null;
+            o.lines = Array.prototype.map.call(li.querySelectorAll(".al-pager-line"), part);
+            lis.push(o);
+          });
+          var btns = [];
+          Array.prototype.forEach.call(pg.bar.querySelectorAll("button"), function (b) {
+            if (shown(b)) { var o = part(b); btns.push(o); }
+          });
+          var f = fit();
+          pages.push({ mode: mode, index: st.index, cls: st.sizeClass, rows: lis,
+                       list: rect(pg.list), host: rect(pg.node), bar: rect(pg.bar),
+                       buttons: btns, slack: f.slack, clip: f.clip });
+          if (!st.hasNext) { break; }
+          pg.press("next");
+        }
+        for (var k = 0; k < 20; k++) { pg.press("prev"); }
+      };
+      walk("list");
+      pg.press("toggle");
+      walk("text");
+      pg.press("toggle");
+      var de = doc.documentElement;
+      send({ root: parseFloat(getComputedStyle(de).fontSize), total: rows.length,
+             item: part(item), head: rect(item.parentNode), card: rect(card), pages: pages,
+             doc: { sh: de.scrollHeight, ch: de.clientHeight, sw: de.scrollWidth,
+                    cw: de.clientWidth } });
+    } catch (e) { send({ error: String(e && e.stack || e) }); }
+  });
+}());
+"""
+
+
+def pager_page(sizes=PAGER_SIZES):
+    """The outer page: one srcdoc iframe per size, each the assembled page
+    without its scripts, plus web/pager.js, web/search.js, web/prices.js
+    and the script that fills the Last item card and walks its pager."""
+    html = srcpaths.index_html(encoding="utf-8")
+    links = []
+    for href in re.findall(r'<link rel="stylesheet" href="([^"]+)">', html):
+        if href == "/tokens.css":
+            links.append(ROOT / "ops" / "fleet_kit" / "tokens.css")
+        elif href.startswith("/web/"):
+            links.append(srcpaths.path(href[len("/web/"):]))
+    body = html[html.index("<body>") + len("<body>"):html.index("</body>")]
+    body = htmlscan.cut(body, comments=False, repl="", eat_space=True)
+    js = (_PAGER_JS.replace("__OUT__", json.dumps(PAGER_OUT))
+          .replace("__NAME__", json.dumps(LONG_ITEM))
+          .replace("__PRICE__", json.dumps(pager_price()))
+          .replace("__CHECK__", json.dumps(list(PAGER_CHECK_ROWS)))
+          .replace("__SIZE__", json.dumps(eval_rows_size())))
+    head = "".join(f'<link rel="stylesheet" href="{_file_url(p)}">\n' for p in links)
+    scripts = "".join(f'<script src="{_file_url(srcpaths.path(n))}"></script>\n'
+                      for n in ("pager.js", "search.js", "prices.js"))
+    inner = ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+             f"<title>pager long name</title>\n{head}</head>\n<body>\n{body}\n"
+             f"{scripts}<script>{js}</script>\n</body>\n</html>\n")
+    frames = "".join(f'<iframe width="{w}" height="{h}" style="border: 0; display: block" '
+                     f'srcdoc="{htmllib.escape(inner, quote=True)}"></iframe>\n'
+                     for w, h in sizes)
+    return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+            f"<title>pager sizes</title>\n</head>\n<body style=\"margin: 0\">\n"
+            f"<pre id=\"{PAGER_OUT}\"></pre>\n{frames}</body>\n</html>\n")
+
+
+def measure_pager(browser, folder, sizes=PAGER_SIZES):
+    """{"<w>x<h>": measures} for every frame."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    page = folder / "pager.html"
+    page.write_text(pager_page(sizes), encoding="utf-8")
+    cmd = [browser, "--headless=new", "--disable-gpu", "--in-process-gpu", "--no-first-run",
+           "--no-default-browser-check", "--disable-extensions", "--hide-scrollbars",
+           "--force-device-scale-factor=1", f"--user-data-dir={folder / 'profile'}",
+           "--window-size=2000,2400", "--dump-dom", page.as_uri()]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", timeout=ci_scale(120))
+    m = re.search(r'<pre id="' + PAGER_OUT + r'">(.*?)</pre>', r.stdout, re.S)
+    assert m and m.group(1).strip(), f"no pager measures; stderr: {r.stderr[-1500:]}"
+    out = {}
+    for line in htmllib.unescape(m.group(1)).splitlines():
+        if line:
+            row = json.loads(line)
+            out[size_key(row["vw"], row["vh"])] = row
+    return out
+
+
+def _past(p, box):
+    return p["l"] < box["l"] - EDGE_PX or p["r"] > box["r"] + EDGE_PX
+
+
+def pager_failures(measures):
+    """Every long-name pager part that is cut, runs past the list, wraps in
+    the cockpit, sits under 24 px, or makes the card clip or the page scroll."""
+    fails = []
+    for key, m in sorted(measures.items()):
+        if "error" in m:
+            fails.append(f"{key}: {m['error'][:300]}")
+            continue
+        w, h = parse_key(key)
+        cls, s = size_class(w, h)
+        cockpit = cls != "flow"
+        d = m["doc"]
+        if d["sw"] > d["cw"]:
+            fails.append(f"{key}: horizontal scroll {d['sw'] - d['cw']} px")
+        it = m["item"]
+        if it["sw"] > it["cw"] + EDGE_PX and not (it["ellipsis"] and it["title"] == LONG_ITEM):
+            fails.append(f"{key}: the item name is cut with no ellipsis or title")
+        if _past(it, m["card"]):
+            fails.append(f"{key}: the item name runs out of the card")
+        for pg in m["pages"]:
+            where = f"{key} {pg['mode']} page {pg['index'] + 1}"
+            if cockpit and pg["clip"] > 1:
+                fails.append(f"{where}: the card clips {pg['clip']} px")
+            # the card page is a flex column whose pager slot takes the
+            # free height (margin-top: auto), so its last child sits on the
+            # content box: slack 0 is a fit, under 0 is a cut
+            if cockpit and pg["slack"] < 0:
+                fails.append(f"{where}: card slack {pg['slack']} px (min 0)")
+            if _past(pg["bar"], pg["host"]):
+                fails.append(f"{where}: the pager row runs past the list")
+            for b in pg["buttons"]:
+                if _past(b, pg["bar"]) or b["sw"] > b["cw"] + EDGE_PX:
+                    fails.append(f"{where}: the {b['text']!r} button is cut")
+                if b["w"] < TARGET_MIN - 0.01 or b["h"] < TARGET_MIN - 0.01:
+                    fails.append(f"{where}: the {b['text']!r} button is {b['w']:.1f}x{b['h']:.1f} px")
+            for i, r in enumerate(pg["rows"]):
+                name = f"{where} row {i + 1}"
+                # a plain row is its own ellipsis box (checked as the text
+                # below); a control row's box must hold its text and link
+                if (r.get("ctl") and r["sw"] > r["cw"] + EDGE_PX) or _past(r, pg["list"]):
+                    fails.append(f"{name} runs {r['sw'] - r['cw']} px past the list")
+                if pg["mode"] == "text":
+                    for j, ln in enumerate(r["lines"]):
+                        if ln["sw"] > ln["cw"] + EDGE_PX or _past(ln, pg["list"]):
+                            fails.append(f"{name} line {j + 1} is cut ({ln['sw']} of "
+                                         f"{ln['cw']} px): {ln['text']!r}")
+                    continue
+                sp = r["span"]
+                if sp["sw"] > sp["cw"] + EDGE_PX and not (sp["ellipsis"] and sp["title"]):
+                    fails.append(f"{name}: the text is cut with no ellipsis or title")
+                if cockpit and r["h"] > 1.5 * m["root"] + EDGE_PX:
+                    fails.append(f"{name} takes {r['h']:.0f} px, not one line")
+                a = r["link"]
+                if a is not None and (_past(a, pg["list"]) or a["sw"] > a["cw"] + EDGE_PX
+                                      or a["w"] <= 0):
+                    fails.append(f"{name}: the {a['text']!r} link is cut or past the list")
+    return fails
+
+
+def _fake_pager(**patch):
+    def box(l, r, t=0, h=24, sw=None, cw=None, text="x", title=None, ellipsis=True):
+        return {"l": l, "r": r, "t": t, "b": t + h, "w": r - l, "h": h, "text": text,
+                "sw": sw if sw is not None else r - l, "cw": cw if cw is not None else r - l,
+                "title": title, "ellipsis": ellipsis}
+    row = box(20, 300)
+    row.update(ctl=True, span=box(20, 200, sw=400, cw=180, title="long"),
+               link=box(208, 300, text="poe.ninja"), lines=[])
+    line = box(20, 290, h=22)
+    text_row = box(20, 300, h=88)
+    text_row.update(span=box(20, 300), link=None, lines=[line])
+    page = {"mode": "list", "index": 0, "cls": "compact", "rows": [row],
+            "list": box(20, 300), "host": box(20, 300), "bar": box(20, 300),
+            "buttons": [box(250, 300, text="Next")], "slack": 10, "clip": 0}
+    text_page = dict(page, mode="text", rows=[text_row])
+    m = {"root": 16, "total": 1, "item": box(60, 300, sw=500, cw=240, title=LONG_ITEM),
+         "head": box(20, 300), "card": box(10, 310), "pages": [page, text_page],
+         "doc": {"sh": 700, "ch": 700, "sw": 1024, "cw": 1024}}
+    for k, v in patch.items():
+        target, field = k.split("__")
+        obj = {"row": row, "span": row["span"], "link": row["link"], "line": line,
+               "page": page, "item": m["item"], "doc": m["doc"]}[target]
+        obj[field] = v
+    return {"1024x700": m}
+
+
+def test_pager_failures_catch_each_cut_part():
+    assert pager_failures(_fake_pager()) == []
+    cases = {
+        "past the list": {"row__sw": 400},
+        "no ellipsis or title": {"span__ellipsis": False},
+        "link is cut": {"link__r": 330},
+        "not one line": {"row__h": 48},
+        "line 1 is cut": {"line__sw": 330},
+        "card clips": {"page__clip": 12},
+        "card slack": {"page__slack": -1},
+        "item name is cut": {"item__title": None},
+        "horizontal scroll": {"doc__sw": 1030},
+    }
+    for want, patch in cases.items():
+        fails = pager_failures(_fake_pager(**patch))
+        assert len(fails) == 1 and want in fails[0], (want, fails)
+    # a flow size wraps: a two-line row and a tall card are fine there
+    flow = {"320x640": _fake_pager(row__h=48, page__slack=-40)["1024x700"]}
+    assert pager_failures(flow) == []
+    assert pager_failures({"1024x700": {"error": "boom"}}) == ["1024x700: boom"]
+    # a plain row is its own ellipsis box: its scroll width is the cut text
+    plain = _fake_pager(row__ctl=False, row__sw=400)
+    assert pager_failures(plain) == []
+    assert pager_failures(_fake_pager(page__slack=0)) == []
+
+
+@pytest.fixture(scope="module")
+def pager_measures(tmp_path_factory):
+    browser = find_browser()
+    if not browser:
+        pytest.skip("headless Chrome / Edge not found")
+    return measure_pager(browser, tmp_path_factory.mktemp("pager_fit"))
+
+
+def test_the_long_name_pager_was_measured_at_every_size(pager_measures):
+    assert set(pager_measures) == {size_key(w, h) for w, h in PAGER_SIZES}, sorted(pager_measures)
+    size = eval_rows_size()
+    for key, m in pager_measures.items():
+        assert "error" not in m, (key, m)
+        w, h = parse_key(key)
+        cls = size_class(w, h)[0]
+        lists = [p for p in m["pages"] if p["mode"] == "list"]
+        texts = [p for p in m["pages"] if p["mode"] == "text"]
+        # every row was on a list page and on a Full text page
+        assert sum(len(p["rows"]) for p in lists) == m["total"], key
+        assert sum(len(p["rows"]) for p in texts) == m["total"], key
+        assert all(r["lines"] for p in texts for r in p["rows"]), key
+        want = "compact" if cls == "compact" else "full"
+        assert {p["cls"] for p in m["pages"]} == {want}, key
+        assert max(len(p["rows"]) for p in lists) == size[want], key
+        links = [r["link"]["text"] for p in lists for r in p["rows"] if r["link"]]
+        assert links == ["Trade site", "Trade site (rolls)", "poe.ninja"], (key, links)
+        named = [r for p in lists for r in p["rows"] if LONG_ITEM in r["span"]["text"]]
+        assert len(named) >= 3, key
+        if cls != "flow":
+            # the long name really is cut in the cockpit: the ellipsis is tested
+            assert any(r["span"]["sw"] > r["span"]["cw"] for r in named), key
+
+
+def test_the_compact_pager_fits_a_long_item_name(pager_measures):
+    fails = pager_failures(pager_measures)
+    assert not fails, "\n".join(fails[:40])
+
+
 # UX-SETTINGS-STATUS-WRAP (review docs/reviews/ux/2026-11-28.md P2-4; design
 # 0001 section 9 rule 6): a dashboard sentence outside Play wraps, never
 # truncates, so no -status / -said element outside #panel-play carries the
