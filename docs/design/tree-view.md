@@ -202,6 +202,18 @@ Decision [0114](../decisions/0114-tree-interaction.md) part B and its
   never in game.", with one "Undo my changes" button; the hover line
   names a changed node "planned here" or "taken out here". A new model
   drops entries it already holds.
+- Path to node (TREE-PATH-TO-NODE, decision 0114 part A): a click on a
+  passive not next to the plan also plans the fewest-node route that
+  joins it (breadth first over the export links, hidden ones included,
+  from every planned node, else the class start; equal routes keep the
+  lowest node id at each step back from the target; other starts never
+  crossed). The added nodes are a set, drawn as planned, with no order.
+  A route past the level's points is drawn whole and the plan line adds
+  "n past the c points you have at this level."; nothing is trimmed.
+  The polite line says the route once: "Also planned k on the way.". A
+  second click on the target takes out the target only (deliberate: the
+  route is a set, so which nodes came with which click is not kept);
+  "Undo my changes" clears them all.
 - Measured (tests/test_budgets.py, 4,866 nodes, 9,706 links, 2026-12-12):
   4.6 ms a frame for the whole tree and 0.7 ms zoomed in (budget 8 ms,
   half a 60 Hz frame), 2.1 MB page heap (ceiling 12 MB), 4.0 MB core

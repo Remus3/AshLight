@@ -85,6 +85,41 @@ Reverses if: players want the plan copy kept across reloads (then a
 bounded store row), the full reply passes 768 KB on a real tree, a frame
 passes 8 ms on the dev host, or the keys clash with a page shortcut.
 
+## Amendment 2026-12-12 (TREE-PATH-TO-NODE built)
+
+Self-adjudicated by the build lane (decision 0113), recorded here.
+
+Decision: (a) the route runs in the page (web/panels/tree.js route())
+over the full view, because the plan copy is page state only and is
+never sent (amendment above, b); server/al/theorycraft/treepath.py is
+the reference and tests/test_tree_path.py holds the two equal on a
+fixture graph and on a real full view; (b) "the allocated set" is every
+node in the plan copy (planned by this level, next or later), so a click
+joins the nearest planned node; (c) the tie rule walks back from the
+target, taking at each step the lowest-id neighbour one step closer;
+(d) links the game hides (hideConnection) are still links and may be
+crossed (the full view sends them as "x"); ascendancy nodes, masteries
+and other classes' starts are never crossed; (e) the cap is the model's
+own budget line, archetypes.point_budget(level) (one point a level after
+the first, quest book points not counted), sent as "cap"; the plan line
+adds " {n} past the {cap} points you have at this level." while past
+it, and a far click says "Also planned {k} on the way." once on the
+polite line (design review TP-1);
+(f) a second click on the target takes out the target only, the route
+stays (Undo my changes clears all); with no route (a cut node) the click
+plans the node alone, as before.
+
+Alternatives: a server route taking the plan copy (rejected: it would
+send the page-only copy); a weighted or nearest-target route (rejected:
+scoring); undoing the whole route on a second click (rejected: the
+route is unordered, so which nodes belong to "that click" is not kept).
+
+Why: one deterministic BFS in two languages, held equal by a test, keeps
+the page-only rule and the reference testable in stdlib Python.
+
+Reverses if: the page and reference drift on a real tree, players want
+book points in the cap, or a hidden link proves not to be a real link.
+
 ## Alternatives
 
 - Refuse interaction and keep the read-only view (rejected: the operator

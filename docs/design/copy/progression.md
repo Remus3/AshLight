@@ -99,7 +99,14 @@ Shown in place of the ascendancy drawing when there is nothing to draw
   the centre.`; a plan change is also said once on the shared polite line; after a
   key move the hover line names that passive; the plan line (wraps)
   `Planned here: {a} added, {r} taken out. Only on this page, never in game.`
-  (shown only after a change) and its button `Undo my changes`.
+  (shown only after a change) and its button `Undo my changes`. When the
+  passives planned by this level pass the level's points
+  (TREE-PATH-TO-NODE), the line goes on:
+  ` {n} past the {cap} points you have at this level.`; a far click that
+  planned a route says once on the polite line, after the node's own
+  line, `Also planned {k} on the way.` and the same points sentence. A
+  second click on the target takes out the target only; each route node
+  takes its own click, and `Undo my changes` clears them all.
 - Legend: `Filled: planned by this level. Dashed ring: take next. Thin
   ring: later. Dot: not in the plan. Grey lines: context. Outer ring: new
   since the last change.` (14 px, muted)

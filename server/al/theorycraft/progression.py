@@ -359,6 +359,7 @@ def full_view(tree, model):
     hub = _hub(main)
     if hub is not None:
         out["hub"] = hub
+    out.update(_route_fields(main, ids, view.get("start"), model.get("level")))
     out["key"] = model.get("key")
     if _size(out) > FULL_MAX_BYTES:
         out["names"] = {k: v[:1] for k, v in out["names"].items()}
@@ -366,6 +367,33 @@ def full_view(tree, model):
         out["names"] = {k: v for k, v in out["names"].items() if kind_of(main[int(k)]) != "s"}
     if _size(out) > FULL_MAX_BYTES:
         out["names"] = {}
+    return out
+
+
+def _route_fields(main, ids, start, level):
+    """TREE-PATH-TO-NODE (decision 0114 part A): what the page's route()
+    needs beside the drawn links: "x" the export links the game hides
+    (hideConnection; still links, so a route may cross them) as [i, j]
+    index pairs, "start" the class start id when it is drawn, and "cap"
+    the passive point budget at the shown level (shown, never enforced)."""
+    index = {nid: i for i, nid in enumerate(ids)}
+    hidden, seen = [], set()
+    for nid in ids:
+        for oid in main[nid].links:
+            if oid not in index or oid == nid:
+                continue
+            pair = (min(nid, oid), max(nid, oid))
+            if pair in seen:
+                continue
+            seen.add(pair)
+            if getattr(main[nid], "hide_links", False) or getattr(main[oid], "hide_links", False):
+                hidden.append([index[pair[0]], index[pair[1]]])
+    out = {"x": hidden}
+    if isinstance(start, int) and start in index:
+        out["start"] = start
+    budget = archetypes.point_budget(level) if isinstance(level, int) else None
+    if isinstance(budget, int):
+        out["cap"] = budget
     return out
 
 
@@ -811,6 +839,8 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
         note = words.NO_TREE
     guide_books = books(guide, area_id, zone)
     tview = tree_view(tree, main, start) if tree_ok else None
+    if tview is not None and isinstance(start, int):
+        tview["start"] = start  # TREE-PATH-TO-NODE: the route's fallback source
     aview = asc_view(tree, asc_name, asc) if tree_ok else None
     asc_note = ""
     if tree_ok and aview is None and source != "none":

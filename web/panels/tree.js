@@ -256,8 +256,65 @@
     return o || r[4];
   }
 
-  /* A click on node i: a node not in the plan is planned, a planned one
-     taken out; a second click undoes it. A class or ascendancy start is no
+  /* TREE-PATH-TO-NODE (decision 0114 part A): the fewest-node route that
+     joins node i to the plan, as an array of node indices sorted by id (a
+     set, no order: decision 0097), [] when i is planned, null with no
+     route. Breadth first over the view's links ("e" plus the hidden links
+     "x"), from every node in the plan (state not "o"), else from the
+     class start "start"; equal routes keep, from i back, the lowest node
+     id at each step. Other starts are never crossed. No scoring, no Path
+     of Building call. The reference is server/al/theorycraft/treepath.py
+     (tests/test_tree_path.py holds the two together). */
+  function route(view, over, i) {
+    var n = view && view.n, r = n && n[i];
+    if (!r) { return null; }
+    var startId = num(view.start) ? view.start : null;
+    var ok = function (k) { return !RING[n[k][3]] || n[k][0] === startId; };
+    if (!ok(i) || n[i][0] === startId) { return null; }
+    var adj = n.map(function () { return []; });
+    [view.e || [], view.x || []].forEach(function (list) {
+      list.forEach(function (e) {
+        var a = e[0], b = e[1];
+        if (n[a] && n[b] && a !== b && ok(a) && ok(b)) { adj[a].push(b); adj[b].push(a); }
+      });
+    });
+    var src = [], startAt = -1;
+    n.forEach(function (row, k) {
+      if (row[0] === startId) { startAt = k; }
+      if (!RING[row[3]] && stateOf(view, over, k) !== "o") { src.push(k); }
+    });
+    if (!src.length) {
+      if (startAt < 0) { return null; }
+      src = [startAt];
+    }
+    if (src.indexOf(i) >= 0) { return []; }
+    var byId = function (a, b) { return n[a][0] - n[b][0]; };
+    src.sort(byId);
+    var dist = {}, queue = src.slice(), head = 0;
+    src.forEach(function (k) { dist[k] = 0; });
+    while (head < queue.length && dist[i] === undefined) {
+      var cur = queue[head++];
+      adj[cur].slice().sort(byId).forEach(function (o) {
+        if (dist[o] === undefined) { dist[o] = dist[cur] + 1; queue.push(o); }
+      });
+    }
+    if (dist[i] === undefined) { return null; }
+    var out = [i], at = i;
+    while (dist[at] > 1) {
+      var best = -1;
+      adj[at].forEach(function (o) {
+        if (dist[o] === dist[at] - 1 && (best < 0 || n[o][0] < n[best][0])) { best = o; }
+      });
+      at = best;
+      out.push(at);
+    }
+    return out.sort(byId);
+  }
+
+  /* A click on node i: a node not in the plan is planned together with
+     the fewest-node route that joins it to the plan (route(); just the
+     node when none is known), a planned one is taken out alone; a second
+     click undoes the node itself. A class or ascendancy start is no
      passive: the same `over` comes back. Returns a new map on a change. */
   function toggle(view, over, i) {
     var r = view && view.n && view.n[i];
@@ -265,16 +322,30 @@
     var next = {};
     Object.keys(over || {}).forEach(function (k) { next[k] = over[k]; });
     var want = stateOf(view, over, i) === "o" ? "h" : "o";
-    if (want === r[4]) { delete next[r[0]]; } else { next[r[0]] = want; }
+    var all = want === "h" ? (route(view, over, i) || [i]) : [i];
+    all.forEach(function (k) {
+      var row = view.n[k];
+      if (want === row[4]) { delete next[row[0]]; } else { next[row[0]] = want; }
+    });
     return next;
   }
 
-  /* {added, removed}: the plan copy's changes against the model. */
+  /* {added, removed, over}: the plan copy's changes against the model,
+     and how many passives planned by this level sit past the view's point
+     cap "cap" (0 with no cap). Shown, never trimmed (decision 0114 point
+     4). */
   function planCounts(view, over) {
-    var c = { added: 0, removed: 0 };
+    var c = { added: 0, removed: 0, over: 0 };
     Object.keys(over || {}).forEach(function (k) {
       if (over[k] === "h") { c.added += 1; } else { c.removed += 1; }
     });
+    if (view && num(view.cap) && Array.isArray(view.n)) {
+      var have = 0;
+      view.n.forEach(function (r, k) {
+        if (!RING[r[3]] && stateOf(view, over, k) === "h") { have += 1; }
+      });
+      c.over = Math.max(0, have - view.cap);
+    }
     return c;
   }
 
@@ -441,6 +512,7 @@
     STATE_WORDS: STATE_WORDS, frame: frame, mapper: mapper, paths: paths, render: render,
     hit: hit, label: label, counts: counts,
     MIN_VIEW_SPAN: MIN_VIEW_SPAN, MAX_VIEW_SCALE: MAX_VIEW_SCALE, PLAN_WORDS: PLAN_WORDS,
-    fit: fit, pan: pan, zoom: zoom, stateOf: stateOf, nearest: nearest, toggle: toggle, planCounts: planCounts
+    fit: fit, pan: pan, zoom: zoom, stateOf: stateOf, nearest: nearest, toggle: toggle, planCounts: planCounts,
+    route: route
   };
 }));
