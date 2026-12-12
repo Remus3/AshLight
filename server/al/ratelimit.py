@@ -62,6 +62,12 @@ def _header(headers, name):
     return None
 
 
+def _ascii_digits(text):
+    """True only for a non-empty run of ASCII 0-9 (str.isdigit() also
+    accepts e.g. U+00B2, which int() then refuses)."""
+    return text.isascii() and text.isdigit()
+
+
 def _ints(text, n):
     parts = text.strip().split(":")
     if len(parts) != n:
@@ -69,7 +75,7 @@ def _ints(text, n):
     out = []
     for p in parts:
         p = p.strip()
-        if not p.isdigit():
+        if not _ascii_digits(p):
             return None
         out.append(int(p))
     return out
@@ -107,7 +113,7 @@ def retry_after_s(text, wall_now):
     if not text:
         return None
     text = text.strip()
-    if text.isdigit():
+    if _ascii_digits(text):
         return float(int(text))
     try:
         when = email.utils.parsedate_to_datetime(text)

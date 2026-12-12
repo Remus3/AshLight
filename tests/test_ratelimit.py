@@ -167,6 +167,19 @@ def test_wait_is_capped():
     assert rl.wait_s("k") == ratelimit.MAX_WAIT_S
 
 
+def test_non_ascii_digits_are_dropped_not_raised():
+    # RATELIMIT-UNICODE-DIGIT: U+00B2 is str.isdigit() but int() refuses it
+    sup2 = chr(0xB2)
+    _, rl = make()
+    bad = "5:" + sup2 + ":60"
+    rl.observe("k", 200, hdrs({"Ip": bad + ",3:10:60"}, {"Ip": bad},
+                              extra={"Retry-After": sup2}))
+    assert rl.rules("k") == {"Ip": [(3, 10, 60)]}
+    assert rl.wait_s("k") == 0.0
+    assert ratelimit.retry_after_s(sup2, 0.0) is None
+    assert ratelimit.parse_windows(bad) == []
+
+
 def test_unknown_rule_names_are_obeyed():
     c, rl = make()
     rl.observe("k", 200, hdrs({"Nebula": "1:20:60"}, {"Nebula": "1:20:0"}))
