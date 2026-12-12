@@ -69,9 +69,9 @@ changed with Change a key under Settings, Keys.
 
 - Prices: tick "Use web data" under Prices and web data (a contact there is
   optional). AshLight then fetches prices and game data by itself.
-- Full build numbers: `scripts\setup.ps1 -TcCalc` installs the optional calc
+- Full build numbers: in a source copy, `scripts\setup.ps1 -TcCalc` installs the optional calc
   component (Path of Building PoE2 run unmodified as a separate program).
-- Start at logon: `scripts\autostart.ps1 -Enable` starts AshLight in the tray
+- Start at logon: in a source copy, `scripts\autostart.ps1 -Enable` starts AshLight in the tray
   when you log on; `-Disable` turns it off.
 
 To stop AshLight, right-click the tray icon and choose Quit AshLight. An
