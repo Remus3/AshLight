@@ -36,7 +36,7 @@ PRESSED_INTERVAL_S (1 h) while a press matched it in the last PRESSED_FOR_S
 (24 h). note_press() keeps that press time in memory only (no disk write on
 the press path); the next refresh copies it into the cache doc and saves it
 with the round. With Currency hourly in RatesClient that is at most
-24 + 22 x 8 = 200 overview GETs a day while nobody presses.
+24 + 22 x 8 = 200 (8 + 14 book types) overview GETs a day while nobody presses.
 
 DATA-PRICE-SHAPE-GUARD (F-085): a 200 answer whose lines are present but
 yield no usable entry, or whose kept entries are fewer than half of 5 or
@@ -94,7 +94,7 @@ BUILTIN_UNIQUE = ("UniqueWeapons", "UniqueArmours", "UniqueAccessories",
 # stackable kinds of the exchange overview (research 0019).
 BUILTIN_EXCHANGE = ("Fragments", "Abyss", "UncutGems", "LineageSupportGems",
                     "Essences", "SoulCores", "Idols", "Runes", "Ritual",
-                    "Expedition", "Delirium", "Breach", "Verisium")
+                    "Expedition", "Delirium", "Breach", "Verisium", "Forgemarks")
 TYPES_PATH = Path(__file__).resolve().parent / "data" / "price_types.json"
 TYPES_MAX = 40  # names per list
 TYPES_MAX_BYTES = 64 * 1024
