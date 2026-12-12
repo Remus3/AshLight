@@ -14,7 +14,8 @@ field can carry an expression. Schema 1:
                WEAPON-BASE; an attack template, toggle melee or bow, needs
                one so Path of Building has a weapon to attack with),
                "stages": [<stage>, ...], "src", "checked" (YYYY-MM-DD)}
-    stage:    {"id", "label", "trigger", "level" (the character level the
+    stage:    {"id", "label", "kind" (optional: "levelling", the default,
+               or "endgame"), "trigger", "level" (the character level the
                stage plans for; its point budget), "bonus_points" (optional,
                authored passive points beyond levels, e.g. from quests),
                "skills": [{"name", "sockets", "supports": [names]}],
@@ -30,6 +31,16 @@ field can carry an expression. Schema 1:
     trigger:  {"kind": "level", "min", "max"} | {"kind": "act", "act"} |
               {"kind": "zone", "zone": <world_areas id>} |
               {"kind": "area_level", "min", "max"}
+
+KINDLER-ENDGAME-STAGE (decision 0115 points 1 and 2): a template may end
+with one stage of kind "endgame", after at least one levelling stage. Its
+"passives" are the whole authored endgame tree in allocation order, not a
+continuation of the levelling prefix, and its "ascendancy" the whole
+ascendancy list (still apart, point 14); so it may name levelling nodes
+again, never one twice in its own lists. The validator checks its route,
+order and point budget on its own lists from the class (and ascendancy)
+start; resolve drops an unmapped node with a note like any stage. Scored
+by Path of Building only, never optimised: AshLight searches nothing.
 
 Three layers:
 - `validate` / `load` / `watch`: the structural check; the tracked file is
@@ -109,6 +120,8 @@ RANGED_CLASSES = words.RANGED_CLASSES
 WEAPON_CLASSES = MELEE_CLASSES + RANGED_CLASSES
 TOGGLE_CLASSES = {"melee": MELEE_CLASSES, "bow": (words.BOW_CLASS,)}
 TRIGGER_KINDS = ("level", "act", "zone", "area_level")
+LEVELLING, ENDGAME = "levelling", "endgame"
+STAGE_KINDS = (LEVELLING, ENDGAME)
 
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ID = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
@@ -117,7 +130,7 @@ _SLOTS = {s.lower(): s for s in model.SLOTS}
 
 _TEMPLATE_KEYS = {"id", "label", "class", "ascendancy", "toggles", "defence",
                   "weapon", "stages", "src", "checked"}
-_STAGE_KEYS = {"id", "label", "trigger", "level", "bonus_points", "skills",
+_STAGE_KEYS = {"id", "label", "kind", "trigger", "level", "bonus_points", "skills",
                "gems", "passives", "ascendancy", "focus", "src", "checked"}
 _SKILL_KEYS = {"name", "sockets", "supports"}
 _GEM_KEYS = {"name", "action", "level", "for"}
@@ -241,6 +254,11 @@ def _stage(st, where, seen):
     if not _text(st.get("label"), LABEL_MAX):
         raise ValueError(f"{where} has no short label")
     _provenance(st, where)
+    kind = st.get("kind", LEVELLING)
+    if kind not in STAGE_KINDS:
+        raise ValueError(f"{where} kind is not one of {', '.join(STAGE_KINDS)}")
+    if kind == ENDGAME:
+        seen = set()  # a whole own tree: levelling nodes may come again
     trig = _trigger(st.get("trigger"), where)
     if not _int(st.get("level"), MIN_LEVEL, MAX_LEVEL):
         raise ValueError(f"{where} level is not {MIN_LEVEL} to {MAX_LEVEL}")
@@ -268,7 +286,7 @@ def _stage(st, where, seen):
         if nid in seen:
             raise ValueError(f"{where} repeats passive {nid}")
         seen.add(nid)
-    return {"id": st["id"], "label": st["label"], "trigger": trig,
+    return {"id": st["id"], "label": st["label"], "kind": kind, "trigger": trig,
             "level": st["level"], "bonus_points": bonus, "skills": skills,
             "gems": gems, "passives": passives, "ascendancy": asc,
             "focus": _focus(st.get("focus", {}), where),
@@ -305,6 +323,10 @@ def _template(t, where):
         cleaned.append(_stage(st, f"{where} stage {i}", seen))
     if len({s["id"] for s in cleaned}) != len(cleaned):
         raise ValueError(f"{where} repeats a stage id")
+    ends = [i for i, s in enumerate(cleaned) if s["kind"] == ENDGAME]
+    if ends and (ends != [len(cleaned) - 1] or len(cleaned) < 2):
+        raise ValueError(f"{where} endgame stage is not the one last stage "
+                         f"after levelling")
     trial = 0
     for s in cleaned:
         if s["ascendancy"] is not None:
@@ -766,8 +788,12 @@ def _check_template(t, tree, gems, area_ids, problems, notes, bases=None):
                 if tree.asc_of(nid) != t["ascendancy"]:
                     problems.append(f"{where}: ascendancy node {nid} is not a "
                                     f"{t['ascendancy']} node")
-        main.extend(passives)
-        asc.extend(asc_nodes)
+        if st.get("kind") == ENDGAME:
+            # decision 0115 point 1: a whole own tree, checked from the starts
+            main, asc = list(passives), list(asc_nodes)
+        else:
+            main.extend(passives)
+            asc.extend(asc_nodes)
         if len(main) > point_budget(st["level"], st["bonus_points"]):
             problems.append(f"{where}: {len(main)} passives pass the point budget "
                             f"of {point_budget(st['level'], st['bonus_points'])} "

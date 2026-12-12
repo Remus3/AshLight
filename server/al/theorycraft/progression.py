@@ -406,9 +406,17 @@ def _pob_states(tree, build, cur, nxt):
     return main, asc
 
 
+def _endgame(stage):
+    """KINDLER-ENDGAME-STAGE (decision 0115): the endgame stage is a whole
+    own tree, not part of the levelling order this view walks."""
+    return isinstance(stage, dict) and stage.get("kind") == archetypes.ENDGAME
+
+
 def _kindler_order(plan):
     out = []
     for st in plan.get("stages") or []:
+        if _endgame(st):
+            continue
         for p in st.get("passives") or []:
             nid = _int(p.get("id")) if isinstance(p, dict) else None
             if nid is not None and nid not in out:
@@ -441,7 +449,7 @@ def _kindler_states(plan, stage_i, level):
     asc, trial, asc_due = {}, None, []
     for i, st in enumerate(stages):
         a = st.get("ascendancy")
-        if not isinstance(a, dict):
+        if not isinstance(a, dict) or _endgame(st):
             continue
         state = "l"
         if stage_i is not None:

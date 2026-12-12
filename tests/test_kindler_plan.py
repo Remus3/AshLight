@@ -558,3 +558,79 @@ def test_route_plan_refuses_extra_fields_and_gone_tab(tmp_path):
 def test_route_set_is_unchanged():
     assert plug.ROUTES == {("POST", "/api/kindler-generate"): plug.post_generate}
     assert plug.OPS == ("generate", "read", "plan")
+
+
+# --- KINDLER-ENDGAME-STAGE (decision 0115 points 1 and 2) -------------------
+
+def _endgame_inputs(**kw):
+    return _inputs(fx.endgame_template(), **kw)
+
+
+def _spec(xml):
+    root = ET.fromstring(xml)
+    nodes = root.find("Tree").find("Spec").get("nodes")
+    return [int(n) for n in nodes.split(",") if n], int(root.find("Build").get("level"))
+
+
+def test_plan_shows_the_endgame_stage_last_with_its_own_spec():
+    inputs = _endgame_inputs()
+    plan = kindlerplan.build_plan(_template(inputs), tree=inputs["tree"])
+    kinds = [s["kind"] for s in plan["stages"]]
+    assert kinds == ["levelling", "levelling", "levelling", "endgame"]
+    end = plan["stages"][-1]
+    assert end["id"] == "endgame" and end["label"] == "Endgame"
+    assert [n["id"] for n in end["passives"]] == [101, 105, 106, 102]
+    assert end["passives"][1]["name"] == "Melee Damage"
+    # its own count, not a running total on top of the levelling stages
+    assert end["points"] == 4 and end["budget"] == archetypes.point_budget(30)
+    assert end["ascendancy"]["nodes"] == [{"id": 301, "name": "Stone Skin"},
+                                          {"id": 302, "name": "Giant Blood"}]
+    # the levelling running count is unchanged
+    assert [s["points"] for s in plan["stages"][:3]] == [3, 6, 6]
+
+
+def test_compose_xml_endgame_spec_is_its_own_list_not_the_prefix():
+    t = _template(_endgame_inputs())
+    ids = kindler.tree_ids(_endgame_inputs()["tree"], t)
+    nodes, level = _spec(kindler.compose_xml(t, 3, 0, ids))
+    assert nodes == [101, 105, 106, 102, 301, 302] and level == 30
+    # a levelling stage still composes the cumulative prefix
+    nodes, level = _spec(kindler.compose_xml(t, 2, 0, ids))
+    assert nodes == [101, 102, 103, 104, 105, 106, 301, 302] and level == 20
+
+
+def test_engine_scores_the_endgame_stage_at_its_band_and_when_level_is_unknown():
+    templates = _endgame_inputs()["view"]["templates"]
+    toggles = genstore.default_toggles()
+    for band, want in ((kindler.BAND_ALL, "endgame"), ("21-30", "endgame"),
+                       ("11-20", "maps")):
+        cands = kindler.candidates(templates, "Warrior", toggles, band)
+        assert {templates[0]["stages"][c["stage"]]["id"] for c in cands} == {want}, band
+
+
+def test_generate_scores_the_endgame_spec_through_pob_only():
+    seen = []
+
+    def calc(build, swaps):
+        seen.append(_spec(build.raw_xml))
+        return {"dps": 100.0, "ehp": 1000.0}
+    doc = kindler.generate(_endgame_inputs(), {"class": "Warrior"}, None, calc)
+    assert doc["scored"] and doc["best"]["stage"] == "endgame"
+    assert seen and all(s == ([101, 105, 106, 102, 301, 302], 30) for s in seen)
+
+
+def test_current_stage_reaches_the_endgame_band():
+    plan = kindlerplan.build_plan(_template(_endgame_inputs()))
+    got = kindlerplan.current_stage(plan, {"area_id": "MapX", "area_level": 85, "level": 88})
+    assert got == {"stage": 3, "id": "endgame", "by": "area_level"}
+    got = kindlerplan.current_stage(plan, {"area_id": "MapX", "area_level": 70, "level": 70})
+    assert got["id"] == "maps"
+
+
+def test_progression_keeps_the_levelling_order_apart_from_the_endgame_spec():
+    from server.al.theorycraft import progression
+    plan = kindlerplan.build_plan(_template(_endgame_inputs()))
+    assert progression._kindler_order(plan) == [101, 102, 103, 104, 105, 106]
+    main, asc, due, trial, asc_due = progression._kindler_states(plan, 1, 7)
+    # the endgame stage's ascendancy list does not re-state the trial nodes
+    assert asc == {301: "d", 302: "d"} and trial == 1 and asc_due == [301, 302]

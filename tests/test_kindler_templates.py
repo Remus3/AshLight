@@ -58,6 +58,10 @@ def _gem_names(stage):
     return names
 
 
+def _levelling(t):
+    return [s for s in t["stages"] if s["kind"] != archetypes.ENDGAME]
+
+
 # --- the file -----------------------------------------------------------
 
 def test_file_is_ascii_lf_and_ends_with_newline():
@@ -90,11 +94,15 @@ def test_every_template_has_a_class_ascendancy_and_defence(table):
 
 def test_stages_run_from_the_first_zone_to_maps(table):
     for t in table["templates"]:
-        stages = t["stages"]
+        stages = _levelling(t)
         assert len(stages) >= 5, t["id"]
         first, last = stages[0]["trigger"], stages[-1]["trigger"]
         assert first == {"kind": "zone", "zone": acts.FIRST_AREA}, t["id"]
-        assert last["kind"] == "area_level" and last["max"] == archetypes.MAX_LEVEL
+        assert last["kind"] == "area_level" and last["min"] == 65, t["id"]
+        # KINDLER-ENDGAME-STAGE: the endgame band takes over up to the cap
+        end = t["stages"][-1]["trigger"]
+        assert end["kind"] == "area_level" and end["max"] == archetypes.MAX_LEVEL
+        assert end["min"] == last["max"] + 1, t["id"]
         acts_seen = [s["trigger"]["act"] for s in stages if s["trigger"]["kind"] == "act"]
         assert acts_seen == sorted(acts_seen) and len(set(acts_seen)) == len(acts_seen)
         assert acts_seen[:4] == [1, 2, 3, 4], t["id"]
@@ -176,7 +184,7 @@ def test_gem_levels_are_left_out(table):
 
 def test_ascendancy_trials_one_to_four_in_order(table):
     for t in table["templates"]:
-        trials = [s["ascendancy"]["trial"] for s in t["stages"] if s["ascendancy"]]
+        trials = [s["ascendancy"]["trial"] for s in _levelling(t) if s["ascendancy"]]
         assert trials == [1, 2, 3, 4], t["id"]
         for s in t["stages"]:
             if s["ascendancy"]:
@@ -191,7 +199,7 @@ def test_point_budget_and_order_without_caches(table):
 def test_every_stage_adds_passives_within_budget(table):
     for t in table["templates"]:
         total = 0
-        for st in t["stages"]:
+        for st in _levelling(t):
             assert st["passives"], f"{t['id']} {st['id']}"
             total += len(st["passives"])
             assert total <= archetypes.point_budget(st["level"], st["bonus_points"])
@@ -201,6 +209,59 @@ def test_no_bonus_points_are_claimed(table):
     """Quest passive points are left out (no permitted source names them)."""
     for t in table["templates"]:
         assert all(st["bonus_points"] == 0 for st in t["stages"]), t["id"]
+
+
+# --- KINDLER-ENDGAME-STAGE (decision 0115 points 1 and 2) -------------------
+
+def test_every_template_ends_with_one_authored_endgame_stage(table):
+    for t in table["templates"]:
+        kinds = [s["kind"] for s in t["stages"]]
+        assert kinds.count(archetypes.ENDGAME) == 1, t["id"]
+        end = t["stages"][-1]
+        assert end["kind"] == archetypes.ENDGAME and end["id"] == "endgame", t["id"]
+        assert end["label"] == "Endgame", t["id"]
+        assert end["level"] > _levelling(t)[-1]["level"], t["id"]
+        assert end["src"].startswith("AshLight-authored"), t["id"]
+
+
+def test_endgame_spec_is_whole_within_budget_and_differs_from_levelling(table):
+    for t in table["templates"]:
+        end = t["stages"][-1]
+        assert len(end["passives"]) == len(set(end["passives"])), t["id"]
+        assert len(end["passives"]) <= archetypes.point_budget(
+            end["level"], end["bonus_points"]), t["id"]
+        levelling = {n for s in _levelling(t) for n in s["passives"]}
+        mine = set(end["passives"])
+        # an authored endgame tree: it takes nodes the levelling route did
+        # not and refunds some it did (the respec set difference, 0115 point 3)
+        assert mine - levelling and levelling - mine, t["id"]
+        # most of the levelling route stays: a respec, not a new character
+        assert len(mine & levelling) * 2 > len(levelling), t["id"]
+
+
+def test_endgame_ascendancy_is_the_whole_levelling_ascendancy(table):
+    for t in table["templates"]:
+        end = t["stages"][-1]
+        held = [n for s in _levelling(t) if s["ascendancy"]
+                for n in s["ascendancy"]["nodes"]]
+        assert end["ascendancy"] == {"trial": archetypes.MAX_TRIALS, "nodes": held}, t["id"]
+
+
+def test_endgame_skills_continue_the_maps_skills(table):
+    for t in table["templates"]:
+        end, maps = t["stages"][-1], _levelling(t)[-1]
+        assert end["skills"] == maps["skills"] and end["gems"] == [], t["id"]
+        assert end["focus"] == maps["focus"], t["id"]
+
+
+def test_endgame_route_checks_against_the_cached_tree(table, tree):
+    report = archetypes.check(table, tree=tree)
+    assert not [p for p in report["problems"] if "endgame" in p], report["problems"]
+    view = archetypes.resolve(table, tree=tree)
+    assert not [n for n in view["notes"] if "endgame" in n and "dropped" in n]
+    for t in view["templates"]:
+        assert t["stages"][-1]["passives"] == next(
+            x for x in table["templates"] if x["id"] == t["id"])["stages"][-1]["passives"]
 
 
 # --- the real caches --------------------------------------------------

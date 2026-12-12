@@ -16,7 +16,10 @@ a plan document, stage by stage from levelling to maps:
 - the passives this stage adds, in the authored allocation order, the
   running point count and the stage's point budget; ascendancy nodes apart
   with the trial number ("after your Nth Ascendancy trial", worded by the
-  page; never a claim the trial was done; points 14 and 15);
+  page; never a claim the trial was done; points 14 and 15); each stage
+  carries its "kind": "levelling", or "endgame" for the last stage of
+  decision 0115 point 1, whose passives are its whole own tree and whose
+  point count is its own (not the running count);
 - per-slot item focus. With the calc on, the stats of the non-weapon
   slots are ranked by Path of Building's per-mod weights (decision 0024,
   delta.mod_weights on one probe carrier item, `focus_weights`); stats
@@ -221,10 +224,14 @@ def build_plan(template, weights=None, fit=None, tree=None, note=""):
             skills.append(dict(_gem(sk["gem"]), sockets=sk["sockets"],
                                supports=[dict(_gem(s), applies=fits.get(s["name"]))
                                          for s in sk["supports"]]))
-        points += len(st["passives"])
+        kind = st.get("kind") or archetypes.LEVELLING
+        # an endgame stage is a whole own tree (decision 0115): its own count
+        points = len(st["passives"]) if kind == archetypes.ENDGAME \
+            else points + len(st["passives"])
         asc = st["ascendancy"]
         stages.append({
-            "id": st["id"], "label": st["label"], "trigger": dict(st["trigger"]),
+            "id": st["id"], "label": st["label"], "kind": kind,
+            "trigger": dict(st["trigger"]),
             "level": st["level"], "skills": skills,
             "gems": [{"name": g["name"], "action": g["action"], "for": g["for"],
                       "level": g["level"], "checked": g["checked"],

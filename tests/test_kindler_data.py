@@ -695,3 +695,95 @@ def test_resolve_sets_skill_ids_for_skill_gems_only():
     assert "skill_id" not in plain["templates"][0]["stages"][0]["skills"][0]["gem"]
     no_base = ar.resolve(table, tree=_tree(), gems=_gems(), variants=_variants())
     assert "skill_id" not in no_base["templates"][0]["stages"][0]["skills"][0]["gem"]
+
+
+# --- KINDLER-ENDGAME-STAGE (decision 0115 points 1 and 2) -------------------
+
+def test_endgame_stage_validates_as_its_own_spec():
+    table = ar.validate(kf.table_doc(kf.endgame_template()))
+    stages = table["templates"][0]["stages"]
+    assert [s["kind"] for s in stages] == ["levelling"] * 3 + ["endgame"]
+    end = stages[-1]
+    # a complete own list: it may hold levelling nodes again (not a repeat)
+    assert end["passives"] == [101, 105, 106, 102]
+    assert end["ascendancy"] == {"trial": 1, "nodes": [301, 302]}
+    assert ar.ENDGAME == "endgame" and ar.STAGE_KINDS == ("levelling", "endgame")
+
+
+def test_stage_kind_defaults_to_levelling_and_is_a_known_word():
+    table = ar.validate(kf.table_doc())
+    assert {s["kind"] for s in table["templates"][0]["stages"]} == {"levelling"}
+    t = kf.endgame_template()
+    t["stages"][-1]["kind"] = "boss"
+    _bad(kf.table_doc(t), "kind")
+    t = kf.template()
+    t["stages"][1]["kind"] = "levelling"
+    assert ar.validate(kf.table_doc(t))["templates"][0]["stages"][1]["kind"] == "levelling"
+
+
+def test_endgame_stage_is_the_one_last_stage_after_levelling():
+    t = kf.endgame_template()
+    t["stages"].insert(1, t["stages"].pop())
+    _bad(kf.table_doc(t), "endgame")
+    t = kf.endgame_template()
+    t["stages"].append(kf.endgame_stage(id="endgame_two"))
+    _bad(kf.table_doc(t), "endgame")
+    t = kf.template(stages=[kf.endgame_stage()])
+    _bad(kf.table_doc(t), "endgame")
+
+
+def test_endgame_stage_refuses_a_repeat_inside_its_own_list():
+    t = kf.endgame_template()
+    t["stages"][-1]["passives"] = [101, 105, 101]
+    _bad(kf.table_doc(t), "repeats passive")
+    t = kf.endgame_template()
+    t["stages"][-1]["ascendancy"] = {"trial": 1, "nodes": [301, 301]}
+    _bad(kf.table_doc(t), "repeats passive")
+    t = kf.endgame_template()
+    t["stages"][-1]["ascendancy"] = {"trial": 1, "nodes": [101]}
+    _bad(kf.table_doc(t), "repeats passive")
+
+
+def test_check_passes_the_endgame_fixture():
+    rep = ar.check(ar.validate(kf.table_doc(kf.endgame_template())), _tree(), _gems())
+    assert rep["problems"] == [] and rep["ok"] is True
+
+
+def test_check_endgame_route_and_order_start_fresh():
+    # its own list from the class start: 102 alone is not reachable even
+    # though the levelling stages took 101 before it
+    t = kf.endgame_template()
+    t["stages"][-1]["passives"] = [102, 103]
+    rep = ar.check(ar.validate(kf.table_doc(t)), _tree(), _gems())
+    assert any("endgame" in p and "not connected" in p and "102" in p
+               for p in rep["problems"])
+    t = kf.endgame_template()
+    t["stages"][-1]["passives"] = [105, 101]
+    rep = ar.check(ar.validate(kf.table_doc(t)), _tree(), _gems())
+    assert any("endgame" in p and "order" in p and "105" in p for p in rep["problems"])
+
+
+def test_check_endgame_budget_counts_its_own_list_only():
+    t = kf.endgame_template()
+    t["stages"][-1]["level"] = 5                      # 4 points, 4 nodes
+    assert ar.check(ar.validate(kf.table_doc(t)), _tree(), _gems())["ok"]
+    t["stages"][-1]["level"] = 4                      # 3 points, 4 nodes
+    rep = ar.check(ar.validate(kf.table_doc(t)), _tree(), _gems())
+    assert any("endgame" in p and "point budget" in p for p in rep["problems"])
+
+
+def test_check_endgame_ascendancy_route_starts_fresh():
+    t = kf.endgame_template()
+    t["stages"][-1]["ascendancy"] = {"trial": 1, "nodes": [302]}
+    rep = ar.check(ar.validate(kf.table_doc(t)), _tree(), _gems())
+    assert any("endgame" in p and "302" in p and "not connected" in p
+               for p in rep["problems"])
+
+
+def test_resolve_drops_an_unmapped_endgame_node_with_a_note():
+    t = kf.endgame_template()
+    t["stages"][-1]["passives"] = [101, 9898, 105]
+    view = ar.resolve(ar.validate(kf.table_doc(t)), tree=_tree(), gems=_gems())
+    end = view["templates"][0]["stages"][-1]
+    assert end["kind"] == "endgame" and end["passives"] == [101, 105]
+    assert any("endgame" in n and "9898" in n and "dropped" in n for n in view["notes"])
