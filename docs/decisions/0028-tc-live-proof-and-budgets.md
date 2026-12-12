@@ -163,3 +163,46 @@ The drift guard rows change only together with bridge.lua.
   test_idle_stop_never_fires_mid_press, test_game_idle_stops_the_calc;
   tests/test_audit_exe_path.py test_verified_is_cached_by_mtime_and_size;
   tests/test_math_perf.py test_luajit_memory_stays_under_ceiling (B17).
+
+## Amendment 2026-12-11 (POB-GUI-REF-V0-25-0, runbook 9a step 3)
+
+- Decision: the v0.25.0 pin has its own GUI reference, the sidecar
+  `Cache\tc_bridge\gui_expected-v0.25.0.json` (`"pob": "v0.25.0"`, the
+  same build_xml, pobb.in Nqt6FK5lIc6F), so the live comparison runs in
+  "same" mode within 0.1 percent; the v0.25.0 acceptance in
+  `gui_expected.json` is no longer used. The numbers were read without
+  the headless bridge: the official unmodified PoB-PoE2 v0.25.0 Windows
+  portable release (PathOfBuildingCommunity-PoE2-Portable.zip from the
+  GitHub release, sha256
+  53a1c864a462170c34c732f84781f5bdb0a98be0a346f02beab4cceeca3f4fe8, equal
+  to the release API digest; tag commit
+  9a094f80853e72e5ca4a71530363dd5ea478dcb0 = the pin; its 995 Lua files
+  equal the pinned checkout) ran from the sidecar Build folder in
+  standalone mode (user data beside the exe, no Documents folder),
+  opened a copy of the build from its Settings.xml last-build entry, and
+  saved it with one Ctrl+S sent only after the foreground window was
+  checked to be that PoB process. The 17 values are the saved file's
+  PlayerStat elements, cross-checked against a screenshot of the PoB
+  window (Hit DPS 27,729.8, Total DPS inc. Ignite 27,838.0, Effective Hit
+  Pool 31,900).
+- GUI v0.25.0 vs headless bridge v0.25.0: all 17 equal to the last
+  printed digit (TotalDPS 27729.773, CombinedDPS 27837.974, FullDPS
+  39364.154, TotalEHP 31899.909, Life 1887, Mana 747, Spirit 115,
+  EnergyShield 1738, Evasion 19583, CritChance 17.27, Str 146, Dex 203,
+  Int 87, resists 75 / 71 / 73 / 30). Against the v0.23.1 GUI the moved
+  outputs are TotalDPS +0.001 %, CombinedDPS +0.356 %, FullDPS +0.253 %,
+  TotalEHP -0.537 %, as the POB-V0-25-0 acceptance read them.
+- Budgets re-measured 2026-12-11 on this machine, v0.25.0, reference
+  build (tests/test_math_perf.py, two runs through the suite gate):
+  cold start 2.48 to 2.50 s (budget 5 s; was 1.2 to 1.3 s on v0.23.1),
+  load_build 0.41 to 0.42 s (1.5 s), reload 0.20 to 0.22 s, median
+  0.21 to 0.23 s (1 s), set_item + outputs warm 0.11 to 0.14 s (0.5 s),
+  luajit working set 442 to 449 MB, peak 448 to 454 MB (768 MB, B17).
+  Press times (tests/test_math_e2e_live.py, warm shared bridge): first
+  ring check 8.86 s (budget 30 s), warm checks 2.9 to 4.1 s (12 s),
+  repeat 1.1 s (4 s), augment stage 5.9 to 6.0 s, killed-calc fallback
+  0.58 s, recovery 3.26 s. tests/test_budgets.py green. Every budget
+  holds; no constant moves. The cold start doubled with the larger
+  v0.25.0 data and stays under half its budget.
+- Reverses if: a later pin's GUI differs from its bridge past 0.1
+  percent, or the cold start passes 5 s.
