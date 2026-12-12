@@ -314,6 +314,10 @@
         }).filter(function (g) { return g.name && g.action; }),
         passives: arr(st.passives).map(nodeOf).filter(Boolean),
         points: int(st.points), budget: int(st.budget),
+        respec: obj(st.respec) ? {
+          refund: arr(st.respec.refund).map(nodeOf).filter(Boolean),
+          take: arr(st.respec.take).map(nodeOf).filter(Boolean)
+        } : null,
         ascendancy: asc ? { trial: int(asc.trial), nodes: arr(asc.nodes).map(nodeOf).filter(Boolean) } : null,
         focus: arr(st.focus).filter(obj).map(function (f) {
           return { slot: str(f.slot), stats: arr(f.stats).map(function (x) {
@@ -1155,6 +1159,28 @@
         return r;
       }));
     }
+    if (st.respec) { rows = rows.concat(respecRows(s, st.respec)); }
+    return rows;
+  }
+
+  /* KINDLER-RESPEC-ADVICE (decision 0115 point 3): the set difference
+     between the levelling spec and this endgame spec, in words and names;
+     no order of its own beyond the authored lists. */
+  function respecRows(s, rs) {
+    var rows = [head("Respec from levelling")];
+    if (!rs.refund.length && !rs.take.length) {
+      rows.push(para("Your levelling passives already match this stage."));
+      return rows;
+    }
+    [["Refund", rs.refund], ["Take", rs.take]].forEach(function (x) {
+      var n = x[1].length;
+      if (!n) { return; }
+      rows.push(para(x[0] + " " + n + (n === 1 ? " passive:" : " passives:")));
+      // bullets, not numbers: the respec has no order of its own
+      rows = rows.concat(x[1].map(function (n) {
+        return { li: el(s.doc, "li", "", n), list: "ul", cls: "kindler-passives", rows: 0.5 };
+      }));
+    });
     return rows;
   }
 

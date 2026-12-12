@@ -211,6 +211,32 @@ def _node(tree, nid):
     return {"id": nid, "name": name}
 
 
+def _spec_ids(stage):
+    """A stage's passive ids then its ascendancy ids, authored order."""
+    asc = stage["ascendancy"]
+    return list(stage["passives"]) + (list(asc["nodes"]) if asc else [])
+
+
+def respec_advice(levelling, endgame, tree=None):
+    """KINDLER-RESPEC-ADVICE (decision 0115 point 3): the set difference
+    between the levelling spec (every levelling stage's nodes, first
+    appearance order) and the endgame spec, as {"refund", "take",
+    "refund_count", "take_count"}. Refund = in levelling, not endgame (levelling
+    order); take = in endgame, not levelling (the endgame list's order). No
+    search and no order of its own."""
+    have = []
+    for st in levelling:
+        for n in _spec_ids(st):
+            if n not in have:
+                have.append(n)
+    want = _spec_ids(endgame)
+    refund = [n for n in have if n not in want]
+    take = [n for n in dict.fromkeys(want) if n not in have]
+    return {"refund": [_node(tree, n) for n in refund],
+            "take": [_node(tree, n) for n in take],
+            "refund_count": len(refund), "take_count": len(take)}
+
+
 def build_plan(template, weights=None, fit=None, tree=None, note=""):
     """The plan document of one resolved template. `weights` is
     focus_weights() or None (authored focus), `fit(skill, supports)` the
@@ -243,6 +269,10 @@ def build_plan(template, weights=None, fit=None, tree=None, note=""):
                 "trial": asc["trial"], "nodes": [_node(tree, n) for n in asc["nodes"]]},
             "focus": stage_focus(st["focus"], weights),
         })
+        if kind == archetypes.ENDGAME:
+            levelling = [s for s in template["stages"]
+                         if (s.get("kind") or archetypes.LEVELLING) != archetypes.ENDGAME]
+            stages[-1]["respec"] = respec_advice(levelling, st, tree)
     return {"template": template["id"], "label": template["label"],
             "class": template["class"], "ascendancy": template.get("ascendancy"),
             "focus": FOCUS_POB if weights is not None else FOCUS_AUTHORED,

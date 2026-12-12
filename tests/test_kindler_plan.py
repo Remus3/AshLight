@@ -634,3 +634,31 @@ def test_progression_keeps_the_levelling_order_apart_from_the_endgame_spec():
     main, asc, due, trial, asc_due = progression._kindler_states(plan, 1, 7)
     # the endgame stage's ascendancy list does not re-state the trial nodes
     assert asc == {301: "d", 302: "d"} and trial == 1 and asc_due == [301, 302]
+
+
+# --- KINDLER-RESPEC-ADVICE (decision 0115 point 3) ---------------------------
+
+def test_endgame_stage_names_the_refund_and_take_sets_with_counts():
+    plan = kindlerplan.build_plan(_template(_endgame_inputs()))
+    end = plan["stages"][-1]
+    # levelling spec 101-106 + 301, 302; endgame keeps 101, 105, 106, 102
+    assert [n["id"] for n in end["respec"]["refund"]] == [103, 104]
+    assert end["respec"]["take"] == []
+    assert end["respec"]["refund_count"] == 2 and end["respec"]["take_count"] == 0
+    assert all("name" in n for n in end["respec"]["refund"])
+    assert all("respec" not in st for st in plan["stages"][:-1])
+
+
+def test_respec_take_set_is_in_endgame_not_levelling_in_authored_order():
+    t = _template(_endgame_inputs())
+    t["stages"][-1]["passives"] = [101, 107, 105, 102, 108]
+    t["stages"][-1]["ascendancy"] = {"trial": 1, "nodes": [302, 303]}
+    end = kindlerplan.build_plan(t)["stages"][-1]
+    assert [n["id"] for n in end["respec"]["take"]] == [107, 108, 303]
+    assert [n["id"] for n in end["respec"]["refund"]] == [103, 104, 106, 301]
+    assert end["respec"]["take_count"] == 3 and end["respec"]["refund_count"] == 4
+
+
+def test_respec_is_absent_without_an_endgame_stage():
+    plan = kindlerplan.build_plan(_template())
+    assert all("respec" not in st for st in plan["stages"])
