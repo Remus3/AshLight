@@ -108,13 +108,16 @@ def test_header_shows_the_mark_and_a_hidden_name():
     # own files (no GGG art), decorative (empty alt, aria-hidden), in a 20 px
     # box. UI-HEADER-TEXT (decision 0082 part 2): the visible name left of
     # the tabs is gone; the h1 keeps "AshLight" only as .sr-only text, and
-    # document.title stays "AshLight".
+    # document.title stays "AshLight". DESIGN-UH-1-MARK-NAME (design 0001,
+    # reviews.log UH-1): the mark is the only visible identity cue, so the h1
+    # carries title="AshLight" as its hover name.
     html = srcpaths.index_html()
     head = html[html.index('<header class="bar">'):html.index("</header>")]
     h1 = head[head.index("<h1"):head.index("</h1>") + len("</h1>")]
     img = ('<img class="brand-mark" src="/web/favicon.svg" alt="" '
            'aria-hidden="true" width="20" height="20">')
-    assert h1 == '<h1 class="brand">' + img + '<span class="sr-only">AshLight</span></h1>'
+    assert h1 == ('<h1 class="brand" title="AshLight">' + img
+                  + '<span class="sr-only">AshLight</span></h1>')
     assert "<title>AshLight</title>" in html
     assert head.count("<img") == 1
     css = srcpaths.read("app.css")
