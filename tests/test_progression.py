@@ -526,7 +526,10 @@ def test_the_copy_sheet_lists_every_template():
             assert f"`{v}`" in sheet, name
     js = (ROOT / "web" / "panels" / "progression.js").read_text(encoding="ascii")
     for word in ("Next up", "Item check", "Progression", "Back to build",
-                 "Skills and supports", "Hover a node to read it."):
+                 "Skills and supports",
+                 "Click a passive to plan it. Drag to move. Click, then scroll to zoom.",
+                 "Planned here: {a} added, {r} taken out. Only on this page, never in game.",
+                 "Undo my changes"):
         assert word in js and f"`{word}`" in sheet, word
 
 

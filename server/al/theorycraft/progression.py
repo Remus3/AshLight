@@ -72,6 +72,8 @@ MAX_STATS = 2
 STAT_CHARS = 90
 NAME_CHARS = 60
 MAX_BYTES = 160 * 1024  # the whole model, as JSON
+FULL_MAX_BYTES = 768 * 1024  # the full interactive tree (full_view), as JSON
+FULL_STATS = 1         # stat lines a full-view name carries
 DUE_MAX = 3
 NEXT_MAX = 3
 STEP_CHARS = 52       # one strip step (the region I row budget; design review PG-11)
@@ -327,11 +329,62 @@ def _hub(main):
     return [int(round(cx)), int(round(cy)), int(round(r))]
 
 
-def _drawing(nodes, ids, states, box, arcs=None):
+def full_view(tree, model):
+    """TREE-INTERACTIVE (decision 0114 part B): the whole main tree for the
+    dashboard's interactive view, or None.
+
+    Every drawable main-tree node and every export link among them, with
+    no MAX_NODES / MAX_EDGES cap (decision 0114 point 6 lifts them for this
+    view only; the page culls to its viewport). The plan states are the
+    model's own: tree_view() always sends every planned node, so the
+    model's rows hold the whole plan. "box" frames the whole tree; "key" is
+    the model's key, so the page knows which model it belongs to. Names
+    carry at most FULL_STATS stat lines and the reply stays under
+    FULL_MAX_BYTES (stat lines go first, then small nodes' names). Built
+    on a request only, never by the tick."""
+    if tree is None or not isinstance(model, dict):
+        return None
+    view = model.get("tree")
+    if not isinstance(view, dict) or not view.get("n"):
+        return None
+    states = {r[0]: r[4] for r in view["n"] if r[4] in ("h", "d", "l")}
+    main = {nid: n for nid, n in tree.nodes.items() if _drawable(n) and not n.ascendancy}
+    if not main:
+        return None
+    ids = sorted(main)
+    box = _box([(n.x, n.y) for n in main.values()], pad=PAD, min_span=MIN_SPAN)
+    out = _drawing(main, ids, states, box, getattr(tree, "arcs", None), max_edges=None,
+                   named=False)
+    out["names"] = _full_names(main, ids)
+    hub = _hub(main)
+    if hub is not None:
+        out["hub"] = hub
+    out["key"] = model.get("key")
+    if _size(out) > FULL_MAX_BYTES:
+        out["names"] = {k: v[:1] for k, v in out["names"].items()}
+    if _size(out) > FULL_MAX_BYTES:
+        out["names"] = {k: v for k, v in out["names"].items() if kind_of(main[int(k)]) != "s"}
+    if _size(out) > FULL_MAX_BYTES:
+        out["names"] = {}
+    return out
+
+
+def _full_names(nodes, ids):
+    out = {}
+    for nid in ids:
+        n = nodes[nid]
+        if n.name:
+            out[str(nid)] = [_clip(n.name, NAME_CHARS)] + [
+                _clip(s, STAT_CHARS) for s in n.display_stats[:FULL_STATS]]
+    return out
+
+
+def _drawing(nodes, ids, states, box, arcs=None, max_edges=MAX_EDGES, named=True):
     """{box, n, e, names}. An edge row is [i, j, state], or [i, j, state,
     x, y] when the game draws that link as an arc around (x, y) (export
     units; TREE-INGAME-LOOK). Links of a node the export marks
-    hideConnection are left out, as in the game."""
+    hideConnection are left out, as in the game. max_edges None: no cap
+    (the full view); named False: no names (the caller sets its own)."""
     arcs = arcs or {}
     index = {nid: i for i, nid in enumerate(ids)}
     rows = []
@@ -347,7 +400,7 @@ def _drawing(nodes, ids, states, box, arcs=None):
             seen.add(pair)
             if getattr(nodes[nid], "hide_links", False) or getattr(nodes[oid], "hide_links", False):
                 continue
-            if len(edges) >= MAX_EDGES:
+            if max_edges is not None and len(edges) >= max_edges:
                 break
             i, j = index[nid], index[oid]
             row = [i, j, _edge_state(rows[i][4], rows[j][4])]
@@ -356,7 +409,7 @@ def _drawing(nodes, ids, states, box, arcs=None):
                 row += centre
             edges.append(row)
     return {"box": box, "n": rows, "e": edges,
-            "names": _names([nodes[i] for i in ids], states)}
+            "names": _names([nodes[i] for i in ids], states) if named else {}}
 
 
 def asc_view(tree, name, states):

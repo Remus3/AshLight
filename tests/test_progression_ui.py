@@ -459,3 +459,314 @@ def test_an_empty_ascendancy_box_shows_one_line():
     assert got[1]["svgHidden"] is False and got[1]["lineShown"] is False
     assert got[1]["line"] == ""
     assert got[2] == got[0]
+
+
+# --- TREE-INTERACTIVE (decision 0114 part B) --------------------------------------
+
+def _main_nodes(t):
+    return [n for n in t.nodes.values()
+            if n.x is not None and n.y is not None and not n.mastery and not n.ascendancy]
+
+
+def test_the_full_view_is_the_whole_main_tree_with_the_plan_states():
+    """The interactive tree draws the whole main tree (decision 0114 point
+    6 lifts the 700-node cap for this view) from the export positions,
+    with the model's own plan states."""
+    t = pf.tree(rings=12)
+    m = progression.build_model(build=pf.build(t, 30), tree=t, level=30)
+    main = _main_nodes(t)
+    assert len(main) > progression.MAX_NODES
+    full = progression.full_view(t, m)
+    assert full["key"] == m["key"]
+    ids = [r[0] for r in full["n"]]
+    assert ids == sorted(n.id for n in main)
+    planned = {r[0]: r[4] for r in m["tree"]["n"] if r[4] != "o"}
+    got = {r[0]: r[4] for r in full["n"] if r[4] != "o"}
+    assert got == planned and planned
+    pairs = set()
+    for n in main:
+        for o in n.links:
+            if o in {x.id for x in main} and not (n.hide_links or t.nodes[o].hide_links):
+                pairs.add((min(n.id, o), max(n.id, o)))
+    assert len(full["e"]) == len(pairs)
+    assert any(len(e) == 5 for e in full["e"])  # the export's arcs stay arcs
+    assert full["hub"] and full["box"][2] > 0 and full["box"][3] > 0
+    # the hover names: every named node, one stat line at most
+    assert all(1 <= len(v) <= 2 for v in full["names"].values())
+    assert len(json.dumps(full, separators=(",", ":"))) <= progression.FULL_MAX_BYTES
+    assert progression.full_view(None, m) is None
+    assert progression.full_view(t, {"key": "x", "tree": None}) is None
+
+
+def test_the_route_answers_the_full_tree_on_request():
+    """GET /api/progression?view=tree: the same token-gated route, built on
+    the request (never by the tick) and kept for the model's key."""
+    from server.al import state as state_mod
+    from server.al.plug import progression as plug
+    t = pf.tree(rings=10)
+
+    class Cache:
+        def best_for(self, ids):
+            return t
+
+    class Builds:
+        build = pf.build(t, 20)
+        tree = Cache()
+
+    class Core:
+        def __init__(self):
+            self.state = state_mod.SessionState()
+            self.builds = Builds()
+
+        def add_tick(self, name, fn=None):
+            self.tick = fn
+
+    class Req:
+        class server:
+            pass
+
+        def _json(self, code, body, extra):
+            return code, body
+
+    core = Core()
+    plug.attach(core)
+    req = Req()
+    req.server.core = core
+    assert plug.get_progression(req, {"view": ["tree"]}, {}) == (200, {"key": None})
+    core.tick()
+    code, body = plug.get_progression(req, {"view": ["tree"]}, {})
+    assert code == 200 and body["key"] == core.progression.get()["key"]
+    assert len(body["n"]) == len(_main_nodes(t))
+    assert plug.get_progression(req, {"view": ["tree"]}, {})[1] is body  # kept per key
+    code, plain = plug.get_progression(req, {}, {})
+    assert plain is core.progression.get() and "names" not in plain
+
+
+VIEWPORT_JS = r"""
+const T = require("./web/panels/tree.js");
+let data = "";
+process.stdin.on("data", (c) => { data += c; });
+process.stdin.on("end", () => {
+  const v = JSON.parse(data);
+  const W = 600, H = 400;
+  const box = v.box.slice();
+  const out = {};
+  // zoom keeps the export point under the pointer where it was
+  const m0 = T.mapper(box, W, H);
+  const inv = (b, px, py) => { const m = T.mapper(b, W, H);
+    const o = m(b[0], b[1]); return [b[0] + (px - o[0]) / m.k, b[1] + (py - o[1]) / m.k]; };
+  const pt = inv(box, 420, 130);
+  const z = T.zoom(box, W, H, 420, 130, 2);
+  const at = T.mapper(z, W, H)(pt[0], pt[1]);
+  out.zoomFixed = [Math.round(at[0]), Math.round(at[1])];
+  out.zoomScale = T.mapper(z, W, H).k / m0.k;
+  // pan moves the picture by the pointer's own px
+  const p = T.pan(z, W, H, 30, -20);
+  const a1 = T.mapper(z, W, H)(pt[0], pt[1]), a2 = T.mapper(p, W, H)(pt[0], pt[1]);
+  out.panBy = [Math.round(a2[0] - a1[0]), Math.round(a2[1] - a1[1])];
+  // zoom has floors both ways
+  let zz = box;
+  for (let i = 0; i < 40; i++) { zz = T.zoom(zz, W, H, 300, 200, 2); }
+  out.minSpan = Math.round(Math.min(zz[2], zz[3]));
+  let zo = box;
+  for (let i = 0; i < 40; i++) { zo = T.zoom(zo, W, H, 300, 200, 0.5, box); }
+  out.maxOk = Math.max(zo[2], zo[3]) <= T.MAX_VIEW_SCALE * Math.max(box[2], box[3]) + 1;
+  // culling: a zoomed box draws fewer shapes than the whole
+  const count = (d) => (d.match(/M/g) || []).length;
+  const all = T.paths(v, box, W, H), near = T.paths(v, T.zoom(box, W, H, 300, 200, 6), W, H);
+  const sum = (p) => Object.keys(p.nodes).reduce((s, k) => s + count(p.nodes[k]), 0);
+  const esum = (p) => Object.keys(p.edges).reduce((s, k) => s + count(p.edges[k]), 0);
+  out.cull = [sum(near) < sum(all), esum(near) < esum(all)];
+  // the plan copy: a dim node allocates, a planned one deallocates, a
+  // second click undoes; a class start is not a passive
+  const dim = v.n.findIndex((r) => r[4] === "o" && r[3] === "s");
+  const have = v.n.findIndex((r) => r[4] === "h" && r[3] === "s");
+  const start = v.n.findIndex((r) => r[3] === "c");
+  let over = {};
+  over = T.toggle(v, over, dim);
+  out.add = T.stateOf(v, over, dim);
+  over = T.toggle(v, over, have);
+  out.drop = T.stateOf(v, over, have);
+  out.counts = T.planCounts(v, over);
+  out.startSame = T.toggle(v, over, start) === over;
+  const p2 = T.paths(v, box, W, H, [], false, over);
+  out.moved = count(p2.nodes.h) - count(all.nodes.h);
+  out.label = T.label(v, dim, over);
+  out.bad = Object.keys(T.toggle(v, {}, -1)).length;
+  let back = T.toggle(v, T.toggle(v, {}, dim), dim);
+  out.undo = Object.keys(back).length;
+  // an edge between two allocated nodes is a planned edge
+  const e = v.e.find((x) => v.n[x[0]][4] === "o" && v.n[x[1]][4] === "o");
+  let o2 = T.toggle(v, T.toggle(v, {}, e[0]), e[1]);
+  const before = count(T.paths(v, box, W, H).edges.h);
+  out.edgeH = count(T.paths(v, box, W, H, [], false, o2).edges.h) - before;
+  out.box = T.render({ createElementNS: (ns, n) => ({ attrs: {}, kids: [],
+    setAttribute(k, x) { this.attrs[k] = x; }, getAttribute(k) { return this.attrs[k] || null; },
+    appendChild(c) { this.kids.push(c); return c; } }) },
+    { attrs: {}, kids: [], setAttribute(k, x) { this.attrs[k] = x; },
+      getAttribute(k) { return this.attrs[k] || null; }, appendChild(c) { this.kids.push(c); return c; } },
+    v, { width: W, height: H, box: z, over: over }) === z;
+  process.stdout.write(JSON.stringify(out));
+});
+"""
+
+
+def test_the_viewport_pans_zooms_culls_and_plans_instantly():
+    """Decision 0114 points 6 and 7: direct pan and zoom on export-unit
+    boxes (the pointer's point stays put, no easing: a call returns the
+    final box), viewport culling, and a click that allocates or
+    deallocates in the page's plan copy at once."""
+    t = pf.tree(rings=12)
+    m = progression.build_model(build=pf.build(t, 30), tree=t, level=30)
+    out = run(VIEWPORT_JS, progression.full_view(t, m))
+    assert out["zoomFixed"] == [420, 130]
+    assert abs(out["zoomScale"] - 2) < 1e-6
+    assert out["panBy"] == [30, -20]
+    assert out["minSpan"] >= 1200 - 1
+    assert out["maxOk"] is True
+    assert out["cull"] == [True, True]
+    assert out["add"] == "h" and out["drop"] == "o"
+    assert out["counts"] == {"added": 1, "removed": 1}
+    assert out["startSame"] is True
+    assert out["moved"] == 0  # one in, one out of the planned path
+    assert "(planned here)" in out["label"]
+    assert out["bad"] == 0 and out["undo"] == 0
+    assert out["edgeH"] >= 1
+    assert out["box"] is True
+
+
+INTERACT_JS = r"""
+const P = require("./web/panels/progression.js");
+const T = require("./web/panels/tree.js");
+function mk(tag, ns) {
+  const n = { tagName: tag, namespaceURI: ns || "http://www.w3.org/1999/xhtml", id: "",
+    hidden: false, children: [], attrs: {}, on: {}, textContent: "", className: "",
+    scrollHeight: 0, clientHeight: 0, type: "",
+    setAttribute(k, v) { this.attrs[k] = String(v); if (k === "id") { this.id = v; } },
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    hasAttribute(k) { return k in this.attrs; },
+    appendChild(c) { this.children.push(c); return c; },
+    removeChild(c) { this.children.splice(this.children.indexOf(c), 1); return c; },
+    replaceChildren() { this.children = []; },
+    get lastChild() { return this.children[this.children.length - 1]; },
+    addEventListener(t, f) { this.on[t] = f; },
+    setPointerCapture() {}, releasePointerCapture() {},
+    focus() {},
+    getBoundingClientRect() { return { left: 0, top: 0, width: 560, height: 420 }; } };
+  return n;
+}
+function find(n, id) {
+  if (n.id === id) { return n; }
+  for (const c of n.children) { const f = find(c, id); if (f) { return f; } }
+  return null;
+}
+let data = "";
+process.stdin.on("data", (c) => { data += c; });
+process.stdin.on("end", async () => {
+  const both = JSON.parse(data);
+  const body = mk("body");
+  const panel = body.appendChild(mk("section")); panel.id = "panel-build";
+  const doc = { hidden: false, createElement: (t) => mk(t), createElementNS: (ns, t) => mk(t, ns),
+    getElementById: (id) => find(body, id) };
+  const asked = [];
+  P.reset();
+  P.wire(doc, { api: (m, path) => { asked.push(path);
+    return Promise.resolve(path.indexOf("view=tree") >= 0 ? both.full : both.model); },
+    getSnap: () => null });
+  const S = P.state();
+  S.model = both.model; S.key = both.model.key;
+  P.setOpen(doc, true, false);
+  await new Promise((r) => setImmediate(r));
+  const out = { asked: asked.slice() };
+  out.full = !!(S.full && S.full.n.length === both.full.n.length);
+  const svg = doc.getElementById("pg-tree");
+  const kids = svg.children.length;
+  const b0 = S.vbox.slice();
+  out.startBox = JSON.stringify(b0) === JSON.stringify(both.model.tree.box);
+  // a drag pans by the pointer's px at once
+  const ev = (x, y, extra) => Object.assign({ clientX: x, clientY: y, pointerId: 1, button: 0,
+    preventDefault() {} }, extra || {});
+  svg.on.pointerdown(ev(100, 100));
+  svg.on.pointermove(ev(140, 90));
+  svg.on.pointerup(ev(140, 90));
+  const m0 = T.mapper(b0, 560, 420), m1 = T.mapper(S.vbox, 560, 420);
+  const a = m0(0, 0), b = m1(0, 0);
+  out.drag = [Math.round(b[0] - a[0]), Math.round(b[1] - a[1])];
+  out.dragNoPlan = Object.keys(S.over).length;
+  // a wheel step zooms at the pointer
+  const k0 = T.mapper(S.vbox, 560, 420).k;
+  svg.on.wheel(ev(280, 210, { deltaY: -100 }));
+  out.zoomIn = T.mapper(S.vbox, 560, 420).k > k0;
+  // a click on a node toggles it in the plan copy, instantly
+  const i = S.full.n.findIndex((r) => r[4] === "o" && r[3] === "s" &&
+    (() => { const p = T.mapper(S.vbox, 560, 420)(r[1], r[2]);
+             return p[0] > 20 && p[1] > 20 && p[0] < 540 && p[1] < 400; })());
+  const p = T.mapper(S.vbox, 560, 420)(S.full.n[i][1], S.full.n[i][2]);
+  svg.on.pointerdown(ev(p[0], p[1]));
+  svg.on.pointerup(ev(p[0], p[1]));
+  out.planned = T.stateOf(S.full, S.over, i);
+  out.line = doc.getElementById("pg-plan").textContent;
+  out.resetShown = !doc.getElementById("pg-plan-reset").hidden;
+  out.kids = svg.children.length === kids && kids === 10;
+  doc.getElementById("pg-plan-reset").on.click();
+  out.afterReset = Object.keys(S.over).length;
+  out.resetHidden = doc.getElementById("pg-plan-reset").hidden;
+  // keys pan and zoom too (a focused tree, no pointer)
+  const kb = S.vbox.slice();
+  svg.on.keydown({ key: "ArrowRight", preventDefault() {} });
+  out.keyPan = S.vbox[0] > kb[0];
+  const kz = T.mapper(S.vbox, 560, 420).k;
+  svg.on.keydown({ key: "+", preventDefault() {} });
+  out.keyZoom = T.mapper(S.vbox, 560, 420).k > kz;
+  svg.on.keydown({ key: "0", preventDefault() {} });
+  out.keyFit = JSON.stringify(S.vbox) === JSON.stringify(both.model.tree.box);
+  out.focusable = svg.getAttribute("tabindex");
+  out.role = svg.getAttribute("role");
+  // Enter plans the passive nearest the centre (design review D1)
+  svg.on.keydown({ key: "Enter", preventDefault() {} });
+  out.enterPlans = Object.keys(S.over).length;
+  // the browser's own Ctrl keys pass by (D2); an idle wheel scrolls the page (D5)
+  const zb = JSON.stringify(S.vbox);
+  out.ctrlEaten = false;
+  svg.on.keydown({ key: "+", ctrlKey: true, preventDefault() { out.ctrlEaten = true; } });
+  out.ctrlPass = JSON.stringify(S.vbox) === zb;
+  svg.on.blur();
+  let wheelEaten = false;
+  svg.on.wheel(ev(280, 210, { deltaY: -100, preventDefault() { wheelEaten = true; } }));
+  out.wheelIdle = JSON.stringify(S.vbox) === zb && !wheelEaten;
+  process.stdout.write(JSON.stringify(out));
+});
+"""
+
+
+def test_the_progression_card_drives_the_full_tree():
+    """ZERO-CLICK: opening the existing Progression card reads the full
+    tree once (GET /api/progression?view=tree) and starts framed where the
+    model framed it; drag pans, the wheel zooms, a click plans a node in
+    the page's copy and says so on one line with an undo; the svg keeps
+    its 10 paths."""
+    t = pf.tree(rings=12)
+    m = progression.build_model(build=pf.build(t, 30), tree=t, level=30)
+    out = run(INTERACT_JS, {"model": m, "full": progression.full_view(t, m)})
+    assert out["asked"] == ["/api/progression?view=tree"]
+    assert out["full"] is True and out["startBox"] is True
+    assert out["drag"] == [40, -10] and out["dragNoPlan"] == 0
+    assert out["zoomIn"] is True
+    assert out["planned"] == "h"
+    assert "1 added" in out["line"] and "never in game" in out["line"]
+    assert out["resetShown"] is True and out["kids"] is True
+    assert out["afterReset"] == 0 and out["resetHidden"] is True
+    assert out["keyPan"] is True and out["keyZoom"] is True and out["keyFit"] is True
+    assert out["focusable"] == "0" and out["role"] == "application"
+    assert out["enterPlans"] == 1
+    assert out["ctrlPass"] is True and out["ctrlEaten"] is False
+    assert out["wheelIdle"] is True
+
+
+def test_the_full_tree_is_named_briefly_and_plan_changes_use_the_shared_line():
+    src = VIEW.read_text(encoding="ascii")
+    assert 'node.setAttribute("aria-label", WORDS.treeLabel)' in src
+    assert 'node.setAttribute("aria-description", WORDS.treeKeys)' in src
+    assert "announce(doc, said)" in src and "t.say(doc, text)" in src
+    assert '[data-text-spacing="user"] .pg-tree { touch-action: pan-y; }' in CSS.read_text(encoding="ascii")

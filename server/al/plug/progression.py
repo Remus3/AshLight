@@ -17,7 +17,11 @@ changes).
 GET /api/progression answers the whole model ({"key": null} before the
 first one): token-gated like every plug route, behind the handler's Host
 / Origin / Sec-Fetch-Site guard. It reads nothing and starts nothing:
-the model is the one the tick last built.
+the model is the one the tick last built. TREE-INTERACTIVE (decision
+0114 part B): GET /api/progression?view=tree answers the whole main tree
+for that model (progression.full_view), built on the first such request
+and kept until the next model; the page asks for it only while the
+Progression card is open.
 
 TC-SPEC-FOLLOW integration point: spec_picker(core) below is the one
 place that hands progression.pick_specs its `picker(build, level) -> spec
@@ -85,6 +89,8 @@ class Holder:
         self._sig = None
         self._next_full = 0.0
         self._published = False
+        self._last_tree = None
+        self._full = None
         self._lock = threading.Lock()
 
     # -- inputs
@@ -197,6 +203,8 @@ class Holder:
             picker=spec_picker(self.core), prev=self.model, kinds=self._kinds())
         with self._lock:
             self.model = model
+            self._last_tree = tree
+            self._full = None
         # with nothing to show the snapshot gets no "progression" key at
         # all until a build or plan first appears (then None when it goes)
         view = progression.summary(model) if model["source"] != "none" else None
@@ -209,6 +217,22 @@ class Holder:
         with self._lock:
             return self.model
 
+    def full(self):
+        """TREE-INTERACTIVE: the whole main tree for the last model
+        (progression.full_view), built on the first request and kept until
+        the next model; None before any tree."""
+        with self._lock:
+            model, tree, kept = self.model, self._last_tree, self._full
+        if model is None or tree is None:
+            return None
+        if kept is not None and kept.get("key") == model.get("key"):
+            return kept
+        view = progression.full_view(tree, model)
+        with self._lock:
+            if self.model is model:
+                self._full = view
+        return view
+
 
 def attach(core):
     holder = Holder(core)
@@ -218,6 +242,9 @@ def attach(core):
 
 def get_progression(req, query, extra):
     holder = getattr(req.server.core, "progression", None)
+    if "tree" in ((query or {}).get("view") or []):
+        full = holder.full() if holder is not None else None
+        return req._json(200, full if full is not None else {"key": None}, extra)
     model = holder.get() if holder is not None else None
     return req._json(200, model if model is not None else {"key": None}, extra)
 
