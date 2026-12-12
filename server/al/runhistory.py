@@ -44,7 +44,7 @@ and there is no leaderboard.
 import logging
 from pathlib import Path
 
-from . import jsonfile, num
+from . import clock, jsonfile, num
 from .text import runview
 
 log = logging.getLogger("al.runhistory")
@@ -200,9 +200,7 @@ def same_run(a, b):
 
 
 def _fmt(s):
-    s = int(max(0, s))
-    h, m, sec = s // 3600, (s % 3600) // 60, s % 60
-    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+    return clock.clock_text(s)
 
 
 def _any_best(runs):

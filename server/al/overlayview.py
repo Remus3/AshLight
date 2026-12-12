@@ -83,6 +83,7 @@ import json
 import threading
 import time
 
+from . import clock
 from .text.common import CARD_LINE, _is_time
 from .text.gemunlock import card_lines as gem_card_lines
 from .text.overlaycard import EVAL_CARD_S, overlay_card
@@ -155,9 +156,7 @@ def _layout_allows(state, kind="zone"):
 
 def _clock_text(seconds):
     """"m:ss", or "h:mm:ss" from one hour (whole seconds)."""
-    s = int(max(0, round(seconds)))
-    h, m, sec = s // 3600, (s % 3600) // 60, s % 60
-    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+    return clock.clock_text(round(seconds))
 
 
 def _closed_split(state, now):
