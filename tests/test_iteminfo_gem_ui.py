@@ -20,6 +20,8 @@ const spark = {name: "Spark", sources: ["repoe-fork"], fields: {
   item_class: "Active Skill Gem", description: "Launch a spray of sparks.",
   gem: {kind: "active", tags: ["Spell", "Lightning"], cast_time_s: 0.7, max_level: 40,
         level: 1, costs: [{type: "Mana", amount: 5}, {type: "Strange", amount: 2}],
+        requirements: {intelligence: 20, level: 12, strength: 0, luck: 3, dexterity: 7},
+        grants: ["Spark Nova", "", 4],
         sets: [{label: "Base", crit_pct: 9, lines: ["Deals 1 to 10 Lightning Damage",
                                                    "Fires 4 Projectiles"]},
                {label: "Cold-Infused", lines: ["Fires 12 Projectiles in a circle"]},
@@ -65,8 +67,11 @@ def test_spark_shows_its_game_details(run):
         {"label": "Gem", "value": "Skill gem"},
         {"label": "Tags", "value": "Spell, Lightning"},
         {"label": "Gem level", "value": "1"},
+        # GEM-POPOVER-GAPS: the game's order, a 0 or unknown attribute left out
+        {"label": "Requires", "value": "Character level 12, 7 Dex, 20 Int"},
         {"label": "Cost", "value": "5 Mana"},          # an unknown cost type is left out
         {"label": "Cast time", "value": "0.7 s"},
+        {"label": "Also grants", "value": "Spark Nova"},
     ]
     assert v["texts"] == [{"cls": "iteminfo-desc", "text": "Launch a spray of sparks."}]
     assert v["gem"] == [
@@ -104,6 +109,10 @@ def test_unknown_fields_stay_out_and_credit_needs_the_source(run):
                                               "Converts 80% to Cold"]}]
     assert run["strike"]["credits"] == []
     assert run["gemOnly"]["empty"] is True and run["gemOnly"]["gem"] == []
+    # GEM-POPOVER-GAPS: no requirements or granted skills in the reply, no row
+    for v in (run["support"], run["herald"], run["strike"]):
+        labels = [r["label"] for r in v["rows"]]
+        assert "Requires" not in labels and "Also grants" not in labels
 
 
 def test_button_carries_only_a_valid_gem_level(run):

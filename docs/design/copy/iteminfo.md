@@ -38,11 +38,16 @@ one change. tests/test_iteminfo.py
   bad base_items file.
 - Not in this module: the popover's own labels, the poe2db line and the
   credit line layout belong to ITEM-INFO-UI (web/iteminfo.js), and so do
-  the gem rows (Gem, Tags, Gem level, Cost, Reservation, Cast time,
-  Cooldown, Cost multiplier) and the "At gem level <n>" / "Effect"
-  section titles of ITEM-INFO-GEM-DETAIL (with more than one stat set a
-  title adds ": <set label>", else ": Set <n>"); a gem's stat lines are the
-  repoe-fork export's own words. Field
+  the gem rows (Gem, Tags, Gem level, Requires, Cost, Reservation, Cast
+  time, Cooldown, Cost multiplier, Also grants) and the "At gem level
+  <n>" / "Effect" section titles of ITEM-INFO-GEM-DETAIL (with more than
+  one stat set a title adds ": <set label>", else ": Set <n>"); a gem's
+  stat lines are the repoe-fork export's own words. GEM-POPOVER-GAPS:
+  Requires example "Character level 12, 7 Dex, 20 Int" (order Character
+  level, Str, Dex, Int; "Character" so it is not read as the gem level; a
+  part the export does not state is left out; no row when none is
+  stated). Also grants example "Spark Nova" (names joined by ", ", at most
+  4; no row when the gem grants one skill). Field
   values (descriptions, directions, flavour text, names) are the sources'
   own text, shown as text only, never reworded beyond reading repoe-fork
   markup such as `[ItemRarity|Rare]` as its shown words.

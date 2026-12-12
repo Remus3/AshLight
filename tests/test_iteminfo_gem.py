@@ -24,7 +24,15 @@ SPARK_ID = "Metadata/Items/Gems/SkillGemSpark"
 GEMS = {
     SPARK_ID: {
         "base_item": {"display_name": "Spark", "id": SPARK_ID, "release_state": "released"},
-        "gem_type": "active", "grants_skills": ["SparkPlayer"],
+        "gem_type": "active",
+        # GEM-POPOVER-GAPS: the extra granted skills are named from skills.json;
+        # one with no name, a repeat and one named like the gem stay out
+        "grants_skills": ["SparkPlayer", "SparkNovaPlayer", "NoSuchSkill", "SparkPlayer",
+                          "SparkEcho"],
+        # requirements only where the export states them for that level
+        "per_level": {"1": {"requirements": {"level": 1, "intelligence": 8}},
+                      "20": {"requirements": {"level": 74, "intelligence": 155,
+                                              "strength": 0, "dexterity": True}}},
         "tags": ["intelligence", "grants_active_skill", "spell", "projectile", "lightning"]},
     "Metadata/Items/Gem/SkillGemUniqueEarthboundTriggeredSpark": {
         "base_item": {"display_name": "Spark", "release_state": "released",
@@ -71,12 +79,20 @@ SKILLS = {
              "static": {"crit_chance": 200,
                         "stat_text": {"nova": "Fires 12 [Projectile|Projectiles]\nin a circle"}},
              "per_level": {"1": {}, "2": {}, "20": {}}}]},
+    "SparkNovaPlayer": {"active_skill": {"display_name": "Spark [Nova|Nova]",
+                                         "description": "A ring of sparks."},
+                        "per_level": {"1": {}}, "stat_sets": []},
+    "SparkEcho": {"active_skill": {"display_name": "Spark"}, "per_level": {"1": {}}},
     "UniqueSpark": {"active_skill": {"description": "Unique copy"}, "cast_time": 1,
                     "per_level": {"1": {}}, "stat_sets": []},
     "IceStrikePlayer": {
         "active_skill": {"description": "Perform an icy [Strike].",
                          "types": ["Attack", "Melee"]},
-        "cast_time": 1000, "static": {"attack_speed_multiplier": 40},
+        "cast_time": 1000,
+        # left out on purpose (GEM-POPOVER-GAPS): a bare multiplier and
+        # unworded quality stats would need the game's own maths to show
+        "static": {"attack_speed_multiplier": 40,
+                   "quality_stats": [{"id": "attack_speed_+%", "value": 500}]},
         "per_level": {"1": {"costs": {"Mana": 5}}},
         "stat_sets": [{"label": ["N", "Normal Strikes"], "static": {},
                        "per_level": {"1": {"damage_multiplier": 60,
@@ -133,7 +149,8 @@ def test_spark_level_one_reads_the_export_words(tmp_path):
     assert gem == {
         "kind": "active", "tags": ["Spell", "Projectile", "Lightning"],
         "description": "Launch Projectiles of Lightning.",
-        "cast_time_s": 0.7, "max_level": 20, "level": 1,
+        "cast_time_s": 0.7, "grants": ["Spark Nova"], "max_level": 20, "level": 1,
+        "requirements": {"level": 1, "intelligence": 8},
         "costs": [{"type": "Mana", "amount": 5}],
         "sets": [{"label": "Base", "crit_pct": 9.0,
                   "lines": ["Deals 1 to 10 Lightning Damage", "Fires 4 Projectiles",
@@ -149,6 +166,40 @@ def test_level_picks_that_level_else_the_nearest_below(tmp_path):
     assert at20["costs"] == [{"type": "Mana", "amount": 56}]   # a bad cost id is left out
     assert look.lookup("Spark", 7)["level"] == 2
     assert look.lookup("Spark", 99)["level"] == 1   # out of range reads the default
+
+
+def test_requirements_read_as_the_export_states_them_for_that_level(tmp_path):
+    look = derived(tmp_path)
+    # GEM-POPOVER-GAPS: positive whole numbers only (a 0 or a bool is dropped)
+    assert look.lookup("Spark", 20)["requirements"] == {"level": 74, "intelligence": 155}
+    # level 7 reads the level 2 row, which states none: nothing is carried over
+    assert "requirements" not in look.lookup("Spark", 7)
+    assert "requirements" not in look.lookup("Ice Strike")
+
+
+def test_extra_granted_skills_are_named_from_the_export(tmp_path):
+    look = derived(tmp_path)
+    assert look.lookup("Spark")["grants"] == ["Spark Nova"]
+    for name in ("Ice Strike", "Brutality I", "Herald of Ice"):
+        assert "grants" not in look.lookup(name), name
+
+
+def test_quality_and_attack_speed_stay_out(tmp_path):
+    text = json.dumps(derived(tmp_path).lookup("Ice Strike"))
+    assert "quality" not in text and "attack_speed" not in text
+
+
+def test_the_read_rechecks_the_new_fields(tmp_path):
+    look = derived(tmp_path)
+    p = look.dir / (gemdetail.file_key("Spark") + ".json")
+    doc = json.loads(p.read_text(encoding="ascii"))
+    doc["grants"] = ["x" * (gemdetail.NAME_MAX + 1), 3, "Spark Nova"]
+    doc["levels"]["1"]["requirements"] = {"level": "1", "intelligence": 8, "luck": 9,
+                                          "strength": -2}
+    p.write_text(json.dumps(doc), encoding="ascii")
+    gem = look.lookup("Spark")
+    assert gem["grants"] == ["Spark Nova"]
+    assert gem["requirements"] == {"intelligence": 8}
 
 
 def test_normal_gem_wins_over_a_unique_granted_copy(tmp_path):
@@ -194,6 +245,15 @@ def test_refresh_writes_once_per_input_hash_and_skips_without_data(tmp_path):
     (gd / "skills.json").write_text("{bad", encoding="utf-8")
     assert gemdetail.refresh(gd, manifest("c")).startswith("error: ")
     assert gemdetail.GemDetails(gd / gemdetail.DIR_NAME).lookup("Spark")   # old copy kept
+
+
+def test_a_folder_from_before_the_gap_fields_is_rebuilt(tmp_path):
+    look = derived(tmp_path)
+    stamp = look.dir / gemdetail.STAMP
+    old = json.loads(stamp.read_text(encoding="ascii"))
+    old["schema"] = 1
+    stamp.write_text(json.dumps(old), encoding="ascii")
+    assert gemdetail.refresh(tmp_path, manifest()).startswith("written (")
 
 
 def test_a_tampered_or_oversized_file_reads_as_nothing(tmp_path):

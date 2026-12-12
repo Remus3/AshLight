@@ -31,11 +31,19 @@ amount}] (type is the export's cost id), spirit (reservation),
 cooldown_s, cast_time_s (only for a non-attack skill with a cast time),
 cost_multiplier (supports), sets [{label?, damage_pct?, crit_pct?,
 lines}] (each stat set's lines in the game's tooltip order; the label
-only when the skill has more than one set). Left out on purpose: quality
-lines (their numbers need the game's per-quality maths), attack speed
-multipliers (the export does not say how the game shows them),
-attribute and level requirements (the export has no per-level value) and
-the skills a gem grants beside its first one.
+only when the skill has more than one set).
+
+GEM-POPOVER-GAPS (decision 0116 point 3): requirements {level?,
+strength?, dexterity?, intelligence?} per gem level, only where the
+skill_gems entry's per_level row for that very level states them as
+positive whole numbers (never carried from another level, never
+computed from requirement weights), and grants (the display names of the
+skills a gem grants beside its first one, as skills.json words them;
+a skill with no name, or named like the gem, is left out). Still left
+out on purpose: quality lines (the export holds stat ids and per-quality
+numbers, not worded lines; showing them needs the game's per-quality
+maths) and attack speed multipliers (a bare number; the game's tooltip
+words it from it by its own maths, and a guess drifts).
 
 Standard library only; no network code.
 """
@@ -51,7 +59,8 @@ from .. import jsonfile
 
 DIR_NAME = "gem_details"
 STAMP = "stamp.json"
-SCHEMA = 1
+SCHEMA = 1             # a gem file's shape (new fields are optional)
+STAMP_SCHEMA = 2       # 2: GEM-POPOVER-GAPS fields; a new stamp rebuilds old folders
 INPUTS = ("gems", "skills", "gem_tags")   # snapshot source names
 FILE_MAX_BYTES = 256 * 1024
 NAME_MAX = 120
@@ -60,7 +69,10 @@ LINE_MAX = 200
 LINES_MAX = 12        # per stat set
 SETS_MAX = 3
 TAGS_MAX = 12
+GRANTS_MAX = 4
 LEVEL_MAX = 40
+REQ_KEYS = ("level", "strength", "dexterity", "intelligence")
+REQ_MAX = 1000
 KINDS = ("active", "support", "spirit")
 COST_ID = re.compile(r"[A-Za-z]{1,32}\Z")
 _MARKUP = re.compile(r"\[([^\[\]|]*)\|([^\[\]]*)\]|\[([^\[\]]*)\]")
@@ -112,6 +124,29 @@ def _pick(row, static, field):
     if isinstance(row, dict) and field in row:
         return row[field]
     return static.get(field) if isinstance(static, dict) else None
+
+
+def _requirements(req):
+    """{key: n} of a requirements object: the known keys with a positive
+    whole number at most REQ_MAX, each read as given; {} for none."""
+    out = {}
+    for k in REQ_KEYS:
+        v = req.get(k) if isinstance(req, dict) else None
+        if isinstance(v, int) and not isinstance(v, bool) and 0 < v <= REQ_MAX:
+            out[k] = v
+    return out
+
+
+def _grants(granted, skills, name):
+    """The shown names of the skills a gem grants beside its first one."""
+    out = []
+    for sid in granted[1:]:
+        skill = skills.get(sid) if isinstance(sid, str) else None
+        active = skill.get("active_skill") if isinstance(skill, dict) else None
+        shown = plain(active.get("display_name"), NAME_MAX) if isinstance(active, dict) else None
+        if shown and key(shown) != key(name) and shown not in out:
+            out.append(shown)
+    return out[:GRANTS_MAX]
 
 
 def _set_lines(stat_set, level):
@@ -231,10 +266,20 @@ def detail(entry, skills, tag_words):
     cast = _num(skill.get("cast_time"))
     if cast and cast > 0 and not attack and kind != "support":
         doc["cast_time_s"] = round(cast / 1000.0, 3)
+    grants = _grants(granted, skills, doc["name"])
+    if grants:
+        doc["grants"] = grants
     sets = [s for s in (skill.get("stat_sets") or []) if isinstance(s, dict)][:SETS_MAX]
     levels = sorted(_levels(skill.get("per_level"))) or [1]
+    gem_rows = _levels(entry.get("per_level"))
     doc["max_level"] = levels[-1]
-    doc["levels"] = {str(n): _level_row(skill, sets, n, kind, attack) for n in levels}
+    doc["levels"] = {}
+    for n in levels:
+        row = _level_row(skill, sets, n, kind, attack)
+        req = _requirements(gem_rows.get(n, {}).get("requirements"))
+        if req:
+            row["requirements"] = req
+        doc["levels"][str(n)] = row
     return doc
 
 
@@ -264,7 +309,7 @@ def _stamp_of(manifest):
         if not isinstance(sha, str):
             return None
         out[name] = sha
-    return {"schema": SCHEMA, "inputs": out}
+    return {"schema": STAMP_SCHEMA, "inputs": out}
 
 
 def refresh(directory, manifest, load=None):
@@ -325,6 +370,9 @@ def _clean_row(row):
     costs = [c for c in row.get("costs") or () if isinstance(c, dict)
              and isinstance(c.get("type"), str) and COST_ID.match(c["type"])
              and _num(c.get("amount")) is not None and c["amount"] > 0]
+    req = _requirements(row.get("requirements"))
+    if req:
+        out["requirements"] = req
     if costs:
         out["costs"] = [{"type": c["type"], "amount": c["amount"]} for c in costs[:4]]
     for f in ("spirit", "cooldown_s", "cost_multiplier"):
@@ -375,6 +423,9 @@ class GemDetails:
         cast = _num(doc.get("cast_time_s"))
         if cast is not None and cast > 0:
             out["cast_time_s"] = cast
+        grants = _text_list(doc.get("grants"), NAME_MAX, GRANTS_MAX)
+        if grants:
+            out["grants"] = grants
         levels = {}
         for k, row in (doc.get("levels") or {}).items() if isinstance(doc.get("levels"), dict) else ():
             try:

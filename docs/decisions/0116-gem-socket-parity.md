@@ -42,3 +42,40 @@ a source already ruled permitted.
 
 A permitted icon source appears, or GGG states the shapes are too close
 to its art.
+
+## Amendment 2026-12-12 (GEM-POPOVER-GAPS, lane self-adjudication)
+
+Decision: point 3 fills two of the four gaps and leaves two out.
+
+- Filled: requirements (level, Str, Dex, Int) per gem level, only where
+  the cached skill_gems entry's per_level row for that very level states
+  them as positive whole numbers (the shape archetypes.gem_index already
+  reads); never carried from a neighbouring level and never computed from
+  requirement weights. The export as cached on 2026-11-28 had no such
+  value (decision 0083 point 5), so today the row is usually absent; it
+  fills itself when repoe-fork ships it. Granted skills: the display
+  names skills.json gives the skills a gem grants beside its first one
+  (at most 4; a skill with no name or named like the gem is left out).
+  Shown as "Requires" and "Also grants" rows (docs/design/copy/iteminfo.md).
+- Left out: quality lines (the export holds stat ids and per-quality
+  numbers, not worded lines; wording them needs the game's per-quality
+  maths and stat_translations rendering, rejected in 0083) and attack
+  speed multipliers (a bare number whose tooltip form the game derives
+  by its own maths; a guess drifts).
+- The gem_details stamp schema moved to 2 so an older derived folder is
+  rebuilt by the next snapshot run; the gem file schema stays 1 (the new
+  fields are optional).
+
+Alternatives: read PoB-PoE2 skill Lua for levelRequirement and quality
+stats as text (0083 rejected a second source for gem fields while
+repoe-fork holds them, and the quality numbers still need wording);
+compute requirements from the gem's attribute weights (own maths); show
+the raw attack speed multiplier (misleads without the game's wording).
+
+Why: both filled fields are read as the export states them, with no
+maths; the two left out have no safe reading in a permitted cache.
+
+Reverses if: repoe-fork ships worded quality or attack speed lines (then
+they are shown as written), its requirements shape differs from
+per_level[n].requirements, or a shown requirement proves different from
+the game's tooltip in play.
