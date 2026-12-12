@@ -190,6 +190,38 @@ def test_retry_after_is_obeyed_per_host(tmp_path):
     assert len(fake.calls) == 1  # the second read waited, nothing sent
 
 
+def _saved_wait(tmp_path):
+    import json
+    doc = json.loads((tmp_path / "logs" / divefetch.RATE_NAME).read_text(encoding="utf-8"))
+    return doc["www.pathofexile.com"] - 1795000000.0
+
+
+@pytest.mark.parametrize("value", [chr(0xB2), chr(0x663) + chr(0x660), "12" + chr(0xB2)])
+def test_retry_after_unicode_digit_is_no_header(tmp_path, value):
+    # WEBFETCH-RETRY-AFTER-GUARD: isdigit() is true for U+00B2, int() raises
+    fake = FakeFetch([(429, {"Retry-After": value}, b"")])
+    with pytest.raises(divefetch.RateLimited):
+        _get(REFERENCE, tmp_path, fake)
+    assert _saved_wait(tmp_path) == divefetch.RATE_MIN_S
+
+
+@pytest.mark.parametrize("value", ["999999999999", "9" * 40,
+                                   "Fri, 31 Dec 9999 23:59:59 GMT"])
+def test_retry_after_wait_is_capped(tmp_path, value):
+    fake = FakeFetch([(503, {"Retry-After": value}, b"")])
+    with pytest.raises(divefetch.RateLimited):
+        _get(REFERENCE, tmp_path, fake)
+    assert divefetch.RATE_MIN_S <= _saved_wait(tmp_path) <= divefetch.RATE_MAX_S
+    assert divefetch.RATE_MAX_S <= 24 * 3600
+
+
+def test_retry_after_plain_seconds_still_obeyed(tmp_path):
+    fake = FakeFetch([(429, {"Retry-After": " 7200 "}, b"")])
+    with pytest.raises(divefetch.RateLimited):
+        _get(REFERENCE, tmp_path, fake)
+    assert _saved_wait(tmp_path) == 7200
+
+
 def test_cli_get_prints_page_text(tmp_path):
     fake = FakeFetch([(200, {"Content-Type": "text/html"},
                        b"<html><script>x()</script><h1>API Reference</h1><p>a b</p></html>")])
