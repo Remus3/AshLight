@@ -133,6 +133,45 @@ def test_route_change_files_ninja_docs_routes():
     assert ninja_docs.counts_of(rows) == {"types": 0, "routes": 2, "policy": 0}
 
 
+def overview_page(extra=()):
+    """The live shape of 2026-12-11: an exchange overview type table under a
+    'PoE 2' sub-heading that does not itself name 'type'."""
+    rows = [("Currency", "Currency"), ("Fragments", "Fragments"),
+            ("Verisium", "Verisium")] + list(extra)
+    cells = "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in rows)
+    return (
+        "<html><body><h1>API Reference</h1>"
+        "<h2>Exchange overview</h2><h3>PoE 2</h3>"
+        f"<table>{cells}</table>"
+        f"<h2>Usage</h2><p>{POLICY}</p>"
+        "<footer><p>Copyright poe.ninja</p></footer></body></html>").encode("utf-8")
+
+
+def test_type_table_row_under_a_plain_sub_heading_files_ninja_docs(tmp_path):
+    root, _ctx_, _lines = _two_reads(
+        tmp_path, overview_page(),
+        overview_page([("Forgemarks", "Forgemarks &amp; Bloodmarks")]))
+    found = _pending(root, "ninjadocs")
+    assert [f["tokens"] for f in found] == [{"topic": "types", "n": "1"}]
+    assert _pending(root, "ninjapolicy") == []
+    diff = (tmp_path / "logs" / "diff-20261121.txt").read_text(encoding="utf-8")
+    assert "[types] + Forgemarks | Forgemarks & Bloodmarks" in diff
+
+
+def test_unmatched_lines_outside_a_type_table_stay_policy():
+    old = ["# API Reference", "## PoE 2", "Currency | Currency", "Verisium | Verisium"]
+    # A lone row-shaped line (no table neighbour) and plain prose keep the fallback.
+    new = old + ["## Notes", "Something | changed here", "The site now does it differently."]
+    tags = [tag for _s, _ln, tag in ninja_docs.changed(old, new)]
+    assert tags == ["types", "policy", "policy"]  # '## Notes' heading: bare CamelCase word
+    # A row that carries a policy word inside a table is still policy (stricter reading).
+    new2 = old + ["Proxy | Proxy rules"]
+    assert [t for _s, _l, t in ninja_docs.changed(old, new2)] == ["policy"]
+    # A removed table row tags as types too.
+    gone = [t for _s, _l, t in ninja_docs.changed(old, old[:3])]
+    assert gone == ["types"]
+
+
 def test_whitespace_only_change_files_nothing(tmp_path):
     root, _ctx_, lines = _two_reads(tmp_path, page(), page(spaces="  \n\t "))
     assert uw.pending(root) == [] and lines == []
