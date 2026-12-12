@@ -1,0 +1,1 @@
+- [ ] NINJA-POLICY-20261211 (review) poe.ninja docs changed a policy line (1 lines): re-read decisions 0013 and 0026 against it. ACCEPT: a dated note in both decisions. BLOCKED: session. SOURCE: watch ninja-docs policy, filed 2026-12-11.
