@@ -105,6 +105,98 @@ def test_wire_appends_paths_once(tmp_path):
     assert "import site" not in [l.strip() for l in lines]
 
 
+def _path0_ns():
+    ns = {}
+    exec(compile(leg.PATH0_SRC, leg.PATH0_MODULE + ".py", "exec"), ns)
+    return ns
+
+
+def test_path0_matches_a_normal_interpreter(tmp_path):
+    """CI-TEST-RUNTIME-RED: a ._pth turns on safe_path and drops PYTHONPATH,
+    so children lost their script folder / cwd and imported the checkout
+    instead of their own copy. The hook rebuilds what a plain python puts
+    in front of the stdlib: path0, then PYTHONPATH."""
+    entries = _path0_ns()["entries"]
+    cwd = str(tmp_path)
+    script = tmp_path / "tools" / "loop_merge.py"
+    script.parent.mkdir()
+    script.write_text("", "ascii")
+    assert entries(["-c", "x"], cwd, {}) == [""]
+    assert entries(["-m", "server.al"], cwd, {}) == [cwd]
+    assert entries([str(script), "hold"], cwd, {}) == [str(script.parent)]
+    assert entries(["tools/loop_merge.py"], cwd, {}) == [str(script.parent)]
+    assert entries([str(tmp_path)], cwd, {}) == [str(tmp_path)]  # a folder runs __main__
+    assert entries([""], cwd, {}) == [""]
+    assert entries([], cwd, {}) == [""]
+    sep = __import__("os").pathsep
+    env = {"PYTHONPATH": "a" + sep + sep + "b"}
+    assert entries(["-c", "x"], cwd, env) == ["", "a", "b"]
+
+
+def test_path0_apply_puts_entries_first():
+    ns = _path0_ns()
+    fake = type("S", (), {})()
+    fake.argv = ["-m", "server.al"]
+    fake.path = ["python314.zip", "."]
+    ns["apply"](fake, cwd="C0", environ={"PYTHONPATH": "P1"})
+    assert fake.path == ["C0", "P1", "python314.zip", "."]
+    # no argv yet: nothing guessed, nothing inserted
+    bare = type("S", (), {"path": ["z"]})()
+    ns["apply"](bare, cwd="C0", environ={})
+    assert bare.path == ["z"]
+
+
+def test_path0_hook_runs_at_site_time_under_safe_path(tmp_path):
+    """A real child under -P (safe_path, as a ._pth implies): the hook sees
+    argv at site time and restores path0 for -c and -m."""
+    import os
+    import subprocess
+    (tmp_path / (leg.PATH0_MODULE + ".py")).write_text(leg.PATH0_SRC, "ascii")
+    (tmp_path / "sitecustomize.py").write_text(
+        "import %s\n%s.apply()\n" % (leg.PATH0_MODULE, leg.PATH0_MODULE), "ascii")
+    env = dict(os.environ, PYTHONPATH=str(tmp_path))
+    work = tmp_path / "w"
+    (work / "pkg").mkdir(parents=True)
+    (work / "pkg" / "__init__.py").write_text("", "ascii")
+    show = "import sys; print(repr(sys.path[0]))"
+    (work / "pkg" / "__main__.py").write_text(show, "ascii")
+    for args, want in ((["-c", show], ""), (["-m", "pkg"], str(work))):
+        out = subprocess.run([sys.executable, "-P"] + args, cwd=str(work), env=env,
+                             capture_output=True, text=True, timeout=60)
+        assert out.returncode == 0, out.stderr
+        assert out.stdout.strip() == repr(want), (args, out.stdout)
+
+
+def test_wire_path0_turns_site_on_and_writes_the_hook_once(tmp_path):
+    (tmp_path / PTH).write_text(PTH_BODY, "ascii")
+    leg.wire_path0(tmp_path)
+    leg.wire_path0(tmp_path)
+    lines = [l.strip() for l in (tmp_path / PTH).read_text("ascii").split("\n")]
+    assert lines.count("import site") == 1 and "#import site" not in lines
+    assert lines[:2] == ["python314.zip", "."]
+    mod = tmp_path / (leg.PATH0_MODULE + ".py")
+    assert mod.read_text("ascii") == leg.PATH0_SRC
+    hook = (tmp_path / (leg.PATH0_MODULE + ".pth")).read_text("ascii")
+    assert hook == "import %s; %s.apply()\n" % (leg.PATH0_MODULE, leg.PATH0_MODULE)
+    assert b"\r" not in mod.read_bytes() and leg.PATH0_SRC.isascii()
+
+
+def test_fetch_wires_deps_and_hook_but_never_the_checkout(tmp_path, monkeypatch):
+    """The checkout root in the ._pth made every child import the checkout's
+    server.al (mode checkout, its consent.json); it is not wired any more."""
+    dest = tmp_path / "py"
+    dest.mkdir()
+    (dest / PTH).write_text(PTH_BODY, "ascii")
+    monkeypatch.setattr(leg, "load_pin", lambda: {"version": "3.14.10", "sha256": "0"})
+    monkeypatch.setattr(leg, "fetch_runtime", lambda pin, d: d)
+    deps = tmp_path / "deps"
+    assert leg.main(["fetch", "--dest", str(dest), "--deps", str(deps)]) == 0
+    lines = [l.strip() for l in (dest / PTH).read_text("ascii").split("\n")]
+    assert str(deps.resolve()) in lines
+    assert str(ROOT) not in lines and str(ROOT.resolve()) not in lines
+    assert (dest / (leg.PATH0_MODULE + ".pth")).exists()
+
+
 def test_wire_needs_exactly_one_pth(tmp_path):
     with pytest.raises(leg.LegError):
         leg.wire_pth(tmp_path, [tmp_path])

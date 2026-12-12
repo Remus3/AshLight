@@ -10,8 +10,10 @@ run the ungated test subset under that exact interpreter.
         (run under the job's setup-python interpreter) fetch the pinned zip
         from www.python.org only, size and SHA-256 checked before unpacking
         (server/al/pinfetch.ensure_runtime, the installer's own fetch), then
-        add the repo root and the dev-requirements folder to the runtime's
-        ._pth so the embed finds pytest and `-m server.al...` children.
+        add the dev-requirements folder to the runtime's ._pth so the embed
+        finds pytest, and turn site on with a path0 hook (al_ci_path0) so a
+        child python gets a plain interpreter's sys.path head (script
+        folder / cwd, PYTHONPATH) instead of the checkout (CI-TEST-RUNTIME-RED).
     ci_runtime_leg.py run [--list]
         (run with DIR/python.exe) refuse unless this interpreter is the
         pinned version and an embeddable one (a ._pth beside it), then run
@@ -93,6 +95,70 @@ def wire_pth(dest, paths):
     return pth
 
 
+# CI-TEST-RUNTIME-RED: a ._pth puts the embed in isolated mode (safe_path,
+# PYTHONPATH ignored), so a child python started by a test lost its script
+# folder / cwd and imported the checkout (once wired into the ._pth) instead
+# of its own copy. This hook, run by site from a .pth beside the ._pth,
+# rebuilds what a plain interpreter puts in front of the stdlib: path0
+# ('' for -c, the cwd for -m, the script's folder), then PYTHONPATH.
+PATH0_MODULE = "al_ci_path0"
+PATH0_SRC = '''"""AshLight CI runtime leg only (tools/ci_runtime_leg.py): restore a
+plain interpreter's sys.path head under the embed's ._pth."""
+import os
+import sys
+
+
+def entries(argv, cwd, environ):
+    first = argv[0] if argv else ""
+    if first in ("", "-c"):
+        head = [""]
+    elif first == "-m":
+        head = [cwd]
+    else:
+        p = os.path.normpath(os.path.join(cwd, first))
+        if os.path.isdir(p) or p.lower().endswith((".zip", ".pyz")):
+            head = [p]
+        else:
+            head = [os.path.dirname(p)]
+    extra = [e for e in environ.get("PYTHONPATH", "").split(os.pathsep) if e]
+    return head + extra
+
+
+def apply(sys_mod=None, cwd=None, environ=None):
+    s = sys_mod or sys
+    argv = getattr(s, "argv", None)
+    if argv is None:
+        return
+    add = entries(list(argv), cwd or os.getcwd(),
+                  os.environ if environ is None else environ)
+    s.path[0:0] = add
+'''
+
+
+def wire_path0(dest):
+    """Turn site on in the runtime's ._pth and drop the path0 hook beside it
+    (idempotent). CI-only: an installed copy keeps the publisher's ._pth."""
+    pth = _pth(dest)
+    lines = pth.read_text("ascii").split("\n")
+    out, seen = [], False
+    for line in lines:
+        if line.strip() in ("import site", "#import site"):
+            if seen:
+                continue
+            line, seen = "import site", True
+        out.append(line)
+    if not seen:
+        if out and out[-1] == "":
+            out.pop()
+        out += ["import site", ""]
+    pth.write_bytes("\n".join(out).encode("ascii"))
+    d = Path(dest)
+    (d / (PATH0_MODULE + ".py")).write_bytes(PATH0_SRC.encode("ascii"))
+    (d / (PATH0_MODULE + ".pth")).write_bytes(
+        ("import %s; %s.apply()\n" % (PATH0_MODULE, PATH0_MODULE)).encode("ascii"))
+    return pth
+
+
 def direct_map(root=ROOT):
     """test_select's DirectMap of the tree (one whole-tree scan)."""
     import test_select
@@ -128,7 +194,10 @@ def pytest_args(files):
 def _cmd_fetch(ns):
     pin = load_pin()
     dest = fetch_runtime(pin, Path(ns.dest))
-    wire_pth(dest, [ROOT, Path(ns.deps)])
+    # never the checkout root: children must import their own copy (the run
+    # itself puts ROOT on sys.path above; -m children get their cwd back)
+    wire_pth(dest, [Path(ns.deps)])
+    wire_path0(dest)
     print(f"runtime {pin['version']} ready, sha256 {pin['sha256']}")
     return 0
 
