@@ -229,6 +229,31 @@ def test_stackable_lookup_exchange_and_currency(tmp_path):
     assert ex["value"] == 0.002 and ex["unit"] == "Divine Orb" and ex["type"] == "Currency"
 
 
+def test_a_pressed_forgemark_prices_from_the_cache(tmp_path):
+    # DATA-PRICE-TYPE-FORGEMARKS: the Forgemarks exchange type is asked and
+    # priced offline (invented item name)
+    body = json.dumps({
+        "core": {"items": [{"id": "divine", "name": "Divine Orb"}], "primary": "divine"},
+        "lines": [{"id": "fm-ash", "primaryValue": 0.4, "volumePrimaryValue": 12.0}],
+        "items": [{"id": "fm-ash", "name": "Ashen Forgemark"}]}).encode()
+
+    class Net(FakeNet):
+        def __call__(self, method, url, headers, body_=None):
+            if "type=Forgemarks" in url:
+                self.calls.append((method, url, dict(headers)))
+                return 200, {}, body
+            return super().__call__(method, url, headers, body_)
+
+    assert "Forgemarks" in pricebook.EXCHANGE_TYPES
+    net, clock = Net(), Clock()
+    c, _ = _client(tmp_path, net, clock)
+    c.refresh()
+    assert any(u.endswith("type=Forgemarks") for _, u, _ in net.calls)
+    hit = c.lookup({"rarity": "CURRENCY", "base": "Ashen Forgemark"})
+    assert hit["kind"] == "stackable" and hit["type"] == "Forgemarks"
+    assert hit["value"] == 0.4 and hit["unit"] == "Divine Orb"
+
+
 def test_lookup_ignores_another_leagues_cache(tmp_path):
     net, clock = FakeNet(), Clock()
     c, st = _client(tmp_path, net, clock)

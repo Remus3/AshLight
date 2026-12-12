@@ -1,7 +1,7 @@
 """DATA-PRICE-CADENCE (F-046, decision 0072): poe.ninja polling tiers and
 the release polling gate.
 
-Currency refreshes hourly, the other 21 overview types every 3 h, and a
+Currency refreshes hourly, the other 22 overview types every 3 h, and a
 type a press matched in the last 24 h hourly; a day with no press makes at
 most 200 overview GETs. An installed (release) copy sends poe.ninja nothing
 while ninja.RELEASE_POLLING is off, and the press still builds its offline

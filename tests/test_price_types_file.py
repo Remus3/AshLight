@@ -16,7 +16,7 @@ UNIQUE = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories",
           "UniqueSanctumRelics", "UniqueTablets"]
 EXCHANGE = ["Fragments", "Abyss", "UncutGems", "LineageSupportGems",
             "Essences", "SoulCores", "Idols", "Runes", "Ritual",
-            "Expedition", "Delirium", "Breach", "Verisium"]
+            "Expedition", "Delirium", "Breach", "Verisium", "Forgemarks"]
 EMPTY = json.dumps({"core": {"items": [], "primary": "divine"},
                     "lines": [], "items": []}).encode()
 
@@ -43,7 +43,7 @@ def test_the_shipped_file_lists_todays_21_types():
     assert raw.decode("ascii") and b"\r" not in raw
     unique, exchange = pricebook.load_types(pricebook.TYPES_PATH)
     assert list(unique) == UNIQUE and list(exchange) == EXCHANGE
-    assert (len(unique), len(exchange)) == (8, 13)
+    assert (len(unique), len(exchange)) == (8, 14)
     assert unique == pricebook.BUILTIN_UNIQUE and exchange == pricebook.BUILTIN_EXCHANGE
     assert pricebook.UNIQUE_TYPES == unique
     assert pricebook.EXCHANGE_TYPES == exchange
@@ -113,7 +113,7 @@ def test_a_dropped_type_is_no_longer_requested(monkeypatch, tmp_path):
     later = now + pricebook.INTERVAL_S + 1
     asked = _requested(book, later)
     assert "UniqueTablets" not in asked and "Verisium" not in asked
-    assert len(asked) == 19
+    assert len(asked) == 20
     assert "UniqueTablets" not in book.summary() and "Verisium" not in book.summary()
     book.note_press("Verisium", later)
     assert not book.pressed("Verisium", later)
