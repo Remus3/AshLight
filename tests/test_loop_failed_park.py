@@ -121,9 +121,13 @@ def test_gate_log_naming_only_foreign_tests_ends_at_round_0(tmp_path):
     items.put(dict(items.get("012"), finished=al_loop.iso(NOW - 3600)))
     head = git(root, "rev-parse", "main")
     sp = FakeSpawn()
-    doc = al_loop.tick(deps=review_deps(root, sp, gates=lambda cwd: (False, FOREIGN)),
+    asked = []
+    doc = al_loop.tick(deps=review_deps(root, sp, gates=lambda cwd: (False, FOREIGN),
+                                        main_reds=lambda ids: asked.append(ids) or set(ids)),
                        no_push=True)
     rec = al_loop.Items(root).get("012")
+    # LOOP-PARK-FOREIGN-CAUSE: both ids were checked on main and are red there
+    assert asked == [["tests/test_other.py::test_x", "tests/test_other.py::test_y[a-b]"]]
     assert sp.calls == []  # no fix spawn, no verifier
     assert rec["state"] == "adjudicate" and rec["rounds"] == 0
     assert rec["error"] == ("gate failure outside the lane diff: "
@@ -190,6 +194,83 @@ def test_gate_failure_in_the_lane_diff_still_gets_fix_rounds(tmp_path):
     assert rec["state"] == "merged" and rec["verdict"] == "PASS"
 
 
+# ------------------------------------------- LOOP-PARK-FOREIGN-CAUSE: the main check
+
+def _own_red_round(tmp_path, main_reds):
+    """A red outside the diff, then (after one fix round) green; returns the
+    record, the spawn calls and the ids the main check was asked about."""
+    root, wt = git_world(tmp_path)
+    items = al_loop.Items(root)
+    items.put(dict(items.get("012"), finished=al_loop.iso(NOW - 3600)))
+
+    def fix(kw):
+        (Path(kw["cwd"]) / "fixed.txt").write_text("fix\n", newline="\n")
+        return {"rc": 0}
+
+    sp = FakeSpawn([fix, {"rc": 0, "error": None, "result": "fine\nVERDICT: PASS"}])
+    calls, asked = {"n": 0}, []
+
+    def gates(cwd):
+        calls["n"] += 1
+        return (False, FOREIGN) if calls["n"] == 1 else (True, "green")
+
+    def reds(ids):
+        asked.append(list(ids))
+        return main_reds(ids)
+
+    al_loop.tick(deps=review_deps(root, sp, gates=gates, main_reds=reds), no_push=True)
+    return al_loop.Items(root).get("012"), sp.calls, asked
+
+
+@pytest.mark.git
+def test_red_outside_the_diff_that_passes_on_main_is_not_parked(tmp_path):
+    # session 74: a web/ change turned a test outside the diff red; on main it
+    # passes, so the break is the lane's own and the fix rounds go on
+    rec, calls, asked = _own_red_round(tmp_path, lambda ids: set())
+    assert asked == [["tests/test_other.py::test_x", "tests/test_other.py::test_y[a-b]"]]
+    assert calls[0]["writes_code"] is True  # a fix round ran
+    assert "pass on main" in calls[0]["prompt"]
+    assert "tests/test_other.py::test_x" in calls[0]["prompt"]
+    assert rec["rounds"] == 1 and "gate_foreign" not in rec and "park_test" not in rec
+    assert rec["state"] == "merged" and rec["verdict"] == "PASS"
+
+
+@pytest.mark.git
+def test_one_own_red_among_main_reds_is_not_parked(tmp_path):
+    rec, calls, _ = _own_red_round(tmp_path, lambda ids: {"tests/test_other.py::test_x"})
+    assert calls[0]["writes_code"] is True
+    assert "tests/test_other.py::test_y[a-b]" in calls[0]["prompt"]
+    assert rec["rounds"] == 1 and "gate_foreign" not in rec
+
+
+@pytest.mark.git
+def test_red_outside_the_diff_with_no_main_answer_is_not_parked(tmp_path):
+    # doubt means "not foreign": a main check that cannot tell runs the fix rounds
+    rec, calls, _ = _own_red_round(tmp_path, lambda ids: None)
+    assert calls[0]["writes_code"] is True
+    assert rec["rounds"] == 1 and "gate_foreign" not in rec
+
+
+@pytest.mark.slow
+def test_main_reds_runs_the_ids_on_the_main_tree(tmp_path):
+    main = tmp_path / "main"
+    (main / "tests").mkdir(parents=True)
+    (main / "tests" / "test_other.py").write_text(
+        "import pytest\n\n\ndef test_x():\n    pass\n\n\n"
+        "@pytest.mark.parametrize('v', ['a-b'])\ndef test_y(v):\n    assert 0\n",
+        newline="\n")
+    (main / "tests" / "test_broken.py").write_text("import no_such_module_al\n",
+                                                   newline="\n")
+    ids = ["tests/test_other.py::test_x", "tests/test_other.py::test_y[a-b]"]
+    assert al_loop.main_reds(main, ids) == {"tests/test_other.py::test_y[a-b]"}
+    assert al_loop.main_reds(main, ids[:1]) == set()
+    assert al_loop.main_reds(main, ["tests/test_broken.py"]) == {"tests/test_broken.py"}
+    # no answer: the file is gone on main, no id, or the run cannot start
+    assert al_loop.main_reds(main, ["tests/test_gone.py::t"]) is None
+    assert al_loop.main_reds(main, []) is None
+    assert al_loop.main_reds(tmp_path / "nowhere", ids) is None
+
+
 # ---------------------------------------------------------------- LOOP-TRUNC: long reds
 
 SLOW = ("Failed: slow-test budget: the test took 1.79 s, over the 1.50 s ceiling "
@@ -254,7 +335,8 @@ def test_truncated_12_failure_red_outside_the_diff_parks_at_round_0(tmp_path):
     items.put(dict(items.get("012"), finished=al_loop.iso(NOW - 3600)))
     detail = _suite_detail(_suite_output())
     sp = FakeSpawn()
-    al_loop.tick(deps=review_deps(root, sp, gates=lambda cwd: (False, detail)), no_push=True)
+    al_loop.tick(deps=review_deps(root, sp, gates=lambda cwd: (False, detail),
+                                  main_reds=lambda ids: set(ids)), no_push=True)
     rec = al_loop.Items(root).get("012")
     assert sp.calls == []
     assert rec["state"] == "adjudicate" and rec["rounds"] == 0
