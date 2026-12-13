@@ -159,6 +159,11 @@ def resolve_prompt(item):
     """Plan 058: the lane worker has already started the merge of the kept
     lane commit onto current main in the lane's worktree."""
     ref = item["keep_ref"]
+    rq = item.get("requeue") if isinstance(item.get("requeue"), dict) else None
+    # LOOP-ADJUDICATE-DISPATCH: a re-queued item carries the ruling's reason
+    why = (" An adjudicator (or a session) re-queued this kept work with this "
+           f"instruction; carry it out in this worktree: {rq['why']}."
+           if rq and rq.get("why") else "")
     return ("You are an AshLight (AL) resolve lane in a detached git worktree. Read "
             f"CLAUDE.md first. The loop could not merge {item['label']} into main: a merge "
             "conflict. Before you started, the loop ran `git merge --no-ff --no-commit "
@@ -167,5 +172,5 @@ def resolve_prompt(item):
             "features (main's newer work and the lane's), leave no conflict marker, and "
             "record decision / alternatives / why for each non-trivial resolution in your "
             "final reply. Leave the merge uncommitted: the loop "
-            "verifies, commits and merges it. " + NO_ROADMAP
+            "verifies, commits and merges it." + why + " " + NO_ROADMAP
             + GATES.format(task=f"p{item['id']}-resolve"))
