@@ -131,6 +131,41 @@ def _worker(tmp_path, kind, iid="012", **extra):
     return seen[0], items.get(iid)
 
 
+def _spawned_note(tmp_path, kind, iid="012", **extra):
+    """The note label the kit spawn gets for one lane item (W50-AL-2)."""
+    root = L.make_root(tmp_path)
+    items = al_loop.Items(root)
+    items.put(dict({"id": iid, "kind": kind, "state": "dispatched", "lane": "build",
+                    "prompt": "p", "title": "t", "label": "l", "attempts": 1}, **extra))
+    d = L.deps(root)
+    notes = []
+    d.spawn = lambda root, code, prompt, **kw: notes.append(kw["note"]) or {"rc": 0}
+
+    def run_lane(lane, prompt, **kw):
+        kw["spawn"](root, "AL", prompt, note=kw["sample_label"], cwd=root)
+        return {"rc": 0, "error": None, "worktree": "wt"}
+
+    al_loop.lane_worker(iid, deps=d, run_lane=run_lane)
+    return notes[0]
+
+
+def test_opus_lane_runs_tag_their_reason_on_the_usage_note(tmp_path):
+    assert _spawned_note(tmp_path / "a", "plan", iid="ROW-1") == "ROW-1 reason:plan"
+    assert _spawned_note(tmp_path / "b", "order", iid="Nab12cd") == "Nab12cd reason:order"
+    assert _spawned_note(tmp_path / "c", "handoff", iid="Hab") == "Hab reason:handoff"
+    assert _spawned_note(tmp_path / "d", "plan", iid="R-2", lane="review",
+                         text="HARD: redo x") == "R-2 reason:hard"
+    # a sonnet run carries no tag
+    assert _spawned_note(tmp_path / "e", "plan", iid="DATA-X", lane_hint="data") == "DATA-X"
+
+
+def test_tag_reason_replaces_an_old_tag():
+    assert al_loop.tag_reason("X-1 reason:plan", "order") == "X-1 reason:order"
+    assert al_loop.tag_reason("", "plan") == "reason:plan"
+    assert al_loop.is_opus("opus") and al_loop.is_opus("claude-opus-5-5")
+    assert not al_loop.is_opus("sonnet")
+
+
 def test_plan_lane_runs_opus_and_records_the_route(tmp_path):
     kw, rec = _worker(tmp_path, "plan")
     assert kw["model"] == "opus" and kw["effort"] == "medium" and kw["writes_code"] is True

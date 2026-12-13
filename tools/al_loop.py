@@ -105,6 +105,7 @@ from loop_base import (  # noqa: E402
     REVIEW_START_S, TICK_TARGET_S, _BREAKAWAY, _DETACHED,
     _NO_WINDOW, _norm_path, ascii_text, atomic_write, epoch_of, is_limit, iso,
     load_config, read_json, route_kind, route_kw,
+    is_opus, opus_reason, tag_reason,
     CONTROL_REL, DEFAULT_MAX_NOTES, DEFAULT_MAX_PLANS, DELIVERY_REL, DEPENDS_RX,  # noqa: F401
     DEP_ID_RX, GATE_CACHE_MAX, GATE_CACHE_REL, HOP_RX, INBOX_REL, ITEMS_REL, KEEP_REF,  # noqa: F401
     LANE_TIMEOUT_S, LEGACY_LEDGER_REL, LIMIT_RX, NOTE_HEAD, NOTE_MAX, NOTE_STAMP,  # noqa: F401
@@ -1079,11 +1080,16 @@ def lane_worker(iid, deps=None, run_lane=None):
     timeout = cfg["lane_timeout_s"]
     extra = {"extra": DEEP_EXTRA} if rec.get("kind") == "deep-dive" else {}
     # plan 099: model / effort by item kind, recorded on the item
-    route = route_kw(cfg["routes"], route_kind(rec), f"lane-{rec['lane']}", d.pick_effort)
+    rkind = route_kind(rec)
+    route = route_kw(cfg["routes"], rkind, f"lane-{rec['lane']}", d.pick_effort)
     rec["route"] = route
+    # W50-AL-2: an opus run carries its reason on the kit usage row's note
+    reason = opus_reason(rec, rkind) if is_opus(route.get("model")) else None
 
     def spawn(root, code, prompt, **kw):
         kw.update(extra, halt_file=halt)  # the kit refuses if HALT appears meanwhile
+        if reason:
+            kw["note"] = tag_reason(kw.get("note"), reason)
         if rec.get("kind") == "resolve":
             # plan 058: lanes have no git merge in their allow list, so the
             # worker starts the merge in the claimed (clean, main) worktree

@@ -571,7 +571,7 @@ def test_cli_needs_go_or_auto_and_not_both():
 # --- release.py auto (REL-AUTO-RUN, decision 0102) --------------------------
 
 ra = _load("publish_test_rel_auto", ROOT / "tools" / "rel_auto.py")
-CHAIN = ["next-version", "gates", "bump", "notes", "changelog", "commit",
+CHAIN = ["next-version", "source-commits", "gates", "bump", "notes", "changelog", "commit",
          "stage", "push", "ci_dry", "publish"]
 
 
@@ -642,7 +642,8 @@ class Chain:
 
     def __init__(self, tmp_path, have="0.4.1", notes=None, stage=None,
                  remote_main=rg.OTHER, gh=None, due=(rg.VERSION, "v0.4.1"),
-                 env=None, dirty=(), run_rc=None, stage_verdict="PASS"):
+                 env=None, dirty=(), run_rc=None, stage_verdict="PASS",
+                 sources=3):
         self.root = rg._tree(tmp_path, notes=notes)
         self.out = tmp_path / "out"
         if stage:
@@ -663,6 +664,7 @@ class Chain:
             now=lambda: self.clock[0], sleep=self.sleep,
             env={} if env is None else env, lane_locks=lambda ctx: [],
             next_version=lambda root: due, bump=self.bump,
+            source_commits=lambda root, tag: sources,
             source_version=lambda root: self.have[0], notes=self.notes,
             changelog=self.changelog, stage=self.stage,
             msg_dir=lambda: self.msg_dir,
@@ -783,7 +785,8 @@ def test_a_refusal_run_makes_nothing(tmp_path, name):
     res = c.go()
     assert res["stopped"] == "gates"
     assert "kill:" in c.rows()["gates"][1] and name in c.rows()["gates"][1]
-    assert [r[0] for r in res["rows"]] == ["next-version", "gates"]
+    assert [r[0] for r in res["rows"]] == ["next-version", "source-commits",
+                                           "gates"]
     _assert_untouched(c)
 
 
@@ -819,6 +822,54 @@ def test_nothing_due_stops_first_with_exit_three(tmp_path, capsys):
     assert "nothing due since v0.4.1" in out
     assert "stopped at next-version" in out
     _assert_untouched(c)
+
+
+def test_two_source_commits_skip_the_release_three_make_it(tmp_path, capsys):
+    # W50-AL-1: fewer than 3 source commits since the tag is no release
+    c = Chain(tmp_path, sources=2)
+    rc = ra.main("auto", ["--root", str(c.root)], fx=c.fx)
+    out = capsys.readouterr().out
+    assert rc == ra.NOTHING_DUE
+    assert "2 source commit(s) since v0.4.1" in out
+    assert "stopped at source-commits" in out
+    _assert_untouched(c)
+    (tmp_path / "three").mkdir()
+    c3 = Chain(tmp_path / "three", sources=3)
+    res = c3.go()
+    assert res["stopped"] is None, res["rows"]
+    assert c3.rows()["source-commits"] == ("pass", "3 since v0.4.1")
+    assert res["tagged"] is True
+
+
+def _git_in(root, *args):
+    import subprocess
+    subprocess.run(["git", "-C", str(root), *args], check=True,
+                   capture_output=True)
+
+
+def _commit(root, rel, msg):
+    path = Path(root) / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(msg + "\n", encoding="ascii")
+    _git_in(root, "add", "--", rel)
+    _git_in(root, "-c", "user.name=t", "-c", "user.email=t@example.com",
+            "-c", "commit.gpgsign=false", "commit", "-q", "-m", msg)
+
+
+def test_source_commits_counts_real_history_since_the_tag(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git_in(root, "init", "-q")
+    _commit(root, "server/a.py", "feat: base")
+    _git_in(root, "-c", "user.name=t", "-c", "user.email=t@example.com",
+            "-c", "tag.gpgsign=false", "tag", "-a", "v0.4.1", "-m", "v0.4.1")
+    _commit(root, "server/b.py", "feat: one")
+    _commit(root, "docs/x.md", "docs: paperwork")
+    _commit(root, "tools/c.py", "fix: two")
+    assert ra.default_source_commits(root, "v0.4.1") == 2
+    _commit(root, "app/d.js", "fix: three")
+    assert ra.default_source_commits(root, "v0.4.1") == 3
+    assert ra.default_source_commits(root, None) == 4
 
 
 def test_a_stage_fail_stops_before_the_push_and_the_tag(tmp_path):
