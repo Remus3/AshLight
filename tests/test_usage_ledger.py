@@ -29,6 +29,31 @@ def iso(epoch):
     return _dt.datetime.fromtimestamp(epoch).astimezone().isoformat(timespec="seconds")
 
 
+def test_reasons_counts_this_weeks_opus_rows_by_tag(tmp_path, capsys):
+    """W50-AL-2: one command prints the per-reason count for the current week."""
+    start = usage_ledger.week_start(NOW)
+    rows = [row(NOW - 10, model="opus", note="ROW-1 reason:plan"),
+            row(NOW - 20, model="opus", note="ROW-2 reason:plan"),
+            row(NOW - 30, model="claude-opus-5-5", note="Nab reason:order"),
+            row(NOW - 40, model="opus", note="old-row"),
+            row(NOW - 50, model="sonnet", note="DATA-1 reason:plan"),
+            row(start - 5, model="opus", note="ROW-0 reason:plan")]
+    assert usage_ledger.reasons(rows, NOW) == {"plan": 2, "order": 1, "untagged": 1}
+    p = tmp_path / USAGE
+    p.parent.mkdir(parents=True)
+    p.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="ascii")
+    import time as _time
+    real = _time.time
+    _time.time = lambda: NOW
+    try:
+        assert usage_ledger.main(["reasons", "--root", str(tmp_path)]) == 0
+    finally:
+        _time.time = real
+    out = capsys.readouterr().out.splitlines()
+    assert out[1:] == ["- plan: 2", "- order: 1", "- untagged: 1", "total: 4"]
+    assert out[0].startswith("opus runs by reason, week from ")
+
+
 def row(end, dur=60.0, kind="build", **extra):
     r = {"ts": iso(end), "kit": 13, "code": "AL", "note": "lane-build",
          "duration_s": dur, "rc": 0}

@@ -5,6 +5,8 @@
     usage_ledger.py backfill [--root R]   label kind-less usage rows kind build
     usage_ledger.py gate [--root R]       the governor's count and cap, one line
     usage_ledger.py spend [--root R]      last 7 days' spend per line, one line
+    usage_ledger.py reasons [--root R]    this week's opus runs per reason tag
+                                          (W50-AL-2, loop_base.tag_reason)
 
 The kit's headless_budget.json and headless_usage.jsonl drift (a run started
 outside the loop, a budget file removed after a fail-closed refusal), so the
@@ -20,6 +22,7 @@ import argparse
 import datetime as _dt
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -207,6 +210,45 @@ def spend_text(rows, now, days=SPEND_DAYS):
             + f"; {unpriced} unpriced runs")
 
 
+REASON_RX = re.compile(r"(?:^|\s)reason:([a-z][a-z0-9-]*)$")  # loop_base.REASON_RX
+OPUS_RX = re.compile(r"^(?:opus|claude-opus-[a-z0-9.-]*)(?:\[1m\])?$")
+
+
+def week_start(now):
+    """Epoch of this local ISO week's Monday 00:00."""
+    day = _dt.datetime.fromtimestamp(now).date()
+    monday = day - _dt.timedelta(days=day.weekday())
+    return _dt.datetime(monday.year, monday.month, monday.day).timestamp()
+
+
+def reasons(rows, now, since=None):
+    """{reason: n} of the opus usage rows ending in [since, now] (default:
+    this local week). A row without a W50-AL-2 tag counts as "untagged"."""
+    floor = week_start(now) if since is None else since
+    out = {}
+    for r in rows:
+        end = _epoch(r.get("ts"))
+        if end is None or not floor <= end <= now:
+            continue
+        if not OPUS_RX.match(str(r.get("model") or "")):
+            continue
+        m = REASON_RX.search(str(r.get("note") or ""))
+        key = m.group(1) if m else "untagged"
+        out[key] = out.get(key, 0) + 1
+    return out
+
+
+def reasons_text(rows, now):
+    """One line per reason, most first, then the total; ASCII."""
+    counts = reasons(rows, now)
+    day = _dt.datetime.fromtimestamp(week_start(now)).strftime("%Y-%m-%d")
+    lines = [f"opus runs by reason, week from {day}:"]
+    for k, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
+        lines.append(f"- {k}: {n}")
+    lines.append(f"total: {sum(counts.values())}")
+    return "\n".join(lines)
+
+
 def backfill_kind(path, kind=BACKFILL_KIND, _before_replace=None):
     """Label every usage row lacking "kind" with kind + "kind_src": "backfill".
     Every other line keeps its bytes. Idempotent (nothing to label = no write).
@@ -251,7 +293,7 @@ def backfill_kind(path, kind=BACKFILL_KIND, _before_replace=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="AL usage ledger (plan 100)")
-    ap.add_argument("cmd", choices=("count", "backfill", "gate", "spend"))
+    ap.add_argument("cmd", choices=("count", "backfill", "gate", "spend", "reasons"))
     ap.add_argument("--root", default=str(ROOT))
     a = ap.parse_args(argv)
     root = Path(a.root)
@@ -261,6 +303,9 @@ def main(argv=None):
     now = time.time()
     if a.cmd == "spend":
         print(spend_text(_rows(root / USAGE_REL), now))
+        return 0
+    if a.cmd == "reasons":
+        print(reasons_text(_rows(root / USAGE_REL), now))
         return 0
     if a.cmd == "gate":
         import al_lane  # the kit loader; only this command needs the kit

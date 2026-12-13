@@ -487,6 +487,32 @@ written yes.
   LIVE-FILTER-MERGE stay open.
 - When: after wave 19.
 
+### OA-38 One retry of the four refused in-game checks, with a note
+
+Filed 2026-12-13 (W50-AL-4, MAIN order of the Fleet Insights W50
+report). The four OA-34 tries came back refused on 2026-11-22 within
+19 s and with no note, so no cause is known. This is one physical act
+for all four retry rows: TC-BUILDFILE-LIVE-FIX, LIVE-FILTER-FIX,
+LIVE-FILTER-MERGE-FIX and LIVE-SEARCHSTR-FIX.
+
+- Ask: in one play session, retry the four tries of OA-34 once each and
+  write a short note on each verdict saying what the game showed.
+- Kind: physical act.
+- Why only the operator: AshLight never writes game folders or sends
+  input to the game; only the player loads files and pastes text in
+  game. No agent runs these checks.
+- Steps: from the dashboard save the .build file (TC-BUILDFILE-LIVE-FIX),
+  the filter snippet (LIVE-FILTER-FIX) and one merged real filter
+  (LIVE-FILTER-MERGE-FIX), and copy one search string
+  (LIVE-SEARCHSTR-FIX); use each in game; on the "Tried in game" card
+  press Worked or Refused for each and type the note (up to 200
+  characters: the game's message, or what did not appear).
+- Unblocks: TC-BUILDFILE-LIVE-FIX, LIVE-FILTER-FIX,
+  LIVE-FILTER-MERGE-FIX, LIVE-SEARCHSTR-FIX (each row's fix or its
+  worked verdict, read by tools/live_verdicts.py).
+- Default: the four rows stay BLOCKED; nothing else waits.
+- When: any play session.
+
 ### OA-32 Six sample presses (Q-27)
 
 - Ask: allow the dev-host sample switch and press the item key once on
@@ -682,7 +708,9 @@ appear in the entry's Unblocks line, not here.
   OPEN-18, CARRY-19. OA-28: A-02. OA-29: SEC-STEAM-SCAN-A03.
 - OA-32: TC-PRESS-FIXTURES, DATA-LOOT-TALLY. OA-33: OVL-FPS. OA-34:
   RUN-BUILDFILE-LIVE-CLOSE, RUN-VERDICTS-CLOSE. OA-35: PLAY-F-204B-SR-RUN.
-  OA-36: TC-OAUTH-REG, TC-IMPORT. OA-37: DATA-GUIDE-FACTS.
+  OA-36: TC-OAUTH-REG, TC-IMPORT. OA-37: DATA-GUIDE-FACTS. OA-38 (rows,
+  not packages): TC-BUILDFILE-LIVE-FIX, LIVE-FILTER-FIX,
+  LIVE-FILTER-MERGE-FIX, LIVE-SEARCHSTR-FIX.
 
 Hand-off acts mapped: a = OA-33 (FPS) and OA-20 (RAM via the budget
 log); b = OA-19 and OA-20 (no separate session); c = OA-36; d = OA-10;

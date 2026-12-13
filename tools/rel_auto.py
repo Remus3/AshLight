@@ -12,6 +12,11 @@ changed:
     next-version  the next SemVer from the commit subjects since the last
                   stable tag (tools/rel_notes.py next_version); nothing due
                   stops here with exit 3 and changes nothing
+    source-commits  fewer than MIN_SOURCE_COMMITS (3) source commits since
+                  that tag skips the release the same way (exit 3, nothing
+                  changed; W50-AL-1): a source commit is a non-merge commit
+                  touching a path under SOURCE_PREFIXES (the shipped code),
+                  so paperwork-only history never makes a release
     gates         the cheap publish --auto gates first, so a refusal makes
                   no bump, commit or stage: headless, kill, cadence and
                   major (tools/rel_publish.py), plus a clean tree
@@ -69,6 +74,8 @@ DRY_WAIT_S = 30 * 60
 POLL_S = 30
 NOTHING_DUE = 3
 COMMIT_TASK = "rel-auto"
+MIN_SOURCE_COMMITS = 3
+SOURCE_PREFIXES = ("server/", "app/", "web/", "scripts/", "tools/", "config/")
 
 
 def _load_tool(name):
@@ -99,6 +106,30 @@ class Stop(Exception):
 
 def default_next_version(root):
     return _load_tool("rel_notes").next_version("HEAD", Path(root))
+
+
+def is_source_path(path):
+    return str(path).replace("\\", "/").startswith(SOURCE_PREFIXES)
+
+
+def default_source_commits(root, tag):
+    """The number of non-merge commits in tag..HEAD (the whole history with
+    no tag) that touch a path under SOURCE_PREFIXES."""
+    import subprocess
+    span = ["%s..HEAD" % tag] if tag else ["HEAD"]
+    proc = subprocess.run(
+        ["git", "-C", str(root), "log", "--no-merges", "--format=@%H",
+         "--name-only", *span, "--"], capture_output=True, encoding="utf-8",
+        errors="replace", check=False)
+    if proc.returncode != 0:
+        raise OSError("git log failed: %s" % (proc.stderr or "").strip()[:200])
+    n, counted = 0, True
+    for line in proc.stdout.splitlines():
+        if line.startswith("@"):
+            counted = False
+        elif line and not counted and is_source_path(line):
+            n, counted = n + 1, True
+    return n
 
 
 def default_bump(root, version):
@@ -134,6 +165,7 @@ def make_fx(root=ROOT, **over):
         "now": time.time, "sleep": time.sleep, "env": os.environ,
         "lane_locks": rp.default_lane_locks,
         "next_version": default_next_version, "bump": default_bump,
+        "source_commits": default_source_commits,
         "source_version": lambda r: rv.source_version(Path(r)),
         "notes": default_notes, "changelog": default_changelog,
         "stage": default_stage, "msg_dir": default_msg_dir,
@@ -419,6 +451,24 @@ def run(root=ROOT, rehearse=False, fx=None):
     result["version"] = version
     result["rows"].append(("next-version", "pass", "%s (since %s)"
                            % (version, tag or "the start")))
+    try:
+        n_src = int(fx["source_commits"](root, tag))
+    except Exception as exc:  # unreadable history: nothing is guessed
+        result["rows"].append(("source-commits", "refused",
+                               "the commits could not be read (%s)"
+                               % (_first(str(exc)) or "no detail")))
+        result["stopped"] = "source-commits"
+        return result
+    if n_src < MIN_SOURCE_COMMITS:
+        result["rows"].append(("source-commits", "refused",
+                               "skip: %d source commit(s) since %s, fewer "
+                               "than %d" % (n_src, tag or "the start",
+                                            MIN_SOURCE_COMMITS)))
+        result["stopped"] = "source-commits"
+        result["nothing_due"] = True
+        return result
+    result["rows"].append(("source-commits", "pass", "%d since %s"
+                           % (n_src, tag or "the start")))
     out = Path(fx["out"]) if fx["out"] is not None else rb.default_out(version)
     st = {"root": root, "version": version, "fx": fx, "out": out,
           "rehearse": bool(rehearse), "printed": result["printed"],

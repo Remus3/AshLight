@@ -131,3 +131,21 @@ inside the week would hold the next due row for days). Reverses if: the
 daily row proves noisy (a closed row refiled each day while the session
 declines), next-version changes its output, or REL-PREP rows return as
 the release trigger.
+
+## Amendment 2026-12-13 (W50-AL-1, MAIN order N4d50c2 item 1)
+
+Decision: `release.py auto` runs a source-commits step right after
+next-version. Fewer than 3 (MIN_SOURCE_COMMITS) source commits since the
+stable tag stops the chain the way nothing due does (exit 3, nothing
+changed); an unreadable history stops it with exit 1. A source commit is
+a non-merge commit (git log --no-merges) touching at least one path under
+server/, app/, web/, scripts/, tools/ or config/ (SOURCE_PREFIXES): the
+code and data a release ships or builds with. Docs, ROADMAP, row files,
+tests and ops/ alone never count, and a lane merge does not count twice.
+Alternatives: counting feat / fix subjects (rejected: subjects already
+decide whether a bump is due; the report asked for a size floor);
+counting every commit (rejected: the loop's paperwork commits would meet
+the floor every day); excluding tools/ (rejected: tools/ builds the
+release artifact and runs the installer self-test). Reverses if: a
+fix that should ship waits on the floor for more than 7 days, the
+prefixes miss a shipped folder, or MAIN withdraws W50-AL-1.

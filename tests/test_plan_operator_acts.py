@@ -102,6 +102,20 @@ def test_the_inputs_are_not_empty():
     assert set(FLOOR_QIDS) <= set(qids)
 
 
+RETRY_ROWS = ("TC-BUILDFILE-LIVE-FIX", "LIVE-FILTER-FIX",
+              "LIVE-FILTER-MERGE-FIX", "LIVE-SEARCHSTR-FIX")
+
+
+def test_the_four_refused_checks_are_one_operator_act():
+    """W50-AL-4: OA-38 is one physical act naming all four retry rows."""
+    text, _plan, _findings = load()
+    body = entries(text)["OA-38"]
+    assert "physical act" in bullet(body, "Kind")
+    for rid in RETRY_ROWS:
+        assert has_id(body, rid), rid
+        assert has_id(bullet(body, "Unblocks"), rid), rid
+
+
 def test_whole_id_match():
     assert has_id("see OA-1, then", "OA-1")
     assert not has_id("see OA-10, then", "OA-1")

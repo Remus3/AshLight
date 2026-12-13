@@ -361,6 +361,33 @@ def route_kind(rec):
     return kind if kind in ROUTES else "plan"
 
 
+# W50-AL-2: an opus lane run names why it is opus on its kit usage row. The
+# kit row has no free field, so the reason rides in the note label as
+# `<label> reason:<reason>`; tools/usage_ledger.py reasons counts them.
+REASON_RX = re.compile(r"(?:^|\s)reason:([a-z][a-z0-9-]*)$")
+_OPUS_RX = re.compile(r"^(?:opus|claude-opus-[a-z0-9.-]*)(?:\[1m\])?$")
+
+
+def is_opus(model):
+    return bool(_OPUS_RX.match(str(model or "")))
+
+
+def opus_reason(rec, kind):
+    """The reason tag of an opus lane run of route `kind`: the route key
+    (plan, order, handoff, ...), `hard` for a review-slot row kept on the plan
+    route by HARD:."""
+    if (kind in ("plan", "handoff") and rec.get("lane") == "review"
+            and rec.get("kind") in ("plan", "handoff")):
+        return "hard"
+    return re.sub(r"[^a-z0-9-]", "-", str(kind or "plan").lower()) or "plan"
+
+
+def tag_reason(note, reason):
+    """`note` with its one reason tag (an existing tag is replaced)."""
+    base = REASON_RX.sub("", str(note or "")).rstrip()
+    return f"{base} reason:{reason}" if base else f"reason:{reason}"
+
+
 def route_kw(routes, kind, note, pick_effort):
     """{"model", "effort"} for one run: the route's model, its effort passed
     through the kit's pick_effort (validates it; an explicit effort wins)."""
