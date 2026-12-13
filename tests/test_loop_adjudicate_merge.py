@@ -133,6 +133,185 @@ def test_only_adjudicate_records_are_merged(tmp_path):
     assert rc == 2 and "no loop record" in msg
 
 
+# ---------------------------------------------------------------- LOOP-ADJUDICATE-DISPATCH
+
+from loop_steps import adjudicate_dispatch as adj  # noqa: E402
+
+
+def _fix_commit(root, parent):
+    """A session's fix commit on top of the kept commit (same tree)."""
+    tree = git(root, "rev-parse", f"{parent}^{{tree}}")
+    return git(root, "commit-tree", tree, "-p", parent, "-m", "fix: the overflow")
+
+
+def _tick_deps(root, tmp_path, spawn, **kw):
+    kw.setdefault("gates", lambda cwd: (True, "gates green (1, test)"))
+    return deps(root, git=real_git, lane_state=_lanes_running, spawn=spawn,
+                adjudicate_dispatch=True,
+                adjudicate_gate_dir=lambda iid: tmp_path / f"gate-{iid}", **kw)
+
+
+def _adj_calls(sp):
+    return [c for c in sp.calls if str(c.get("note", "")).startswith("adjudicate-")]
+
+
+@pytest.mark.git
+def test_tick_spawns_one_adjudicator_and_applies_a_merge_ruling(tmp_path):
+    root = adjudicate_world(tmp_path)
+    sp = FakeSpawn([{"rc": 0, "error": None,
+                     "result": "Looked at it.\nRULING: MERGE\nWHY: the nit is cosmetic"}])
+    al_loop.tick(deps=_tick_deps(root, tmp_path, sp), no_push=True)
+    calls = _adj_calls(sp)
+    assert len(calls) == 1
+    c = calls[0]
+    assert c["note"] == "adjudicate-012" and c["writes_code"] is False
+    assert c["kind"] == "build" and "RULING:" in c["prompt"] and "012" in c["prompt"]
+    rec = al_loop.Items(root).get("012")
+    assert rec["state"] == "merged" and rec["verdict"] == "RULED"
+    assert rec["ruling"]["text"] == "the nit is cosmetic"
+    assert rec["adjudications"][-1]["ruling"] == "MERGE"
+    assert "ruling: the nit is cosmetic" in git(root, "log", "-1", "--format=%B", "main")
+    assert git(root, "for-each-ref", "refs/al/keep/") == ""
+
+
+@pytest.mark.git
+def test_a_ruled_commit_is_never_adjudicated_twice(tmp_path):
+    root = adjudicate_world(tmp_path)
+    sp = FakeSpawn([{"rc": 0, "error": None, "result": "RULING: PARK\nWHY: needs a person"}])
+    d = _tick_deps(root, tmp_path, sp)
+    al_loop.tick(deps=d, no_push=True)
+    al_loop.tick(deps=d, no_push=True)
+    assert len(_adj_calls(sp)) == 1
+    rec = al_loop.Items(root).get("012")
+    assert rec["state"] == "adjudicate"
+    assert [a["ruling"] for a in rec["adjudications"]] == ["PARK"]
+
+
+@pytest.mark.git
+def test_no_adjudicator_while_spawning_is_blocked(tmp_path):
+    root = adjudicate_world(tmp_path)
+    t = al_loop.Tick(_tick_deps(root, tmp_path, FakeSpawn()))
+    al_loop.backoff_hit(root, t.d.clock(), "usage limit reached")
+    sp = t.d.spawn
+    out = adj.post_work(t, [], [], [])
+    assert _adj_calls(sp) == [] and "adjudicator waits" in str(out)
+    assert "adjudications" not in al_loop.Items(root).get("012")
+
+
+@pytest.mark.git
+def test_one_adjudicator_per_tick_and_a_per_record_cap(tmp_path):
+    root = adjudicate_world(tmp_path)
+    items = al_loop.Items(root)
+    first = items.get("012")
+    items.put(dict(first, id="013", title="second parked item", keep_ref=None))
+    sp = FakeSpawn([{"rc": 0, "error": None, "result": "no ruling line"}] * 10)
+    t = al_loop.Tick(_tick_deps(root, tmp_path, sp))
+    for _ in range(4):
+        adj.post_work(t, [], [], [])
+    calls = _adj_calls(sp)
+    assert len(calls) == 4  # one per pass, never two in one pass
+    runs = {iid: len(al_loop.Items(root).get(iid).get("adjudications", []))
+            for iid in ("012", "013")}
+    assert runs == {"012": 2, "013": 2}
+    for _ in range(4):
+        adj.post_work(t, [], [], [])
+    runs = {iid: len(al_loop.Items(root).get(iid).get("adjudications", []))
+            for iid in ("012", "013")}
+    assert runs == {"012": adj.MAX_RUNS, "013": adj.MAX_RUNS}  # then a session
+    assert len(_adj_calls(sp)) == 2 * adj.MAX_RUNS
+    assert al_loop.Items(root).get("012")["state"] == "adjudicate"
+
+
+@pytest.mark.git
+def test_a_requeue_ruling_sends_the_kept_work_back_as_a_resolve_run(tmp_path):
+    root = adjudicate_world(tmp_path)
+    sp = FakeSpawn([{"rc": 0, "error": None,
+                     "result": "RULING: REQUEUE\nWHY: shrink the toggle row"}])
+    t = al_loop.Tick(_tick_deps(root, tmp_path, sp))
+    adj.post_work(t, [], [], [])
+    rec = al_loop.Items(root).get("012")
+    assert rec["state"] == "merge-conflict" and rec["resolve_runs"] == 0
+    assert rec["requeue"]["why"] == "shrink the toggle row"
+    assert al_loop.dispatchable(rec)
+    _rows, work, _skipped = al_loop.Tick(t.d).work_list()
+    item = next(w for w in work if w["id"] == "012")
+    assert item["kind"] == "resolve" and "shrink the toggle row" in item["prompt"]
+
+
+@pytest.mark.git
+def test_requeue_moves_the_keep_ref_and_requeues(tmp_path):
+    root = adjudicate_world(tmp_path)
+    old = al_loop.Items(root).get("012")["commit"]
+    new = _fix_commit(root, old)
+    t = al_loop.Tick(_deps(root))
+    rc, msg = loop_merge.requeue(t, "012", commit=new, why="fixed by the session")
+    assert rc == 0, msg
+    rec = al_loop.Items(root).get("012")
+    assert rec["commit"] == new and rec["keep_ref"] == "refs/al/keep/012"
+    assert git(root, "rev-parse", "refs/al/keep/012") == new
+    assert rec["state"] == "merge-conflict" and rec["resolve_runs"] == 0
+    assert rec["requeue"]["commit"] == new and "verdict" not in rec
+
+
+@pytest.mark.git
+def test_keep_moves_only_the_ref_so_a_ruling_merges_the_fix(tmp_path):
+    root = adjudicate_world(tmp_path)
+    old = al_loop.Items(root).get("012")["commit"]
+    new = _fix_commit(root, old)
+    rc, msg = loop_merge.keep_move(al_loop.Tick(_deps(root)), "012", new)
+    assert rc == 0, msg
+    rec = al_loop.Items(root).get("012")
+    assert rec["state"] == "adjudicate" and rec["commit"] == new
+    assert git(root, "rev-parse", "refs/al/keep/012") == new
+    rc, msg = _merge("012", "fix is in", deps=_deps(root), gate_dir=tmp_path / "gate")
+    assert rc == 0, msg
+    assert git(root, "merge-base", "--is-ancestor", new, "main") == ""
+
+
+@pytest.mark.git
+def test_requeue_and_keep_refuse_bad_input(tmp_path):
+    root = adjudicate_world(tmp_path)
+    t = al_loop.Tick(_deps(root))
+    ref = git(root, "rev-parse", "refs/al/keep/012")
+    assert loop_merge.requeue(t, "012", commit="no-such-rev")[0] == 2
+    assert loop_merge.keep_move(t, "012", "no-such-rev")[0] == 2
+    assert loop_merge.keep_move(t, "012", "")[0] == 2
+    assert loop_merge.requeue(t, "999")[0] == 2
+    assert loop_merge.requeue(t, "../x")[0] == 2
+    rec = al_loop.Items(root).get("012")
+    al_loop.Items(root).put(dict(rec, state="merged"))
+    assert loop_merge.requeue(t, "012")[0] == 2
+    assert git(root, "rev-parse", "refs/al/keep/012") == ref
+
+
+def test_ruling_parse_takes_the_last_ruling_line():
+    assert adj.parse_ruling("RULING: PARK\nx\nRULING: merge\nWHY: ok  then") == \
+        ("MERGE", "ok then")
+    assert adj.parse_ruling("RULING: REQUEUE") == ("REQUEUE", "")
+    assert adj.parse_ruling("RULING: MAYBE\nWHY: x") == (None, "")
+    assert adj.parse_ruling(None) == (None, "")
+
+
+def test_cli_requeue_and_keep(monkeypatch, capsys):
+    calls = []
+    tick = object()
+    monkeypatch.setattr(loop_merge, "_cli_tick", lambda root: tick)
+    monkeypatch.setattr(loop_merge, "requeue",
+                        lambda t, iid, commit=None, why="":
+                        calls.append(("requeue", iid, commit, why)) or (0, f"{iid}: re-queued"))
+    monkeypatch.setattr(loop_merge, "keep_move",
+                        lambda t, iid, commit: calls.append(("keep", iid, commit)) or (0, "kept"))
+    assert loop_merge.main(["requeue", "X1", "--commit", "abc", "--why", "fix it"]) == 0
+    assert loop_merge.main(["requeue", "X1"]) == 0
+    assert loop_merge.main(["keep", "X1", "--commit", "abc"]) == 0
+    assert loop_merge.main(["keep", "X1"]) == 2  # no --commit
+    assert loop_merge.main(["requeue"]) == 2
+    assert loop_merge.main(["requeue", "X1", "--bogus", "y"]) == 2
+    assert calls == [("requeue", "X1", "abc", "fix it"), ("requeue", "X1", None, ""),
+                     ("keep", "X1", "abc")]
+    assert "X1: re-queued" in capsys.readouterr().out
+
+
 def test_cli_usage_and_dispatch(monkeypatch, capsys):
     calls = []
     tick = object()

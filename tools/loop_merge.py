@@ -24,7 +24,19 @@ in a temporary detached worktree under the AL sidecar Temp folder, and on
 green merges it into main exactly as the loop does (merge lock, wave hold,
 done file, kit git lock on the commit, `ruling:` line in the merge body).
 Exit 0 merged, 1 red gates or a deferred / refused merge (the record stays
-parked or moves to the loop's own merge state), 2 refused."""
+parked or moves to the loop's own merge state), 2 refused.
+
+LOOP-ADJUDICATE-DISPATCH: the tick spawns the adjudicator itself
+(tools/loop_steps/adjudicate_dispatch.py) and applies its ruling through
+apply_ruling here. A session moves a parked record without a hand edit:
+
+    python tools/loop_merge.py keep <ID> --commit REV [--root DIR]
+    python tools/loop_merge.py requeue <ID> [--commit REV] [--why TEXT] [--root DIR]
+
+`keep` points refs/al/keep/<ID> (and the record's commit) at REV, state
+unchanged; `requeue` does the same (REV optional) and sends the kept work back
+out as a resolve run (gates, verifier and merge again). Exit 0 done, 2
+refused."""
 
 import datetime as _dt
 import importlib
@@ -529,6 +541,106 @@ def adjudicate_merge(t, iid, ruling, gate_dir=None):
     return 1, f"{iid}: not merged, state {state} ({tail})"
 
 
+# ---------------------------------------------------------------- keep / requeue
+
+# LOOP-ADJUDICATE-DISPATCH: the parked states a ruling or a session may move
+# (the kept commit waits on a decision, no worker owns the record)
+REQUEUE_STATES = ("adjudicate", "failed", "merge-refused", "merge-conflict", "gave-up")
+REQUEUE_STATE = "merge-conflict"  # the resolve path: merge onto main, gates, verifier
+_RUN_KEYS = ("verdict", "verify_errors", "error", "worker_pid", "review_launch",
+             "gate_foreign", "gate_unknown", "gate_unchanged", "park_test", "red_tree",
+             "pid", "rc", "finished")
+
+
+def _parked(t, iid, states):
+    """(rec, None) for a loop record of iid in one of states, else (None, msg)."""
+    if not isinstance(iid, str) or not _SAFE_ID.match(iid):
+        return None, f"{ascii_text(str(iid), 80)}: not a loop item id: refused"
+    rec = t.items.get(iid)
+    if not isinstance(rec, dict):
+        return None, f"{iid}: no loop record: refused"
+    if rec.get("state") not in states:
+        return None, f"{iid}: state {rec.get('state')!r}, not parked: refused"
+    return rec, None
+
+
+def _commit_of(t, rev):
+    """The full id of the commit rev names in the main checkout, else None."""
+    if not isinstance(rev, str) or not rev.strip() or rev.strip().startswith("-"):
+        return None
+    r = t.d.git(["rev-parse", "--verify", "-q", f"{rev.strip()}^{{commit}}"], t.d.main_tree)
+    out = (r.stdout or "").strip() if r.returncode == 0 else ""
+    return out or None
+
+
+def _move_keep(t, rec, sha):
+    """Point refs/al/keep/<id> at sha and record it on rec. True when written."""
+    ref = KEEP_REF + rec["id"]
+    if t.d.git(["update-ref", ref, sha], t.d.main_tree).returncode != 0:
+        return False
+    rec["commit"], rec["keep_ref"] = sha, ref
+    return True
+
+
+def keep_move(t, iid, commit):
+    """LOOP-ADJUDICATE-DISPATCH: move a parked record's keep ref (and its
+    commit) to `commit`, a session's fix on top of the kept work; the state is
+    unchanged, so `adjudicate <ID> --ruling` then merges the fix. Returns
+    (rc, message): 0 moved, 2 refused."""
+    rec, why = _parked(t, iid, REQUEUE_STATES)
+    if rec is None:
+        return 2, why
+    sha = _commit_of(t, commit)
+    if sha is None:
+        return 2, f"{iid}: {ascii_text(str(commit), 60)!r} is not a commit: refused"
+    if not _move_keep(t, rec, sha):
+        return 2, f"{iid}: keep ref not written: refused"
+    t.items.put(rec)
+    return 0, f"{iid}: kept at {sha[:12]} under {rec['keep_ref']}"
+
+
+def requeue(t, iid, commit=None, why=""):
+    """LOOP-ADJUDICATE-DISPATCH: re-queue a parked record. Its kept commit
+    (moved to `commit` first when given) goes back out as a resolve run: the
+    lane worker merges it onto current main in a lane worktree and the item
+    runs the gates, verifier and merge again, with a fresh resolve count. The
+    re-queue (why, commit, time) is recorded and rides into the resolve prompt.
+    Returns (rc, message): 0 re-queued, 2 refused."""
+    rec, msg = _parked(t, iid, REQUEUE_STATES)
+    if rec is None:
+        return 2, msg
+    if commit is not None:
+        sha = _commit_of(t, commit)
+        if sha is None:
+            return 2, f"{iid}: {ascii_text(str(commit), 60)!r} is not a commit: refused"
+    else:
+        sha = _commit_of(t, rec.get("commit") or "") or _commit_of(t, rec.get("keep_ref") or "")
+        if sha is None:
+            return 2, f"{iid}: no kept commit to re-queue: refused"
+    if not _move_keep(t, rec, sha):
+        return 2, f"{iid}: keep ref not written: refused"
+    for key in _RUN_KEYS:
+        rec.pop(key, None)
+    now = t.d.clock()
+    rec.update(state=REQUEUE_STATE, resolve_runs=0, attempts=0,
+               requeue={"why": ascii_text(why or "", RULING_MAX).strip(),
+                        "commit": sha, "at": iso(now)})
+    t.items.put(rec)
+    return 0, f"{iid}: re-queued at {sha[:12]} as a resolve run"
+
+
+def apply_ruling(t, iid, ruling, why, gate_dir=None):
+    """LOOP-ADJUDICATE-DISPATCH: apply an adjudicator's ruling to the parked
+    record iid. MERGE -> adjudicate_merge (gates, merge lock, ruling line);
+    REQUEUE -> requeue; PARK -> nothing moves (a session rules). Returns
+    (rc, message) of the action taken."""
+    if ruling == "MERGE":
+        return adjudicate_merge(t, iid, why or "adjudicator: merge", gate_dir=gate_dir)
+    if ruling == "REQUEUE":
+        return requeue(t, iid, why=why or "adjudicator: re-queue")
+    return 0, f"{iid}: parked for a session"
+
+
 def _cli_tick(root):
     """The real Tick for the command line. Only this process's entry point
     reaches it (loop_merge.py runs as __main__, al_loop is not loaded yet),
@@ -545,9 +657,13 @@ def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     usage = ("usage: loop_merge.py hold [--root DIR] [--wait-s N] [--poll-s N] "
              "-- <command...>\n"
-             "       loop_merge.py adjudicate <ID> --ruling TEXT [--root DIR]")
+             "       loop_merge.py adjudicate <ID> --ruling TEXT [--root DIR]\n"
+             "       loop_merge.py keep <ID> --commit REV [--root DIR]\n"
+             "       loop_merge.py requeue <ID> [--commit REV] [--why TEXT] [--root DIR]")
     if args and args[0] == "adjudicate":
         return _main_adjudicate(args[1:], usage)
+    if args and args[0] in ("keep", "requeue"):
+        return _main_requeue(args[0], args[1:], usage)
     if not args or args[0] != "hold" or "--" not in args:
         print(usage, file=sys.stderr)
         return 2
@@ -598,6 +714,34 @@ def _main_adjudicate(args, usage):
         print(usage, file=sys.stderr)
         return 2
     rc, msg = adjudicate_merge(_cli_tick(root), iid, ruling)
+    print(ascii_text(msg, 600), file=sys.stdout if rc == 0 else sys.stderr)
+    return rc
+
+
+def _main_requeue(cmd, args, usage):
+    """`keep <ID> --commit REV` / `requeue <ID> [--commit REV] [--why TEXT]`
+    (LOOP-ADJUDICATE-DISPATCH): no hand edit of a record, no bare update-ref."""
+    if not args or args[0].startswith("--"):
+        print(usage, file=sys.stderr)
+        return 2
+    iid, opts, vals = args[0], args[1:], {"--commit": None, "--why": "", "--root": None}
+    try:
+        while opts:
+            key, val = opts.pop(0), opts.pop(0)
+            if key not in vals or (cmd == "keep" and key == "--why"):
+                raise ValueError(key)
+            vals[key] = val
+    except (IndexError, ValueError):
+        print(usage, file=sys.stderr)
+        return 2
+    if cmd == "keep" and vals["--commit"] is None:
+        print(usage, file=sys.stderr)
+        return 2
+    t = _cli_tick(vals["--root"])
+    if cmd == "keep":
+        rc, msg = keep_move(t, iid, vals["--commit"])
+    else:
+        rc, msg = requeue(t, iid, commit=vals["--commit"], why=vals["--why"])
     print(ascii_text(msg, 600), file=sys.stdout if rc == 0 else sys.stderr)
     return rc
 
