@@ -132,7 +132,7 @@ from loop_inbox import (  # noqa: E402
     triage_spawn_kwargs,  # noqa: F401
     missing_ordered, order_prompt, order_settled, session_needs, settled_notes,  # noqa: F401
 )
-from loop_gatefail import foreign_only, ids_block  # noqa: E402  LOOP-GATE-RERUN, LOOP-TRUNC
+from loop_gatefail import failing, foreign_only, ids_block  # noqa: E402  LOOP-GATE-RERUN, LOOP-TRUNC
 from loop_merge import GateCache, MergeMixin, last_lines  # noqa: E402
 from loop_review import ReviewMixin  # noqa: E402
 from loop_review import ROUND_LOG_CAP, ROUND_LOG_MAX_FINDINGS  # noqa: E402,F401
@@ -287,6 +287,34 @@ def _run_gate(argv, cwd):
                        timeout=GATE_TIMEOUT_S, creationflags=_NO_WINDOW,
                        encoding="utf-8", errors="replace")
     return r.returncode, gate_tail(r.stdout, r.stderr, pytest=_pytest_gate(argv))
+
+
+def main_reds(main, ids):
+    """LOOP-PARK-FOREIGN-CAUSE: the subset of the failing test ids `ids`
+    that fail on the main tree too (a foreign break), from one file-named
+    pytest run of exactly those ids in `main` (a named-file run, not the
+    whole suite, so no suite gate). set() when they all pass on main. None
+    when it cannot tell (no id, a file missing on main, the run cannot start
+    or times out, a red run naming no failing test): the review step reads
+    None as doubt and runs the fix rounds."""
+    ids = [str(i).replace("\\", "/") for i in ids or ()]
+    if not ids or not all((Path(main) / i.split("::", 1)[0]).is_file() for i in ids):
+        return None
+    try:
+        r = subprocess.run([_python(), "-m", "pytest", "-q", *ids], cwd=str(main),
+                           capture_output=True, text=True, env=gate_env(),
+                           timeout=GATE_TIMEOUT_S, creationflags=_NO_WINDOW,
+                           encoding="utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if r.returncode == 0:
+        return set()
+    rows = failing(r.stdout) if r.returncode in (1, 2) else []
+    if not rows:
+        return None
+    nodes = {node for _, node, _ in rows}
+    files = {node for kind, node, _ in rows if kind == "ERROR" and "::" not in node}
+    return {i for i in ids if i in nodes or i.split("::", 1)[0] in files}
 
 
 SHELL_OPERATOR_CHARS = set("();<>|&")
@@ -486,6 +514,8 @@ class Deps:
         self.launch_push = lambda: _launch(self.root, None, cmd="push")
         self.git = _git
         self.gates = _gates
+        # LOOP-PARK-FOREIGN-CAUSE: which red ids outside the diff fail on main too
+        self.main_reds = lambda ids: main_reds(self.main_tree, ids)
         self.tree_key = tree_key  # plan 096: gate cache key
         self.leak_pre_push = _leak_pre_push
         self.estimate = eta.estimate

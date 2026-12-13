@@ -198,6 +198,7 @@ def deps(root, **over):
         main_tree=root,
         launch=lambda iid: seen["launch"].append(iid) or 4242,
         gates=lambda cwd: (True, "green"),
+        main_reds=lambda ids: None,  # LOOP-PARK-FOREIGN-CAUSE: no pytest run on main
         leak_pre_push=lambda cwd, line: True,
         estimate=lambda kind, default=None: 2700.0,
         record=lambda kind, s, ok=True: seen["record"].append(kind),

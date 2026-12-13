@@ -88,7 +88,7 @@ class ReviewMixin:
             self.step(f"{rec['id']}: {rec['state']}")
             return
         rounds = rec.get("rounds", 0)
-        for key in ("gate_foreign", "gate_unknown", "gate_unchanged", "park_test"):
+        for key in ("gate_foreign", "gate_own", "gate_unknown", "gate_unchanged", "park_test"):
             rec.pop(key, None)
         while True:
             # plan 129: after fix round 3 the review is still labelled round 3
@@ -97,7 +97,7 @@ class ReviewMixin:
             ok, detail = self.gate(wt, changed=lambda: self.changed_names(wt))
             findings = [] if ok else ["gates failed: " + detail]
             self.log_round(rec, rnd, "gates", findings)
-            if not ok and (self.park_foreign(rec, detail, wt)
+            if not ok and (self.park_foreign(rec, detail, wt, findings)
                            or self.park_unknown(rec, detail)
                            or self.park_unchanged(rec)):
                 break
@@ -171,14 +171,32 @@ class ReviewMixin:
         rec["rounds"] = rounds
         self.commit(rec, wt, ok)
 
-    def park_foreign(self, rec, detail, wt):
+    def park_foreign(self, rec, detail, wt, findings=None):
         """LOOP-FAILED-PARK (F-024): a red gate whose failing tests all lie
-        outside the lane's diff ends the fix rounds where they stand (round 0
-        on the first gate): a fix round cannot repair a foreign break. The
-        item is parked for a session (state adjudicate, WIP kept under a keep
-        ref by commit()), never dropped. True when it parked."""
+        outside the lane's diff AND all fail on main too ends the fix rounds
+        where they stand (round 0 on the first gate): a fix round cannot
+        repair a foreign break. The item is parked for a session (state
+        adjudicate, WIP kept under a keep ref by commit()), never dropped.
+        True when it parked.
+        LOOP-PARK-FOREIGN-CAUSE: a file name outside the diff is not proof (a
+        web/ change can turn a test of another file red). Every such id is run
+        on main (Deps.main_reds); one that passes there is the lane's own
+        break, so the fix rounds go on and the fix prompt names it. A main
+        check that cannot tell (None) is doubt: not foreign, rounds go on."""
         ids = foreign_only(detail, self.changed_names(wt))
         if not ids:
+            return False
+        reds = None if self.dry else self.d.main_reds(ids)
+        own = [i for i in ids if reds is None or i not in reds]
+        if own:
+            rec["gate_own"] = [ascii_text(i, 200) for i in own[:20]]
+            why = ("could not be checked on main" if reds is None
+                   else "pass on main and fail on this tree")
+            note = ("gate failures outside the lane diff that " + why
+                    + ", so this change broke them: " + ", ".join(own))
+            if findings is not None:
+                findings.insert(0, note)
+            self.step(f"{rec['id']}: {len(own)} red(s) outside the diff {why}: fix rounds go on")
             return False
         rec["gate_foreign"] = [ascii_text(i, 200) for i in ids[:20]]
         rec["park_test"] = rec["gate_foreign"][0]  # AL-W49-2: the cause, by test id
