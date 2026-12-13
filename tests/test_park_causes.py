@@ -3,6 +3,7 @@ test id from commit messages (pure count; the git read is covered by
 tests/test_loop_failed_park.py on a real git world)."""
 
 import io
+import json
 import sys
 from pathlib import Path
 
@@ -40,6 +41,51 @@ def test_subject_reason_names_the_first_test():
     assert len(loop_review.park_short(long)) == loop_review.PARK_SHORT_MAX
     assert why({"gate_unknown": True}) == "gate-unknown red, no failing test ids"
     assert why({}) is None
+
+
+def _park(row, *tests, scope=None):
+    body = "".join(f"gate-fail: {t}\n" for t in tests)
+    item = f"loop item: {row}\n" if row else ""
+    return (f"chore(plan-{scope or row}): WIP (gate-fail x, adjudicate) t\n\nlabel\n\n"
+            f"{body}refute-rounds: 0/3\nverifier: none\n{item}")
+
+
+def test_by_row_groups_parks_and_test_ids():
+    msgs = [_park("ROW-A", "tests/test_a.py::t1"), _park("ROW-A", "tests/test_b.py::t2"),
+            _park("ROW-A", "tests/test_c.py::t3", "tests/test_a.py::t1"),
+            _park("ROW-B", "tests/test_a.py::t1"),
+            _park(None, scope="row-c"), OTHER, PLAIN, None]
+    got = park_causes.by_row(msgs)
+    assert got == {
+        "ROW-A": {"parks": 3, "tests": {"tests/test_a.py::t1": 2, "tests/test_b.py::t2": 1,
+                                        "tests/test_c.py::t3": 1}},
+        "ROW-B": {"parks": 1, "tests": {"tests/test_a.py::t1": 1}},
+        "row-c": {"parks": 1, "tests": {park_causes.NO_ID: 1}},
+    }
+
+
+def test_row_order_most_parked_first_then_id():
+    msgs = ([_park("ROW-Z", "t::1")] + [_park("ROW-M", "t::2")] * 3
+            + [_park("ROW-B", "t::3")])
+    rows = park_causes.row_order(park_causes.by_row(msgs))
+    assert [r[0] for r in rows] == ["ROW-M", "ROW-B", "ROW-Z"]
+
+
+def test_main_rows_prints_one_line_per_row(monkeypatch):
+    msgs = [_park("ROW-A", "tests/test_b.py::t2"), _park("ROW-A", "tests/test_a.py::t1"),
+            _park("ROW-A", "tests/test_a.py::t1"), _park("ROW-B", "tests/test_c.py::t3")]
+    monkeypatch.setattr(park_causes, "read_messages", lambda root: msgs)
+    buf = io.StringIO()
+    assert park_causes.main(["rows"], out=buf) == 0
+    assert buf.getvalue().splitlines() == [
+        "3 ROW-A: tests/test_a.py::t1 x2, tests/test_b.py::t2",
+        "1 ROW-B: tests/test_c.py::t3"]
+    buf = io.StringIO()
+    park_causes.main(["rows", "--json"], out=buf)
+    doc = json.loads(buf.getvalue())
+    assert list(doc) == ["ROW-A", "ROW-B"]
+    assert doc["ROW-A"] == {"parks": 3, "tests": {"tests/test_a.py::t1": 2,
+                                                  "tests/test_b.py::t2": 1}}
 
 
 def test_main_prints_most_parks_first(monkeypatch):
