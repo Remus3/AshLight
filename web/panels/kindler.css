@@ -113,6 +113,13 @@ button.subtab::after { display: block; height: 0; overflow: hidden; visibility: 
   .kindler-head .row-meta { flex: none; white-space: nowrap; }
   /* ACTIVE-BUILD-PICK: the plan name shrinks before the chip does */
   .kindler-head #kindler-plan-name { flex: 0 1 auto; min-width: 0; }
+  /* KINDLER-NO-UNIQUES (decision 0115 part D): the seventh toggle row
+     ("Skip unique items") cut the editor by up to 25 px in the rename and
+     confirm states (1280x760). In the cockpit the toggle rows stack with
+     no row gap (each is a 24 px target on its own legend) and the form's
+     parts sit one step closer, so the card keeps its 2 px fit slack. */
+  .kindler-toggles { row-gap: 0; }
+  .kindler-form { gap: var(--al-space-1); }
 }
 .kindler-head #kindler-use { flex: 0 0 auto; margin-left: auto; align-self: center; }
 @media (min-width: 64em) and (min-height: 43.75em) and (not ((min-width: 75em) and (min-height: 47.5em))) {

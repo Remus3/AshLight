@@ -84,6 +84,27 @@ def test_one_template_per_archetype_toggle(table):
         assert toggle in covered, toggle
 
 
+def test_no_uniques_filter_keeps_every_archetype_and_labels_none(table):
+    # KINDLER-NO-UNIQUES (decision 0115 part D): every authored template
+    # claims constraints.no_uniques (none composes or plans a unique), so
+    # the toggle keeps one template per archetype toggle and no template is
+    # labelled "needs a unique" (the decision reverses if too few survive)
+    from server.al.theorycraft import genstore, kindler
+    for t in table["templates"]:
+        assert t["constraints"] == {"no_uniques": True}, t["id"]
+        assert archetypes.needs_unique(t) is False, t["id"]
+    toggles = dict(genstore.default_toggles(), no_uniques="yes")
+    kept = kindler.ordered_templates(table["templates"], "", toggles)
+    assert {x for _n, t in kept for x in t["toggles"]} >= set(REQUIRED_TOGGLES)
+    assert kindler.needs_unique_rows(table["templates"], "", toggles) == []
+    # a slot that allows a unique without the claim reads as "needs a unique"
+    one = dict(table["templates"][0], constraints={"no_uniques": False},
+               slots={"Amulet": {"allows_unique": True}})
+    rows = kindler.needs_unique_rows([one], "", toggles)
+    assert rows == [{"template": one["id"], "label": one["label"]}]
+    assert kindler.ordered_templates([one], "", toggles) == []
+
+
 def test_every_template_has_a_class_ascendancy_and_defence(table):
     for t in table["templates"]:
         assert t["class"] and t["ascendancy"], t["id"]

@@ -571,3 +571,79 @@ def test_sources_read_the_bases_beside_the_gems_file(tmp_path):
     none = kindler.Sources(table, tree, gems, tmp_path / "pins.json",
                            bases_file=tmp_path / "no.json").inputs()
     assert none["view"]["templates"][0]["weapon"]["checked"] is False
+
+
+# --- KINDLER-NO-UNIQUES (decision 0115 part D) ----------------------------------
+
+def _unique_templates():
+    """w_a needs a unique (a slot allows one, no no_uniques claim); w_b
+    allows one but works on rares (no_uniques true); w_c names no slot."""
+    a = fx.template(id="w_a", toggles=["melee"], stages=[_two_skill_stage()],
+                    slots={"Amulet": {"allows_unique": True}})
+    b = fx.template(id="w_b", toggles=["melee", "crit"], stages=[fx.stage()],
+                    constraints={"no_uniques": True},
+                    slots={"Weapon 1": {"allows_unique": True}})
+    c = fx.template(id="w_c", toggles=["crit"], defence="es", stages=[fx.stage()])
+    return a, b, c
+
+
+def test_no_uniques_is_a_tri_state_toggle_default_not_sure():
+    assert genstore.NO_UNIQUES in genstore.TOGGLE_KEYS
+    assert genstore.NO_UNIQUES not in genstore.TOGGLES  # no template tag
+    assert genstore.default_toggles()[genstore.NO_UNIQUES] == genstore.UNSURE
+    tog = genstore.default_toggles()
+    keys = {kindler.result_key("Warrior", dict(tog, no_uniques=v), "s", "p", "v", "1-10")
+            for v in genstore.TRI}
+    assert len(keys) == 3
+
+
+def test_no_uniques_filters_candidates_that_need_a_unique():
+    view = _inputs(*_unique_templates())["view"]["templates"]
+    off = kindler.ordered_templates(view, "Warrior", _tab()["toggles"])
+    assert [t["id"] for _n, t in off] == ["w_a", "w_b", "w_c"]
+    for v in ("no", "unsure"):
+        got = kindler.ordered_templates(view, "Warrior", _tab(no_uniques=v)["toggles"])
+        assert [t["id"] for _n, t in got] == ["w_a", "w_b", "w_c"]
+    on = kindler.ordered_templates(view, "Warrior", _tab(no_uniques="yes")["toggles"])
+    assert [t["id"] for _n, t in on] == ["w_b", "w_c"]
+    cands = kindler.candidates(view, "Warrior", _tab(no_uniques="yes")["toggles"], "1-10")
+    assert {c["template"]["id"] for c in cands} == {"w_b", "w_c"}
+
+
+def test_a_template_that_needs_a_unique_is_labelled_never_hidden():
+    inputs = _inputs(*_unique_templates())
+    doc = kindler.generate(inputs, _tab(no_uniques="yes"), 5, FakeCalc())
+    assert doc["scored"]
+    assert {r["template"] for r in doc["candidates"]} == {"w_b", "w_c"}
+    assert doc["needs_unique"] == [{"template": "w_a", "label": "Hammer warrior"}]
+    # calc off and no match keep the label too
+    off = kindler.generate(inputs, _tab(no_uniques="yes"), 5, None)
+    assert off["note"] == kindler.CALC_OFF
+    assert off["needs_unique"][0]["template"] == "w_a"
+    only = _inputs(_unique_templates()[0])
+    none = kindler.generate(only, _tab(no_uniques="yes"), 5, FakeCalc())
+    assert none["note"] == kindler.NO_MATCH and none["best"] is None
+    assert none["needs_unique"] == [{"template": "w_a", "label": "Hammer warrior"}]
+    # with the toggle off nothing is held and no key is added
+    plain = kindler.generate(inputs, _tab(), 5, FakeCalc())
+    assert "needs_unique" not in plain
+    assert {r["template"] for r in plain["candidates"]} == {"w_a", "w_b", "w_c"}
+
+
+def test_schema_constraints_and_slots_default_off_and_are_checked():
+    table = archetypes.validate(fx.table_doc(*_unique_templates()))
+    a, b, c = table["templates"]
+    assert c["constraints"] == {"no_uniques": False} and c["slots"] == {}
+    assert a["slots"] == {"Amulet": {"allows_unique": True}}
+    assert archetypes.needs_unique(a) is True
+    assert archetypes.needs_unique(b) is False
+    assert archetypes.needs_unique(c) is False
+    bad = [{"constraints": {"no_uniques": "yes"}}, {"constraints": {"other": True}},
+           {"constraints": []}, {"slots": {"Nose": {"allows_unique": True}}},
+           {"slots": {"Amulet": {"allows_unique": 1}}},
+           {"slots": {"Amulet": {"allows_unique": True, "x": 1}}},
+           {"slots": {"amulet": {"allows_unique": True},
+                      "Amulet": {"allows_unique": True}}}]
+    for over in bad:
+        with pytest.raises(ValueError):
+            archetypes.validate(fx.table_doc(fx.template(**over)))

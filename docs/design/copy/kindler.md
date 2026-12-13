@@ -32,9 +32,10 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
 - League: label `League`, placeholder `Standard`; line `Not sure sets no
   limit. The league changes only prices and trade links.`
 - Toggle group names (legends): `Melee`, `Spells`, `Minions`, `Bow`,
-  `Critical hits`, `Defence`. Choices for the first five: `Yes`, `No`,
-  `Not sure`. Defence choices: `Life`, `Energy shield`, `Life and
-  shield`, `Not sure`.
+  `Critical hits`, `Defence`, `Skip unique items`. Choices for the first
+  five and the last: `Yes`, `No`, `Not sure`. Defence choices: `Life`,
+  `Energy shield`, `Life and shield`, `Not sure`. `Skip unique items`
+  (decision 0115 point 4) defaults to `Not sure`, no limit.
 - Button: `Generate`.
 
 ## Status line (beside Generate)
@@ -53,6 +54,10 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
 - None yet: `No result yet. Pick what you want, then press Generate.`
 - No match: `No build fits these choices. Set one to Not sure and press
   Generate again.`
+- Needs a unique (decision 0115 point 6, appended to the no-match and the
+  result line while `Skip unique items` is `Yes`): ` <label> needs a
+  unique item, so it was not scored.` or ` <label>, <label> need a unique
+  item, so they were not scored.`
 - Scored: `<label>: <dps> DPS, <ehp> EHP. Scored by Path of Building.`
 - Not scored: `<label>: <reason>.` with the reason `not scored (calc off).
   Turn the calc on in Settings, Checks` (calc off), `not scored. The

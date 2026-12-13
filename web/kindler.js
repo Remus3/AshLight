@@ -111,7 +111,8 @@
                  ["hybrid", "Life and shield"], ["unsure", "Not sure"]];
   var TOGGLES = [["melee", "Melee", TRI], ["spell", "Spells", TRI],
                  ["minion", "Minions", TRI], ["bow", "Bow", TRI],
-                 ["crit", "Critical hits", TRI], ["defence", "Defence", DEFENCE]];
+                 ["crit", "Critical hits", TRI], ["defence", "Defence", DEFENCE],
+                 ["no_uniques", "Skip unique items", TRI]]; // decision 0115 point 4
   var NOTES = {
     calc_off: "not scored (calc off). Turn the calc on in Settings, Checks",
     no_tree: "not scored. The passive tree data is still loading",
@@ -237,12 +238,26 @@
 
   /* The card's result line: tab (a view tab) and read (the last
      /api/kindler-generate read answer for it, or null). {text, stale}. */
+  /* KINDLER-NO-UNIQUES (decision 0115 point 6): the builds left out for a
+     unique are named, never hidden. " A needs a unique item, so it was
+     not scored." ("" when none). */
+  function needsUniqueText(doc) {
+    var rows = doc && Array.isArray(doc.needs_unique) ? doc.needs_unique : [];
+    var names = rows.map(function (r) {
+      return r && typeof r.label === "string" && r.label ? r.label : "";
+    }).filter(function (n) { return n; });
+    if (!names.length) { return ""; }
+    return " " + names.join(", ") + (names.length === 1
+      ? " needs a unique item, so it was not scored."
+      : " need a unique item, so they were not scored.");
+  }
+
   function resultText(tab, read) {
     var doc = read && read.result && typeof read.result === "object" ? read.result : null;
     var r = tab ? tab.result : null;
     if (!r) {
       if (doc && doc.best === null && doc.note === "no_match") {
-        return { text: WORDS.noMatch, stale: false };
+        return { text: WORDS.noMatch + needsUniqueText(doc), stale: false };
       }
       return { text: WORDS.none, stale: false };
     }
@@ -258,6 +273,7 @@
       text = label + ": " + why + ".";
     }
     if (r.partial) { text += WORDS.partial; }
+    if (best) { text += needsUniqueText(doc); }
     return { text: text, stale: r.stale === true };
   }
 
