@@ -43,6 +43,7 @@ below-normal process when web data is on and the cache is missing or over
 
 import argparse
 import json
+import math
 import os
 import re
 import subprocess
@@ -185,14 +186,44 @@ def terminate_core(pid):
         k.CloseHandle(h)
 
 
+HEARTBEAT_MAX_BYTES = 64 * 1024  # core.alive is under 200 bytes
+_PID_MAX = 2 ** 32 - 1
+
+
+def _hb_int(value):
+    """int(value) for a real number, never a bool; ValueError otherwise."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise ValueError("not a number")
+    return int(value)
+
+
 def read_heartbeat(path):
+    """{"pid", "port", "updated", "created"} from core.alive, or None.
+
+    KEEPALIVE-HEARTBEAT-READ-BOUND: the read is capped and a damaged or
+    hand-edited file (Infinity / NaN, an out-of-range pid or port, a huge
+    body) reads as no heartbeat, so the supervisor treats the core as dead
+    and restarts it instead of trusting a beat that never goes stale."""
     try:
-        data = json.loads(Path(path).read_text(encoding="ascii"))
-        return {"pid": int(data["pid"]), "port": int(data.get("port", 0)),
-                "updated": float(data["updated"]),
-                "created": int(data.get("created") or 0)}
-    except (OSError, ValueError, KeyError, TypeError):
+        with open(path, "rb") as fh:
+            raw = fh.read(HEARTBEAT_MAX_BYTES + 1)
+        if len(raw) > HEARTBEAT_MAX_BYTES:
+            return None
+        data = json.loads(raw.decode("ascii"))
+        pid = _hb_int(data["pid"])
+        port = _hb_int(data.get("port", 0))
+        updated = data["updated"]
+        if isinstance(updated, bool):
+            return None
+        updated = float(updated)
+        created = _hb_int(data.get("created") or 0)
+    except (OSError, ValueError, KeyError, TypeError, OverflowError,
+            AttributeError):
         return None
+    if not (0 < pid <= _PID_MAX and 0 <= port <= 65535 and created >= 0
+            and math.isfinite(updated)):
+        return None
+    return {"pid": pid, "port": port, "updated": updated, "created": created}
 
 
 def acquire_lock(runtime):

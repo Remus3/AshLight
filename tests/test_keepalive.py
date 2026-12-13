@@ -681,3 +681,36 @@ def test_supervisor_does_not_import_urllib_at_start(tmp_path):
     assert out.stdout.strip() == ""
     # the probe itself still builds its no-proxy opener on first use
     assert ka._opener() is ka._opener()
+
+
+@pytest.mark.parametrize("body", [
+    '{"pid": Infinity, "port": 8960, "updated": 1.0}',
+    '{"pid": 1234, "port": 8960, "updated": NaN}',
+    '{"pid": 1234, "port": 8960, "updated": Infinity}',
+    '{"pid": -5, "port": 8960, "updated": 1.0}',
+    '{"pid": 0, "port": 8960, "updated": 1.0}',
+    '{"pid": 1234, "port": 70000, "updated": 1.0}',
+    '{"pid": 1234, "port": 8960, "updated": 1.0, "created": Infinity}',
+    '{"pid": true, "port": 8960, "updated": 1.0}',
+    '[1, 2, 3]',
+    '{"pid": 1234, "port": 8960, "updated": 1.0, "pad": "' + "x" * (1 << 20) + '"}',
+], ids=["inf-pid", "nan-updated", "inf-updated", "neg-pid", "zero-pid",
+        "big-port", "inf-created", "bool-pid", "not-object", "1mb-body"])
+def test_read_heartbeat_rejects_damaged_file(tmp_path, body):
+    """KEEPALIVE-HEARTBEAT-READ-BOUND: a damaged or hand-edited core.alive
+    reads as no heartbeat (None), never raises, so the supervisor restarts."""
+    hb = tmp_path / ka.HEARTBEAT_FILE
+    hb.write_text(body, encoding="ascii")
+    assert ka.read_heartbeat(hb) is None
+
+
+def test_read_heartbeat_valid_file_still_reads(tmp_path):
+    hb = tmp_path / ka.HEARTBEAT_FILE
+    hb.write_text(json.dumps({"pid": 1234, "port": 8960, "updated": 12.5,
+                              "created": 99}), encoding="ascii")
+    assert ka.read_heartbeat(hb) == {"pid": 1234, "port": 8960,
+                                     "updated": 12.5, "created": 99}
+    hb.write_text(json.dumps({"pid": 1234, "updated": 12.5}), encoding="ascii")
+    assert ka.read_heartbeat(hb) == {"pid": 1234, "port": 0,
+                                     "updated": 12.5, "created": 0}
+    assert ka.read_heartbeat(tmp_path / "missing") is None
