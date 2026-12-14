@@ -108,3 +108,22 @@ def test_pace_base_ignores_the_resumed_session_start():
     v = st.snapshot()
     assert v["session_s"] == 5400.0
     assert v["pace"]["per_hour"] == 6.0
+
+
+def test_pace_max_level_boundary_and_bad_levels_refused():
+    p = pace.Pace()
+    assert p.on_level(pace.MAX_LEVEL, 0.0) is True
+    assert p.gained == 1 and len(p.ups) == 1
+    for bad in (pace.MAX_LEVEL + 1, 10.0, 0, -1):
+        before = (list(p.ups), p.gained, p.reset_at)
+        assert p.on_level(bad, 5.0) is False
+        assert (list(p.ups), p.gained, p.reset_at) == before
+
+
+def test_pace_hourly_min_hour_edge():
+    p = pace.Pace()
+    p.on_level(10, 0.0)
+    p.on_level(11, 100.0)
+    assert p.view(pace.MIN_HOUR_S - 0.1, 0.0)["per_hour"] is None
+    # first level-up counts from session start, so 2 levels in 600 s
+    assert p.view(pace.MIN_HOUR_S, 0.0)["per_hour"] == 12.0
