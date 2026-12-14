@@ -30,6 +30,7 @@ from . import acts
 from . import playcards
 from . import statuswords
 from .text import buildsource as source_words
+from .text.plural import plural as _plural
 
 # -- caps (plan 03 section 3.4, character budgets [D]) -----------------------
 CAP_EVENT_SENTENCE = 38
@@ -234,10 +235,6 @@ def clock(at):
         return time.strftime("%H:%M", time.localtime(at))
     except (OverflowError, OSError, ValueError):
         return ""
-
-
-def _plural(n, one, many=None):
-    return f"{n} {one if n == 1 else (many or one + 's')}"
 
 
 def _glyph(kit):

@@ -295,7 +295,9 @@ def check_text(root, exempt):
 
 COPY_DIR = "docs/design/copy"
 DESIGN_0001 = "docs/design/0001-design-system.md"
-COPY_SKIP = ("__init__", "common")
+# plural: the shared count-and-noun helper, no words of its own
+# (PLURAL-ONE-FORM).
+COPY_SKIP = ("__init__", "common", "plural")
 # Sheets whose words live in a web module, not server/al/text/ (KT-8); a
 # sheet may also have a text module (kindler: the server words).
 WEB_SHEETS = {"kindler": "web/kindler.js"}

@@ -8,12 +8,10 @@ tests/test_map_stats.py pins every sentence exactly. Pure functions and
 constants; stdlib only.
 """
 
+from .plural import plural as _plural
+
 EMPTY_TEXT = "No maps yet. Each map shows here by itself as you play it."
 MEDIAN_NOTE = "Median time counts finished runs."
-
-
-def _plural(n, word):
-    return f"{n} {word}" + ("" if n == 1 else "s")
 
 
 def head_text(areas, title):

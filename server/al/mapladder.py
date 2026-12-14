@@ -28,6 +28,7 @@ median), so a tick inside a map rebuilds nothing.
 from pathlib import Path
 
 from . import clock, jsonfile, mapstats, num, runhistory
+from .text.plural import plural as _plural
 
 FILE_NAME = "map_ladder.json"
 SCHEMA = 1
@@ -68,10 +69,6 @@ def median(values):
     if len(vals) % 2:
         return vals[mid]
     return (vals[mid - 1] + vals[mid]) / 2.0
-
-
-def _plural(n, word):
-    return f"{n} {word}" + ("" if n == 1 else "s")
 
 
 def ladder(rows, title=TITLE_SESSION):

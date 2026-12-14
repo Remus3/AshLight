@@ -10,6 +10,7 @@ sentence exactly. Pure functions and constants; stdlib only.
 """
 
 from .common import _signed
+from .plural import plural as _plural
 
 NAME_MAX = 40  # characters of an augment name kept in a note
 WORDS_MAX = 20  # design 0001 section 8 rule 1: words in a dashboard sentence
@@ -29,10 +30,6 @@ def _pct(p):
         return "unknown"
     t = _signed(p)
     return ("0" if t in ("+0", "-0") else t) + "%"
-
-
-def _plural(n, word):
-    return f"{n} {word}" + ("" if n == 1 else "s")
 
 
 def _name(value):
