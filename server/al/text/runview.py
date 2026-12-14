@@ -11,6 +11,8 @@ tests/test_util_runs.py pins every sentence exactly. Pure functions and
 constants; stdlib only.
 """
 
+from .plural import plural as _plural
+
 # RUN-NO-DEAD-ENDS (research 0042 R4): no script for a player task; the
 # supervisor fetches the game data by itself while web data is on
 # (DATA-SNAP-AT-START), so the words name the switch and its place.
@@ -40,10 +42,6 @@ MAPS_EMPTY_TEXT = ("No maps yet. Map times start by themselves when you "
                    "open a map.")
 DEATHS_EMPTY_TEXT = ("No deaths this session. Each one shows here with its "
                      "zone and level.")
-
-
-def _plural(n, word):
-    return f"{n} {word}" + ("" if n == 1 else "s")
 
 
 def act_no_levels_text(act):

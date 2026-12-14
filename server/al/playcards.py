@@ -41,6 +41,7 @@ from . import playview as pv
 from . import runs
 from . import zoneguide
 from .text import setup as setup_words
+from .text.plural import plural as _plural
 
 # -- caps (plan 03 section 3.4) ------------------------------------------------
 CAP_TITLE = 38
@@ -155,10 +156,6 @@ def _block(mode, title, rows, facts="", full=None, title_names=(), facts_names=(
     return {"mode": mode, "title": title_text,
             "full": full if full is not None else title,
             "rows": [r for r, _w in rows], "facts": facts}
-
-
-def _plural(n, one, many=None):
-    return f"{n} {one if n == 1 else (many or one + 's')}"
 
 
 def _deaths(n):
