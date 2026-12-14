@@ -1,0 +1,1 @@
+- [ ] LAUNCH-CHECK-20261214 (review) The 1.0 date passed 3 days ago and no upstream shows 1.0: confirm the launch state from the allowed sources. ACCEPT: the gate is flipped by hand or a new date is recorded. BLOCKED: session. SOURCE: watch launch no-signal, filed 2026-12-14.
