@@ -62,6 +62,7 @@ STATUS_FILE = "hotreload.json"       # supervisor -> core: code reload status
 RESTART_FILE = "restart.request"     # supervisor -> core: exit for new code
 TOKEN_REUSE_FILE = "token.reuse"     # old core -> new core: keep the token
 TOKEN_REUSE_S = 120.0
+TOKEN_READ_MAX = 256                  # bytes read from a kept token file
 TREE_MAX_FILES = 4000                # bound on one directory scan
 NOTE_MAX = 160
 
@@ -524,8 +525,10 @@ def take_token_reuse(runtime, token_file, now=None):
     if not 0 <= now - at <= TOKEN_REUSE_S:
         return None
     try:
-        token = Path(token_file).read_text(encoding="ascii").strip()
-    except OSError:
+        # Bounded read; a damaged (non-ASCII) file means a fresh token.
+        with open(token_file, "rb") as fh:
+            token = fh.read(TOKEN_READ_MAX).decode("ascii").strip()
+    except (OSError, ValueError):
         return None
     if len(token) == 48 and all(c in "0123456789abcdef" for c in token):
         return token
