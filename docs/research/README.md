@@ -316,3 +316,6 @@ its code (license notes: 0006).
   1.0 tree verified from PoB-PoE2 v0.25.0, act names and syntax still
   unverified; no floor change
   ([0074-poe2-1-0-notes-20261211.md](0074-poe2-1-0-notes-20261211.md))
+- 0075 Deep dive 2026-12-15: repoe-fork data 0.5.5.10 -> 1.0.0.4 (offline,
+  web data off; one baseline row)
+  ([0075-deep-dive-20261215.md](0075-deep-dive-20261215.md))

@@ -67,6 +67,7 @@ operator phrase.`
   Blocked since 2026-11-27, unblocks on 2026-12-14.
 - [ ] UTIL-SEARCHSTR-TABLET (data) Extend server/al/theorycraft/searchstr.py with precursor tablet and relic search strings built from the cached snapshot's mod wording, within the in-game box limit (decision 0030) and behind the same Copy button as the waystone strings. ACCEPT: python -m pytest -q tests/test_searchstr.py passes with tablet and relic cases. ZERO-CLICK: rebuilt by themselves on build load and snapshot refresh; only the paste is the player's. DEPENDS: LIVE-SEARCHSTR-FIX. BLOCKED: gate (the game refused a pasted search string on 2026-11-22 and LIVE-SEARCHSTR-FIX is open; the mod wording needs repoe-fork mods.json, today only in the snapshot's OPTIONAL_SOURCES, so a decision 0009 amendment must move it into SOURCES under the same opt-in); unblocks when LIVE-SEARCHSTR-FIX is done and that amendment lands. SOURCE: research 0071 section 5 (gap 8), filed 2026-11-30.
   Blocked since 2026-11-30, unblocks on 2026-12-30.
+- [ ] CI-WATCH-REPOE-FORK-1-0-0-4 (data) The CI watch holds an open finding for repoe-fork (live version 1.0.0.4, research 0075): after UTIL-10-DATA has refreshed the snapshot and the probes pass, move the repoe-fork live_version in tools/watch_ci.py BASELINE from 0.5.5.10 to the acted version. ACCEPT: python -m pytest -q tests/test_watch_ci.py passes and BASELINE names the new version. DEPENDS: UTIL-10-DATA. ZERO-CLICK: a one-value edit the loop makes.
 
 
 ## Lane: review
