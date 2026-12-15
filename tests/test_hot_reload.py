@@ -521,6 +521,25 @@ def test_token_reuse_mark(tmp_path):
     assert hotreload.take_token_reuse(tmp_path, tok, now=1001.0) is None
 
 
+def test_token_reuse_damaged_file_means_fresh_token(tmp_path):
+    # HOTRELOAD-TOKEN-REUSE-DECODE: a non-ASCII byte is a fresh token, not
+    # a UnicodeDecodeError out of the restart; the mark is still consumed.
+    tok = tmp_path / "token"
+    tok.write_bytes(b"ab" * 23 + b"a\xff")
+    hotreload.mark_token_reuse(tmp_path, now=1000.0)
+    assert hotreload.take_token_reuse(tmp_path, tok, now=1001.0) is None
+    assert not (tmp_path / hotreload.TOKEN_REUSE_FILE).exists()
+    tok.write_bytes(b"cd" * 24 + b"\n")                  # valid still returns
+    hotreload.mark_token_reuse(tmp_path, now=1000.0)
+    assert hotreload.take_token_reuse(tmp_path, tok, now=1001.0) == "cd" * 24
+    tok.write_bytes(b"ef" * 24 + b" " * 300)             # bounded read
+    hotreload.mark_token_reuse(tmp_path, now=1000.0)
+    assert hotreload.take_token_reuse(tmp_path, tok, now=1001.0) == "ef" * 24
+    tok.write_bytes(b"ef" * 300)                         # oversize is not one
+    hotreload.mark_token_reuse(tmp_path, now=1000.0)
+    assert hotreload.take_token_reuse(tmp_path, tok, now=1001.0) is None
+
+
 # ---- preflight -------------------------------------------------------------
 
 def test_check_code_finds_a_syntax_error(tmp_path):
