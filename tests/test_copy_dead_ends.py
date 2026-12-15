@@ -15,6 +15,7 @@ DEV_NOTES with the reason; none is allowed today.
 import ast
 import json
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 
 import htmlscan
@@ -284,6 +285,128 @@ def test_calc_pointer_names_the_rows_button():
     sio = (ROOT / "web" / "settingsio.js").read_text(encoding="utf-8")
     assert quoted.replace('"', '\\"') in sio
     assert "again" not in diag.FIX_CALC  # F20 c: it may never have been installed
+
+
+# UX-EMPTY-STATE-COPY: every dashboard card with no data says in one plain
+# sentence why it is empty and what fills it; no bare dash, no blank box.
+# element id on web/index.html -> the sentence it carries before (and,
+# through data-empty, in place of) the core's own words. A sentence the
+# core also sends is pinned to the core's constant (one wording).
+def _empty_cards():
+    from server.al import mapladder, runhistory
+    from server.al.text import mapstats, runview
+    return {
+        # Build card, paste page (web/tc.js sends the same words)
+        "build-empty": "No build yet. Paste a Path of Building code or character JSON "
+                       "below. It loads as soon as you paste, and it stays loaded when "
+                       "AshLight restarts.",
+        "eval-empty": None,  # static teaching text, checked for a sentence only
+        "summary-empty": "Your last session shows here after 20 minutes with no game "
+                         "activity, or when the game closes.",
+        "history-empty": runhistory.EMPTY_TEXT,
+        "acts-empty": runview.ACT_EMPTY_TEXT,
+        "zones-empty": runview.NO_ZONES_TEXT,
+        "maps-empty": runview.MAPS_EMPTY_TEXT,
+        "maps-summary": runview.MAPS_EMPTY_TEXT,
+        "ladder-text": mapladder.EMPTY_TEXT,
+        "ladder-all-text": mapladder.EMPTY_TEXT,
+        "bymap-text": mapstats.EMPTY_TEXT,
+        "deaths-empty": runview.DEATHS_EMPTY_TEXT,
+        "events-empty": "Nothing yet. Zones, level-ups, deaths and whispers show up "
+                        "here as you play.",
+        "chars-empty": "No character yet. Yours shows here after its first level-up "
+                       "or death.",
+    }
+
+
+# ids whose words the page script sets later from a live snapshot only;
+# the card shows the sentence above until then (data-empty keeps it).
+DATA_EMPTY_IDS = ("history-empty", "acts-empty", "zones-empty", "maps-empty",
+                  "maps-summary", "ladder-text", "ladder-all-text", "bymap-text",
+                  "deaths-empty")
+
+
+class _IdText(HTMLParser):
+    """id -> (attrs, text) of the page's <p> elements (decision 0087: a
+    parser, no tag regex)."""
+
+    def __init__(self):
+        super().__init__()
+        self.found, self._cur = {}, None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "p":
+            a = dict(attrs)
+            self._cur = a.get("id")
+            if self._cur:
+                self.found[self._cur] = [a, ""]
+
+    def handle_endtag(self, tag):
+        if tag == "p":
+            self._cur = None
+
+    def handle_data(self, data):
+        if self._cur:
+            self.found[self._cur][1] += data
+
+
+def _page_ps():
+    p = _IdText()
+    p.feed((ROOT / "web" / "index.html").read_text(encoding="utf-8"))
+    return {k: (a, " ".join(t.split())) for k, (a, t) in p.found.items()}
+
+
+def _plain_sentence(s):
+    return (len(s) >= 20 and s[0].isupper() and s.rstrip().endswith(".")
+            and s.strip("-: .") != "" and "--" not in s)
+
+
+def test_every_empty_card_says_why_and_what_fills_it():
+    page = _page_ps()
+    cards = _empty_cards()
+    bad = []
+    for cid, want in cards.items():
+        if cid not in page:
+            bad.append(f"{cid}: not on web/index.html")
+            continue
+        attrs, text = page[cid]
+        if want is not None and text != want:
+            bad.append(f"{cid}: page says {text!r}, want {want!r}")
+        if not _plain_sentence(text):
+            bad.append(f"{cid}: not a plain sentence: {text!r}")
+        if cid in DATA_EMPTY_IDS:
+            if attrs.get("data-empty") != want:
+                bad.append(f"{cid}: data-empty {attrs.get('data-empty')!r}")
+            if "hidden" in attrs:
+                bad.append(f"{cid}: hidden while the card is empty")
+    # each sentence names what fills it, by itself (ZERO-CLICK)
+    for cid, want in cards.items():
+        if want is not None and not re.search(
+                r"\bshows?\b|\bstart\b|\bloads\b|\bshow up\b", want):
+            bad.append(f"{cid}: does not say what fills it: {want!r}")
+    # no card's empty line is left out of the list: every *-empty <p>
+    for pid in page:
+        if pid.endswith("-empty") and pid not in cards and \
+                pid != "build-stats-empty":  # a row under shown stats
+            bad.append(f"{pid}: an empty line not listed in _empty_cards")
+    assert not bad, "\n".join(bad)
+
+
+def test_empty_cards_fall_back_to_the_page_sentence():
+    # a snapshot without the card's part keeps the page's own sentence
+    # (data-empty) instead of blanking the box
+    acts = (ROOT / "web" / "acts.js").read_text(encoding="utf-8")
+    assert "function emptyOf(doc, id)" in acts and "emptyOf: emptyOf" in acts
+    calls = {"web/acts.js": ("acts-empty", "zones-empty"),
+             "web/runs.js": ("maps-empty", "maps-summary", "deaths-empty"),
+             "web/history.js": ("history-empty",)}
+    for rel, ids in calls.items():
+        src = (ROOT / rel).read_text(encoding="utf-8")
+        for cid in ids:
+            assert re.search(r'emptyOf\(doc, "%s"\)' % cid, src), (rel, cid)
+    runs = (ROOT / "web" / "runs.js").read_text(encoding="utf-8")
+    assert 'emptyOf(doc, prefix + "-text")' in runs
+    assert 'emptyOf(doc, "bymap-text")' in runs
 
 
 def test_places_named_exist_on_the_page():

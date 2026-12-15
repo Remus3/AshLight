@@ -142,7 +142,10 @@
     if (h && keep && doc.activeElement !== keep) { keep.checked = !!h.on; }
     var A = actsLib();
     A.fill(doc, "history-rows", "run history", listRows(h), ROWS);
-    A.showText(doc, "history-empty", emptyText(h));
+    // UX-EMPTY-STATE-COPY: with no best times shown and no words from the
+    // core, the page's own sentence stays (never a blank box)
+    var shown = h && h.on && bestRows(h).length;
+    A.showText(doc, "history-empty", shown ? "" : emptyText(h) || A.emptyOf(doc, "history-empty"));
     if (box.getAttribute(CLEARING) !== null) { hideData(doc); }
   }
 
