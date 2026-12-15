@@ -116,3 +116,97 @@ def test_ninjalink_table_has_no_api_route():
             assert url is not None and "/api/" not in url and ninjalink.is_page_url(url)
     assert "/api/" not in ninjalink.BASE and ninjalink.BASE.startswith("https://poe.ninja/")
     assert not ninjalink.is_page_url("https://poe.ninja/poe2/api/economy/x")
+
+
+# TEST-NINJALINK-EDGES: is_page_url refuses every form but the one page shape
+GOOD = "https://poe.ninja/poe2/economy/standard/currency"
+
+
+@pytest.mark.parametrize("url", [
+    "http://poe.ninja/poe2/economy/standard/currency",
+    "ftp://poe.ninja/poe2/economy/standard/currency",
+    "HTTPS://poe.ninja/poe2/economy/standard/currency",
+    "//poe.ninja/poe2/economy/standard/currency",
+    "file:///poe2/economy/standard/currency",
+], ids=["http", "ftp", "upper-scheme", "scheme-relative", "file"])
+def test_is_page_url_refuses_a_non_https_scheme(url):
+    assert ninjalink.is_page_url(GOOD)
+    assert not ninjalink.is_page_url(url)
+
+
+@pytest.mark.parametrize("url", [
+    "https://evil.example/poe2/economy/standard/currency",
+    "https://poe.ninja.evil.example/poe2/economy/standard/currency",
+    "https://www.poe.ninja/poe2/economy/standard/currency",
+    "https://xpoe.ninja/poe2/economy/standard/currency",
+    "https://poe-ninja/poe2/economy/standard/currency",
+    "https://POE.NINJA/poe2/economy/standard/currency",
+    "https://poe.ninja./poe2/economy/standard/currency",
+], ids=["other", "suffix", "subdomain", "prefix", "dotless", "upper", "trailing-dot"])
+def test_is_page_url_refuses_a_foreign_host(url):
+    assert not ninjalink.is_page_url(url)
+
+
+@pytest.mark.parametrize("info, host", [
+    ("user", "poe.ninja"),
+    ("user:pw", "poe.ninja"),
+    ("poe.ninja", "evil.example"),
+    ("evil.example", "poe.ninja"),
+], ids=["user", "user-pass", "host-as-user", "foreign-user"])
+def test_is_page_url_refuses_userinfo(info, host):
+    # joined at run time so the fixture bytes hold no address-shaped text
+    url = "https://" + "@".join((info, host)) + "/poe2/economy/standard/currency"
+    assert "@" in url and not ninjalink.is_page_url(url)
+
+
+@pytest.mark.parametrize("url", [
+    "https://poe.ninja:443/poe2/economy/standard/currency",
+    "https://poe.ninja:8443/poe2/economy/standard/currency",
+    "https://poe.ninja:/poe2/economy/standard/currency",
+], ids=["default-port", "other-port", "empty-port"])
+def test_is_page_url_refuses_a_port(url):
+    assert not ninjalink.is_page_url(url)
+
+
+@pytest.mark.parametrize("url", [
+    GOOD + "\n", GOOD + "\r\n", GOOD + " ", " " + GOOD, GOOD + "/", GOOD + "#x",
+    GOOD + "?q=1", "https://poe.ninja/poe2/economy/standard/curr" + chr(0x435) + "ncy",
+    "https://poe.ninja/poe2/economy/" + "a" * 200 + "/currency",
+    "https://poe.ninja/poe2/economy/standard/../currency",
+    "https://poe.ninja/poe2/economy/standard/currency/x",
+    b"https://poe.ninja/poe2/economy/standard/currency",
+], ids=["lf", "crlf", "trail-space", "lead-space", "trail-slash", "fragment", "query",
+        "homoglyph", "too-long", "dotdot", "extra-segment", "bytes"])
+def test_is_page_url_refuses_other_odd_forms(url):
+    assert not ninjalink.is_page_url(url)
+
+
+@pytest.mark.parametrize("league", [
+    "", " ", "Standard ", " Standard", "standard", "STANDARD", "Standard\n",
+    "St" + chr(0xE4) + "ndard", "".join(map(chr, (0x30B9, 0x30BF, 0x30F3, 0x30C0, 0x30FC, 0x30C9))),
+    "Standard" + chr(0x200B), "Stand" + chr(0x430) + "rd", chr(0xD800), chr(0),
+    "S" * 10000, "Standard" * 5000,
+    {"id": ""}, {"id": chr(0xE9)}, {"id": "S" * 10000}, {"id": ["Standard"]},
+    {"id": {"id": "Standard"}}, ["Standard"], b"Standard", 7, 1.5, True,
+], ids=["empty", "space", "trail-space", "lead-space", "lower", "upper", "newline",
+        "umlaut", "katakana", "zero-width", "cyrillic-a", "lone-surrogate", "nul",
+        "long-10k", "long-repeat", "dict-empty", "dict-unicode", "dict-long",
+        "dict-list-id", "dict-dict-id", "list", "bytes", "int", "float", "bool"])
+def test_url_for_odd_league_gives_none_never_raises(league):
+    assert ninjalink.url_for("Currency", league) is None
+
+
+@pytest.mark.parametrize("type_name", [
+    "", "currency", "CURRENCY", "Currency ", "Curr" + chr(0x435) + "ncy",
+    chr(0x901A) + chr(0x8CA8), "Unique" * 5000, chr(0xD800), ["Currency"], ("Currency",), {"Currency": 1},
+    b"Currency", 0, None, object(),
+], ids=["empty", "lower", "upper", "trail-space", "homoglyph", "cjk", "long",
+        "lone-surrogate", "list", "tuple", "dict", "bytes", "zero", "none", "object"])
+def test_url_for_unknown_type_gives_none_never_raises(type_name):
+    assert ninjalink.url_for(type_name, "Standard") is None
+    assert ninjalink.url_for(type_name, {"id": "Standard", "name": "Standard"}) is None
+
+
+def test_url_for_known_pair_gives_a_page_link():
+    url = ninjalink.url_for("Currency", "Standard")
+    assert url == GOOD and ninjalink.is_page_url(url)

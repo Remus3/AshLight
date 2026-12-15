@@ -60,12 +60,13 @@ LEAGUE_PAGES = {
 # the one shape a link may have: https, the exact host, the economy path,
 # two lower-case slugs, nothing after (no query, no fragment, no /api/)
 PAGE_RE = re.compile(r"^https://poe\.ninja/poe2/economy/[a-z0-9]+(?:-[a-z0-9]+)*"
-                     r"/[a-z0-9]+(?:-[a-z0-9]+)*$")
+                     r"/[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 
 
 def is_page_url(url):
     """True only for an https poe.ninja PoE2 economy category page URL."""
-    return isinstance(url, str) and len(url) <= 200 and bool(PAGE_RE.match(url))
+    # fullmatch, not match: '$' also matches before a trailing newline
+    return isinstance(url, str) and len(url) <= 200 and bool(PAGE_RE.fullmatch(url))
 
 
 def _league_id(league):
