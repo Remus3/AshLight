@@ -216,6 +216,22 @@ test("paint: act rows with your best, live tick, empty sentence in place of the 
   assert.equal(d.getElementById("acts-empty").textContent, ACTS.empty_text);
 });
 
+test("UX-EMPTY-STATE-COPY: no acts part keeps the page's sentences (data-empty)", () => {
+  const d = actsCard();
+  const ACT = "No act times yet. They start by themselves when you enter a campaign zone.";
+  const ZONE = "Zone levels show here while you are in a campaign act.";
+  d.getElementById("acts-empty").setAttribute("data-empty", ACT);
+  d.getElementById("zones-empty").setAttribute("data-empty", ZONE);
+  a.paint(d, null, 1, true, null);
+  assert.equal(d.getElementById("acts-empty").textContent, ACT);
+  assert.equal(d.getElementById("acts-empty").hidden, false);
+  assert.equal(d.getElementById("zones-empty").textContent, ZONE);
+  assert.equal(a.emptyOf(d, "nope"), "");
+  // the page carries the same sentences
+  assert.ok(HTML.includes('id="acts-empty" class="row-body muted" data-empty="' + ACT + '">' + ACT + "</p>"));
+  assert.ok(HTML.includes('id="zones-empty" class="row-body muted" data-empty="' + ZONE + '">' + ZONE + "</p>"));
+});
+
 test("the act list pages at 10 rows, 8 in the compact class, and never grows", () => {
   const many = { splits: [] };
   for (let i = 0; i < 13; i += 1) {

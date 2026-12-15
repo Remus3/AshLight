@@ -162,7 +162,7 @@
     if (!doc.getElementById("bymap")) { return; }
     var st = byMap(maps);
     var areas = (st && st.areas) || [];
-    var text = (st && (areas.length ? st.text : st.empty_text)) || "";
+    var text = st ? (areas.length ? st.text : st.empty_text) || "" : A.emptyOf(doc, "bymap-text");
     A.showText(doc, "bymap-text", text);
     var t = doc.getElementById("bymap-text");
     if (t) {
@@ -181,10 +181,10 @@
     if (full) { A.wireCard(doc, "mapsbox"); }
     A.fill(doc, "maps-rows", "maps", rows.map(function (r) { return { text: mapText(r) }; }));
     if (!full) { return; }
-    A.showText(doc, "maps-empty", rows.length ? "" : (maps && maps.empty_text) || "");
+    A.showText(doc, "maps-empty", rows.length ? "" : (maps && maps.empty_text) || A.emptyOf(doc, "maps-empty"));
     var sum = mapsSummary(maps);
     // the summary page never stands empty: the empty sentence until a map
-    A.showText(doc, "maps-summary", sum || (maps && maps.empty_text) || "");
+    A.showText(doc, "maps-summary", sum || (maps && maps.empty_text) || A.emptyOf(doc, "maps-summary"));
   }
 
   /* One ladder page: its sentence (whole in title) above the rows; the
@@ -194,7 +194,7 @@
     var wrap = doc.getElementById(prefix);
     if (!wrap) { return; }
     var rows = ladderRows(lad);
-    var text = (lad && (rows.length ? lad.text : lad.empty_text)) || "";
+    var text = lad ? (rows.length ? lad.text : lad.empty_text) || "" : A.emptyOf(doc, prefix + "-text");
     var t = doc.getElementById(prefix + "-text");
     A.showText(doc, prefix + "-text", text);
     if (t) {
@@ -211,7 +211,7 @@
     A.fill(doc, "deaths-list", "deaths", recent.map(function (row) {
       return { text: deathText(row), line: row.text };
     }));
-    A.showText(doc, "deaths-empty", recent.length ? "" : (recap && recap.empty_text) || "");
+    A.showText(doc, "deaths-empty", recent.length ? "" : (recap && recap.empty_text) || A.emptyOf(doc, "deaths-empty"));
     var foot = recapFoot(recap);
     A.showText(doc, "deaths-worst", foot);
     var w = doc.getElementById("deaths-worst");

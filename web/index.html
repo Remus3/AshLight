@@ -218,7 +218,8 @@
       <!-- while the link offer's sentence shows, it takes the place of the
            paste box (web/panels/build.js linkOffer); the status line stays -->
       <div id="paste-form">
-        <p id="build-empty" class="row-meta muted">No build yet.</p>
+        <p id="build-empty" class="row-meta muted">No build yet. Paste a Path of Building code or character JSON
+          below. It loads as soon as you paste, and it stays loaded when AshLight restarts.</p>
         <label class="paste row-body" for="build-paste"><span id="build-paste-label">Paste a build</span></label>
         <textarea id="build-paste" class="paste-box" rows="3" spellcheck="false" autocomplete="off"
           aria-describedby="build-status"
@@ -523,7 +524,9 @@
     </div>
     <!-- your best act times and the zones of most deaths across saved runs -->
     <div id="historybox" class="card-page" data-page="history" data-label="Run history" hidden>
-      <p id="history-empty" class="row-body muted" hidden></p>
+      <!-- UX-EMPTY-STATE-COPY: an empty line holds its sentence (data-empty)
+           until the core's own words arrive, so no card stands blank -->
+      <p id="history-empty" class="row-body muted" data-empty="No finished acts saved yet. Your best act times show here by themselves after you finish an act.">No finished acts saved yet. Your best act times show here by themselves after you finish an act.</p>
       <div id="history-rows" class="pager-slot" hidden></div>
     </div>
   </section>
@@ -537,7 +540,7 @@
     </div>
     <!-- act, time in the act, run total and your best: one row per act -->
     <div class="card-page" data-page="main" data-label="">
-      <p id="acts-empty" class="row-body muted"></p>
+      <p id="acts-empty" class="row-body muted" data-empty="No act times yet. They start by themselves when you enter a campaign zone.">No act times yet. They start by themselves when you enter a campaign zone.</p>
       <div id="acts-rows" class="pager-slot" hidden></div>
       <div class="card-foot" data-card-foot>
         <button type="button" class="secondary btn-24" data-card-open="zones">Zone levels</button>
@@ -548,7 +551,7 @@
     <!-- HUD-ACT: the zone levels of the act the player is in; the game data
          credit line shows under them whenever they show (decision 0009) -->
     <div class="card-page" data-page="zones" data-label="Zone levels" hidden>
-      <p id="zones-empty" class="row-body muted"></p>
+      <p id="zones-empty" class="row-body muted" data-empty="Zone levels show here while you are in a campaign act.">Zone levels show here while you are in a campaign act.</p>
       <div id="zones-rows" class="pager-slot" hidden></div>
       <p id="zones-source" class="row-meta muted zones-credit" hidden></p>
     </div>
@@ -592,7 +595,7 @@
     </div>
     <!-- UTIL-MAPS: this session's maps, the open one first -->
     <div class="card-page" data-page="main" data-label="">
-      <p id="maps-empty" class="row-body muted"></p>
+      <p id="maps-empty" class="row-body muted" data-empty="No maps yet. Map times start by themselves when you open a map.">No maps yet. Map times start by themselves when you open a map.</p>
       <div id="maps-rows" class="pager-slot" hidden></div>
       <div class="card-foot" data-card-foot>
         <button type="button" class="secondary btn-24" data-card-open="summary" aria-label="Map summary">Summary</button>
@@ -602,20 +605,20 @@
       </div>
     </div>
     <div class="card-page" data-page="summary" data-label="Map summary" hidden>
-      <p id="maps-summary" class="row-body"></p>
+      <p id="maps-summary" class="row-body" data-empty="No maps yet. Map times start by themselves when you open a map.">No maps yet. Map times start by themselves when you open a map.</p>
     </div>
     <!-- UTIL-MAP-LADDER: per map area level, highest first; filled by itself -->
     <div id="ladder" class="card-page" data-page="ladder" data-label="By map level, this session" hidden>
-      <p id="ladder-text" class="row-meta one-line muted"></p>
+      <p id="ladder-text" class="row-meta one-line muted" data-empty="No map levels yet. They show here by themselves as you play maps." title="No map levels yet. They show here by themselves as you play maps.">No map levels yet. They show here by themselves as you play maps.</p>
       <div id="ladder-rows" class="pager-slot"></div>
     </div>
     <div id="ladder-all" class="card-page" data-page="saved" data-label="By map level, all saved sessions" hidden>
-      <p id="ladder-all-text" class="row-meta one-line muted"></p>
+      <p id="ladder-all-text" class="row-meta one-line muted" data-empty="No map levels yet. They show here by themselves as you play maps." title="No map levels yet. They show here by themselves as you play maps.">No map levels yet. They show here by themselves as you play maps.</p>
       <div id="ladder-all-rows" class="pager-slot"></div>
     </div>
     <!-- UTIL-MAP-STATS: per map name, the most recent first; filled by itself -->
     <div id="bymap" class="card-page" data-page="bymap" data-label="By map name" hidden>
-      <p id="bymap-text" class="row-meta one-line muted"></p>
+      <p id="bymap-text" class="row-meta one-line muted" data-empty="No maps yet. Each map shows here by itself as you play it." title="No maps yet. Each map shows here by itself as you play it.">No maps yet. Each map shows here by itself as you play it.</p>
       <div id="bymap-rows" class="pager-slot"></div>
     </div>
   </section>
@@ -630,7 +633,7 @@
       <button type="button" class="card-back btn-24" data-card-back hidden>Back</button>
     </div>
     <div class="card-page" data-page="main" data-label="">
-      <p id="deaths-empty" class="row-body muted"></p>
+      <p id="deaths-empty" class="row-body muted" data-empty="No deaths this session. Each one shows here with its zone and level.">No deaths this session. Each one shows here with its zone and level.</p>
       <div id="deaths-list" class="pager-slot" hidden></div>
       <p id="deaths-worst" class="row-meta one-line" hidden></p>
     </div>

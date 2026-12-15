@@ -296,6 +296,15 @@
     n.hidden = !text;
   }
 
+  /* UX-EMPTY-STATE-COPY: the sentence an empty line holds in the page
+     itself (data-empty, web/index.html). A snapshot without the card's
+     part keeps it, so a card never stands blank. */
+  function emptyOf(doc, id) {
+    var n = doc.getElementById(id);
+    var t = n && typeof n.getAttribute === "function" ? n.getAttribute("data-empty") : "";
+    return typeof t === "string" ? t : "";
+  }
+
   /* The run history of the character the card shows: given (tests), or
      read from the page (the snapshot through ALChars.view, the picker's
      choice), as the Run history card reads it. */
@@ -327,7 +336,7 @@
       return { text: actText(r, lastBest, note), line: actLine(r, lastBest), current: r.current };
     }));
     if (!full) { return; }
-    showText(doc, "acts-empty", rows.length ? "" : (acts && acts.empty_text) || "");
+    showText(doc, "acts-empty", rows.length ? "" : (acts && acts.empty_text) || emptyOf(doc, "acts-empty"));
 
     var box = doc.getElementById("actsbox");
     setPageLabel(box, "zones", zonesTitle(acts));
@@ -338,7 +347,7 @@
     fill(doc, "zones-rows", "zone levels", zones.map(function (z) {
       return { text: zoneText(z), here: z.here };
     }), ZONE_ROWS);
-    showText(doc, "zones-empty", zones.length ? "" : zonesEmpty(acts));
+    showText(doc, "zones-empty", zones.length ? "" : zonesEmpty(acts) || emptyOf(doc, "zones-empty"));
     // decision 0009 item 2: the credit shows whenever the zone levels do
     var src = doc.getElementById("zones-source");
     var credit = zones.length && acts && acts.source ? acts.source : "";
@@ -353,5 +362,5 @@
     bestByKey: bestByKey, actLine: actLine, actText: actText, zoneText: zoneText,
     ZONE_ROWS: ZONE_ROWS,
     wireCard: wireCard, setPageLabel: setPageLabel, fill: fill, showText: showText,
-    paint: paint };
+    emptyOf: emptyOf, paint: paint };
 }));

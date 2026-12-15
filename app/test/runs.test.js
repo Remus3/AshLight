@@ -315,3 +315,23 @@ test("paint: the By map page, saved table first, last run as local time", () => 
   assert.equal(d.getElementById("bymap-text").textContent, empty.empty_text);
   assert.equal(r.byMap(null), null);
 });
+
+test("UX-EMPTY-STATE-COPY: a snapshot without maps or deaths keeps the page's sentences", () => {
+  const d = runCards();
+  const SAY = { "maps-empty": "No maps yet. Map times start by themselves when you open a map.",
+    "maps-summary": "No maps yet. Map times start by themselves when you open a map.",
+    "ladder-text": "No map levels yet. They show here by themselves as you play maps.",
+    "bymap-text": "No maps yet. Each map shows here by itself as you play it.",
+    "deaths-empty": "No deaths this session. Each one shows here with its zone and level." };
+  Object.keys(SAY).forEach((id) => d.getElementById(id).setAttribute("data-empty", SAY[id]));
+  r.paint(d, { now: 1, maps: null, death_recap: null }, 1, true);
+  Object.keys(SAY).forEach((id) => {
+    assert.equal(d.getElementById(id).textContent, SAY[id], id);
+    assert.equal(d.getElementById(id).hidden, false, id);
+  });
+  // the core's own words still win once they arrive
+  r.paint(d, { now: 1, maps: { current: null, recent: [], empty_text: "Core words." },
+    death_recap: { recent: [], empty_text: "Core deaths." } }, 1, true);
+  assert.equal(d.getElementById("maps-empty").textContent, "Core words.");
+  assert.equal(d.getElementById("deaths-empty").textContent, "Core deaths.");
+});
