@@ -496,8 +496,12 @@ def _wait_s(headers, now):
     waits = [webfetch.retry_after_s(headers, now, lo=0, hi=WAIT_MAX_S) or 0.0]
     remaining = webfetch.header(headers, "X-RateLimit-Remaining")
     reset = webfetch.header(headers, "X-RateLimit-Reset")
-    if str(remaining).strip() == "0" and reset is not None and str(reset).strip().isdigit():
-        waits.append(min(max(float(int(str(reset).strip())) - now, 0.0), float(WAIT_MAX_S)))
+    reset = str(reset).strip() if reset is not None else ""
+    # ASCII digits only: U+00B2 passes isdigit() but not int()
+    # (over 12 digits is a far reset: the cap, never int() of a huge string)
+    if str(remaining).strip() == "0" and reset.isascii() and reset.isdigit():
+        epoch = float(int(reset)) if len(reset) <= 12 else now + WAIT_MAX_S
+        waits.append(min(max(epoch - now, 0.0), float(WAIT_MAX_S)))
     return max(waits)
 
 
