@@ -66,6 +66,33 @@ def test_watched_reloads_and_keeps_last_good(tmp_path):
     assert w.get() == {}
 
 
+def test_load_json_refuses_a_file_over_the_cap(tmp_path):
+    """HOTRELOAD-LOAD-JSON-BOUND: load_json shares check_json's size cap, so
+    a Watched with no check keeps its last good copy past it."""
+    cap = hotreload.JSON_MAX_BYTES
+    assert cap == 32 * 1024 * 1024
+    big = tmp_path / "big.json"
+    with open(big, "wb") as fh:                     # sparse: one byte over
+        fh.seek(cap)
+        fh.write(b" ")
+    assert big.stat().st_size == cap + 1
+    with pytest.raises(ValueError):
+        hotreload.load_json(big)
+    small = tmp_path / "small.json"
+    small.write_text('{"ok": true}', encoding="utf-8")
+    assert hotreload.load_json(small) == {"ok": True}
+    w = hotreload.Watched(small, hotreload.load_json, name="Test data",
+                          default=dict, registry=False)
+    assert w.get() == {"ok": True} and w.error is None
+    st = os.stat(small)
+    with open(small, "r+b") as fh:                  # grow it past the cap
+        fh.truncate(cap + 1)
+    os.utime(small, ns=(st.st_atime_ns, st.st_mtime_ns + 2_000_000_000))
+    assert w.get() == {"ok": True}                  # last good copy
+    assert w.error and "larger than" in w.error
+    assert str(tmp_path) not in w.error
+
+
 def test_register_joins_the_module_registry_weakly(tmp_path):
     f = tmp_path / "x.json"
     f.write_text('{"k": 1}', encoding="utf-8")
