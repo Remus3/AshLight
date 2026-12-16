@@ -1508,3 +1508,16 @@ def test_a_launcher_end_word_keeps_the_count(tmp_path, monkeypatch):
     assert _take(core) == {"version": "9.0.0"}
     assert _asked_record(core) == {"version": "9.0.0", "count": 2, "first_at": t0,
                                    "last_at": t0 + 700}
+
+
+def test_wait_s_unicode_digit_reset_reads_as_no_wait():
+    """UPDATES-WAIT-UNICODE-DIGIT: U+00B2 passes str.isdigit() but not
+    int(); an odd reset header is no wait, never a ValueError."""
+    headers = {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": chr(178)}
+    assert updates._wait_s(headers, 1_790_000_000.0) == 0
+
+
+def test_procs_as_int_unicode_digit_is_zero():
+    from server.al import procs
+    assert procs._as_int(chr(178)) == 0
+    assert procs._as_int(" 42 ") == 42

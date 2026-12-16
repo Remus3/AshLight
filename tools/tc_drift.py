@@ -81,6 +81,7 @@ PINS_ENV = paths.TC_PINS_ENV
 CHECK_EVERY_S = 24 * 3600
 RETRY_S = 3 * 3600
 RATE_DEFAULT_S = 3600
+RATE_MAX_S = CHECK_EVERY_S  # a server-asked wait never parks the check longer
 TRIAL_STALE_S = 6 * 3600
 TRIAL_MAX_LAUNCHES = 3
 TRIAL_TESTS = ("tests/test_tc_bridge.py", "tests/test_tc_delta.py",
@@ -163,6 +164,16 @@ def _headers(accept):
     return {"User-Agent": webfetch.user_agent(UA_PURPOSE), "Accept": accept}
 
 
+def _ascii_secs(text):
+    """Whole seconds from a header of ASCII digits (over 12 digits reads as
+    10**12, which the RATE_MAX_S cap then clips), else None: U+00B2 passes
+    str.isdigit() but not int() (UPDATES-WAIT-UNICODE-DIGIT)."""
+    text = text.strip() if isinstance(text, str) else ""
+    if text.isascii() and text.isdigit():
+        return int(text) if len(text) <= 12 else 10 ** 12
+    return None
+
+
 def _get(url, accept, fetch, now):
     status, hdrs, body = webfetch.request("GET", url, _headers(accept), API_HOSTS,
                                           fetch=fetch, max_bytes=API_MAX_BYTES)
@@ -170,15 +181,15 @@ def _get(url, accept, fetch, now):
         until = None
         reset = webfetch.header(hdrs, "X-RateLimit-Reset")
         after = webfetch.header(hdrs, "Retry-After")
-        if after and after.strip().isdigit():
-            until = now + int(after.strip())
-        if reset and reset.strip().isdigit() and webfetch.header(
-                hdrs, "X-RateLimit-Remaining") == "0":
-            until = max(until or 0, float(reset.strip()))
+        after, reset = _ascii_secs(after), _ascii_secs(reset)
+        if after is not None:
+            until = now + after
+        if reset is not None and webfetch.header(hdrs, "X-RateLimit-Remaining") == "0":
+            until = max(until or 0, float(reset))
         if until is None and status == 429:
             until = now + RATE_DEFAULT_S
         if until is not None:
-            raise RateLimited(until)
+            raise RateLimited(min(until, now + RATE_MAX_S))
     if status != 200:
         raise webfetch.FetchError(f"HTTP {status} from {url}")
     return body or b""

@@ -864,3 +864,26 @@ def test_status_text_after_check_prints_state(tmp_path):
     root = _root(tmp_path)
     tc_drift.check(root, NOW, fetch=_fake(latest=PIN_TAG))
     assert json.loads(tc_drift.status_text(root))["status"] == "current"
+
+
+@pytest.mark.parametrize("headers", [
+    {"Retry-After": chr(178)},
+    {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": chr(178)},
+    {"Retry-After": chr(178), "X-RateLimit-Remaining": "0",
+     "X-RateLimit-Reset": chr(178)},
+])
+def test_rate_limit_unicode_digit_header_never_raises_value_error(headers):
+    """UPDATES-WAIT-UNICODE-DIGIT: a non-ASCII digit header reads as no wait."""
+    with pytest.raises(webfetch.FetchError):
+        tc_drift.latest_release(REPO, fetch=_fake(status=403, headers=headers), now=NOW)
+
+
+def test_rate_limit_reset_wait_is_capped():
+    far = {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(int(NOW) + 10 ** 9)}
+    with pytest.raises(tc_drift.RateLimited) as e:
+        tc_drift.latest_release(REPO, fetch=_fake(status=403, headers=far), now=NOW)
+    assert e.value.until == NOW + tc_drift.RATE_MAX_S
+    with pytest.raises(tc_drift.RateLimited) as e:
+        tc_drift.latest_release(REPO, fetch=_fake(status=429, headers={
+            "Retry-After": "9" * 40}), now=NOW)
+    assert e.value.until == NOW + tc_drift.RATE_MAX_S
