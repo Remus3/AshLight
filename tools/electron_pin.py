@@ -63,7 +63,7 @@ TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
-from server.al import paths, webfetch  # noqa: E402
+from server.al import paths, pinfetch, webfetch  # noqa: E402
 import tc_pin  # noqa: E402  (fetch and hash helpers, decision 0018)
 
 PIN_FILE = ROOT / "config" / "electron_pin.json"
@@ -431,11 +431,7 @@ def unpack(zip_path, spec, app_dir=None, environ=None):
 # --- verify-exe ---------------------------------------------------------
 
 def _sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(CHUNK), b""):
-            h.update(block)
-    return h.hexdigest()
+    return pinfetch.file_sha256(path)[0]
 
 
 def _read_check(path):

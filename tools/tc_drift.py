@@ -72,7 +72,7 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 import tc_pin  # noqa: E402
-from server.al import exepin, paths, prio, tradestats, webfetch  # noqa: E402
+from server.al import exepin, paths, pinfetch, prio, tradestats, webfetch  # noqa: E402
 
 API_HOSTS = ("api.github.com",)
 API = "https://api.github.com/repos/{repo}"
@@ -530,12 +530,7 @@ def _verdict(res, live=True):
 # --- AUTO-12: pob2_files re-hash and candidate prune --------------------
 
 def _file_sha256(path):
-    h, size = hashlib.sha256(), 0
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1024 * 1024), b""):
-            h.update(block)
-            size += len(block)
-    return h.hexdigest(), size
+    return pinfetch.file_sha256(path)
 
 
 def _rel_parts(rel):

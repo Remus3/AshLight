@@ -80,6 +80,7 @@ import time
 from pathlib import Path
 
 from server.al import exepin, logs, metrics, paths, prio
+from server.al.filehash import file_sha256
 
 FRAME_PREFIX = "ALB1 "
 SCRIPT = Path(__file__).resolve().with_name("bridge.lua")
@@ -579,12 +580,8 @@ def _lua_files(checkout):
 
 
 def _hash_file(path):
-    h, size = hashlib.sha256(), 0
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-            size += len(block)
-    return size, h.hexdigest()
+    digest, size = file_sha256(path)
+    return size, digest
 
 
 def lua_digest(checkout, files=None):

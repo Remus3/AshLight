@@ -401,11 +401,10 @@ def selftest_ports(zip_bytes):
 
 
 def _sha256_file(path):
-    h = hashlib.sha256()
-    with open(str(path), "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from server.al.pinfetch import file_sha256  # noqa: E402
+    return file_sha256(str(path))[0]
 
 
 def pin_file_name(pin):
