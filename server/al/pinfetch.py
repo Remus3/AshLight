@@ -28,11 +28,11 @@ import zipfile
 from pathlib import Path
 
 from server.al import webfetch
+from server.al.filehash import CHUNK, file_sha256
 from server.al.fsretry import replace_retry
 
 MAX_REDIRECTS = 3
 TIMEOUT_S = 60.0
-CHUNK = 1024 * 1024
 
 
 class HashMismatch(Exception):
@@ -49,11 +49,7 @@ def file_matches(path, sha256, size):
         path = Path(path)
         if path.stat().st_size != size:
             return False
-        h = hashlib.sha256()
-        with open(path, "rb") as f:
-            for block in iter(lambda: f.read(CHUNK), b""):
-                h.update(block)
-        return h.hexdigest() == sha256
+        return file_sha256(path) == (sha256, size)
     except OSError:
         return False
 
