@@ -97,7 +97,10 @@ def short_error(exc):
     return text[:NOTE_MAX]
 
 
-def check_json(max_bytes=32 * 1024 * 1024, kind=dict, encoding="utf-8"):
+JSON_MAX_BYTES = 32 * 1024 * 1024    # cap on one watched JSON file
+
+
+def check_json(max_bytes=JSON_MAX_BYTES, kind=dict, encoding="utf-8"):
     """A `check` for Watched: raise ValueError unless the file is at most
     max_bytes and parses as JSON of `kind` in `encoding`. It returns the
     parsed document, which a Watched with `from_doc` builds its value from
@@ -115,8 +118,14 @@ def check_json(max_bytes=32 * 1024 * 1024, kind=dict, encoding="utf-8"):
 
 
 def load_json(path):
-    """A strict JSON loader for Watched (raises on any problem)."""
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    """A strict JSON loader for Watched (raises on any problem). A file
+    over JSON_MAX_BYTES raises ValueError before it is read, so a huge
+    hand-edited or damaged file never lands whole on the tick thread
+    (HOTRELOAD-LOAD-JSON-BOUND)."""
+    p = Path(path)
+    if p.stat().st_size > JSON_MAX_BYTES:
+        raise ValueError(f"larger than {JSON_MAX_BYTES} bytes")
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 RETRY_TRIES = 3          # reads of one changed file on an OSError
