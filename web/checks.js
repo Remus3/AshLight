@@ -126,9 +126,11 @@
   var CALC_BUTTON = "Set up the calc";
   var CALC_PENDING = "Setting up the calc. This runs in the background and can take a few " +
     "minutes. You can keep playing.";
-  var CALC_OK = "Calc set up. This row will change to ok soon.";
-  var CALC_FAILED = "Calc setup didn't finish. Try again. If it keeps failing, see " +
-    "calc_setup.log in the Logs folder.";
+  var CALC_OK = "The calc is set up. Its row in Checks shows ok in a moment.";
+  // UX-AUDIT-SETTINGS-COPY: the next step is a button on this page, never a
+  // log file or folder the player cannot find
+  var CALC_FAILED = "The calc setup didn't finish. Press " + CALC_BUTTON + " to try again. " +
+    "If it fails again, press Copy report below and share the report when you ask for help.";
   // design 0001 section 6: kit state glyph and word, never colour alone
   var MARK = {
     pass: { glyph: "[+]", word: "ok", state: "done" },

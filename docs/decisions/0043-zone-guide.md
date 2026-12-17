@@ -146,3 +146,42 @@ books read 'A book of 2 points' (kind other), with no passive or weapon-set
 claim. Reverses if: the operator pastes the reward or zone text (OA-37), an
 allowed source settles the kind of point, or a skipped area proves to need a
 guide in play.
+
+## Note 2026-12-17 (UX-AUDIT-SETTINGS-COPY): gate reds outside that row
+
+A note on one row's gate run; it changes no ruling above.
+
+Decision: the reds below stand in that row. It edits Settings copy only, so no
+guide entry, Kindler template, tree panel, budget or test is changed by it.
+
+- Four data tests (two in tests/test_zone_guide.py, two in
+  tests/test_kindler_templates.py) read the game-data snapshots in the shared
+  sidecar cache, not anything the row edits. That cache was rewritten on
+  2026-12-17 at 17:14 local. Against the previous world_areas and base_items
+  copies three of the four pass; the fourth reads gem_details, which keeps no
+  previous copy.
+- tests/test_budgets.py::test_full_tree_frame_cost_and_ram_ceiling times
+  web/panels/tree.js, which the row does not touch. Same tree, same day: 10.99
+  and 8.91 ms against the 8 ms budget.
+
+Alternatives: author the new zones and gems inside a copy audit (unreviewed
+game content); loosen the tests or the budget (hides real drift); restore the
+old snapshots (changes shared data until the next refresh).
+
+Why: none of the files these tests read or time is in the row's diff. The data
+fix is game content with its own source rules (decisions 0043, 0081).
+
+Reverses if: one of these is traced to the row's diff, or the data tests stay
+red on main after the guide and templates match the new snapshots.
+
+Refute round 3 (same day): the gate reported the four data tests as passing on
+main and failing on this tree. Checked: main and this tree's base commit are
+the same tree (git diff HEAD main is empty), the row's diff holds no file
+under server/, tools/ or tests/, and the four still fail here. The failures
+name what the new snapshot changed: 30 Act 5 and later areas with no guide
+entry, the G6 'Interlude' zone gone from the snapshot, and the gem 'Lightning
+Penetration' (sorceress_spark, act2) no longer a released gem. A main run made
+before the cache was rewritten would pass; main was not re-run here. The data
+work has an owner: ROADMAP UTIL-10-DATA (Act 5 and 6 rows; depends on
+GATE-POE2-10). Until it or a cache restore lands, the whole-suite gate is
+expected to stay red on these four for any tree, this row's included.
