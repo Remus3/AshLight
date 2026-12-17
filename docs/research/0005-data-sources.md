@@ -1,6 +1,6 @@
 # poe.ninja, poe2db, wiki and static data access
 
-Research date: 2026-11-16. Items without a fetched source are marked UNVERIFIED.
+Research date: 2026-11-16. Items without a fetched source are marked UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
 ## poe.ninja (PoE2)
 
@@ -17,7 +17,7 @@ Source for everything in this section: https://poe.ninja/docs/api (accessed 2026
 - Desktop clients "should proxy through their own backend" rather than hit endpoints from end-user machines. This conflicts with a pure local-only app; mitigation is a long local cache and a single shared poll interval. Whether an app-owned backend is feasible: UNVERIFIED, a design decision for the team.
 - Stability: no versioning, no SLA, breaking changes possible without notice. Excessive use of the economy endpoints gets blocked.
 - Attribution: no license text found. Stated: poe.ninja is not affiliated with or endorsed by GGG. Practical: credit "Prices: poe.ninja" in the UI. Data license or terms beyond the docs page: UNVERIFIED.
-- A community report of an alternate path /poe2/api/economy/currencyexchange/overview?leagueName=&overviewName= exists (https://github.com/Davenads/poeninjaAPI-2025, license UNVERIFIED, via search summary) (accessed 2026-11-16); it differs from the official doc, so prefer the documented path.
+- A community report of an alternate path /poe2/api/economy/currencyexchange/overview?leagueName=&overviewName= exists (https://github.com/Davenads/poeninjaAPI-2025, license UNVERIFIED, via search summary) (accessed 2026-11-16); it differs from the official doc, so prefer the documented path. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - Builds data is closed, so a "popular builds" feature cannot rely on poe.ninja.
 
 ## poe2db.tw
@@ -29,12 +29,12 @@ Source for everything in this section: https://poe.ninja/docs/api (accessed 2026
 ## PoE2 Wiki (poe2wiki.net)
 
 - Content license: CC BY-NC-SA 3.0 Unported for content the wiki may lawfully license (https://www.poe2wiki.net/wiki/Path_of_Exile_2_Wiki:Copyrights/history and https://www.poe2wiki.net/wiki/Path_of_Exile_2_Wiki:General_disclaimer, via search summary) (accessed 2026-11-16). A direct fetch of the Copyrights page was refused by bot protection.
-- Data is mostly Cargo-based (https://www.poe2wiki.net/wiki/Help:Advice_for_experienced_editors, via search summary) (accessed 2026-11-16). The PoE1 wiki documents a Cargo/MediaWiki query API (https://www.poewiki.net/wiki/Path_of_Exile_Wiki:Data_query_API); fetching it returned an Anubis "Access Denied" page (accessed 2026-11-16), so automated access is actively blocked. Whether api.php on poe2wiki.net is open to apps, and its rate limits: UNVERIFIED. Do not depend on it at runtime; if used, build-time only, with a polite User-Agent and attribution.
+- Data is mostly Cargo-based (https://www.poe2wiki.net/wiki/Help:Advice_for_experienced_editors, via search summary) (accessed 2026-11-16). The PoE1 wiki documents a Cargo/MediaWiki query API (https://www.poewiki.net/wiki/Path_of_Exile_Wiki:Data_query_API); fetching it returned an Anubis "Access Denied" page (accessed 2026-11-16), so automated access is actively blocked. Whether api.php on poe2wiki.net is open to apps, and its rate limits: UNVERIFIED. Do not depend on it at runtime; if used, build-time only, with a polite User-Agent and attribution. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - Derived data carries CC BY-NC-SA obligations. For an open-source non-commercial app this is workable but must be stated; if the app's own license is not share-alike compatible, avoid bundling wiki text.
 
 ## Game data exports (RePoE fork, PyPoE, GGPK)
 
-- repoe-fork: GitHub repo forked from brather1ng/RePoE; parses via PyPoE; README warns "the file formats are not final, they may change at any time"; credits state GGG owns the contents of the data files; it links a LICENSE.md but the license was not shown, so repo license: UNVERIFIED (https://github.com/repoe-fork/repoe) (accessed 2026-11-16).
+- repoe-fork: GitHub repo forked from brather1ng/RePoE; parses via PyPoE; README warns "the file formats are not final, they may change at any time"; credits state GGG owns the contents of the data files; it links a LICENSE.md but the license was not shown, so repo license: UNVERIFIED (https://github.com/repoe-fork/repoe) (accessed 2026-11-16). [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - Hosted exports: https://repoe-fork.github.io/poe2 (PoE2 game data JSON), https://repoe-fork.github.io/pob-data/poe2 (Path of Building export for PoE2), JSON schemas at https://repoe-fork.github.io/data-formats (https://repoe-fork.github.io/) (accessed 2026-11-16). The page states no license. Files include stats, mods, base_items, gems, stat_translations, item_classes.
 - GGG policy: the developer docs say apps that interact with the game or its files result in account termination (https://www.pathofexile.com/developer/docs) (accessed 2026-11-16). The Terms of Use forbid modifying or adapting the client or its data, including via third-party tools, without written approval (https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy, via search summary) (accessed 2026-11-16). Read-only extraction by an end-user app is not explicitly addressed.
 - Assessment: the app itself must not open game files beyond Client.txt (the developer policy permits log reading when the user knows). Consuming prebuilt public exports downloaded from the internet is a separate act: the app never touches the user's game install. Risk is data ownership (GGG owns the data) rather than a ban risk; ship it as a build-time snapshot, credit GGG, and verify the repo licenses before bundling. Legal certainty: UNVERIFIED; ask GGG through the developer contact if the project grows.
@@ -74,13 +74,13 @@ Source for everything in this section: https://poe.ninja/docs/api (accessed 2026
 ## Sources
 
 - https://poe.ninja/docs/api (accessed 2026-11-16)
-- https://github.com/Davenads/poeninjaAPI-2025 (accessed 2026-11-16; license UNVERIFIED; summary only)
+- https://github.com/Davenads/poeninjaAPI-2025 (accessed 2026-11-16; license UNVERIFIED; summary only) [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - https://poedb.tw/Developer_API (accessed 2026-11-16)
 - https://poe2db.tw/General_disclaimer (accessed 2026-11-16)
 - https://www.poe2wiki.net/wiki/Path_of_Exile_2_Wiki:Copyrights/history (accessed 2026-11-16; summary only)
 - https://www.poe2wiki.net/wiki/Path_of_Exile_2_Wiki:General_disclaimer (accessed 2026-11-16; summary only)
 - https://www.poewiki.net/wiki/Path_of_Exile_Wiki:Data_query_API (accessed 2026-11-16; blocked)
-- https://github.com/repoe-fork/repoe (accessed 2026-11-16; license UNVERIFIED)
+- https://github.com/repoe-fork/repoe (accessed 2026-11-16; license UNVERIFIED) [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - https://repoe-fork.github.io/ (accessed 2026-11-16)
 - https://www.pathofexile.com/developer/docs (accessed 2026-11-16)
 - https://www.pathofexile.com/developer/docs/reference (accessed 2026-11-16)

@@ -1,6 +1,6 @@
 # Second-screen dashboard technology
 
-Scope: a dashboard served on 127.0.0.1 for a second monitor (optionally phone/tablet on LAN) alongside a PoE2 overlay. Research date 2026-11-16. Items not confirmed by a source are marked UNVERIFIED.
+Scope: a dashboard served on 127.0.0.1 for a second monitor (optionally phone/tablet on LAN) alongside a PoE2 overlay. Research date 2026-11-16. Items not confirmed by a source are marked UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
 ## Transport: SSE vs WebSocket
 
@@ -11,7 +11,7 @@ Scope: a dashboard served on 127.0.0.1 for a second monitor (optionally phone/ta
 
 ## Where to show it
 
-- Edge `--app=URL` gives a site its own standalone window without tabs; stated by an Edge engineer's tips post, no official Microsoft Learn page found. https://textslashplain.com/2022/06/03/microsoft-edge-tips-and-tricks (accessed 2026-11-16) Behaviour on current builds: UNVERIFIED, test. Edge preinstalled on Windows 10/11: UNVERIFIED citation.
+- Edge `--app=URL` gives a site its own standalone window without tabs; stated by an Edge engineer's tips post, no official Microsoft Learn page found. https://textslashplain.com/2022/06/03/microsoft-edge-tips-and-tricks (accessed 2026-11-16) Behaviour on current builds: UNVERIFIED, test. Edge preinstalled on Windows 10/11: UNVERIFIED citation. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - Plain browser tab: zero extra code; background-tab timer throttling rules in current Chromium: UNVERIFIED.
 - Electron/Tauri secondary window: extra processes and RAM; WebView2 uses separate browser, renderer and GPU processes per user data folder. https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-model (accessed 2026-11-16) Worth it only if the overlay already ships that runtime.
 - Phone/tablet on LAN: useful but widens the attack surface; see below.
@@ -35,7 +35,7 @@ Scope: a dashboard served on 127.0.0.1 for a second monitor (optionally phone/ta
 - Design rules (derived from the sources above and below):
   - Large type, few items per view; show status and deltas, not raw logs (glanceability sources above).
   - High contrast, dark default: WCAG 2.2 SC 1.4.3 requires 4.5:1 for text (3:1 large) and SC 1.4.6 asks 7:1; target 7:1 for glance text. https://www.w3.org/TR/WCAG22/#contrast-minimum and https://www.w3.org/TR/WCAG22/#contrast-enhanced (accessed 2026-11-16)
-  - Color is a secondary signal: SC 1.4.1 says color must not be the only visual means of conveying information; Xbox guidance warns red and green alone fail colorblind players and recommends pairing color with shape or text. https://www.w3.org/TR/WCAG22/#use-of-color and https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/102 (accessed 2026-11-16) (the Xbox numeric contrast table was not retrieved: UNVERIFIED)
+  - Color is a secondary signal: SC 1.4.1 says color must not be the only visual means of conveying information; Xbox guidance warns red and green alone fail colorblind players and recommends pairing color with shape or text. https://www.w3.org/TR/WCAG22/#use-of-color and https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/102 (accessed 2026-11-16) (the Xbox numeric contrast table was not retrieved: UNVERIFIED) [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
   - Minimal motion: SC 2.2.2 requires a way to pause, stop or hide moving, blinking or auto-updating content lasting over 5 seconds; SC 2.3.3 (AAA) lets users disable interaction-triggered animation. Default to no animation and honour prefers-reduced-motion. https://www.w3.org/TR/WCAG22/#pause-stop-hide and https://www.w3.org/TR/WCAG22/#animation-from-interactions (accessed 2026-11-16)
   - Player-configurable text size and a high-contrast mode, in line with Xbox text guidance. https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/101 (accessed 2026-11-16)
   - Update throttling: coalesce changes and repaint at most 4-10 Hz; highlight only on meaningful state change, never for continuous values (design rule).

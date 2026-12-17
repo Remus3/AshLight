@@ -19,7 +19,7 @@ Checked 2026-11-16.
 ## Alternatives (checked because Ashlight GitHub repos exist)
 
 - Runelight: npm 404, PyPI 404, crates.io 404 (registry URLs, accessed 2026-11-16). GitHub has real RuneScape-related projects, e.g. https://github.com/JacobLindelof/RuneLight and https://github.com/tuoxiansp/runelight (3 stars). Moderate collision, and confusable with the RuneLite OSRS client.
-- Vigilmark: npm 404, PyPI 404 (accessed 2026-11-16). GitHub: only empty repos (https://github.com/sathwikperiketi-code/VigilMark, https://github.com/vigilmark26-ops/VigilMark). crates.io not checked: UNVERIFIED. Cleanest.
-- Waystone Lantern: npm 404 (accessed 2026-11-16). PyPI, crates.io and GitHub-specific results UNVERIFIED. "Waystone" is a PoE2 in-game term, so higher trademark-confusion risk.
+- Vigilmark: npm 404, PyPI 404 (accessed 2026-11-16). GitHub: only empty repos (https://github.com/sathwikperiketi-code/VigilMark, https://github.com/vigilmark26-ops/VigilMark). crates.io not checked: UNVERIFIED. Cleanest. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
+- Waystone Lantern: npm 404 (accessed 2026-11-16). PyPI, crates.io and GitHub-specific results UNVERIFIED. "Waystone" is a PoE2 in-game term, so higher trademark-confusion risk. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
 VERDICT: collision: only low-significance unrelated GitHub repos named ashlight (e.g. https://github.com/dnellis74/ashlight); npm, PyPI and crates.io are free; no PoE tool found.

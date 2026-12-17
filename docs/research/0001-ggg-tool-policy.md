@@ -37,7 +37,7 @@ Research date: 2026-11-16; re-read 2026-11-17 (ROADMAP RES-POLICY, section at th
 
 ## PoE2 vs PoE1
 
-- ToU covers both games with the same restrictions (ToU URL above, accessed 2026-11-16). No separate PoE2 tool policy found. PoE2 anti-cheat or client-change specifics: UNVERIFIED.
+- ToU covers both games with the same restrictions (ToU URL above, accessed 2026-11-16). No separate PoE2 tool policy found. PoE2 anti-cheat or client-change specifics: UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - The macro guide predates PoE2 and says so.
 
 ## Official API rules
@@ -45,7 +45,7 @@ Research date: 2026-11-16; re-read 2026-11-17 (ROADMAP RES-POLICY, section at th
 - OAuth registration: "We are currently unable to process new applications." (https://www.pathofexile.com/developer/docs, accessed 2026-11-16). A new app cannot get an OAuth client right now.
 - User-Agent: "Any application that interacts with our API must set an identifiable User Agent header"; format "User-Agent: OAuth {$clientId}/{$version} (contact: {$contact}) ..." (https://www.pathofexile.com/developer/docs/index, accessed 2026-11-16).
 - Rate limits: headers "should be parsed and followed by your application": X-Rate-Limit-Policy, X-Rate-Limit-Rules, X-Rate-Limit-{rule}, X-Rate-Limit-{rule}-State, Retry-After. Each rule value is max hits, period seconds, restriction seconds. "Exceeding these limits frequently will result in your application access being revoked." (same pages, accessed 2026-11-16).
-- Unofficial endpoints: "We can only support resources defined in our API Reference or listed in our Data Exports." Requests for other internal website APIs "will be denied." (https://www.pathofexile.com/developer/docs, accessed 2026-11-16). Trade site endpoints are not named in the docs. Third-party use of undocumented trade endpoints: UNVERIFIED; treat as unsupported and risky (ToU bars data extraction tools on the Website).
+- Unofficial endpoints: "We can only support resources defined in our API Reference or listed in our Data Exports." Requests for other internal website APIs "will be denied." (https://www.pathofexile.com/developer/docs, accessed 2026-11-16). Trade site endpoints are not named in the docs. Third-party use of undocumented trade endpoints: UNVERIFIED; treat as unsupported and risky (ToU bars data extraction tools on the Website). [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
 ## Trademark and fan content
 
