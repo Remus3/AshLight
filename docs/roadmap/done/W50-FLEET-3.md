@@ -1,0 +1,1 @@
+ -- done 2026-12-17 (session; 109 -> 7 unmerged refs, 102 archived to bundle then deleted, 4 keep refs held by open loop items, 3 origin Dependabot refs; docs/ops/ref-archive-20261217.md)
