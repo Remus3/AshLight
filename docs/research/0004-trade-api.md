@@ -1,19 +1,19 @@
 # PoE2 trade API and rate limits
 
-Research date: 2026-11-16. Items without a fetched source are marked UNVERIFIED.
+Research date: 2026-11-16. Items without a fetched source are marked UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
 ## Endpoints used by tools for PoE2 (unofficial trade site API)
 
 Status: these are the website's own endpoints, not part of the official documented API. The official docs say only documented resources may be accessed and reverse-engineering undocumented endpoints is prohibited (https://www.pathofexile.com/developer/docs) (accessed 2026-11-16). poedb itself calls the website API (POESESSID based) "not officially supported" (https://poedb.tw/Developer_API) (accessed 2026-11-16).
 
-Shape, as implemented by the third-party crate poe2-agent (license UNVERIFIED, not shown on the page; no code copied) (https://docs.rs/crate/poe2-agent/0.5.0/source/src/trade.rs) (accessed 2026-11-16):
+Shape, as implemented by the third-party crate poe2-agent (license UNVERIFIED, not shown on the page; no code copied) (https://docs.rs/crate/poe2-agent/0.5.0/source/src/trade.rs) (accessed 2026-11-16): [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - POST https://www.pathofexile.com/api/trade2/search/poe2/<league>: body has a top-level "query" object (status, optional name, type, filters, stats groups) and a "sort" object. Response: id, total, result (array of hashes), optional error {code, message}.
 - GET /api/trade2/fetch/<hashes>?query=<search id>: up to 10 hashes per call. Response: result array; each has listing (optional price amount + currency) and item (name, typeLine, baseType, ilvl, frameType, implicit/explicit mods).
 - POST /api/trade2/exchange/poe2/<league>: body "query" with status online, "have" and "want" arrays, plus sort and engine "new". Response: result map; each entry has listing.offers with exchange and item sides (currency, amount) and item stock; plus total and optional error.
 - GET /api/trade2/data/leagues: result array of {id, realm, text}.
 - GET /api/trade2/data/stats: result array of groups, each with label and entries {id, text, type}. Fetch once and cache.
 - /api/trade2/data/items, /data/static, /data/filters: UNVERIFIED in this research (no source fetched). Treat as static metadata endpoints to be cached; confirm by observing the trade site's own network traffic.
-- A 2018 staff post says searches and exchange queries share one rate-limit policy (https://pathofexile.com/forum/view-thread/2079853/filter-account-type/staff) (accessed 2026-11-16). That post predates PoE2; whether it still holds is UNVERIFIED.
+- A 2018 staff post says searches and exchange queries share one rate-limit policy (https://pathofexile.com/forum/view-thread/2079853/filter-account-type/staff) (accessed 2026-11-16). That post predates PoE2; whether it still holds is UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
 ## Rate limit headers
 
@@ -27,13 +27,13 @@ Official definition (https://www.pathofexile.com/developer/docs/index) (accessed
 
 Observed values (all dated or secondhand; treat as examples only):
 - A forum post quotes x-rate-limit-ip "20:5:60" with state "2:5:0" (format hits:period:restriction); old PoE1 era (https://pathofexile.com/forum/view-thread/2079853/filter-account-type/staff) (accessed 2026-11-16).
-- A forum thread about trade websocket live search shows X-Rate-Limit-Ip 15:60:60,30:60:300,45:120:3600 under policy trade-websocket-request-limit (via search summary of https://de.pathofexile.com/forum/view-thread/3848810/page/3) (accessed 2026-11-16). Page itself not read: UNVERIFIED.
-- A roughly 2019 forum thread listed trade-search-request-limit as 5 per 12 s, 15 per 62 s, 30 per 302 s and trade-fetch-request-limit as 12 per 6 s, 16 per 14 s (via search summary of https://www.pathofexile.com/forum/view-thread/3056323) (accessed 2026-11-16). Probably stale; no current PoE2 search/fetch numbers were found. Current typical values: UNVERIFIED. Measure with a live request.
+- A forum thread about trade websocket live search shows X-Rate-Limit-Ip 15:60:60,30:60:300,45:120:3600 under policy trade-websocket-request-limit (via search summary of https://de.pathofexile.com/forum/view-thread/3848810/page/3) (accessed 2026-11-16). Page itself not read: UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
+- A roughly 2019 forum thread listed trade-search-request-limit as 5 per 12 s, 15 per 62 s, 30 per 302 s and trade-fetch-request-limit as 12 per 6 s, 16 per 14 s (via search summary of https://www.pathofexile.com/forum/view-thread/3056323) (accessed 2026-11-16). Probably stale; no current PoE2 search/fetch numbers were found. Current typical values: UNVERIFIED. Measure with a live request. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - Several rules in one header are normal (multiple windows with escalating restriction times, e.g. 60 s, 300 s, 3600 s in the websocket example above).
 
-Violation behavior: a 2018 staff post says exceeding 20 requests in 5 seconds gave a 60-second restriction (https://pathofexile.com/forum/view-thread/2079853/filter-account-type/staff) (accessed 2026-11-16). Escalating restriction times across windows are visible in the websocket example above. Whether repeated violations lengthen restrictions beyond the configured tiers: UNVERIFIED.
+Violation behavior: a 2018 staff post says exceeding 20 requests in 5 seconds gave a 60-second restriction (https://pathofexile.com/forum/view-thread/2079853/filter-account-type/staff) (accessed 2026-11-16). Escalating restriction times across windows are visible in the websocket example above. Whether repeated violations lengthen restrictions beyond the configured tiers: UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
-429 handling by a reference client: read retry-after in seconds, default 60 if missing (poe2-agent, license UNVERIFIED) (https://docs.rs/crate/poe2-agent/0.5.0/source/src/trade.rs) (accessed 2026-11-16).
+429 handling by a reference client: read retry-after in seconds, default 60 if missing (poe2-agent, license UNVERIFIED) (https://docs.rs/crate/poe2-agent/0.5.0/source/src/trade.rs) (accessed 2026-11-16). [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
 ## Official developer docs (OAuth, User-Agent, policy)
 
@@ -86,7 +86,7 @@ Official PoE2-capable endpoints (https://www.pathofexile.com/developer/docs/refe
 - https://www.pathofexile.com/developer/docs/index (accessed 2026-11-16)
 - https://www.pathofexile.com/developer/docs/reference (accessed 2026-11-16)
 - https://pathofexile.com/forum/view-thread/2079853/filter-account-type/staff (accessed 2026-11-16)
-- https://docs.rs/crate/poe2-agent/0.5.0/source/src/trade.rs (accessed 2026-11-16; license UNVERIFIED)
+- https://docs.rs/crate/poe2-agent/0.5.0/source/src/trade.rs (accessed 2026-11-16; license UNVERIFIED) [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - https://de.pathofexile.com/forum/view-thread/3848810/page/3 (accessed 2026-11-16; via search summary)
 - https://www.pathofexile.com/forum/view-thread/3056323 (accessed 2026-11-16; via search summary)
 - https://webcdn.pathofexile.com/forum/view-thread/3328601 (accessed 2026-11-16; title only)

@@ -1,6 +1,6 @@
 # Item clipboard text parsing (PoE2)
 
-Research date: 2026-11-16. No code copied. Claims no source confirmed are marked UNVERIFIED.
+Research date: 2026-11-16. No code copied. Claims no source confirmed are marked UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 The em dash (U+2014) used by the game in advanced headers is written as "EM-DASH" below.
 
 Source keys (URLs in "## Sources"): [EE2-PARSER], [EE2-ADV], [EE2-CS], [EE2-STAT], [EE2-REPO],
@@ -42,7 +42,7 @@ All source observations (accessed 2026-11-16) [EE2-PARSER] [EE2-CS] [POB2] [FORU
   [FORUM-CTRLC]
 - `Sockets: ...` line (PoE1 `B-B` letters). PoE2 uses item sockets as `S` and jewel sockets as `J` in
   PoB's importer; rune sockets appear as the sockets line plus socketed rune lines flagged
-  `(rune)`. Exact PoE2 layout: UNVERIFIED. (accessed 2026-11-16) [POB2]
+  `(rune)`. Exact PoE2 layout: UNVERIFIED. (accessed 2026-11-16) [POB2] [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - `Item Level: N` (EE2 string; filled coffins use a corpse level line instead).
 - Tier lines: `Waystone Tier: N`, `Map Tier: N`, `Talisman Tier: N` (EE2 strings).
 - Waystone property lines (EE2 strings): `Revives Available: N`, `Pack Size: +N%`,

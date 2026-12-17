@@ -1,6 +1,6 @@
 # Existing PoE1/PoE2 companion tools
 
-Research date 2026-11-16. Study for features and pitfalls only; no code copied. Release dates and SPDX ids come from the GitHub REST API (repos/OWNER/REPO and /releases/latest) and LICENSE files unless noted. Anything not verified is marked UNVERIFIED.
+Research date 2026-11-16. Study for features and pitfalls only; no code copied. Release dates and SPDX ids come from the GitHub REST API (repos/OWNER/REPO and /releases/latest) and LICENSE files unless noted. Anything not verified is marked UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
 ## GGG policy baseline (read first)
 
@@ -14,7 +14,7 @@ Research date 2026-11-16. Study for features and pitfalls only; no code copied. 
 ## What NOT to do: memory readers (PoeHUD / ExileApi)
 
 - What: PoeHUD-derived tools such as ExileApi read game process memory to draw an overlay (https://github.com/vadash/ExileApi) (accessed 2026-11-16).
-- A GGG announcement banning PoeHUD/ExileApi by name: UNVERIFIED (not found in searches 2026-11-16).
+- A GGG announcement banning PoeHUD/ExileApi by name: UNVERIFIED (not found in searches 2026-11-16). [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - Why avoid: a GGG developer quote (secondhand, 2020 Reddit post) says the rule has been unchanged for about eight years: you may not run programs that interact with the Path of Exile game client (https://lr.in.psf.lt/r/pathofexiledev/comments/ga4wzy/psa_waves_of_players_being_banned_for_use_of) (accessed 2026-11-16). Same prohibition in the developer docs (https://www.pathofexile.com/developer/docs) (accessed 2026-11-16).
 - Design rule for us: never read process memory, inject, hook the renderer, or send input that affects the game. Read only Client.txt, user-triggered clipboard, and official APIs.
 
@@ -74,7 +74,7 @@ Research date 2026-11-16. Study for features and pitfalls only; no code copied. 
 
 - What: offline build planner: passive tree, skills, items, DPS/defence calcs, character import, trade search from item planner (https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (accessed 2026-11-16).
 - Stack: Lua with a Windows runtime; Python helper scripts.
-- License: MIT text in LICENSE.md (copyright David Gowor); GitHub API reports NOASSERTION, so extra bundled-component notices may exist: UNVERIFIED (https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding/dev/LICENSE.md) (accessed 2026-11-16).
+- License: MIT text in LICENSE.md (copyright David Gowor); GitHub API reports NOASSERTION, so extra bundled-component notices may exist: UNVERIFIED (https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding/dev/LICENSE.md) (accessed 2026-11-16). [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - Maintenance: PoE1 v2.67.2 released 2026-08-07; PoE2 v0.23.1 released 2026-07-28; pushed 2026-11-16 and 2026-11-13.
 - Not an overlay; relevant as a build-code/data source.
 
@@ -116,7 +116,7 @@ Research date 2026-11-16. Study for features and pitfalls only; no code copied. 
 
 - What: PoE1 and PoE2 trade overlay: incoming/outgoing popups, stash helper, chat scanner, history restoring trades received while the app was closed, 25+ themes (https://github.com/zmilla93/SlimTrade) (accessed 2026-11-16).
 - Stack: Java (inferred from pom.xml/jpackage). License: MIT. Latest release 0.6.8 on 2025-06-24; last push 2026-11-10.
-- PoE2 pitfall: an older release note says PoE2 broke incoming/outgoing whisper detection, so outgoing trades needed an extra hotkey (https://newreleases.io/project/github/zmilla93/SlimTrade/release/0.5.0-pre6) (accessed 2026-11-16); current state UNVERIFIED.
+- PoE2 pitfall: an older release note says PoE2 broke incoming/outgoing whisper detection, so outgoing trades needed an extra hotkey (https://newreleases.io/project/github/zmilla93/SlimTrade/release/0.5.0-pre6) (accessed 2026-11-16); current state UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
 ## Exile-UI (formerly Lailloken UI)
 
@@ -133,7 +133,7 @@ Research date 2026-11-16. Study for features and pitfalls only; no code copied. 
 - exile-leveling (HeartofPhos): web leveling route app, editable route, data from exile-export `.dat.json`; MIT; last push 2026-11-12; no PoE2 mention (https://github.com/HeartofPhos/exile-leveling) (accessed 2026-11-16).
 - poe2-leveling (domistae): PoE2 campaign route in HTML, MIT, last push 2026-11-08 (https://github.com/domistae/poe2-leveling) (accessed 2026-11-16; contents not read).
 - PoE-Leveling-Guide (JusKillmeQik): AHK overlay, MIT, last push 2024-07-25, stale (https://github.com/JusKillmeQik/PoE-Leveling-Guide) (accessed 2026-11-16).
-- XileHUD: overlay with mod/base/unique lookup; GPL-3.0; pushed 2026-07-28 (https://github.com/XileHUD/poe_overlay) (accessed 2026-11-16); internals UNVERIFIED.
+- XileHUD: overlay with mod/base/unique lookup; GPL-3.0; pushed 2026-07-28 (https://github.com/XileHUD/poe_overlay) (accessed 2026-11-16); internals UNVERIFIED. [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 
 ## Chaos Recipe Enhancer
 
@@ -150,12 +150,12 @@ Research date 2026-11-16. Study for features and pitfalls only; no code copied. 
 
 ## Wealthy Exile (website)
 
-- What: site with Stash (currency per hour, tab breakdown, snapshots), Services, Strategies, Trade; not affiliated with GGG; data method and PoE2 support not stated (UNVERIFIED) (https://wealthyexile.com/) (accessed 2026-11-16).
+- What: site with Stash (currency per hour, tab breakdown, snapshots), Services, Strategies, Trade; not affiliated with GGG; data method and PoE2 support not stated (UNVERIFIED) (https://wealthyexile.com/) (accessed 2026-11-16). [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - Third-party helper: Chrome extension that watches the log to trigger snapshots, MIT (https://github.com/pfeigl/WealthyExileSnapshotter) (accessed 2026-11-16).
 
 ## PoE2-specific trackers and small projects
 
-- Map trackers (waystone/tablet/loot/profit): igodspy/PoE2MT (MIT) and OrkunPolat/poe2-map-tracker (no license), both tiny; internals UNVERIFIED (https://github.com/igodspy/PoE2MT) (accessed 2026-11-16).
+- Map trackers (waystone/tablet/loot/profit): igodspy/PoE2MT (MIT) and OrkunPolat/poe2-map-tracker (no license), both tiny; internals UNVERIFIED (https://github.com/igodspy/PoE2MT) (accessed 2026-11-16). [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - exiled-orb: PoE1/2 desktop overlay with price check, mod tiers, map-run tracker, OAuth; MIT; tiny (https://github.com/yurikoeth/exiled-orb) (accessed 2026-11-16).
 - poe2-log-watcher (Go): whisper notifications from the log; no license (https://github.com/quinlayen/poe2-log-watcher) (accessed 2026-11-16).
 - PoE2-AutoFlask (Python, MIT): reads health/mana and presses flasks; this kind of automation breaches the manual-invocation rule; do not emulate (https://github.com/adnv3k/PoE2-AutoFlask) (accessed 2026-11-16).

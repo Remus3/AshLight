@@ -266,7 +266,7 @@ All snapshots are taken at build time only, never fetched at runtime.
   (https://craftofexile.com/?game=poe2) (accessed 2026-11-16); link out.
 - POE2_HTC: browser PoE2 crafting optimizer, cross-checked against Craft of
   Exile and a Monte-Carlo simulator (https://github.com/Dboire9/POE2_HTC/wiki)
-  (accessed 2026-11-16, via search summary; license UNVERIFIED).
+  (accessed 2026-11-16, via search summary; license UNVERIFIED). [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - pyoe2-craftpath (MIT per search summary): finds craft paths between a
   start and target PoE2 item (https://docs.rs/crate/pyoe2-craftpath/0.5.0/source/Cargo.toml)
   (accessed 2026-11-16, via search summary).

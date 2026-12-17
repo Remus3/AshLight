@@ -26,7 +26,7 @@ Source keys used below (full URLs in "## Sources"): [EE2-CS], [EE2-REPO], [EXILE
   were not followed by that PR. (accessed 2026-11-16) [GROKHUB]
 - Standalone (non-Steam) PoE2 path: UNVERIFIED. PoE1 standalone default reported as
   `C:/Program Files (x86)/Grinding Gear Games/Path of Exile/logs/Client.txt`
-  (accessed 2026-11-16) [SEARCH-PATHS-PLM]. A PoE2 equivalent folder name is UNVERIFIED; the app
+  (accessed 2026-11-16) [SEARCH-PATHS-PLM]. A PoE2 equivalent folder name is UNVERIFIED; the app [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
   should offer a folder picker plus a Steam library scan (read `libraryfolders.vdf`, UNVERIFIED
   as to exact file, standard Steam behaviour).
 - LatestClient.txt: forum posts mention the name, but no source confirms it for PoE2. UNVERIFIED.
@@ -108,7 +108,7 @@ Regex-ready description of the prefix (derived from the samples; the field meani
   and leaving re-enables after a delay of 3 seconds. (accessed 2026-11-16) [POE2UTILS]
 - A PoE2 parsing write-up (could not be fetched; known only from a search snippet) says the parser
   keys on `[SCENE] Set Source [` or `[SCENE] Load Source [` and extracts the bracketed name.
-  UNVERIFIED (snippet only). (accessed 2026-11-16) [SEARCH-PARSE-BLOG]
+  UNVERIFIED (snippet only). (accessed 2026-11-16) [SEARCH-PARSE-BLOG] [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - Area generation line, from EE2's client strings (MIT):
   `Generating level <N> area "<zone id>" with seed <digits>`.
   Body regex shape: `^Generating level (\d+) area "(.*)" with seed (\d+)$`. The quoted value is an
@@ -185,7 +185,7 @@ Regex-ready description of the prefix (derived from the samples; the field meani
 ### Other commands and misc
 
 - poe-log-monitor lists events for `/deaths`, `/remaining`, `/age`, `/played` outputs and for NPC
-  encounters; line texts not shown by the sources. UNVERIFIED. (accessed 2026-11-16) [PLM]
+  encounters; line texts not shown by the sources. UNVERIFIED. (accessed 2026-11-16) [PLM] [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
 - Passive/ascendancy messages, item filter load lines, map or waystone completion, boss kills:
   no source found. UNVERIFIED. A tailer should log unknown bodies to a debug sink to discover them.
 - Level-up and zone tracking is enough for a levelling overlay; poefire (MIT) uses zone and act splits
@@ -362,7 +362,7 @@ session start counter, language guess.
 - [SEARCH-WHISPER] poe.trade helper forum thread (whisper format, per-language labels) (accessed
   2026-11-16): https://pathofexile.com/forum/view-thread/1755148
 - [SEARCH-PARSE-BLOG] "Real-Time Game Log Analysis: Parsing POE2's Client.txt with Rust" (fetch
-  returned 404; used only as a search snippet; UNVERIFIED) (accessed 2026-11-16):
+  returned 404; used only as a search snippet; UNVERIFIED) (accessed 2026-11-16): [re-reviewed 2026-12-17: no new source found, still UNVERIFIED]
   https://davidmeents.com/blog/post/0008-poe2-overlord-log-analysis
 - [SEARCH-EVENTS-SNIPPET] Search snippets for death/level/AFK/instance-connect lines (UNVERIFIED
   where not repeated above) (accessed 2026-11-16): https://github.com/trigun0x2/poefire
