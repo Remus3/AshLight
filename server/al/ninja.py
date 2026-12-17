@@ -61,6 +61,15 @@ recording poe.ninja's written yes, an approved mirror or the operator's
 written ruling; silence is not consent. DEP-08's release build reads the
 name RELEASE_POLLING.
 
+AUDIT-NINJA-DAILY-CAP (decision 0026 amendment 2026-12-17): the cadence
+above is no ceiling (one pressed type already makes 216 a day, a TYPES_MAX
+list far more, and the league list adds its own), so _get counts every GET
+before sending it (doc["get_times"], saved first, failed GETs included)
+and sends nothing once DAILY_GET_CAP (200) went out in the last 24 h or on
+the current local day: refresh() returns "capped", force included, and the
+book's round stops (DailyCap is a StopRound). A damaged record fails
+closed: it reads as a full cap at that moment and ages out a day later.
+
 DATA-PRICE-SHAPE-GUARD (F-085): the Currency overview gets the price
 book's shape guard (pricebook.shape_error): a 200 body with lines but no
 usable rate, or fewer than half of 5 or more lines kept, keeps the last
@@ -114,6 +123,13 @@ FILTER_MIN_VOLUME = 1.0  # = pricebook.MOVERS_MIN_VOLUME
 # sends poe.ninja nothing until a decision records poe.ninja's yes
 RELEASE_POLLING = False
 REASON_RELEASE = "release build"
+# AUDIT-NINJA-DAILY-CAP (decision 0026): the hard ceiling on poe.ninja GETs,
+# counted before each request (failed ones included) over both the last
+# 24 h and the current local day; kept 25 h so any local day is covered
+DAILY_GET_CAP = 200
+CAP_WINDOW_S = 24 * 3600
+CAP_KEEP_S = 25 * 3600
+REASON_CAP = "daily request cap reached"
 
 
 def _installed_default():
@@ -187,6 +203,15 @@ def parse_overview(body):
 class BackedOff(webfetch.FetchError, pricebook.StopRound):
     """poe.ninja answered 429, 403 or 503: the round stops (the price book
     sees it as its StopRound) and the back-off is already saved."""
+
+
+class DailyCap(BackedOff):
+    """AUDIT-NINJA-DAILY-CAP: DAILY_GET_CAP GETs already went out; the round
+    stops (a StopRound for the book) and nothing is sent."""
+
+
+def _local_day(ts):
+    return time.strftime("%Y-%m-%d", time.localtime(ts))
 
 
 def _no_wait(_seconds):
@@ -271,7 +296,7 @@ class RatesClient:
     def any_due(self, now=None):
         """The currency overview or any price book type is due."""
         now = self.clock() if now is None else now
-        if self.backed_off(now):
+        if self.backed_off(now) or self.capped(now):
             return False
         return self.due(now) or (self.book is not None and self.book.due(now))
 
@@ -294,9 +319,44 @@ class RatesClient:
         self._save()
         raise BackedOff(f"HTTP {status}")
 
+    def _get_times(self, now):
+        """The kept GET times (CAP_KEEP_S back, never more than CAP_WINDOW_S
+        ahead). Fails closed: a damaged record reads as a full cap at `now`,
+        so the guard opens again a day later."""
+        kept = self.doc.get("get_times", [])
+        if not isinstance(kept, list) or not all(_num(t) is not None for t in kept):
+            self.doc["get_times"] = [now] * DAILY_GET_CAP  # kept, so it ages out
+            self._save()
+            return list(self.doc["get_times"])
+        return [_num(t) for t in kept if -CAP_WINDOW_S < now - _num(t) < CAP_KEEP_S]
+
+    def capped(self, now=None):
+        """True while DAILY_GET_CAP GETs went out in the last 24 h or on the
+        current local day (AUDIT-NINJA-DAILY-CAP)."""
+        now = self.clock() if now is None else now
+        times = self._get_times(now)
+        day = _local_day(now)
+        recent = sum(1 for t in times if now - t < CAP_WINDOW_S)
+        today = sum(1 for t in times if _local_day(t) == day)
+        return max(recent, today) >= DAILY_GET_CAP
+
+    def _count_get(self):
+        """Record one GET before it is sent, or raise DailyCap at the cap;
+        saved first, so a crash mid-request still counts it."""
+        now = self.clock()
+        if self.capped(now):
+            if self.doc.get("last_error") != REASON_CAP:
+                self.doc["last_error"] = REASON_CAP
+                self._save()
+            raise DailyCap(REASON_CAP)
+        self.doc["get_times"] = self._get_times(now) + [now]
+        self._save()
+
     def _get(self, url, etag=None):
         """One GET (gzip accepted, inflated by webfetch.request); a 429,
-        403 or 503 answer saves the back-off and raises BackedOff."""
+        403 or 503 answer saves the back-off and raises BackedOff; past
+        DAILY_GET_CAP nothing is sent and DailyCap is raised."""
+        self._count_get()
         headers = {"User-Agent": self._ua, "Accept": "application/json",
                    "Accept-Encoding": "gzip"}
         if etag:
@@ -394,12 +454,16 @@ class RatesClient:
         now = self.clock()
         if self.backed_off(now):  # poe.ninja asked to wait; force never overrides it
             return "backoff"
+        if self.capped(now):  # AUDIT-NINJA-DAILY-CAP: force never overrides it
+            return "capped"
         rates_due = force or self.due(now)
         book_due = self.book is not None and (force or self.book.due(now))
         if not rates_due and not book_due:
             return "fresh"
         try:
             league_id, name = self._league_id(now)
+        except DailyCap:
+            return "capped"
         except BackedOff:
             return "backoff"
         except (ValueError, webfetch.FetchError) as e:
@@ -409,8 +473,8 @@ class RatesClient:
         outcome = "fresh"
         if rates_due:
             outcome = self._refresh_rates(league_id, name, now)
-            if outcome == "backoff":
-                return outcome  # the Currency GET hit a 429 / 403 / 503
+            if outcome in ("backoff", "capped"):
+                return outcome  # the Currency GET hit a 429 / 403 / 503 or the cap
         # DATA-PRICE-CADENCE: a new league prices its book types within the
         # hour even when their 3 h gate has not passed (decision 0026 item 4)
         book_due = book_due or (self.book is not None and self.book.due(now, league_id))
@@ -479,6 +543,8 @@ class RatesClient:
                 outcome = "fetched"
             else:
                 raise webfetch.FetchError(f"HTTP {status}")
+        except DailyCap:
+            outcome = "capped"  # nothing was sent; last_error says so
         except BackedOff:
             outcome = "backoff"  # last_error and backoff_until set by _back_off
         except (ValueError, webfetch.FetchError) as e:

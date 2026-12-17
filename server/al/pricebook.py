@@ -37,6 +37,8 @@ PRESSED_INTERVAL_S (1 h) while a press matched it in the last PRESSED_FOR_S
 the press path); the next refresh copies it into the cache doc and saves it
 with the round. With Currency hourly in RatesClient that is at most
 24 + 22 x 8 = 200 (8 + 14 book types) overview GETs a day while nobody presses.
+That sum is no ceiling: ninja.RatesClient enforces the hard DAILY_GET_CAP
+(AUDIT-NINJA-DAILY-CAP) and stops a round at it with a StopRound.
 
 DATA-PRICE-SHAPE-GUARD (F-085): a 200 answer whose lines are present but
 yield no usable entry, or whose kept entries are fewer than half of 5 or

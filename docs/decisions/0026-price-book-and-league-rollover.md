@@ -100,3 +100,24 @@ request until poe.ninja's yes is recorded) stand. The price book does
 not ask for the new type yet; adding it to server/al/data/price_types.json
 is row DATA-PRICE-TYPE-FORGEMARKS, which keeps the 200-a-day cap and
 needs the category page slug read, not guessed (server/al/ninjalink.py).
+
+## Amendment 2026-12-17 (AUDIT-NINJA-DAILY-CAP)
+
+Decision: the 200-a-day promise is a hard counter, not cadence
+arithmetic. ninja.RatesClient counts every poe.ninja GET (league list,
+Currency and book types; 304s and errors included) before it is sent,
+saved in rates.json, and sends nothing once DAILY_GET_CAP = 200 went out
+in the last 24 h or on the current local day; refresh() returns
+"capped" (force included) and the book's round stops. A damaged count
+fails closed (a full cap that ages out a day later). Why: the audit's
+simulated day showed the cadence alone passes 200: one pressed type makes
+216, a TYPES_MAX (40 + 40) list with every type pressed makes about 80 an
+hour, and the league list re-read is outside the 24 + 176 sum. The
+cadence of decision 0072 is unchanged; past the cap the remaining types
+simply wait. Alternatives: lower the pressed tier or the TYPES_MAX bound
+until the sum fits (rejected: any later list edit or press rule breaks
+it again silently); a per-round budget (rejected: still sums across
+rounds). Test: tests/test_price_refresh.py
+test_worst_case_type_list_stays_within_200_gets_a_day. Reverses if:
+poe.ninja allows more or asks for less (then the constant moves), or the
+cap starves Currency in normal play (then Currency gets a reserved share).
