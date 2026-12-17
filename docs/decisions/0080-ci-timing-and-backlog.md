@@ -83,3 +83,70 @@ Dedicated or otherwise stable runners make timing reliable (then the
 AL_CI skips go), an AL_CI skip hides a regression later seen locally, or
 the backlog fix shows no effect and connection failures persist on the
 runners (then the browser tests get a local-only marker).
+
+## Record 2026-12-17: TEST-RELEASE-ASSETS-FLAKE (the ruling is unchanged)
+
+### Shared cause and fix
+
+The release build tests red only in a loaded suite because each build
+started one git process per file read, and the CLI test added a Python
+probe and re-run per build. A process start is slow on a loaded machine.
+Blob reads now go through one `git cat-file --batch` (tools/sbom.py
+`read_blobs`), the CLI test sets AL_REL_ANY_PYTHON and runs its two builds
+side by side, and a test bounds the process starts of one build. No timeout,
+ceiling or sums check changed.
+
+### Refute round 1: red data tests that stand
+
+The gate also listed five reds in tests/test_kindler_templates.py,
+tests/test_zone_guide.py and tests/test_math_tradestat_cover.py.
+
+- Decision: leave them to UTIL-10-DATA; this row changes nothing for them.
+- Why: these tests read the shared cached game-data snapshot, which every
+  checkout uses and which was refreshed on 2026-12-17 at 17:14 local, with
+  files rewritten again during the gate run. No file of this row's diff is
+  read by them. Run against a copy of the previous snapshot files, the two
+  zone guide tests, the base item name test and the trade stat test pass;
+  the gem level test still failed there, its gem_details folder having no
+  previous copy. The trade stat test also passed on a later run against
+  the current snapshot. The other four stay red: the new snapshot adds
+  campaign areas with no guide entry and drops a gem a template names.
+  The fix is authored zone and template data under UTIL-10-DATA steps 4
+  and 8 (its BLOCKED reason, no new world_areas, no longer holds).
+- Alternatives: author the guide entries and gem swaps here (outside the
+  row, and facts need permitted sources); skip the tests or point them at
+  the previous snapshot (hides real drift).
+- Reverses if: these tests fail with the previous snapshot because of a
+  file this row changed, or they stay red after UTIL-10-DATA.
+
+### Refute round 2: the same four stand
+
+The gate listed the four again as passing on main and failing here.
+
+- Decision: unchanged; this row did not break them.
+- Why: this tree differs from main (at this row's base commit) only in this
+  file, tests/test_release_assets.py, tools/rel_assets.py and tools/sbom.py,
+  and neither red test file reads or imports any of them. One probe run on
+  this same tree settles it: with AL_SIDECAR_ROOT pointing at a temporary
+  copy of the previous snapshot files, three of the four pass and the gem
+  level test skips (no gem_details copy); against the current cache all four
+  fail. A main result that shows them passing therefore predates the
+  snapshot refresh. Main fails them too until the data is updated, so this
+  row cannot turn the whole suite green: UTIL-10-DATA has to land first.
+- Alternatives: as in round 1. Also: new Act 5 and Act 6 areas as
+  `"skip": true` entries (the current Act 6 guide block holds the old
+  interlude zones, so this is an act restructure, not added rows).
+- Reverses if: a fresh run of main against the current cache passes them.
+
+### Refute round 3: the same four stand
+
+- Decision: unchanged; no code, test or data edit for them in this row.
+- Why: re-run on 2026-12-17, the same four fail and the other 56 tests of
+  the two files pass. `git diff main` lists only this row's four files, none
+  read by those tests. The cached world_areas, base_items and gems files
+  carry a 17:14 local write time of that day, so a passing main result is
+  taken to be older than the refresh. Main itself was not re-run from this
+  worktree.
+- Alternatives: as in rounds 1 and 2.
+- Order: UTIL-10-DATA lands first, then this row's diff is gated again.
+- Reverses if: a fresh run of main against the current cache passes them.
