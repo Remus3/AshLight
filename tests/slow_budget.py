@@ -98,6 +98,9 @@ SLOW_TABLE = {
         (SLOW_S, "starts and stops a real core"),
     "tests/test_structure.py::test_planted_text_module_outside_the_gate_fails":
         (SLOW_S, "copies the server tree before planting a module"),
+    # 1.38 to 1.54 s alone on 2026-12-18, over the unmarked ceiling
+    "tests/test_structure.py::test_copy_is_clean":
+        (SLOW_S, "copies the server tree and parses every module twice"),
     "tests/test_loop_flip.py":
         (SLOW_S, "real git merges"),
     "tests/test_cover_gaps.py::test_transport_one_hop_size_cap_and_errors":
