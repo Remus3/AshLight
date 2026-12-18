@@ -396,7 +396,10 @@ def process_memory_mb(pid):
 # first ones were 10 to 25 times), so a twofold regression is caught.
 BUDGET = {
     "cold_start_s": 5.0,        # luajit + PoB start to the ready frame (1.3 s)
-    "load_build_s": 1.5,        # load_build of the real build (0.38 s)
+    # decision 0024 R7 amendment 2026-12-17: a calc process's first load, by
+    # whether the pin ships a ModCache for the build's passive tree.
+    "load_build_uncached_s": 3.5,  # the real build, tree 0_5 (2.17 s under load)
+    "load_build_cached_s": 1.5,    # the same XML on tree 1_0 (0.89 s under load)
     "reload_s": 1.0,            # load_build again (median 0.3 s)
     "set_item_s": 0.5,          # set_item + outputs, warm (0.09 s)
     "first_press_s": 30.0,      # all probes of a first item check incl. bridge start (12.4 s)

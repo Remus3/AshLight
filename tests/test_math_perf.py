@@ -1,8 +1,12 @@
 """MATH-PERF: bridge latency and LuaJIT memory budgets (decision 0028).
 
-Measured on the reference build (pobb.in Nqt6FK5lIc6F): cold start, load,
-reload, a warm set_item + outputs, and the luajit.exe peak working set
-over 12 reloads (one first item check reloads the build about 22 times).
+Measured on the reference build (pobb.in Nqt6FK5lIc6F): cold start, the
+first load on its own passive tree 0_5 (the pin ships no ModCache for it:
+load_build_uncached_s), the first load of the same XML on tree 1_0 in a
+fresh calc process (cached: load_build_cached_s; decision 0024 R7 amendment
+2026-12-17), reload, a warm set_item + outputs, and the luajit.exe peak
+working set over 12 reloads (one first item check reloads the build about
+22 times).
 The ceilings in tc_live_util.BUDGET are generous; the memory one also
 guards the bridge.lua GC ceiling (without it the working set reached
 ~900 MB). Skips without the optional calc component and the reference.
@@ -57,7 +61,7 @@ def test_load_reload_and_item_within_budget(perf):
     b, xml, got = perf
     t0 = time.perf_counter()
     b.load_build(xml)
-    got["load_build_s"] = time.perf_counter() - t0
+    got["load_build_uncached_s"] = time.perf_counter() - t0
     t0 = time.perf_counter()
     b.load_build(xml)
     got["reload_s"] = time.perf_counter() - t0
@@ -66,8 +70,24 @@ def test_load_reload_and_item_within_budget(perf):
     out = b.outputs(list(calcwire.OUTPUT_KEYS))
     got["set_item_s"] = time.perf_counter() - t0
     assert calcwire.map_outputs(out)["dps"] > 0
-    for key in ("load_build_s", "reload_s", "set_item_s"):
+    for key in ("load_build_uncached_s", "reload_s", "set_item_s"):
         assert got[key] <= BUDGET[key], (key, got[key])
+
+
+def test_load_cached_tree_within_budget(perf):
+    _, xml, got = perf
+    cached = xml.replace('treeVersion="0_5"', 'treeVersion="1_0"')
+    assert cached != xml, "the reference XML no longer names tree 0_5"
+    b = bridge.Bridge.from_component(start_timeout=180.0, timeout=120.0)
+    try:
+        b.ping()
+        t0 = time.perf_counter()
+        b.load_build(cached)
+        got["load_build_cached_s"] = time.perf_counter() - t0
+    finally:
+        b.close()
+    key = "load_build_cached_s"
+    assert got[key] <= BUDGET[key], (key, got[key])
 
 
 RELOADS = 12  # the GC ceiling acts per load_build; 12 passes keep the peak guard

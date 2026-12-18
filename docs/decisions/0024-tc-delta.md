@@ -88,6 +88,32 @@ positive per-mod weights of the compared stats}.
   a first check 30 s and of a warm check 12 s, repeat check 4 s; the
   768 MB peak stays (B17). tests/tc_live_util.py BUDGET holds them. It
   tightens only; nothing above is reversed.
+  R7 amendment 2026-12-17 (TC-LOAD-BUDGET-V0-26, adjudicator ruling):
+  PoB v0.26.0 ships its ModCache for passive tree 1_0. The reference
+  build uses tree 0_5, so its first load in a calc process parses 429
+  uncached stat lines (20 on v0.25.0), once per calc process and tree
+  version, inside PoB. Medians of 10 interleaved runs at 53-100% CPU: a
+  first 0_5 load takes 2.17 s on v0.26.0 (max 2.98 s) against 0.88 s on
+  v0.25.0; a cached-tree load takes 0.89 s on v0.26.0 (max 1.32 s);
+  start+load is 5.37 s against 5.36 s. The single 1.5 s first-load
+  ceiling splits into load_build_uncached_s = 3.5 (the reference's first
+  load) and load_build_cached_s = 1.5 (a first load on a tree the pin
+  caches, tested with the reference XML's tree version swapped to 1_0,
+  not a real 1.0 build). Reload 1.0 s, cold start 5.0 s and set_item 0.5
+  s are unchanged. No quiet-machine measurement exists for v0.26.0; the
+  estimates are about 1.0 s uncached and about 0.4 s cached (0.41 s was
+  measured quiet on v0.25.0, tree 0_5, decision 0028). Both ceilings are
+  set against the contended maxima, because the gate runs under load,
+  and a ceiling is never set below 1.1 times the highest contended
+  sample of those 10 runs (3.3 s uncached, 1.45 s cached). An earlier
+  4-sample series on v0.26.0 at 90-100% CPU read 2.38, 3.23, 4.32 and
+  4.59 s for the first 0_5 load, so a saturated machine can pass the
+  uncached ceiling. Reverses if: a later pin ships a ModCache for the
+  build's tree (collapse to one 1.5 s ceiling once 10 interleaved
+  contended samples all load at or under 1.5 s); the reload median or
+  either first-load case breaches in a way load does not explain (then a
+  regression row and a bisect); or the operator rules that a first-use
+  warm-up is wanted.
 
 ## Reverses if
 
