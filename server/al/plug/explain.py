@@ -42,7 +42,7 @@ import threading
 import time
 from pathlib import Path
 
-from .. import jsonfile, keepalive, metrics
+from .. import jsonfile, keepalive, metrics, num
 from . import supervisor
 from ..text.explain import (  # noqa: F401  (re-exported: plug/explain.<name>)
     AGE_DAYS, AGE_HOURS, AGE_MIN, AGE_UNDER_5, CALC_FIX, CALC_WORDS,
@@ -125,10 +125,6 @@ def attach(core):
 
 
 # -- small helpers
-def _num(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-
-
 def _parse_utc(text):
     import datetime
     if not isinstance(text, str) or len(text) > 40:
@@ -197,7 +193,7 @@ def overlay_row(fact, now):
     if not isinstance(fact, dict) or fact.get("state") not in OVERLAY_WORDS:
         return None
     state = fact["state"]
-    since = _num(fact.get("since"))
+    since = num.plain(fact.get("since"))
     if state == "starting" and since is not None and now - since >= STARTING_STUCK_S:
         return {"id": ROW_OVERLAY, "label": LABEL_OVERLAY, "status": "fail",
                 "detail": STUCK_TEXT, "fix": STUCK_FIX}
@@ -210,7 +206,7 @@ def overlay_row(fact, now):
 def press_row(rec, now):
     if not isinstance(rec, dict) or rec.get("outcome") not in PRESS_WORDS:
         return None
-    t = _num(rec.get("t"))
+    t = num.plain(rec.get("t"))
     if t is None:
         return None
     status, text = PRESS_WORDS[rec["outcome"]]
@@ -230,7 +226,7 @@ def calc_row(rec, calc_on):
         return None
     status, text = CALC_WORDS[outcome]
     if outcome == "ok":
-        ms = _num(rec.get("ms"))
+        ms = num.plain(rec.get("ms"))
         if ms is None:
             text = CALC_WORKING
         else:
@@ -269,7 +265,7 @@ def lines_fact(core):
 def lines_row(fact):
     if not isinstance(fact, dict):
         return None
-    lines, since = _num(fact.get("lines")), _num(fact.get("since_event"))
+    lines, since = num.plain(fact.get("lines")), num.plain(fact.get("since_event"))
     if not lines or since is None:
         return None
     if since >= UNDERSTOOD_FAIL_AT:
@@ -285,7 +281,7 @@ def lines_row(fact):
 def _clean_history(times, now):
     out = []
     for t in times if isinstance(times, list) else ():
-        t = _num(t)
+        t = num.plain(t)
         if t is not None and now - DAY_S < t <= now + FUTURE_S and t not in out:
             out.append(float(t))
     out.sort()
@@ -319,11 +315,11 @@ def restarts_fact(core, now):
         cache["key"] = key
         rec = keepalive.read_last_restart(ka) if key else None
         if rec is not None and all(abs(rec["at"] - t) > 0.001 for t, _ in cache["hist"]
-                                   if _num(t) is not None):
+                                   if num.plain(t) is not None):
             cache["hist"].append((rec["at"], rec["reason"]))
             _save_history(core, cache, now)
     hist = [(float(t), r) for t, r in cache["hist"]
-            if _num(t) is not None and r in REASON_WORDS
+            if num.plain(t) is not None and r in REASON_WORDS
             and now - DAY_S < t <= now + FUTURE_S]
     hist.sort()
     if not hist:
@@ -334,7 +330,7 @@ def restarts_fact(core, now):
 
 def _save_history(core, cache, now):
     keep = sorted({float(t): r for t, r in cache["hist"]
-                   if _num(t) is not None and r in REASON_WORDS
+                   if num.plain(t) is not None and r in REASON_WORDS
                    and now - DAY_S < t <= now + FUTURE_S}.items())[-MAX_RESTARTS:]
     cache["hist"] = keep
     doc = {"schema": HISTORY_SCHEMA, "at": [round(t, 3) for t, _ in keep],
@@ -349,10 +345,10 @@ def _save_history(core, cache, now):
 def restarts_row(fact, localtime=time.localtime):
     if not isinstance(fact, dict):
         return None
-    n, rec = _num(fact.get("count")), fact.get("last")
+    n, rec = num.plain(fact.get("count")), fact.get("last")
     if n is None or n < RESTARTS_SHOWN_AT or not isinstance(rec, dict):
         return None
-    at = _num(rec.get("at"))
+    at = num.plain(rec.get("at"))
     if at is None or rec.get("reason") not in REASON_WORDS:
         return None
     clock = time.strftime("%H:%M", localtime(at))
