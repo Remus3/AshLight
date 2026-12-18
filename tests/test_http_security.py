@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 import srcpaths
+from ci_timing import on_ci, skip_if_ci_timing
 from server.al import http as al_http, ports
 from server.al.core import Core
 from server.al.http import CSP, serve, tap_event
@@ -583,6 +584,12 @@ def test_sse_stream_sends_state_then_events(srv):
     # SEC-SSE-TAP: the default stream sends state frames only; each bus
     # event still makes a state push arrive within 250 ms (events spaced
     # past the 4 Hz coalescing window, so the push is due at once).
+    # REL-CI-RELEASE-FLAKES (decision 0080): the 250 ms is a timing budget.
+    # Locally it is the wait and stays hard; under AL_CI the push must still
+    # arrive (within _sse_push_limit) and the budget is reported, then
+    # skipped, after every structural assert ran.
+    limit = _sse_push_limit()
+    worst = 0.0
     s, buf = _sse_open(srv)
     try:
         assert b"text/event-stream" in buf and b"Content-Security-Policy" in buf
@@ -595,9 +602,10 @@ def test_sse_stream_sends_state_then_events(srv):
                 continue  # chat lines change no state: nothing to push
             got = b""
             while b"event: state" not in got:
-                left = 0.25 - (time.monotonic() - t0)
-                assert left > 0, ("no state push within 250 ms", ev["type"])
+                left = limit - (time.monotonic() - t0)
+                assert left > 0, (f"no state push within {limit * 1000:.0f} ms", ev["type"])
                 got += _sse_read_for(s, min(left, 0.05))
+            worst = max(worst, time.monotonic() - t0)
             buf += got
         buf += _sse_read_for(s, 0.4)
         assert b"event: events" not in buf and _tap_events(buf) == []
@@ -605,6 +613,27 @@ def test_sse_stream_sends_state_then_events(srv):
         assert _sse_frames(buf, "state")[-1]["deaths"] == 1
     finally:
         s.close()
+    if worst > SSE_PUSH_BUDGET_S:
+        skip_if_ci_timing("SSE state push (budget 250 ms)", f"{worst * 1000:.0f} ms")
+
+
+SSE_PUSH_BUDGET_S = 0.25
+SSE_PUSH_CI_LIMIT_S = 10.0
+
+
+def _sse_push_limit():
+    """How long a state push may take: the 250 ms budget locally; under
+    AL_CI=1 a structural bound (the push arrives), the budget reported."""
+    return SSE_PUSH_CI_LIMIT_S if on_ci() else SSE_PUSH_BUDGET_S
+
+
+def test_sse_push_limit_is_the_budget_locally_and_structural_on_ci(monkeypatch):
+    monkeypatch.delenv("AL_CI", raising=False)
+    assert _sse_push_limit() == SSE_PUSH_BUDGET_S == 0.25
+    monkeypatch.setenv("AL_CI", "1")
+    assert _sse_push_limit() == SSE_PUSH_CI_LIMIT_S
+    with pytest.raises(pytest.skip.Exception):
+        skip_if_ci_timing("SSE state push (budget 250 ms)", "828 ms")
 
 
 def _tap_read(s, n, timeout=5.0):

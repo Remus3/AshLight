@@ -31,6 +31,7 @@ listener on a leased test port or a demo process on an ephemeral port.
 import hashlib
 import hmac
 import json
+import os
 import re
 import subprocess
 import sys
@@ -418,6 +419,29 @@ def test_dashboard_state_frames_pass_through_the_shot_clock(tmp_path):
     assert out["bad"] == "not json"        # a bad frame passes unchanged
     assert out["frames"] == 2
     assert out["calls"] == ["/api/state", "/api/rates"]  # no request added
+
+
+@needs_node
+def test_the_first_frame_wait_widens_only_under_al_ci(tmp_path):
+    # REL-CI-RELEASE-FLAKES (decision 0080): locally one check after the
+    # settle wait (0 ms of polling); under AL_CI=1 one widened GET bound.
+    script = tmp_path / "frame_wait.mjs"
+    script.write_text('import { frameWaitMs } from "%s";\n'
+                      'process.stdout.write(JSON.stringify([frameWaitMs(), '
+                      'frameWaitMs(false), frameWaitMs(true)]) + "\\n");\n'
+                      % HELPER.resolve().as_uri(), encoding="ascii", newline="\n")
+    seen = {}
+    for ci in ("", "1"):
+        env = dict(os.environ, AL_CI=ci)
+        r = subprocess.run([NODE, str(script)], cwd=str(ROOT), capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", env=env,
+                           timeout=ci_scale(60), creationflags=NO_WINDOW)
+        assert r.returncode == 0, (r.stdout, r.stderr)
+        seen[ci] = json.loads(r.stdout.strip().splitlines()[-1])
+    assert seen[""] == [0, 0, 15000]
+    assert seen["1"] == [15000, 0, 15000]
+    text = HELPER.read_text(encoding="utf-8")
+    assert "const until = Date.now() + frameWaitMs();" in text
 
 
 def test_the_dashboard_page_gets_the_replay_script_before_it_loads():

@@ -789,10 +789,12 @@ full text and win on any difference (decision 0110).
   rows, the app never checks (decision 0070). Reverses if: a bad release
   passes the wait, Electron changes its schedule, or the operator rules bumps
   manual.
-- CI timing: AL_CI=1 only in ci.yml skips 0002 timing budgets (value printed),
-  widens waits 3x, no rerun plugin; gate 12 = two green ci runs in a row
-  (decision 0080). Reverses if: runners make timing stable, an AL_CI skip
-  hides a local regression, or the backlog fix shows no effect.
+- CI timing: AL_CI=1 only in the job env of ci.yml and release.yml (shared
+  runners) skips 0002 timing budgets (value printed), widens waits 3x, no
+  rerun plugin; gate 12 = two green ci runs in a row (decision 0080,
+  amended 2026-12-17). Reverses if: runners make timing stable, an AL_CI
+  skip hides a local regression, the backlog fix shows no effect, or
+  release.yml's suite should hold the local budgets hard.
 - Installed home: per-user home (%LOCALAPPDATA%\Programs\AshLight, -InstallDir
   / AL_HOME), code in app\<version>\, state in data\; a steamapps or "Path of
   Exile 2" component is refused by path text only (decision 0059). Reverses
