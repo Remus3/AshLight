@@ -506,3 +506,21 @@ def test_missing_or_malformed_public_repo_changes_nothing(tmp_path, monkeypatch)
     assert [k for _, _, k in ls.scan_text(line, "x", rx)] == ["needle-slot-0"]
     monkeypatch.setattr(ls, "PUBLIC_REPO", good)
     assert ls.scan_text(line, "x", rx) == []
+
+
+def test_load_needles_looks_the_config_up_only_when_it_is_read(tmp_path, monkeypatch):
+    # The lookup starts git in a checkout without the gitignored needle file
+    # (CI, worktrees). Env needles replace the config, except on a push.
+    looked = []
+
+    def lookup(root=None):
+        looked.append(root)
+        return tmp_path / "none.json", "none"
+
+    monkeypatch.setattr(ls, "resolve_config", lookup)
+    env = {"AL_LEAK_NEEDLES": "abc;def"}
+    assert ls.load_needles(environ=env) == (["abc", "def"], "ARMED")
+    assert looked == []
+    assert ls.load_needles(environ={}) == ([], "DEGRADED")
+    assert ls.load_needles(environ=env, push=True) == ([], "DEGRADED")
+    assert len(looked) == 2

@@ -317,12 +317,14 @@ def test_one_build_starts_few_git_processes(tmp_path, monkeypatch):
 
     class Spy(subprocess.Popen):
         def __init__(self, args, *a, **k):
-            started.append(args[:2])
+            started.append(" ".join(map(str, args))[:100])
             super().__init__(args, *a, **k)
 
     monkeypatch.setattr(subprocess, "Popen", Spy)
     _build(repo, tmp_path, "out")
-    assert len(started) <= 13, started
+    # One full list on a red: CI logs cut a long assert (14 there once, the
+    # needle config lookup a checkout without that gitignored file made).
+    assert len(started) <= 13, "\n" + "\n".join(started)
 
 
 def test_cli_builds_twice_with_identical_sums(tmp_path):
