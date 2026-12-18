@@ -142,6 +142,16 @@ def test_rotation_one_per_category_and_default_cap_of_three(tmp_path):
     assert "research" not in sf.SELF_CATEGORIES and "research" in sf.CATEGORIES
 
 
+def test_operator_streams_are_categories():
+    # decision 0113 amendment 2026-12-17: the six operator streams
+    for c in ("research", "ux-review", "audit", "engine", "upgrade"):
+        assert c in sf.CATEGORIES
+    for c in sf.SELF_CATEGORIES:
+        assert c in sf.BRIEFS and sf.parse_id(sf.item_id("20261217", c)) == ("20261217", c)
+    assert sf.SELF_CATEGORIES[:5] == ("audit", "hardening", "ux-review", "test-gap",
+                                      "code-health")
+
+
 def test_per_day_cap_is_a_local_json_key(tmp_path):
     root = _root(tmp_path, loop={"selffill_max_per_day": 1})
     assert sf.per_day_cap(root) == 1

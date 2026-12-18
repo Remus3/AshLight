@@ -106,3 +106,41 @@ and origin.
   the operator withdraws it.
 - Q4: only the operator's written word or a MAIN ORDER can move an item,
   and none can lift the game ToS floor.
+
+## Amendment 2026-12-17: six standing work streams
+
+Operator order, typed in the interactive session on 2026-12-17: keep the
+headless background lanes running on six streams: (1) research dives,
+then lift-and-implement of their findings; (2) UI/UX audit, then updates;
+(3) code audit; (4) engine improvements (theorycraft / calc bridge,
+parser, core tick); (5) update / upgrade sweeps (deps, Electron, pins,
+data snapshots, upstream watch); (6) the existing row work.
+
+Decision. Streams 1, 2, 3 and 6 were already covered: research is the
+weekly idle dive (its plans become rows the loop works), ux-review and
+audit are self-fill categories, row work is the ordinary dispatch. Streams
+4 and 5 had no category, so tools/loop_selffill.py CATEGORIES gains
+`engine` and `upgrade` (each with its BRIEFS entry), appended after
+code-health so the existing rotation order is unchanged. One seed row per
+stream with no open dispatchable row was filed the same day
+(RES-POB-0-26-CHANGES, UX-AUDIT-SETTINGS-COPY, AUDIT-NINJA-DAILY-CAP,
+ENGINE-PARSER-SYSTEM-DISPATCH, UPG-LUAJIT-TOOLCHAIN-WATCH). Every cap
+stands unchanged: 3 passes a local day, 1 per category a day, at most 30
+of 120 runs, none past 80, the 3-day rest after 3 zero-row passes; with 7
+self categories the rotation simply takes longer to come round.
+
+Alternatives. Raise the per-day cap to 7 so every stream runs daily
+(rejected: the operator kept the caps; config/local.json
+loop.selffill_max_per_day stays the first lever). Fold engine into audit
+and upgrade into the upstream watcher (rejected: audit hunts defects, not
+gains, and the watcher files rows only for sources it already knows; the
+gap is the sources it does not watch). A separate stream scheduler
+(rejected: the rotation already is one; no new state file).
+
+Why. The rotation is the loop's one place that decides what idle work to
+look for; two table entries cover the missing streams with no new code
+path, cap or state.
+
+Reverses if: the engine or upgrade passes file no accepted row in 2
+weeks, the longer rotation starves a stream the operator names, or the
+operator or MAIN re-orders the streams.

@@ -1031,9 +1031,11 @@ full text and win on any difference (decision 0110).
   tick with nothing open or in flight files at most one reviewed ROADMAP
   row per self-fill pass (3 a day, 1 per category, at most 30 of 120 runs,
   none past 80); weekly dive unchanged; loop_push on; installs, game
-  input and loop releases stay off (decision 0113). Reverses if: rows
-  are over half rejected in 2 weeks, self-fill passes a quarter of build
-  spend, runs near the cap, or the operator or MAIN re-orders.
+  input and loop releases stay off; self-fill gains engine and upgrade
+  categories, every cap unchanged (decision 0113, amended 2026-12-17).
+  Reverses if: rows are over half rejected in 2 weeks, self-fill passes
+  a quarter of build spend, runs near the cap, or the operator or MAIN
+  re-orders.
 - TREE-INTERACTIVE / TREE-PATH-TO-NODE: a full dashboard tree, culled,
   direct pan / zoom with no easing, instant allocate, never in game; a
   click on a far node fills the fewest-node BFS route (lowest-id ties, no
