@@ -129,6 +129,17 @@ def test_stages_run_from_the_first_zone_to_maps(table):
         assert acts_seen[:4] == [1, 2, 3, 4], t["id"]
 
 
+def test_no_stage_label_names_the_interludes(table):
+    """KINDLER-INTERLUDE-LABEL: PoE2 1.0 has no interludes (decision 0043
+    amendment 2026-12-17); the 54 to 64 band is Acts 5 and 6."""
+    for t in table["templates"]:
+        for s in t["stages"]:
+            assert "interlude" not in s["label"].lower(), (t["id"], s["id"])
+        band = [s for s in t["stages"]
+                if s["trigger"] == {"kind": "area_level", "min": 54, "max": 64}]
+        assert [s["label"] for s in band] == ["Acts 5 and 6"], t["id"]
+
+
 def test_stage_levels_rise(table):
     for t in table["templates"]:
         levels = [s["level"] for s in t["stages"]]

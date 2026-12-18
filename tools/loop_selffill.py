@@ -9,7 +9,9 @@ ROADMAP.md row carrying ZERO-CLICK: and ACCEPT:; it writes no code. The
 row then becomes ordinary loop work.
 
 Categories rotate: audit, hardening, ux-review, test-gap, code-health
-(docs-fresh / code health) and research. research IS the existing idle
+(docs-fresh / code health), engine (calc bridge, parser, core tick),
+upgrade (deps, Electron, pins, data snapshots, upstream watch; decision 0113
+amendment 2026-12-17) and research. research IS the existing idle
 deep-dive (tools/loop_work.py, weekly, DIVE_BACKOFF_DAYS untouched): the
 self-fill never runs a second dive, so the rotation skips it here.
 
@@ -39,7 +41,8 @@ from loop_base import CONTROL_REL, DONE_STATES, IN_FLIGHT, read_json
 from loop_prompts import GATES
 from loop_roadmap import dispatchable, is_duplicate, plan_titles
 
-CATEGORIES = ("audit", "hardening", "ux-review", "test-gap", "code-health", "research")
+CATEGORIES = ("audit", "hardening", "ux-review", "test-gap", "code-health", "engine",
+              "upgrade", "research")
 RESEARCH = "research"  # the idle deep-dive covers it; never a self-fill pass
 SELF_CATEGORIES = tuple(c for c in CATEGORIES if c != RESEARCH)
 KIND = "self-fill"
@@ -70,6 +73,16 @@ BRIEFS = {
     "code-health": ("one stale documented value (run `python tools/docs_fresh.py`) or "
                     "one piece of dead or duplicated code, provable by a test or "
                     "docs_fresh"),
+    "engine": ("one measurable improvement to an engine path: the theorycraft calc "
+               "bridge (server/al/theorycraft/), the Client.txt parser "
+               "(server/al/parser.py) or the core tick (server/al/core.py, "
+               "server/al/plug/): a speed, bound or correctness gain a test or a "
+               "budget check proves, inside decisions 0004, 0022 and 0024"),
+    "upgrade": ("one update or upgrade sweep gap: a dependency, Electron, hash pin "
+                "(config/*_pins.json, config/electron_pin.json, requirements-dev.txt), "
+                "data snapshot or upstream source that tools/upstream_watch.py does "
+                "not watch or that is behind its policy (decisions 0069, 0070); the "
+                "row moves a pin only through the existing pin tools"),
 }
 
 

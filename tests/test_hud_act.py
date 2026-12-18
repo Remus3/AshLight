@@ -4,6 +4,8 @@ Exact-output tests; no network (the table is a tmp_path file)."""
 
 import json
 
+import pytest
+
 from server.al import acts, parser
 from server.al.state import SessionState
 
@@ -135,6 +137,35 @@ def test_load_table_exact(tmp_path):
         ],
         "G2": [{"id": "G2_1", "name": "Vastiri Outskirts", "level": 16, "town": False}],
     }
+
+
+def test_load_table_leaves_out_areas_no_player_enters():
+    """UTIL-10-DATA: the 1.0 export carries each act's world map screen and
+    developer-only "[DNT...]" areas under campaign ids."""
+    def area(name, level):
+        return {"name": name, "area_level": level, "is_town": False}
+
+    table = acts.table_from_doc({
+        "G5_WorldMap": area("Act 5", 1),
+        "G5_3_2": area("[DNT-UNUSED] Ice Cistern", 1),
+        "G5_1": area("Oriath Harbour", 54),
+        "G6_1": area("Corrupted Expanse", 61),
+        "G6_7": area("[DNT] Endgame Transition", 65),
+        "G7_WorldMap": area("Act 7", 1),
+    })
+    assert {k: [r["id"] for r in v] for k, v in table.items()} == {
+        "G5": ["G5_1"], "G6": ["G6_1"]}
+
+
+@pytest.mark.skipif(not acts.default_path().is_file(), reason="world_areas snapshot not fetched")
+def test_snapshot_table_has_acts_five_and_six():
+    table = acts.load_table(acts.default_path())
+    if "G5" not in table and "G6" not in table:
+        pytest.skip("world_areas snapshot predates PoE2 1.0")
+    for key in ("G5", "G6"):
+        assert any(r["town"] for r in table[key]), key
+        assert all(r["level"] > 1 and not r["name"].startswith("[")
+                   for r in table[key]), key
 
 
 def test_load_table_bad_files(tmp_path):

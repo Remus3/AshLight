@@ -508,7 +508,7 @@
     },
     {
      "id": "interludes",
-     "label": "Interludes",
+     "label": "Acts 5 and 6",
      "trigger": {
       "kind": "area_level",
       "min": 54,
@@ -611,7 +611,7 @@
        "resistances"
       ]
      },
-     "src": "AshLight-authored. Interlude zones are area level 54 to 56 in snapshot:world_areas; the band runs to 64.",
+     "src": "AshLight-authored. Act 5 and Act 6 zones are area level 54 and up in snapshot:world_areas; the band runs to 64.",
      "checked": "2026-12-11"
     },
     {
@@ -1033,7 +1033,7 @@
        "sockets": 2,
        "supports": [
         "Pierce I",
-        "Lightning Penetration"
+        "Elemental Penetration"
        ]
       },
       {
@@ -1047,7 +1047,7 @@
      ],
      "gems": [
       {
-       "name": "Lightning Penetration",
+       "name": "Elemental Penetration",
        "action": "pick"
       },
       {
@@ -1058,7 +1058,7 @@
      "gem_levels": {
       "Spark": 9,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Arc": 9,
       "Chain I": 1,
       "Rapid Casting I": 1
@@ -1148,7 +1148,7 @@
        "sockets": 3,
        "supports": [
         "Pierce I",
-        "Lightning Penetration",
+        "Elemental Penetration",
         "Lightning Mastery"
        ]
       },
@@ -1185,7 +1185,7 @@
      "gem_levels": {
       "Spark": 11,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Lightning Mastery": 1,
       "Arc": 11,
       "Chain I": 1,
@@ -1282,7 +1282,7 @@
        "sockets": 3,
        "supports": [
         "Pierce I",
-        "Lightning Penetration",
+        "Elemental Penetration",
         "Lightning Mastery"
        ]
       },
@@ -1312,7 +1312,7 @@
      "gem_levels": {
       "Spark": 13,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Lightning Mastery": 1,
       "Arc": 13,
       "Chain I": 1,
@@ -1392,7 +1392,7 @@
     },
     {
      "id": "interludes",
-     "label": "Interludes",
+     "label": "Acts 5 and 6",
      "trigger": {
       "kind": "area_level",
       "min": 54,
@@ -1405,7 +1405,7 @@
        "sockets": 4,
        "supports": [
         "Pierce I",
-        "Lightning Penetration",
+        "Elemental Penetration",
         "Lightning Mastery",
         "Multishot I"
        ]
@@ -1436,7 +1436,7 @@
      "gem_levels": {
       "Spark": 13,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Lightning Mastery": 1,
       "Multishot I": 1,
       "Arc": 13,
@@ -1507,7 +1507,7 @@
        "resistances"
       ]
      },
-     "src": "AshLight-authored. Interlude zones are area level 54 to 56 in snapshot:world_areas; the band runs to 64.",
+     "src": "AshLight-authored. Act 5 and Act 6 zones are area level 54 and up in snapshot:world_areas; the band runs to 64.",
      "checked": "2026-12-11"
     },
     {
@@ -1525,7 +1525,7 @@
        "sockets": 4,
        "supports": [
         "Pierce I",
-        "Lightning Penetration",
+        "Elemental Penetration",
         "Lightning Mastery",
         "Multishot I"
        ]
@@ -1537,7 +1537,7 @@
         "Chain I",
         "Rapid Casting I",
         "Arcane Surge",
-        "Overcharge"
+        "Overamplification"
        ]
       },
       {
@@ -1550,21 +1550,21 @@
      ],
      "gems": [
       {
-       "name": "Overcharge",
+       "name": "Overamplification",
        "action": "pick"
       }
      ],
      "gem_levels": {
       "Spark": 16,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Lightning Mastery": 1,
       "Multishot I": 1,
       "Arc": 16,
       "Chain I": 1,
       "Rapid Casting I": 1,
       "Arcane Surge": 1,
-      "Overcharge": 1,
+      "Overamplification": 1,
       "Orb of Storms": 16,
       "Controlled Destruction": 1
      },
@@ -1659,7 +1659,7 @@
        "sockets": 4,
        "supports": [
         "Pierce I",
-        "Lightning Penetration",
+        "Elemental Penetration",
         "Lightning Mastery",
         "Multishot I"
        ]
@@ -1671,7 +1671,7 @@
         "Chain I",
         "Rapid Casting I",
         "Arcane Surge",
-        "Overcharge"
+        "Overamplification"
        ]
       },
       {
@@ -1686,14 +1686,14 @@
      "gem_levels": {
       "Spark": 20,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Lightning Mastery": 1,
       "Multishot I": 1,
       "Arc": 20,
       "Chain I": 1,
       "Rapid Casting I": 1,
       "Arcane Surge": 1,
-      "Overcharge": 1,
+      "Overamplification": 1,
       "Orb of Storms": 20,
       "Controlled Destruction": 1
      },
@@ -2311,7 +2311,7 @@
     },
     {
      "id": "interludes",
-     "label": "Interludes",
+     "label": "Acts 5 and 6",
      "trigger": {
       "kind": "area_level",
       "min": 54,
@@ -2426,7 +2426,7 @@
        "resistances"
       ]
      },
-     "src": "AshLight-authored. Interlude zones are area level 54 to 56 in snapshot:world_areas; the band runs to 64.",
+     "src": "AshLight-authored. Act 5 and Act 6 zones are area level 54 and up in snapshot:world_areas; the band runs to 64.",
      "checked": "2026-12-11"
     },
     {
@@ -2874,7 +2874,7 @@
        "sockets": 2,
        "supports": [
         "Pierce I",
-        "Lightning Penetration"
+        "Elemental Penetration"
        ]
       },
       {
@@ -2888,7 +2888,7 @@
      ],
      "gems": [
       {
-       "name": "Lightning Penetration",
+       "name": "Elemental Penetration",
        "action": "pick"
       },
       {
@@ -2899,7 +2899,7 @@
      "gem_levels": {
       "Lightning Arrow": 9,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Rain of Arrows": 9,
       "Concentrated Area": 1,
       "Rapid Attacks I": 1
@@ -2990,7 +2990,7 @@
        "sockets": 3,
        "supports": [
         "Pierce I",
-        "Lightning Penetration",
+        "Elemental Penetration",
         "Lightning Mastery"
        ]
       },
@@ -3017,7 +3017,7 @@
      "gem_levels": {
       "Lightning Arrow": 11,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Lightning Mastery": 1,
       "Tornado Shot": 11,
       "Concentrated Area": 1,
@@ -3113,7 +3113,7 @@
        "sockets": 3,
        "supports": [
         "Pierce I",
-        "Lightning Penetration",
+        "Elemental Penetration",
         "Lightning Mastery"
        ]
       },
@@ -3123,25 +3123,25 @@
        "supports": [
         "Concentrated Area",
         "Rapid Attacks I",
-        "Projectile Acceleration I"
+        "Projectile Acceleration"
        ]
       }
      ],
      "gems": [
       {
-       "name": "Projectile Acceleration I",
+       "name": "Projectile Acceleration",
        "action": "pick"
       }
      ],
      "gem_levels": {
       "Lightning Arrow": 13,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Lightning Mastery": 1,
       "Tornado Shot": 13,
       "Concentrated Area": 1,
       "Rapid Attacks I": 1,
-      "Projectile Acceleration I": 1
+      "Projectile Acceleration": 1
      },
      "passives": [
       58013,
@@ -3215,7 +3215,7 @@
     },
     {
      "id": "interludes",
-     "label": "Interludes",
+     "label": "Acts 5 and 6",
      "trigger": {
       "kind": "area_level",
       "min": 54,
@@ -3228,7 +3228,7 @@
        "sockets": 4,
        "supports": [
         "Pierce I",
-        "Lightning Penetration",
+        "Elemental Penetration",
         "Lightning Mastery",
         "Multishot I"
        ]
@@ -3239,7 +3239,7 @@
        "supports": [
         "Concentrated Area",
         "Rapid Attacks I",
-        "Projectile Acceleration I"
+        "Projectile Acceleration"
        ]
       }
      ],
@@ -3252,13 +3252,13 @@
      "gem_levels": {
       "Lightning Arrow": 13,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Lightning Mastery": 1,
       "Multishot I": 1,
       "Tornado Shot": 13,
       "Concentrated Area": 1,
       "Rapid Attacks I": 1,
-      "Projectile Acceleration I": 1
+      "Projectile Acceleration": 1
      },
      "passives": [
       10927,
@@ -3322,7 +3322,7 @@
        "resistances"
       ]
      },
-     "src": "AshLight-authored. Interlude zones are area level 54 to 56 in snapshot:world_areas; the band runs to 64.",
+     "src": "AshLight-authored. Act 5 and Act 6 zones are area level 54 and up in snapshot:world_areas; the band runs to 64.",
      "checked": "2026-12-11"
     },
     {
@@ -3340,7 +3340,7 @@
        "sockets": 4,
        "supports": [
         "Pierce I",
-        "Lightning Penetration",
+        "Elemental Penetration",
         "Lightning Mastery",
         "Multishot I"
        ]
@@ -3351,7 +3351,7 @@
        "supports": [
         "Concentrated Area",
         "Rapid Attacks I",
-        "Projectile Acceleration I",
+        "Projectile Acceleration",
         "Elemental Focus"
        ]
       }
@@ -3365,13 +3365,13 @@
      "gem_levels": {
       "Lightning Arrow": 16,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Lightning Mastery": 1,
       "Multishot I": 1,
       "Tornado Shot": 16,
       "Concentrated Area": 1,
       "Rapid Attacks I": 1,
-      "Projectile Acceleration I": 1,
+      "Projectile Acceleration": 1,
       "Elemental Focus": 1
      },
      "passives": [
@@ -3466,7 +3466,7 @@
        "sockets": 4,
        "supports": [
         "Pierce I",
-        "Lightning Penetration",
+        "Elemental Penetration",
         "Lightning Mastery",
         "Multishot I"
        ]
@@ -3477,7 +3477,7 @@
        "supports": [
         "Concentrated Area",
         "Rapid Attacks I",
-        "Projectile Acceleration I",
+        "Projectile Acceleration",
         "Elemental Focus"
        ]
       }
@@ -3486,13 +3486,13 @@
      "gem_levels": {
       "Lightning Arrow": 20,
       "Pierce I": 1,
-      "Lightning Penetration": 1,
+      "Elemental Penetration": 1,
       "Lightning Mastery": 1,
       "Multishot I": 1,
       "Tornado Shot": 20,
       "Concentrated Area": 1,
       "Rapid Attacks I": 1,
-      "Projectile Acceleration I": 1,
+      "Projectile Acceleration": 1,
       "Elemental Focus": 1
      },
      "passives": [

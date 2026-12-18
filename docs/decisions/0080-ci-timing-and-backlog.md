@@ -83,3 +83,25 @@ Dedicated or otherwise stable runners make timing reliable (then the
 AL_CI skips go), an AL_CI skip hides a regression later seen locally, or
 the backlog fix shows no effect and connection failures persist on the
 runners (then the browser tests get a local-only marker).
+
+## Amendment 2026-12-17 (REL-CI-RELEASE-FLAKES, adjudicator ruling)
+Item 2 is widened from ci.yml alone: AL_CI=1 is set only in the job env
+of .github/workflows/ci.yml and .github/workflows/release.yml, both of
+which run the suite on GitHub shared runners. release.yml (added by
+DEP-15, decisions 0073 and 0064) runs the whole python suite and npm test
+before rebuilding the release from the tag, and its v0.9.0 run went red
+on two wall-clock waits: the SSE state push (250 ms budget, measured
+828 ms) and the first shot-clock state frame in capture.mjs. Those waits
+now go through the 0080 treatment: test_sse_stream_sends_state_then_events
+keeps the 250 ms push hard locally and under AL_CI waits a structural
+10 s for the push, then skips the budget with the measured value printed
+after every structural assert; capture.mjs frameWaitMs polls for the first
+frame 0 ms locally (one check, unchanged) and up to 15 s (3x the local
+GET bound) under AL_CI. Tests prove both paths. Locally nothing changes.
+No other workflow, script or local run sets AL_CI, and release.yml's
+permissions are untouched. Alternatives: remove AL_CI from release.yml
+(rejected: a tag's suite is a correctness check, not a timing gate, and
+it flaked on runner noise); leave the docs (rejected: they contradicted
+the workflow). Reverses if: the release suite should hold the local
+budgets hard, shared runners make timing stable, or an AL_CI skip in
+release.yml hides a regression that a local run catches.

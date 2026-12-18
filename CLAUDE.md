@@ -789,10 +789,12 @@ full text and win on any difference (decision 0110).
   rows, the app never checks (decision 0070). Reverses if: a bad release
   passes the wait, Electron changes its schedule, or the operator rules bumps
   manual.
-- CI timing: AL_CI=1 only in ci.yml skips 0002 timing budgets (value printed),
-  widens waits 3x, no rerun plugin; gate 12 = two green ci runs in a row
-  (decision 0080). Reverses if: runners make timing stable, an AL_CI skip
-  hides a local regression, or the backlog fix shows no effect.
+- CI timing: AL_CI=1 only in the job env of ci.yml and release.yml (shared
+  runners) skips 0002 timing budgets (value printed), widens waits 3x, no
+  rerun plugin; gate 12 = two green ci runs in a row (decision 0080,
+  amended 2026-12-17). Reverses if: runners make timing stable, an AL_CI
+  skip hides a local regression, the backlog fix shows no effect, or
+  release.yml's suite should hold the local budgets hard.
 - Installed home: per-user home (%LOCALAPPDATA%\Programs\AshLight, -InstallDir
   / AL_HOME), code in app\<version>\, state in data\; a steamapps or "Path of
   Exile 2" component is refused by path text only (decision 0059). Reverses
@@ -1031,9 +1033,11 @@ full text and win on any difference (decision 0110).
   tick with nothing open or in flight files at most one reviewed ROADMAP
   row per self-fill pass (3 a day, 1 per category, at most 30 of 120 runs,
   none past 80); weekly dive unchanged; loop_push on; installs, game
-  input and loop releases stay off (decision 0113). Reverses if: rows
-  are over half rejected in 2 weeks, self-fill passes a quarter of build
-  spend, runs near the cap, or the operator or MAIN re-orders.
+  input and loop releases stay off; self-fill gains engine and upgrade
+  categories, every cap unchanged (decision 0113, amended 2026-12-17).
+  Reverses if: rows are over half rejected in 2 weeks, self-fill passes
+  a quarter of build spend, runs near the cap, or the operator or MAIN
+  re-orders.
 - TREE-INTERACTIVE / TREE-PATH-TO-NODE: a full dashboard tree, culled,
   direct pan / zoom with no easing, instant allocate, never in game; a
   click on a far node fills the fewest-node BFS route (lowest-id ties, no

@@ -110,10 +110,6 @@ RES_KEY = "+#% to {} Resistance"
 ATTR_KEY = "+# to {}"
 
 
-def _num(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-
-
 def _stats(build):
     s = getattr(build, "stats", None)
     return s if isinstance(s, dict) else {}
@@ -132,7 +128,7 @@ def res_gaps(stats):
     gap first (ties in element order). A missing stat is no gap."""
     out = []
     for el in ELEMENTS:
-        v = _num(stats.get(waystone.RES_STAT[el]))
+        v = num.plain(stats.get(waystone.RES_STAT[el]))
         if v is not None and v < RES_CAP:
             out.append((el, v))
     return sorted(out, key=lambda t: (t[1], ELEMENTS.index(t[0])))
@@ -143,7 +139,7 @@ def attr_gaps(stats):
     warning condition), the biggest shortfall first."""
     out = []
     for aid, have_k, need_k, name in ATTRS:
-        have, need = _num(stats.get(have_k)), _num(stats.get(need_k))
+        have, need = num.plain(stats.get(have_k)), num.plain(stats.get(need_k))
         if have is not None and need is not None and need > have:
             out.append((aid, have, need, name))
     return sorted(out, key=lambda t: -(t[2] - t[1]))
@@ -152,7 +148,7 @@ def attr_gaps(stats):
 def weakest(stats):
     """{"element", "hit"}: the element with PoB's smallest maximum hit
     taken, or None when PoB gave none."""
-    hits = [(el, _num(stats.get(el.capitalize() + "MaximumHitTaken"))) for el in ELEMENTS]
+    hits = [(el, num.plain(stats.get(el.capitalize() + "MaximumHitTaken"))) for el in ELEMENTS]
     hits = [(el, h) for el, h in hits if h is not None]
     if not hits:
         return None
@@ -173,23 +169,23 @@ def more_warnings(stats, calc):
     the saved PlayerStat values with the calc's outputs laid over them;
     `calc`: the calc outputs alone (Precise Technique is a calc flag)."""
     warns = []
-    life = _num(stats.get("LifeUnreserved"))
+    life = num.plain(stats.get("LifeUnreserved"))
     if life is not None and life <= 0:
         warns.append({"id": "life-reserved", "severity": "high", "stat": "LifeUnreserved",
                       "value": life, "limit": 0,
                       "text": f"Your unreserved Life is {_fmt(life)}: your skills "
                               "reserve all of your Life."})
-    mana = _num(stats.get("ManaUnreserved"))
+    mana = num.plain(stats.get("ManaUnreserved"))
     if mana is not None and mana < 0:
         warns.append({"id": "mana-reserved", "severity": "high", "stat": "ManaUnreserved",
                       "value": mana, "limit": 0,
                       "text": f"Your unreserved Mana is {_fmt(mana)}: your skills "
                               "reserve more Mana than you have."})
-    max_life = _num(stats.get("Life"))
+    max_life = num.plain(stats.get("Life"))
     precise = calc.get("PreciseTechnique")
-    if precise is True or (_num(precise) is not None and precise != 0):
+    if precise is True or (num.plain(precise) is not None and precise != 0):
         for sid, hand in ACCURACY_STATS:
-            acc = _num(stats.get(sid))
+            acc = num.plain(stats.get(sid))
             if acc is not None and max_life is not None and acc < max_life:
                 warns.append({"id": "precise-" + sid, "severity": "high", "stat": sid,
                               "value": acc, "limit": max_life,
@@ -197,7 +193,7 @@ def more_warnings(stats, calc):
                                       f"Life ({_fmt(max_life)}), and Precise Technique "
                                       "needs at least as much Accuracy as Life."})
     for sid, words in DOT_STATS:
-        dot = _num(stats.get(sid))
+        dot = num.plain(stats.get(sid))
         if dot is not None and dot >= DOT_DPS_CAP:
             warns.append({"id": "dot-cap-" + sid, "severity": "medium", "stat": sid,
                           "value": dot, "limit": DOT_DPS_CAP,
@@ -214,7 +210,7 @@ def defence(stats, calc_on):
     for sid, label, unit, digits, calc_only in DEFENCE:
         if calc_only and not calc_on:
             continue
-        v = _num(stats.get(sid))
+        v = num.plain(stats.get(sid))
         if v is not None and num.finite(v) is not None:
             out.append({"id": sid, "label": label, "value": v, "unit": unit,
                         "digits": digits})
@@ -239,7 +235,7 @@ def health(build, calc_out=None, calc_active=False):
     out["calc_on"] = bool(calc)
     out["calc_pending"] = bool(calc_active) and not calc
     stats = dict(_stats(build))
-    out["has_stats"] = any(_num(v) is not None for v in stats.values())
+    out["has_stats"] = any(num.plain(v) is not None for v in stats.values())
     if not stats and not calc:
         out["message"] = NO_STATS
         return out
@@ -249,7 +245,7 @@ def health(build, calc_out=None, calc_active=False):
                       "value": have, "limit": need,
                       "text": f"You don't meet the {name} requirement: you have "
                               f"{_fmt(have)}, your gear and skills need {_fmt(need)}."})
-    spirit = _num(stats.get("SpiritUnreserved"))
+    spirit = num.plain(stats.get("SpiritUnreserved"))
     if spirit is not None and spirit < 0:
         warns.append({"id": "spirit", "severity": "high", "stat": "SpiritUnreserved",
                       "value": spirit, "limit": 0,
@@ -273,7 +269,7 @@ def health(build, calc_out=None, calc_active=False):
     out["warnings"] = warns
     out["weakest"] = weak
     for sid, label, unit in VALUES:
-        v = _num(stats.get(sid))
+        v = num.plain(stats.get(sid))
         if v is not None:
             out["values"].append({"id": sid, "label": label, "value": v, "unit": unit})
     out["defence"] = defence(merged, out["calc_on"])
@@ -334,7 +330,7 @@ def _link_weights(keys, table):
     gap PoB gave no weight gets the row's largest weight (gaps rank first
     in the row), or 1 when the row has no PoB weight at all."""
     low = {k.lower(): w for k, w in table.items()
-           if isinstance(k, str) and _num(w) is not None and w > 0}
+           if isinstance(k, str) and num.plain(w) is not None and w > 0}
     known = [low[k.lower()] for k in keys if k.lower() in low]
     fill = max(known) if known else 1
     return [{"key": k, "weight": low.get(k.lower(), fill)} for k in keys]
@@ -394,7 +390,7 @@ def next_look(build, weights_for=None, link_for=None):
         have, base = _item_info(build.gear.get(slot))
         gap_keys = {k.lower() for k, _ in gaps}
         ranked = sorted(((k, w) for k, w in table.items()
-                         if _num(w) is not None and w > 0 and k.lower() not in have
+                         if num.plain(w) is not None and w > 0 and k.lower() not in have
                          and k.lower() not in gap_keys),
                         key=lambda kw: (-kw[1], kw[0].lower()))
         for k, _ in ranked:
