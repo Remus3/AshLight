@@ -165,6 +165,13 @@ stay away, the host serves login-gated or GGG-derived paid content or
 executables through the read path, a dive reads past the stated bounds, or
 a second host is wanted (a new ruling).
 
+Amendment 2026-12-17 (adjudicator ruling, DIVE-HOST-KEY): research 0071 is
+accepted as complete (10 of 11 filed rows done; UTIL-SEARCHSTR-TABLET stays
+BLOCKED on LIVE-SEARCHSTR-FIX and a 0009 amendment and needs no extra host).
+The dive_extra_hosts key was removed from config/local.json and read back
+absent. Reverses if: the operator rejects 0071, or a new dive row names the
+host (then a new addendum).
+
 ## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
 
 The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
