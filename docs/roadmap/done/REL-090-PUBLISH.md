@@ -1,0 +1,1 @@
+ -- done 2026-12-17 (session; release.yml run 50199468571 attempt 3 green after one rerun of the failed job; read back PASS: release v0.9.0 published and immutable, tag targets 1889c306, 6 asset digests equal the staged ones (app zip, install.ps1, release.json, SHA256SUMS.txt, notes, SBOM), attestation verified for the app zip)
