@@ -92,7 +92,9 @@ NEVER = ("ggg-docs", "npm-audit")
 # Tracked baseline: the live versions the project last acted on. A session
 # moves a value after it has acted on the finding (the issue then closes).
 BASELINE = {
-    "repoe-fork": {"live_version": "0.5.5.10"},
+    # 1.0.0.5 acted on 2026-12-17 (CI-WATCH-REPOE-FORK-1-0-0-5, covers
+    # 1-0-0-4): game-data snapshot refreshed, world_areas holds G5_ / G6_.
+    "repoe-fork": {"live_version": "1.0.0.5"},
     # 1.0.0 acted on 2026-12-11 (CI-WATCH-GGG-TREE-1-0-0): the export head
     # is titled "1.0.0 preview", the tag 1.0.0; skilltree snapshot refreshed
     # and id_match re-checked.

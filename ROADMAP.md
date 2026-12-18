@@ -67,8 +67,8 @@ operator phrase.`
   Blocked since 2026-11-20, unblocks on 2026-12-20.
 - [ ] DATA-PRICE-ALT-ASK (data) Ask a second PoE2 price source (poe2scout.com first) for written app-use permission and its contact and rate terms, then record the answer in a decision; a yes still needs the operator's floor amendment before any provider row (research 0064 G7; decision 0072 silence is not consent). ACCEPT: a decision file records the request, the answer or its absence, and the operator's ruling. ZERO-CLICK: one message sent by the operator; the rest is desk work. BLOCKED: operator act (draft ready at docs/ops/price-alt-ask-draft.md; operator sends).
   Blocked since 2026-11-27, unblocks on 2026-12-27.
-- [ ] RES-MAP-CONTENT-LINES (data) List the PoE2 Client.txt lines that name a map mechanic or a named boss encounter, from AshLight's own masked shape ledger (decision 0071) and operator-pasted log only, each anchored and with a sighting count; propose map content tags for the map ladder (research 0064 G6). ACCEPT: a research note lists each line with its source and count, indexed in docs/research/README.md. ZERO-CLICK: the ledger fills while the operator plays; the read is the loop's. BLOCKED: gate (no map shapes; re-checked 2026-12-05: ledger span 2026-11-21T22 to 2026-11-29T21 UTC, about 8 days, the 7-day span is met; logshapes.json last written 2026-11-29 15:12; 53 shapes, campaign only, area_ids and waystone empty; re-check 2026-12-06; re-checked 2026-12-07, ops/runtime/logshapes.json unchanged since 2026-11-29 (no play); re-check 2026-12-14).
-  Blocked since 2026-11-27, unblocks on 2026-12-14.
+- [ ] RES-MAP-CONTENT-LINES (data) List the PoE2 Client.txt lines that name a map mechanic or a named boss encounter, from AshLight's own masked shape ledger (decision 0071) and operator-pasted log only, each anchored and with a sighting count; propose map content tags for the map ladder (research 0064 G6). ACCEPT: a research note lists each line with its source and count, indexed in docs/research/README.md. ZERO-CLICK: the ledger fills while the operator plays; the read is the loop's. BLOCKED: gate (no map shapes; re-checked 2026-12-05: ledger span 2026-11-21T22 to 2026-11-29T21 UTC, about 8 days, the 7-day span is met; logshapes.json last written 2026-11-29 15:12; 53 shapes, campaign only, area_ids and waystone empty; re-check 2026-12-06; re-checked 2026-12-07, ops/runtime/logshapes.json unchanged since 2026-11-29 (no play); re-check 2026-12-14; re-checked 2026-12-17, logshapes.json still last written 2026-11-29 15:12, 53 shapes, area_ids and waystone empty, no map shapes (no play since); re-check 2026-12-31).
+  Blocked since 2026-11-27, unblocks on 2026-12-31.
 - [ ] UTIL-SEARCHSTR-TABLET (data) Extend server/al/theorycraft/searchstr.py with precursor tablet and relic search strings built from the cached snapshot's mod wording, within the in-game box limit (decision 0030) and behind the same Copy button as the waystone strings. ACCEPT: python -m pytest -q tests/test_searchstr.py passes with tablet and relic cases. ZERO-CLICK: rebuilt by themselves on build load and snapshot refresh; only the paste is the player's. DEPENDS: LIVE-SEARCHSTR-FIX. BLOCKED: gate (the game refused a pasted search string on 2026-11-22 and LIVE-SEARCHSTR-FIX is open; the mod wording needs repoe-fork mods.json, today only in the snapshot's OPTIONAL_SOURCES, so a decision 0009 amendment must move it into SOURCES under the same opt-in); unblocks when LIVE-SEARCHSTR-FIX is done and that amendment lands. SOURCE: research 0071 section 5 (gap 8), filed 2026-11-30.
   Blocked since 2026-11-30, unblocks on 2026-12-30.
 - [ ] CI-WATCH-REPOE-FORK-1-0-0-4 (data) The CI watch holds an open finding for repoe-fork (live version 1.0.0.4, research 0075): after UTIL-10-DATA has refreshed the snapshot and the probes pass, move the repoe-fork live_version in tools/watch_ci.py BASELINE from 0.5.5.10 to the acted version. ACCEPT: python -m pytest -q tests/test_watch_ci.py passes and BASELINE names the new version. DEPENDS: UTIL-10-DATA. ZERO-CLICK: a one-value edit the loop makes.
@@ -103,8 +103,8 @@ and the row's own dev / test steps run unattended. ZERO-CLICK states how.
   DATA-GGG-APPLICATION. BLOCKED: GGG reopens OAuth application registration; unblocks when
   ops/runtime/ggg_docs/REG_OPEN exists (the settled decision 0044 watch; its index-page read is
   under operator decision A-01), or the hand-off holds the operator's own line 'REG OPEN (operator)'
-  (GGG).
-  Blocked since 2026-11-16, unblocks on 2026-12-16.
+  (GGG). GGG registration still closed (checked 2026-12-17).
+  Blocked since 2026-11-16, unblocks on 2027-01-16.
 - [ ] TC-IMPORT (build) Character import through GGG's OAuth, one browser approval per 7 days at
   most (decision 0048). ACCEPT: python -m pytest -q
   tests/test_tc_import.py tests/test_gggapi.py tests/test_floor_static.py passes. ZERO-CLICK: One
@@ -115,7 +115,8 @@ and the row's own dev / test steps run unattended. ZERO-CLICK states how.
   grants AshLight a public client; event fetches and stored refresh also wait for GGG's written
   answers to F-083 questions 1 and 2; unblocks when a client id granted to AshLight is recorded in
   gitignored config/local.json after the operator sends the prepared application (F-149) (GGG).
-  Blocked since 2026-11-16, unblocks on 2026-12-16.
+  GGG registration still closed (checked 2026-12-17).
+  Blocked since 2026-11-16, unblocks on 2027-01-16.
 
 ### Math (non-engine; area-math lane, 2026-11-17)
 
@@ -129,12 +130,17 @@ weights derived from PoB outputs stay with TC-DELTA.
 Ranked in research 0020; floor checks there. Rulings by adjudicator
 recorded in research 0018 section 3.
 
-- [ ] GATE-POE2-10 (data) Gate: PoE2 1.0 is live. BLOCKED: gate,
+- [x] GATE-POE2-10 (data) Gate: PoE2 1.0 is live. BLOCKED: gate, -- done 2026-12-15 (watch: launch poe2-10:repoe-fork:1.0.0.4)
   flipped by the launch watcher (date and one upstream signal).
   Re-opened 2026-12-11 (GATE-PREVIEW-CHECK): the 00:01 flip read the
   ggg-tree "1.0.0 preview" record (preview true, its tag as
   live_version); launch.py now skips a live_version equal to a pending
-  preview's version.
+  preview's version. Confirmed 2026-12-17 (LAUNCH-CHECK-20261214): the
+  2026-12-15 flip read repoe-fork, not ggg-tree; its record is titled
+  "[skip ci] Export 1.0.0.5", preview false, version equal to
+  live_version (a game-data export, not a preview tag), and the
+  refreshed world_areas snapshot holds G5_ / G6_ ids: not a repeat of
+  the 51ade173 false flip.
   Blocked since 2026-11-18, unblocks on 2026-12-18.
 - [ ] GATE-ACT5-SEEN (data) Gate: the operator's own log shows Act
   5. BLOCKED: gate, flipped by the launch watcher (run history or
@@ -145,10 +151,11 @@ recorded in research 0018 section 3.
   id_match passes; read-back per step. DEPENDS: GATE-POE2-10.
   ZERO-CLICK: the loop works it. Done 2026-12-11: step 7 (GGG tree
   export 1.0.0, a preview head, id_match 145/146 ok) and step 6 (7
-  ascendancies from that export). BLOCKED: repoe-fork world_areas is
-  still 0.5.5.10 (no G5_ / G6_ area ids) as of 2026-12-11; re-fetch
-  then do steps 4 and 8.
-  Blocked since 2026-12-11, unblocks on 2026-12-14.
+  ascendancies from that export). Unblocked 2026-12-17: repoe-fork is
+  1.0.0.5 and the step 4 fetch ran in session (snapshot.py, world_areas
+  558 areas with G5_ / G6_ ids in the sidecar cache); the lane does the
+  rest of steps 4 and 8: the zone table gains G5_ / G6_ rows and
+  id_match passes.
 - [ ] UTIL-10-LOG (build) PoE2 1.0 log shapes: runbook steps 2, 3
   and 5 from tools/live1_report.py output. ACCEPT: every new shape
   has a fixture and a passing test. DEPENDS: GATE-POE2-10,

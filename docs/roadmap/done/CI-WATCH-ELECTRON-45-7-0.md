@@ -1,0 +1,1 @@
+ -- done 2026-12-17 (session 2026-12-17: pin already 45.7.0 (ELECTRON-45-7-0, package.json and electron_pin.json read back); watch_ci compares electron with the pin, no BASELINE entry to move)
