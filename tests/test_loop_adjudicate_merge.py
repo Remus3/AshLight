@@ -284,6 +284,115 @@ def test_requeue_and_keep_refuse_bad_input(tmp_path):
     assert git(root, "rev-parse", "refs/al/keep/012") == ref
 
 
+# ---------------------------------------------------------------- LOOP-ADJ-GATE-RACE
+
+def _dead_owner_lock(root, iid="012"):
+    """The per-item lock as a killed adjudicate run leaves it."""
+    lock = root / "ops" / "loop" / "control" / "adjudicate_locks" / f"{iid}.lock"
+    lock.mkdir(parents=True)
+    (lock / "pid").write_text("4242\n", encoding="ascii", newline="\n")
+    return lock
+
+
+@pytest.mark.git
+def test_a_running_gate_keeps_its_folder_from_a_second_caller_and_the_tick(tmp_path):
+    root = adjudicate_world(tmp_path)
+    folder = tmp_path / "gate-012"  # the one fixed folder of the item
+    commit = al_loop.Items(root).get("012")["commit"]
+    fix = _fix_commit(root, commit)
+    sp = FakeSpawn([{"rc": 0, "error": None, "result": "RULING: MERGE\nWHY: the tick's"}])
+    record = root / al_loop.ITEMS_REL / "012.json"
+    seen = {"gates": 0}
+
+    def gates(cwd):
+        seen["gates"] += 1
+        if seen["gates"] > 1:  # a second gate on the live folder: the defect
+            return False, "a second gate ran"
+        before = record.read_bytes()
+        seen["second"] = _merge("012", "the second caller", deps=d, gate_dir=folder)
+        seen["tick"] = adj.post_work(
+            al_loop.Tick(_tick_deps(root, tmp_path, sp, gates=gates)), [], [], [])
+        seen["keep"] = loop_merge.keep_move(al_loop.Tick(d), "012", fix)
+        seen["requeue"] = loop_merge.requeue(al_loop.Tick(d), "012")
+        seen["untouched"] = record.read_bytes() == before
+        seen["intact"] = (folder / "feature.txt").exists()
+        return True, "gates green (1, test)"
+
+    d = _deps(root, gates=gates)
+    rc, msg = _merge("012", "the first caller", deps=d, gate_dir=folder)
+    assert seen["intact"], "the live gate folder was deleted"
+    assert seen["second"][0] == 2 and "already running" in seen["second"][1]
+    assert _adj_calls(sp) == []
+    assert seen["keep"][0] == 2 and seen["requeue"][0] == 2
+    assert seen["untouched"] and seen["gates"] == 1
+    assert rc == 0, msg
+    rec = al_loop.Items(root).get("012")
+    assert rec["state"] == "merged" and rec["ruling"]["text"] == "the first caller"
+    assert not folder.exists()
+    assert list((root / loop_merge.ADJ_LOCKS_REL).iterdir()) == []  # released
+
+
+@pytest.mark.git
+def test_a_dead_owners_lock_and_leftover_folder_are_cleared(tmp_path):
+    root = adjudicate_world(tmp_path)
+    lock = _dead_owner_lock(root)
+    folder = tmp_path / "gate-012"
+    folder.mkdir()  # half deleted: git no longer knows it as a worktree
+    (folder / "left.txt").write_text("x\n", newline="\n")
+    t = al_loop.Tick(_deps(root, pid_alive=lambda pid: pid != 4242))
+    assert not loop_merge.item_locked(t, "012")
+    assert [r["id"] for r in adj.candidates(t)] == ["012"]
+    rc, msg = loop_merge.adjudicate_merge(t, "012", "ok", gate_dir=folder)
+    assert rc == 0, msg
+    assert al_loop.Items(root).get("012")["state"] == "merged"
+    assert not lock.exists() and not folder.exists()
+
+
+def test_a_reused_pid_is_not_the_locks_owner(tmp_path, monkeypatch):
+    lock = _dead_owner_lock(tmp_path)
+    t = al_loop.Tick(deps(tmp_path))  # pid 4242 is alive
+    written = (lock / "pid").stat().st_mtime
+    monkeypatch.setattr(loop_merge, "_proc_started", lambda pid: written - 5)
+    assert loop_merge.item_locked(t, "012")
+    with pytest.raises(t.d.watch.LockBusy):
+        with loop_merge.item_lock(t, "012"):
+            pass
+    monkeypatch.setattr(loop_merge, "_proc_started", lambda pid: written + 3600)
+    assert not loop_merge.item_locked(t, "012")
+    with loop_merge.item_lock(t, "012"):
+        assert (lock / "pid").read_text().strip() != "4242"
+    assert not lock.exists()
+
+
+@pytest.mark.git
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_ruling_is_dropped_when_a_session_took_the_item_meanwhile(tmp_path, moved):
+    """The session starts its run (or moves the commit) while the tick's
+    adjudicator is still thinking."""
+    root = adjudicate_world(tmp_path)
+    record = root / al_loop.ITEMS_REL / "012.json"
+    held, snap = [], []
+
+    def answer(kw):
+        t = al_loop.Tick(_deps(root))
+        if moved:
+            fix = _fix_commit(root, al_loop.Items(root).get("012")["commit"])
+            assert loop_merge.keep_move(t, "012", fix)[0] == 0
+        else:
+            held.append(loop_merge.item_lock(t, "012"))
+            held[0].__enter__()
+        snap.append(record.read_bytes())
+        return {"rc": 0, "error": None, "result": "RULING: MERGE\nWHY: the old commit"}
+
+    sp = FakeSpawn([answer])
+    out = adj.post_work(al_loop.Tick(_tick_deps(root, tmp_path, sp)), [], [], [])
+    for cm in held:
+        cm.__exit__(None, None, None)
+    assert len(_adj_calls(sp)) == 1 and "ruling dropped" in out
+    assert record.read_bytes() == snap[0]
+    assert not (root / "feature.txt").exists()
+
+
 def test_ruling_parse_takes_the_last_ruling_line():
     assert adj.parse_ruling("RULING: PARK\nx\nRULING: merge\nWHY: ok  then") == \
         ("MERGE", "ok then")

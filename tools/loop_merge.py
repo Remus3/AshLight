@@ -26,6 +26,12 @@ done file, kit git lock on the commit, `ruling:` line in the merge body).
 Exit 0 merged, 1 red gates or a deferred / refused merge (the record stays
 parked or moves to the loop's own merge state), 2 refused.
 
+LOOP-ADJ-GATE-RACE: adjudicate, keep, requeue and the tick's own ruling hold
+one lock per item (ops/loop/control/adjudicate_locks/<ID>.lock) while they
+work, so two callers never share the item's one gate folder. A second caller
+exits 2 and touches nothing; a dead owner's lock is taken over and its
+leftover folder cleared.
+
 LOOP-ADJUDICATE-DISPATCH: the tick spawns the adjudicator itself
 (tools/loop_steps/adjudicate_dispatch.py) and applies its ruling through
 apply_ruling here. A session moves a parked record without a hand edit:
@@ -38,18 +44,22 @@ unchanged; `requeue` does the same (REV optional) and sends the kept work back
 out as a resolve run (gates, verifier and merge again). Exit 0 done, 2
 refused."""
 
+import contextlib
 import datetime as _dt
 import importlib
 import json
+import os
 import re
+import shutil
+import stat
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 from loop_base import (
-    GATE_CACHE_MAX, GATE_CACHE_REL, IN_FLIGHT, KEEP_REF, MAX_ROUNDS, MERGE_LOCK_REL,
-    RED_TTL_S, RESOLVABLE, ROADMAP_REL, WAVE_HOLD_MAX_S, WAVE_HOLD_NOTICE_ID,
+    ADJ_LOCKS_REL, GATE_CACHE_MAX, GATE_CACHE_REL, IN_FLIGHT, KEEP_REF, MAX_ROUNDS,
+    MERGE_LOCK_REL, RED_TTL_S, RESOLVABLE, ROADMAP_REL, WAVE_HOLD_MAX_S, WAVE_HOLD_NOTICE_ID,
     WAVE_OWNED_REL, ascii_text, atomic_write, epoch_of, iso, read_json,
 )
 import roadmap
@@ -465,12 +475,83 @@ ADJUDICATE_STATE = "adjudicate"
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 
 
+# a pid whose process began this long after the lock was written was reused
+PID_REUSE_SLACK_S = 60.0
+
+
+def _proc_started(pid):
+    import al_lane
+    return al_lane.lanes().proc_started(pid)
+
+
+def _owner_alive(t, lock):
+    """pid -> True while it is the live process that wrote lock: a dead pid, or
+    one Windows gave to a process started after the lock was written, is not."""
+    def alive(pid):
+        if not t.d.pid_alive(pid):
+            return False
+        started = _proc_started(pid)
+        try:
+            written = (lock / "pid").stat().st_mtime
+        except OSError:
+            return True  # moved or released meanwhile: never judged a stranger
+        return started is None or started <= written + PID_REUSE_SLACK_S
+    return alive
+
+
+def _item_lock_path(t, iid):
+    return t.root / ADJ_LOCKS_REL / f"{iid}.lock"
+
+
+def item_lock(t, iid):
+    """LOOP-ADJ-GATE-RACE: the kit watch lock of one parked item, held by
+    whoever gates, rules on or moves it. LockBusy when a live owner has it; a
+    dead owner's lock is taken over."""
+    lock = _item_lock_path(t, iid)
+    return t.d.watch.watch_lock(lock, pid_alive=_owner_alive(t, lock))
+
+
+def item_locked(t, iid):
+    """True while a live owner holds iid's lock. Read only."""
+    lock = _item_lock_path(t, iid)
+    try:
+        pid = int((lock / "pid").read_text(encoding="ascii").strip())
+    except (OSError, ValueError):
+        return False
+    return _owner_alive(t, lock)(pid)
+
+
+def _with_item_lock(t, iid, fn):
+    """fn() under iid's lock, or (2, message) with nothing touched."""
+    if not isinstance(iid, str) or not _SAFE_ID.match(iid):
+        return 2, f"{ascii_text(str(iid), 80)}: not a loop item id: refused"
+    with contextlib.ExitStack() as held:
+        try:
+            held.enter_context(item_lock(t, iid))
+        except t.d.watch.LockBusy:
+            return 2, f"{iid}: an adjudicate run is already running on it: refused"
+        return fn()
+
+
+def _clear_leftover(path):
+    """Remove a gate folder git no longer lists as a worktree (a half-done
+    removal): a checkout of a kept commit, so nothing in it is unique."""
+    def retry(func, target, _exc):
+        with contextlib.suppress(OSError):
+            os.chmod(target, stat.S_IWRITE)
+            func(target)
+    shutil.rmtree(str(path), onerror=retry)
+
+
 def _gate_worktree(g, main, path, commit):
     """A fresh detached worktree of commit at path (a leftover from a crashed
-    run at the same path is removed first). True when it was made."""
+    run at the same path is removed first; the caller holds the item's lock, so
+    it is never a live run's). True when it was made."""
     path = Path(path)
     if path.exists():
         g(["worktree", "remove", "--force", str(path)], main)
+        if path.exists():
+            _clear_leftover(path)
     g(["worktree", "prune"], main)
     if path.exists():
         return False
@@ -484,13 +565,17 @@ def adjudicate_merge(t, iid, ruling, gate_dir=None):
     iid on the session's ruling, through the Tick t (al_loop.Tick: its deps,
     items, gate cache and merge). Returns (rc, message): 0 merged, 1 red
     gates or a merge the loop deferred / refused, 2 refused before anything
-    ran."""
+    ran (another run on the item included: its folder and record stay)."""
+    return _with_item_lock(
+        t, iid, lambda: _adjudicate_merge(t, iid, ruling, gate_dir))
+
+
+def _adjudicate_merge(t, iid, ruling, gate_dir):
+    """adjudicate_merge; the caller holds the item's lock."""
     import al_lane
     text = ascii_text(ruling, RULING_MAX).strip() if isinstance(ruling, str) else ""
     if not text:
         return 2, f"{iid}: no ruling given (--ruling TEXT): refused"
-    if not isinstance(iid, str) or not _SAFE_ID.match(iid):
-        return 2, f"{ascii_text(str(iid), 80)}: not a loop item id: refused"
     d = t.d
     rec = t.items.get(iid)
     if not isinstance(rec, dict):
@@ -586,7 +671,11 @@ def keep_move(t, iid, commit):
     """LOOP-ADJUDICATE-DISPATCH: move a parked record's keep ref (and its
     commit) to `commit`, a session's fix on top of the kept work; the state is
     unchanged, so `adjudicate <ID> --ruling` then merges the fix. Returns
-    (rc, message): 0 moved, 2 refused."""
+    (rc, message): 0 moved, 2 refused (a run on the item included)."""
+    return _with_item_lock(t, iid, lambda: _keep_move(t, iid, commit))
+
+
+def _keep_move(t, iid, commit):
     rec, why = _parked(t, iid, REQUEUE_STATES)
     if rec is None:
         return 2, why
@@ -605,7 +694,12 @@ def requeue(t, iid, commit=None, why=""):
     lane worker merges it onto current main in a lane worktree and the item
     runs the gates, verifier and merge again, with a fresh resolve count. The
     re-queue (why, commit, time) is recorded and rides into the resolve prompt.
-    Returns (rc, message): 0 re-queued, 2 refused."""
+    Returns (rc, message): 0 re-queued, 2 refused (a run on the item included)."""
+    return _with_item_lock(t, iid, lambda: _requeue(t, iid, commit, why))
+
+
+def _requeue(t, iid, commit=None, why=""):
+    """requeue; the caller holds the item's lock."""
     rec, msg = _parked(t, iid, REQUEUE_STATES)
     if rec is None:
         return 2, msg
@@ -632,12 +726,12 @@ def requeue(t, iid, commit=None, why=""):
 def apply_ruling(t, iid, ruling, why, gate_dir=None):
     """LOOP-ADJUDICATE-DISPATCH: apply an adjudicator's ruling to the parked
     record iid. MERGE -> adjudicate_merge (gates, merge lock, ruling line);
-    REQUEUE -> requeue; PARK -> nothing moves (a session rules). Returns
-    (rc, message) of the action taken."""
+    REQUEUE -> requeue; PARK -> nothing moves (a session rules). The caller
+    holds item_lock(t, iid). Returns (rc, message) of the action taken."""
     if ruling == "MERGE":
-        return adjudicate_merge(t, iid, why or "adjudicator: merge", gate_dir=gate_dir)
+        return _adjudicate_merge(t, iid, why or "adjudicator: merge", gate_dir)
     if ruling == "REQUEUE":
-        return requeue(t, iid, why=why or "adjudicator: re-queue")
+        return _requeue(t, iid, why=why or "adjudicator: re-queue")
     return 0, f"{iid}: parked for a session"
 
 

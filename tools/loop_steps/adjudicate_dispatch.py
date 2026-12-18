@@ -21,6 +21,11 @@ the runs cap); one run per pass; a commit that got a ruling is never
 adjudicated again (a re-queued item that parks again has a new commit); at
 most MAX_RUNS runs per item, then it waits for a session, listed as before.
 
+LOOP-ADJ-GATE-RACE: an item whose lock (loop_merge.item_lock) a live run holds
+gets no adjudicator. The ruling is recorded and applied under that lock; when
+a session took the item or moved its commit while the adjudicator ran, the
+ruling is dropped and the record stays as the session left it.
+
 Hermetic: git, spawn and gates only through tick.d / tick seams. Tests opt in
 with Deps(adjudicate_dispatch=True) (tests/al_loopkit deps defaults it off);
 a real Deps has no such attribute and runs it. Deps(adjudicate_gate_dir=fn)
@@ -28,6 +33,7 @@ gives the gate worktree path for an id (default: the AL sidecar Temp).
 Never imports al_loop. Python stdlib only.
 """
 
+import contextlib
 import re
 import sys
 from pathlib import Path
@@ -77,10 +83,13 @@ def _ruled(rec):
 
 
 def candidates(tick):
-    """The adjudicate records still owed a ruling, fewest runs first."""
+    """The adjudicate records still owed a ruling that no live run holds,
+    fewest runs first."""
+    import loop_merge
     recs = [r for r in tick.items.all().values()
             if r.get("state") == STATE and r.get("commit")
-            and len(_runs(r)) < MAX_RUNS and not _ruled(r)]
+            and len(_runs(r)) < MAX_RUNS and not _ruled(r)
+            and not loop_merge.item_locked(tick, r["id"])]
     return sorted(recs, key=lambda r: (len(_runs(r)), str(r.get("id"))))
 
 
@@ -149,6 +158,23 @@ def post_work(tick, rows, work, skipped):
                       **tick.route("review", note))
     if not line:
         return f"{iid}: adjudicator not run (refused or usage limit)"
+    import loop_merge
+    with contextlib.ExitStack() as held:
+        try:
+            held.enter_context(loop_merge.item_lock(tick, iid))
+        except tick.d.watch.LockBusy:
+            return f"{iid}: ruling dropped, an adjudicate run is already running on it"
+        return _settle(tick, rec, line)
+
+
+def _settle(tick, rec, line):
+    """Record and apply the adjudicator's answer; the item's lock is held."""
+    import loop_merge
+    iid = rec["id"]
+    cur = tick.items.get(iid)
+    if not isinstance(cur, dict) or cur.get("state") != STATE \
+            or cur.get("commit") != rec["commit"]:
+        return f"{iid}: ruling dropped, the item moved while the adjudicator ran"
     ruling, reason = (parse_ruling(line.get("result"))
                       if line.get("rc") == 0 else (None, ""))
     entry = {"at": loop_base.iso(tick.d.clock()), "commit": rec["commit"],
@@ -159,7 +185,6 @@ def post_work(tick, rows, work, skipped):
         _record(tick, iid, entry)
         return f"{iid}: adjudicator gave no ruling ({len(_runs(rec)) + 1}/{MAX_RUNS})"
     _record(tick, iid, entry)
-    import loop_merge
     rc, msg = loop_merge.apply_ruling(tick, iid, ruling, reason, gate_dir=_gate_dir(tick, iid))
     cur = tick.items.get(iid)
     if isinstance(cur, dict) and _runs(cur):
