@@ -319,3 +319,8 @@ its code (license notes: 0006).
 - 0075 Deep dive 2026-12-15: repoe-fork data 0.5.5.10 -> 1.0.0.4 (offline,
   web data off; one baseline row)
   ([0075-deep-dive-20261215.md](0075-deep-dive-20261215.md))
+- 0076 PoB-PoE2 v0.25.0 and v0.26.0 changes (2026-12-17) - every changelog
+  entry ruled; bridge and import XML unchanged; shield augment keys lost
+  with the v0.26.0 pin, third weapon set and pob.codes links missing; three
+  rows, no floor change
+  ([0076-pob-0-26-changes.md](0076-pob-0-26-changes.md))

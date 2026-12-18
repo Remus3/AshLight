@@ -35,6 +35,9 @@ highest number on main and every branch, so this is 0028.
    - same item again (probes cached, MATH-WEIGHTS): 1.3 s (budget 10 s)
    - luajit.exe working set after 30 reloads: 497 MB, peak 511 MB
      (budget 768 MB)
+   - 2026-12-17 (TC-LOAD-BUDGET-V0-26): the first-load ceiling is split
+     into an uncached and a cached tree, see the decision 0024 R7
+     amendment of that date.
 
 3. GC ceiling in bridge.lua: each load_build leaves the previous build as
    garbage (~20 MB); with LuaJIT's default pause the Lua heap reached
