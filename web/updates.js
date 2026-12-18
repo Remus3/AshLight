@@ -74,14 +74,14 @@
   var T = {
     current: "AshLight is up to date. It checks every 6 hours.",
     first: "AshLight checks every 6 hours for a new version.",
-    off: "Update checks are off while web data is off. Turn it on in Settings, Reading and " +
-      "web data.",
+    off: "Update checks need web data. Tick Use web data under Settings, " +
+      "Reading and web data.",
     none: "This copy doesn't check for updates.",
     /* REL-UPDATE-CHECK-6H (decision 0102 item 5): the 6 h check and the
        install while the player is not playing */
     ack: "Web data now checks for updates every 6 hours and installs them while you are " +
       "not playing.",
-    error: "The last update check got no answer. AshLight tries again in 6 hours.",
+    error: "The last update check didn't finish. AshLight tries again in 6 hours by itself.",
     acked: "Saved. AshLight checks for updates from now on.",
     notSaved: "Not saved. Try again.",
     clickOn: "AshLight updates only when you click Update now.",
@@ -101,7 +101,7 @@
     staged: "Installing the downloaded version. AshLight restarts in a moment.",
     running: "An update is already running.",
     current: "AshLight is up to date.",
-    off: "Turn on web data in Settings, Reading and web data first.",
+    off: "Tick Use web data under Settings, Reading and web data first.",
     checkout: "This copy doesn't update itself."
   };
 

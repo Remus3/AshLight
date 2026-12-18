@@ -190,6 +190,8 @@ test("hiding the form clears a failed answer and keeps a Saved line", () => {
 test("the bad-path line says what happened and what to do, with no HTTP code", () => {
   assert.match(L.BAD_PATH, /^AshLight can't use that path\. Type /);
   assert.match(L.BAD_PATH, /Client\.txt/);
+  // UX-AUDIT-SETTINGS-COPY: says where the file is, so a wrong guess is no dead end
+  assert.match(L.BAD_PATH, / Client\.txt is in the logs folder inside the game's install folder\.$/);
   assert.doesNotMatch(L.BAD_PATH + L.NOT_SAVED + L.SAVED, /HTTP|400|!|core|token/);
 });
 

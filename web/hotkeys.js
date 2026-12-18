@@ -48,7 +48,7 @@
   var PLAY_REGION = "play-c";
   var PLAY_LINE = "overlay-off-line";
   var FAILED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
-  var OFFLINE = "Can't reach AshLight - is it running?";
+  var OFFLINE = "Can't reach AshLight. Reopen it from the Start Menu.";
   var OFF_NO_KEY = "Overlay off. Turn it on from the tray icon.";
 
   function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
@@ -80,11 +80,12 @@
     var want = str(e.want);
     var key = str(e.key);
     if (e.registered === true && e.fallback === true && key && want && key !== want) {
-      return "Another program holds " + want + ", so AshLight uses " + key + " instead.";
+      return "Another program already uses " + want + ", so AshLight uses " + key + " instead.";
     }
     if (e.registered === false) {
-      return want ? "Another program holds " + want + ", so this key is off. Type another key."
-        : "This key is off. Type another key.";
+      return want ? "Another program already uses " + want +
+        ", so this key is off. Type another key in its box."
+        : "This key is off. Type another key in its box.";
     }
     return "";
   }

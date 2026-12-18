@@ -60,3 +60,77 @@ the B14 budget number is unchanged; after the slices the window runs
 regardless, so a real regression still fails. Reverses if: the settle
 masks a regression seen locally on a quiet machine, or the window or
 budget changes.
+
+## Amendment 2026-12-17 (UX-AUDIT-SETTINGS-COPY, refute round 1)
+
+Decision: the seven gate reds reported for this row stand as load noise, with
+no code change. They are four tests in tests/test_al_loop_gate_cache.py,
+test_copy_is_clean in tests/test_structure.py,
+test_load_reload_and_item_within_budget in tests/test_math_perf.py and
+test_full_tree_frame_cost_and_ram_ceiling in tests/test_budgets.py.
+
+- The diff changes web/checks.js, web/hotkeys.js, web/logpath.js,
+  web/settingsio.js, web/updates.js, their app/test files and
+  docs/design/reviews.log. The frame test loads web/panels/tree.js, the calc
+  test runs the Lua child, the structure test copies server/al and one tool,
+  and the gate-cache tests drive the loop on temporary repos. None times a
+  changed file.
+- On one unchanged tree, loaded runs failed a different set each time (4, then
+  8), on the slow-test call ceiling or a wall-clock budget. A later run of the
+  structure, gate-cache and calc files with the frame test gave 51 passed.
+
+Alternatives: move a ceiling or mark the tests slow (rejected: not this row,
+and budgets are settled, decision 0002); add a rerun plugin (rejected,
+decision 0080).
+
+Reverses if: the same tests fail on a quiet machine with this diff applied and
+pass there without it (then a regression row and a bisect).
+
+## Amendment 2026-12-17 (UX-AUDIT-SETTINGS-COPY, refute round 2)
+
+Decision: the repeat red of test_load_reload_and_item_within_budget in
+tests/test_math_perf.py stands, with no code, test or budget change.
+
+- The test loads the reference build into the Lua child. The row's diff is web
+  Settings scripts, their app tests, this file and docs/design/reviews.log;
+  neither the test nor server/al/theorycraft loads any of them.
+- Three targeted runs on this tree, diff applied, passed 3 of 3 tests each.
+  The first load_build took 1.38, 1.13 and 1.38 s against a 1.5 s ceiling; the
+  reload took at most 0.31 s and set_item at most 0.19 s.
+- So the first load had 0.12 to 0.37 s of headroom, and a busy machine can
+  pass the ceiling with no change in the tree. The gate log did not keep the
+  measured value of the red run, so that cause is inferred, not read.
+
+Alternatives: raise load_build_s or time only a later first load (rejected in
+this row: calc budgets belong to decisions 0024 and 0028).
+
+Reverses if: the test fails on a quiet machine with this diff applied and
+passes there without it (then a regression row and a bisect), or it reds again
+on another row (then a row for the first-load headroom).
+
+## Amendment 2026-12-17 (UX-AUDIT-SETTINGS-COPY, refute round 3)
+
+Decision: the third red of test_load_reload_and_item_within_budget stands for
+this row, with no code, test or budget change. The fix belongs to a row of its
+own: the first-load headroom of this test.
+
+- The row's diff still holds no file the test or the Lua child loads.
+- A run of the whole file on this tree, diff applied, passed 3 of 3. It
+  measured cold start 2.45 s, first load_build 1.37 s (ceiling 1.5 s), reload
+  0.30 s and set_item 0.21 s.
+- The ceiling comment in tests/tc_live_util.py gives 0.38 s for a load and
+  asks for about 2.5 times headroom. The first load now has about 1.1 times,
+  so it can red in the gate, where other timing streams run beside it, on any
+  row. The reload, which is near the quoted figure, keeps its headroom.
+- The red run's measured value was not kept, so load as its cause is inferred.
+
+Alternatives: raise load_build_s, or warm the child before timing the first
+load (rejected here: either loosens a calc budget of decisions 0024 and 0028
+from a Settings copy row, to turn that row's own gate green).
+
+Proposed row (for the integrator, who writes ROADMAP.md): measure the first
+load_build alone and under the gate, then either remove the cost or re-set
+load_build_s with the measured figures, as an amendment to decision 0028.
+
+Reverses if: the test fails on a quiet machine with this diff applied and
+passes there without it (then a regression row and a bisect).

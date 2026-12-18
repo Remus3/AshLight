@@ -642,8 +642,13 @@ test("calc button: a click runs the client's one action, then pending, then ok o
   assert.equal(calcSaid(doc), ck.CALC_FAILED);
   // the copy says play goes on and where to look on a failure
   assert.match(ck.CALC_PENDING, /You can keep playing\.$/);
-  assert.match(ck.CALC_FAILED, /calc_setup\.log in the Logs folder\.$/);
-  assert.equal(ck.CALC_OK, "Calc set up. This row will change to ok soon.");
+  // UX-AUDIT-SETTINGS-COPY: no log file or folder the player cannot find;
+  // the next step is a button in this section, with the way to it
+  assert.equal(ck.CALC_FAILED, "The calc setup didn't finish. Press " + ck.CALC_BUTTON +
+    " to try again. If it fails again, press Copy report at the end of Checks " +
+    "(press Next if you don't see it) and share the report when you ask for help.");
+  assert.doesNotMatch(ck.CALC_FAILED, /\.log|Logs folder/);
+  assert.equal(ck.CALC_OK, "The calc is set up. Its row in Checks shows ok in a moment.");
 });
 
 /* RUN-QUIET-FEED (F-093): age rows carry an absolute "at" and the AGO mark;
