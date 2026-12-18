@@ -89,7 +89,7 @@ class TreeSpec:
     nodes: tuple = ()
     url: str = None
     jewels: dict = field(default_factory=dict)  # node id -> item id
-    # TC-TREE-URL: node id -> weapon set (1 or 2) from PoB's WeaponSet<n>
+    # TC-TREE-URL: node id -> weapon set (1 to 3) from PoB's WeaponSet<n>
     # children, and node id -> "str" / "dex" / "int" from its
     # Overrides/AttributeOverride lists; not part of to_dict
     weapon_sets: dict = field(default_factory=dict)
@@ -248,12 +248,12 @@ _ATTR_LISTS = (("strNodes", "str"), ("dexNodes", "dex"), ("intNodes", "int"))
 
 
 def _spec_sets(sp):
-    """TC-TREE-URL: ({node: weapon set 1|2}, {node: "str"|"dex"|"int"})
-    from one Spec element's direct WeaponSet1 / WeaponSet2 children and
+    """TC-TREE-URL: ({node: weapon set 1|2|3}, {node: "str"|"dex"|"int"})
+    from one Spec element's direct WeaponSet1 to WeaponSet3 children and
     its Overrides/AttributeOverride lists (PoB's own save format)."""
     sets, attrs = {}, {}
     for child in sp:
-        if child.tag in ("WeaponSet1", "WeaponSet2"):
+        if child.tag in ("WeaponSet1", "WeaponSet2", "WeaponSet3"):
             for n in _id_list(child.get("nodes")):
                 sets[n] = int(child.tag[-1])
     for ov in sp.findall("Overrides/AttributeOverride"):

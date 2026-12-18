@@ -53,6 +53,7 @@ Shown in place of the ascendancy drawing when there is nothing to draw
 - `Spirit: {spirit} ({free} free), from Path of Building`
 - `Spirit: {spirit}, from Path of Building`
 - `Weapon set points: {one} on set 1, {two} on set 2`
+- `Weapon set points: {one} on set 1, {two} on set 2, {three} on set 3` (a build with points on a third set)
 - `The guide lists {n} {books} of 2 points in {act}: {zones}`
 - `The guide lists no point books in {act}.`
 - `Point books show once AshLight knows your act.`

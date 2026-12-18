@@ -69,6 +69,7 @@ ASCENDANCY_CLASS = {
 SLOTS = {
     "Weapon": "Weapon 1", "Offhand": "Weapon 2",
     "Weapon2": "Weapon 1 Swap", "Offhand2": "Weapon 2 Swap",
+    "Weapon3": "Weapon 1 Set 3", "Offhand3": "Weapon 2 Set 3",
     "Helm": "Helmet", "BodyArmour": "Body Armour", "Gloves": "Gloves",
     "Boots": "Boots", "Belt": "Belt", "Amulet": "Amulet",
     "Ring": "Ring 1", "Ring2": "Ring 2", "Ring3": "Ring 3",
