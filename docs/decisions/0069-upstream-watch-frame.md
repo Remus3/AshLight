@@ -183,3 +183,27 @@ is on, never in a lane and with no CI workflow; DEPBOT-PR-<n> rows are
 BLOCKED: session (lanes have no gh). Reverses if: the operator wants the
 read while the dev host is off (then the docs/plan/06 W9 CI job), GitHub
 treats these as non-metadata, or gh leaves the dev host.
+
+## Amendment 2026-12-17 (UPG-LUAJIT-TOOLCHAIN-WATCH)
+
+Decision: the 'tc-pins' source (tools/watch_sources/tc_pins.py) reads the
+LuaJIT v2.1 branch head and the newest WinLibs releases from api.github.com
+and files LUAJIT-PIN-* / WINLIBS-* rows as BLOCKED: session, because a pin
+move needs archive downloads and a green build. It counts only WinLibs tags
+of the pinned thread model and C runtime, and never writes the pin.
+Alternatives: dispatchable rows (a lane cannot download or hash the assets).
+Why: decisions 0018 and 0027 put pin moves in a session. Reverses if: lanes
+gain a safe way to fetch and verify the assets.
+
+The game-data test reds seen during refute were fixed on main by
+ZONE-GUIDE-INTERLUDES-GONE and KINDLER-INTERLUDE-LABEL; no separate row is
+needed.
+
+Refute round 2, finding that stands: one whole-suite run reported
+tests/test_al_loop_gate_cache.py::test_merged_plan_is_pushed_on_the_lane_verdict
+red. Decision: no code change. Alternatives: change the test or the loop
+without a traceback (a guess at a cause). Why: the test passed alone, with
+the tc-pins tests and in 40 repeated runs; the loop reaches this source only
+through the watcher step, which on a test's scratch root makes no request
+and finds no pin file. The cause of the one red is not known. Reverses if:
+it reds again, then a regression row with the traceback.
