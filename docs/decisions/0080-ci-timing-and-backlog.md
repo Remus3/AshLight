@@ -105,3 +105,13 @@ it flaked on runner noise); leave the docs (rejected: they contradicted
 the workflow). Reverses if: the release suite should hold the local
 budgets hard, shared runners make timing stable, or an AL_CI skip in
 release.yml hides a regression that a local run catches.
+
+## Record 2026-12-17: TEST-RELEASE-ASSETS-FLAKE (the ruling is unchanged)
+
+The release build tests red only in a loaded suite because each build
+started one git process per file read, and the CLI test added a Python
+probe and re-run per build. A process start is slow on a loaded machine.
+Blob reads now go through one `git cat-file --batch` (tools/sbom.py
+`read_blobs`), the CLI test sets AL_REL_ANY_PYTHON and runs its two builds
+side by side, and a test bounds the process starts of one build. No timeout,
+ceiling or sums check changed.

@@ -80,11 +80,39 @@ def resolve(root, rev):
     return commit, int(when.decode("ascii").strip())
 
 
+def read_blobs(root, commit, rels):
+    """{rel: bytes, or None when rel is no file at commit}, all read by one
+    `git cat-file --batch`: a process start per file is slow on a loaded box
+    (TEST-RELEASE-ASSETS-FLAKE)."""
+    rels = list(rels)
+    if not rels:
+        return {}
+    spec = "".join("%s:%s\n" % (commit, rel) for rel in rels)
+    proc = subprocess.run(["git", "cat-file", "--batch"], cwd=str(root),
+                          input=spec.encode("utf-8"), capture_output=True,
+                          check=False)
+    if proc.returncode != 0:
+        raise SbomError("git cat-file failed: exit %d" % proc.returncode)
+    out, data, pos = {}, proc.stdout, 0
+    for rel in rels:
+        end = data.index(b"\n", pos)
+        head = data[pos:end].split(b" ")
+        pos = end + 1
+        if head[-1] == b"missing":
+            out[rel] = None
+            continue
+        size = int(head[2])
+        out[rel] = data[pos:pos + size] if head[1] == b"blob" else None
+        pos += size + 1
+    return out
+
+
 def read_inputs(root, commit):
     """{rel: bytes} of the input files (and the VERSION file) at commit."""
-    out = {}
-    for rel in INPUTS + (INIT_REL,):
-        out[rel] = _git(root, "cat-file", "blob", "%s:%s" % (commit, rel))
+    out = read_blobs(root, commit, INPUTS + (INIT_REL,))
+    for rel, data in out.items():
+        if data is None:
+            raise SbomError("%s is missing at %s" % (rel, commit[:12]))
     return out
 
 
