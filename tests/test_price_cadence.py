@@ -95,7 +95,11 @@ def test_unpressed_day_makes_at_most_200_overview_gets(tmp_path):
     assert c.book.pressed("UniqueArmours", clock.t) is False
 
 
-def test_pressed_type_refreshes_hourly_for_24_h(tmp_path):
+def test_pressed_type_refreshes_hourly_for_24_h(tmp_path, monkeypatch):
+    # AUDIT-NINJA-DAILY-CAP: one pressed type already asks 24 + 21 x 8 + 24
+    # = 216 a day, past the hard cap; this test checks the tier rule alone,
+    # so the cap is lifted here (test_price_refresh holds the cap itself)
+    monkeypatch.setattr(ninja, "DAILY_GET_CAP", 10_000)
     net, clock = Net(), Clock()
     c = _client(tmp_path, net, clock)
     clock.t = START

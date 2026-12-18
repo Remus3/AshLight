@@ -9,6 +9,7 @@ Mocked fetch and clocks only; no request reaches the network.
 import http.client
 import json
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -155,6 +156,86 @@ def test_rates_read_in_the_last_10_minutes_keeps_refreshing(made):
     assert gate.due(120.0, True, True, None) is False
     assert gate.due(180.0, True, False, None) is True
     assert gate.due(100.0, True, False, None) is True  # a clock moved back
+
+
+class WorstNet:
+    """AUDIT-NINJA-DAILY-CAP: every answer kind the refresh meets, by turn:
+    200, an ETag 304, a 500 error, an empty overview (a rollover hint that
+    re-reads the league list hourly) and a 404."""
+
+    def __init__(self, clock):
+        self.clock = clock
+        self.at = []
+        self.n = 0
+
+    def __call__(self, method, url, headers, body=None):
+        self.at.append(self.clock())
+        self.n += 1
+        if url.endswith(ninja.LEAGUES_PATH):
+            return 200, {"ETag": '"l"'}, LEAGUES
+        turn = self.n % 5
+        if turn == 1 and headers.get("If-None-Match"):
+            return 304, {}, b""
+        if turn == 2:
+            return 500, {}, b""
+        if turn == 3:
+            return 200, {}, json.dumps({"lines": []}).encode()
+        if turn == 4:
+            return 404, {}, b""
+        return 200, {"ETag": '"o"'}, OVERVIEW
+
+
+@pytest.mark.slow  # two simulated days: about 400 GETs, each with real cache saves
+def test_worst_case_type_list_stays_within_200_gets_a_day(tmp_path, monkeypatch):
+    """Decision 0026: at most 200 poe.ninja GETs a local day, also with
+    TYPES_MAX names in both lists, every type pressed, the auto league
+    re-read hourly, 304s, errors and a forced refresh every 30 minutes."""
+    from server.al import pricebook
+    unique = tuple("Unique" + chr(65 + i // 26) + chr(65 + i % 26)
+                   for i in range(pricebook.TYPES_MAX))
+    exchange = tuple("Stack" + chr(65 + i // 26) + chr(65 + i % 26)
+                     for i in range(pricebook.TYPES_MAX))
+    monkeypatch.setattr(pricebook, "types", lambda: (unique, exchange))
+    clock = Clock()
+    net = WorstNet(clock)
+    book = pricebook.PriceBook(tmp_path)
+    rates = ninja.RatesClient(tmp_path, enabled=lambda: True, fetch=net, clock=clock,
+                              contact=lambda: CONTACT, book=book,
+                              installed=lambda: False)
+    day = 24 * 3600
+    for k in range(0, 2 * day, 900):  # two days, a refresh every 15 minutes
+        clock.t = WALL + k
+        for name in unique + exchange:
+            book.note_press(name, clock.t)
+        rates.refresh(force=k % 1800 == 0)
+        if k == day:  # a restart keeps the count (it lives in rates.json)
+            book = pricebook.PriceBook(tmp_path)
+            rates = ninja.RatesClient(tmp_path, enabled=lambda: True, fetch=net,
+                                      clock=clock, contact=lambda: CONTACT, book=book,
+                                      installed=lambda: False)
+    assert net.at, "the simulation made no request"
+    worst = max(sum(1 for t in net.at if s <= t < s + day) for s in net.at)
+    assert worst <= ninja.DAILY_GET_CAP == 200
+    days = {}
+    for t in net.at:
+        key = time.strftime("%Y-%m-%d", time.localtime(t))
+        days[key] = days.get(key, 0) + 1
+    assert max(days.values()) <= ninja.DAILY_GET_CAP
+    assert rates.refresh() in ("capped", "fresh")
+    assert worst == ninja.DAILY_GET_CAP  # the cap, not the cadence, held it
+
+
+def test_daily_cap_fails_closed_on_a_damaged_count(tmp_path):
+    clock = Clock()
+    net = WorstNet(clock)
+    rates = ninja.RatesClient(tmp_path, enabled=lambda: True, fetch=net, clock=clock,
+                              contact=lambda: CONTACT, league=lambda: "Standard",
+                              installed=lambda: False)
+    rates.doc["get_times"] = "garbage"
+    assert rates.refresh() == "capped" and net.at == []
+    assert rates.any_due() is False
+    clock.t = WALL + 24 * 3600 + 1  # a full day later the guard opens again
+    assert rates.refresh() != "capped" and len(net.at) == 1
 
 
 def test_web_data_off_or_no_contact_never_asks(made):
