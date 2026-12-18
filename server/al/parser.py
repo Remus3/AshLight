@@ -162,40 +162,60 @@ def is_town_area(area_id):
     return isinstance(area_id, str) and "_town" in area_id.lower()
 
 
+# ENGINE-PARSER-SYSTEM-DISPATCH: each regex below runs only after a cheap
+# string check that every one of its matches must pass (the body arrives
+# stripped, so an anchored "\.?\s*$" tail is a plain suffix). The regexes
+# keep their old order, so the first match is the old first match. The
+# suffix guards (digit, slain / suicide, joined / left the area) exclude one
+# another, as do the prefix guards, so an unknown body runs at most one regex
+# unless it both starts with a known prefix and ends with a known suffix.
+_DEATH_TAILS = ("has been slain", "has been slain.",
+                "has committed suicide", "has committed suicide.")
+_JOINED_TAILS = (" has joined the area", " has joined the area.")
+_LEFT_TAILS = (" has left the area", " has left the area.")
+
+
 def _system(body):
     """Event fields for a system line body (without the ": "), or None."""
-    m = LEVEL_UP.match(body)
-    if m:
-        return {"type": "level_up", "character": m.group(1), "class": m.group(2),
-                "level": int(m.group(3))}
-    m = DEATH.match(body)
-    if m:
-        return {"type": "death", "character": m.group(1),
-                "suicide": m.group(2) == "committed suicide"}
-    m = ENTERED.match(body)
-    if m:
-        return {"type": "area_entered", "name": m.group(1)}
-    m = AFK.match(body)
-    if m:
-        ev = {"type": "afk_changed", "on": m.group(1) == "ON"}
-        if m.group(2):
-            ev["autoreply"] = m.group(2)
-        return ev
-    m = DND.match(body)
-    if m:
-        ev = {"type": "dnd_changed", "on": m.group(1) == "ON"}
-        if m.group(2):
-            ev["autoreply"] = m.group(2)
-        return ev
-    m = JOINED.match(body)
-    if m:
-        return {"type": "player_joined_area", "character": m.group(1)}
-    m = LEFT.match(body)
-    if m:
-        return {"type": "player_left_area", "character": m.group(1)}
-    if TRADE_ACCEPTED.match(body):
+    if body[-1:].isdecimal() and " is now level " in body:
+        m = LEVEL_UP.match(body)
+        if m:
+            return {"type": "level_up", "character": m.group(1), "class": m.group(2),
+                    "level": int(m.group(3))}
+    if body.endswith(_DEATH_TAILS):
+        m = DEATH.match(body)
+        if m:
+            return {"type": "death", "character": m.group(1),
+                    "suicide": m.group(2) == "committed suicide"}
+    if body.startswith("You have entered "):
+        m = ENTERED.match(body)
+        if m:
+            return {"type": "area_entered", "name": m.group(1)}
+    if body.startswith("AFK mode is now "):
+        m = AFK.match(body)
+        if m:
+            ev = {"type": "afk_changed", "on": m.group(1) == "ON"}
+            if m.group(2):
+                ev["autoreply"] = m.group(2)
+            return ev
+    if body.startswith("DND mode is now "):
+        m = DND.match(body)
+        if m:
+            ev = {"type": "dnd_changed", "on": m.group(1) == "ON"}
+            if m.group(2):
+                ev["autoreply"] = m.group(2)
+            return ev
+    if body.endswith(_JOINED_TAILS):
+        m = JOINED.match(body)
+        if m:
+            return {"type": "player_joined_area", "character": m.group(1)}
+    if body.endswith(_LEFT_TAILS):
+        m = LEFT.match(body)
+        if m:
+            return {"type": "player_left_area", "character": m.group(1)}
+    if body.startswith("Trade accepted") and TRADE_ACCEPTED.match(body):
         return {"type": "trade_accepted"}
-    if TRADE_CANCELLED.match(body):
+    if body.startswith("Trade cancelled") and TRADE_CANCELLED.match(body):
         return {"type": "trade_cancelled"}
     return {"type": "unknown_system_line", "body": body}
 
