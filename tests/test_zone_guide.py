@@ -365,9 +365,16 @@ def test_every_guide_zone_names_a_snapshot_zone_of_its_act():
         info = acts.act_of(area_id)
         if info is not None and isinstance(a, dict) and isinstance(a.get("name"), str):
             names.setdefault(info["key"], set()).add(a["name"].strip())
+    # an act the snapshot no longer lists at all (the interludes P1-P3 left
+    # the 2026-12-17 repoe-fork export when Acts 5 and 6 arrived) is not
+    # checked: its entries never match a live log line, and they are kept
+    # until ZONE-GUIDE-INTERLUDES-GONE confirms the game dropped them
     for key, entry in SHIPPED["acts"].items():
+        if key not in names:
+            continue
         for zone in entry.get("zones", {}):
-            assert zone in names.get(key, set()), (key, zone)
+            assert zone in names[key], (key, zone)
+    assert {"G1", "G2", "G3", "G4"} <= set(names)
 
 
 def test_later_main_path_zone_marks_earlier_steps_done():

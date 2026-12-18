@@ -821,14 +821,165 @@
     }
    }
   },
-  "G6": {
+  "G5": {
    "src": "snapshot:world_areas",
-   "checked": "2026-11-21",
+   "checked": "2026-12-17",
    "zones": {
-    "Interlude": {
+    "Act 5": {
      "skip": true,
      "src": "snapshot:world_areas",
-     "checked": "2026-11-21"
+     "checked": "2026-12-17"
+    },
+    "Blighted Crypt": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Cradle of the Nine": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Den of Pleasure": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Estate of the High Templar": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Eternal Pantheon": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Fallen Estates": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Gardens of Cecilia": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Noble Terraces": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Oriath Harbour": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Plaza of Patrons": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Slums of Theopolis": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Square of the Saviour": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Cisterns": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Grand Arena": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Hallowed Tombs": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Hideaway": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Procession Hall": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Undercroft": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "[DNT-UNUSED] Ice Cistern": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    }
+   }
+  },
+  "G6": {
+   "src": "snapshot:world_areas",
+   "checked": "2026-12-17",
+   "zones": {
+    "Act 6": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "All That Remains": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Asala's Dream": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Corrupted Expanse": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Domain of the Beast": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Doryani's Dream": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Nexus of Nightmare": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Oriana's Dream": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Tavakai's Dream": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "[DNT] Endgame Transition": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
     }
    }
   },

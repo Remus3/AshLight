@@ -92,14 +92,14 @@ def test_src_is_one_of_the_allowed_forms_and_never_a_host():
 def test_script_lists_entries_checked_before_a_date():
     items = provenance.entries()
     assert provenance.before(items, "2026-11-17") == []
-    assert len(provenance.before(items, "2026-12-11")) == len(items)
+    assert len(provenance.before(items, "2026-12-18")) == len(items)
     run = subprocess.run([sys.executable, str(ROOT / "tools" / "provenance.py"),
-                          "--before", "2026-12-11"], capture_output=True, text=True,
+                          "--before", "2026-12-18"], capture_output=True, text=True,
                          cwd=str(ROOT), timeout=60)
     assert run.returncode == 0, run.stderr
     lines = run.stdout.splitlines()
     assert lines[-1] == (f"provenance: {len(items)} of {len(items)} entries "
-                         "checked before 2026-12-11, 0 missing")
+                         "checked before 2026-12-18, 0 missing")
     assert len(lines) == len(items) + 1
     assert "2026-11-17 research:0031 boss G1 Ogham Manor" in lines
     assert "2026-11-17 research:0031 boss G2 Mawdun Mine" in lines
@@ -371,7 +371,7 @@ def test_new_or_changed_guide_entries_carry_their_own_src_and_checked(tmp_path):
         assert checked >= "2026-11-21", (key, checked)
     assert {k for k, (_, how) in found.items() if how != "narrowed"} >= {
         "G1/Root Hollow", "G3/Library of Kamasa", "G4/Isle of Decay",
-        "G4/Brinerot Cove", "G6/", "G6/Interlude"}
+        "G4/Brinerot Cove", "G5/", "G5/Act 5", "G6/", "G6/Act 6"}
     # the rule bites: an edited text, a new zone that inherits its act's
     # pair, or one citing a research note is caught
     bad = json.loads(json.dumps(guide))
