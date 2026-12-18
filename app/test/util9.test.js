@@ -125,6 +125,12 @@ test("settings io: import sentences", () => {
   assert.equal(sio.refusedText(413, null), sio.TOO_BIG);
   assert.equal(sio.refusedText(400, { error: "Bad." }), "Bad. Nothing changed.");
   assert.equal(sio.refusedText(500, null), sio.FAILED);
+  // UX-AUDIT-SETTINGS-COPY: a refused file names the right file to pick, and
+  // an unreachable AshLight says what to do, not a question
+  for (const t of [sio.TOO_BIG, sio.NOT_JSON]) {
+    assert.match(t, /Nothing changed\. Pick the file Download settings backup saved\.$/);
+  }
+  assert.equal(sio.OFFLINE, "Can't reach AshLight. Reopen it from the Start Menu.");
 });
 
 function fakeFile(text, size) {
