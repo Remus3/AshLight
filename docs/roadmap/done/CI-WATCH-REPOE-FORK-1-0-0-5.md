@@ -1,1 +1,0 @@
- -- done 2026-12-17 (session 2026-12-17: snapshot refreshed (G5_/G6_ in world_areas), watch_ci BASELINE repoe-fork 1.0.0.5, test_watch_ci 8 passed)

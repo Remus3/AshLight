@@ -1,1 +1,0 @@
- -- done 2026-12-17 (session; SSE push budget skipped under AL_CI after structural asserts, capture.mjs frameWaitMs 15 s under AL_CI, 0 locally; 0080 amended for release.yml)
