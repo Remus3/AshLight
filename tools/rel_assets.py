@@ -49,7 +49,6 @@ import sys
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-ROOT = TOOLS.parent
 
 NAME = "AshLight"
 BOOTSTRAP_PROTOCOL = 1
@@ -310,9 +309,8 @@ def sweep_staged(staged, needles=None, notes=None):
     ls = _load("leak_sweep")
     mode = "ARMED"
     if needles is None:
-        config, _source = ls.resolve_config(ROOT)
         try:
-            needles, mode = ls.load_needles(config)
+            needles, mode = ls.load_needles()
         except (ValueError, OSError) as exc:
             raise AssetError("leak sweep could not run: %s" % exc)
     if mode != "ARMED" and notes is not None:

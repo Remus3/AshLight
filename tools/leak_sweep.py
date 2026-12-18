@@ -122,14 +122,15 @@ def resolve_config(root=ROOT):
 
 def load_needles(config=None, environ=None, push=False):
     """Return (needles, mode). mode is ARMED, DEGRADED or raises ValueError (FAULT).
-    config None resolves it via resolve_config() (worktree first, then main).
+    config None resolves it via resolve_config() (worktree first, then main),
+    but only when it is read: that lookup starts a git process.
     push=True (GP-02 review B-ENV-OVERRIDE): the config file is required and
     env AL_LEAK_NEEDLES only ADDS needles to it, never replaces it."""
-    if config is None:
-        config, _ = resolve_config()
     env = os.environ if environ is None else environ
     raw = env.get("AL_LEAK_NEEDLES")
     extra = [n.strip() for n in raw.split(";") if n.strip()] if raw else []
+    if config is None and (push or not extra):
+        config, _ = resolve_config()
     if push and not Path(config).is_file():
         return [], "DEGRADED"
     if extra and not push:
