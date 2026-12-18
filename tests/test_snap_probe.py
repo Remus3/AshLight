@@ -180,6 +180,12 @@ def test_stat_translations_probe_counts_default_weight_coverage():
     r = snapprobe.probe("stat_translations", bare)
     assert r["verdict"] == "fail" and r["missing"] == ["trade_stats"]
     assert r["weights"]["mapped"] == 0
+    # every trade_stats row null (the 2026-12-17 repoe-fork file): the key
+    # is present but no weight key maps, so the probe fails
+    nulled = [{"English": [], "ids": [], "trade_stats": None} for _ in range(2500)]
+    r = snapprobe.probe("stat_translations", nulled)
+    assert r["verdict"] == "fail" and r["missing"] == []
+    assert r["reason"] == f"only 0 of {len(weights.DEFAULT_WEIGHTS)} weight keys map to a trade id"
 
 
 def test_snapprobe_never_imports_snapshot():

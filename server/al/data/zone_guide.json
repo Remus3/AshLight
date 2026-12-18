@@ -821,189 +821,219 @@
     }
    }
   },
-  "G6": {
+  "G5": {
+   "zones": {
+    "Oriath Harbour": {
+     "objective": "This zone has a boss. The way on is to The Hideaway.",
+     "short": "Next: The Hideaway",
+     "next": "The Hideaway",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Hideaway": {
+     "objective": "Town: head out to Slums of Theopolis.",
+     "short": "Next: Slums of Theopolis",
+     "next": "Slums of Theopolis",
+     "town": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Slums of Theopolis": {
+     "objective": "This zone has a boss. The way on is to The Cisterns.",
+     "short": "Next: The Cisterns",
+     "next": "The Cisterns",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Cisterns": {
+     "objective": "This zone has a boss. The way on is to Plaza of Patrons.",
+     "short": "Next: Plaza of Patrons",
+     "next": "Plaza of Patrons",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Plaza of Patrons": {
+     "objective": "This zone has a boss. The way on is to Eternal Pantheon.",
+     "short": "Next: Eternal Pantheon",
+     "next": "Eternal Pantheon",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Grand Arena": {
+     "objective": "This zone has a boss. Dead end: back to Plaza of Patrons.",
+     "short": "This zone has a boss",
+     "main": false,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Eternal Pantheon": {
+     "objective": "This zone has a boss. The way on is to The Hallowed Tombs.",
+     "short": "Next: The Hallowed Tombs",
+     "next": "The Hallowed Tombs",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Hallowed Tombs": {
+     "objective": "This zone has a boss. The way on is to Gardens of Cecilia.",
+     "short": "Next: Gardens of Cecilia",
+     "next": "Gardens of Cecilia",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Blighted Crypt": {
+     "objective": "This zone has a boss. Dead end: back to The Hallowed Tombs.",
+     "short": "This zone has a boss",
+     "main": false,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Gardens of Cecilia": {
+     "objective": "The way on is to Fallen Estates.",
+     "short": "Next: Fallen Estates",
+     "next": "Fallen Estates",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Fallen Estates": {
+     "objective": "Two ways lead on to The Undercroft: by the High Templar's estate or the Den of Pleasure.",
+     "short": "Two ways to Undercroft",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Den of Pleasure": {
+     "objective": "This zone has a boss. It links to The Undercroft.",
+     "short": "This zone has a boss",
+     "main": false,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Estate of the High Templar": {
+     "objective": "This zone has a boss. It links to The Undercroft.",
+     "short": "This zone has a boss",
+     "main": false,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Undercroft": {
+     "objective": "The way on is to Cradle of the Nine.",
+     "short": "Next: Cradle of the Nine",
+     "next": "Cradle of the Nine",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Cradle of the Nine": {
+     "objective": "This zone has a boss. The way on is to The Procession Hall.",
+     "short": "Next: The Procession Hall",
+     "next": "The Procession Hall",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "The Procession Hall": {
+     "objective": "This zone has a boss. The way on is to Noble Terraces.",
+     "short": "Next: Noble Terraces",
+     "next": "Noble Terraces",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Noble Terraces": {
+     "objective": "This zone has a boss. The way on is to Square of the Saviour.",
+     "short": "To Square of the Saviour",
+     "next": "Square of the Saviour",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Square of the Saviour": {
+     "objective": "This zone has a boss. The way on is to All That Remains.",
+     "short": "Next: All That Remains",
+     "next": "All That Remains",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Act 5": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "[DNT-UNUSED] Ice Cistern": {
+     "skip": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    }
+   },
    "src": "snapshot:world_areas",
-   "checked": "2026-11-21",
+   "checked": "2026-12-17"
+  },
+  "G6": {
    "zones": {
-    "Interlude": {
+    "All That Remains": {
+     "objective": "Town: head out to Corrupted Expanse.",
+     "short": "Next: Corrupted Expanse",
+     "next": "Corrupted Expanse",
+     "town": true,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Corrupted Expanse": {
+     "objective": "The way on is to Oriana's Dream.",
+     "short": "Next: Oriana's Dream",
+     "next": "Oriana's Dream",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Asala's Dream": {
+     "objective": "This zone has a boss. Dead end: back to Corrupted Expanse.",
+     "short": "This zone has a boss",
+     "main": false,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Doryani's Dream": {
+     "objective": "This zone has a boss. Dead end: back to Corrupted Expanse.",
+     "short": "This zone has a boss",
+     "main": false,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Tavakai's Dream": {
+     "objective": "This zone has a boss. Dead end: back to Corrupted Expanse.",
+     "short": "This zone has a boss",
+     "main": false,
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Oriana's Dream": {
+     "objective": "This zone has a boss. The way on is to Domain of the Beast.",
+     "short": "Next: Domain of the Beast",
+     "next": "Domain of the Beast",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Domain of the Beast": {
+     "objective": "The way on is to Nexus of Nightmare.",
+     "short": "Next: Nexus of Nightmare",
+     "next": "Nexus of Nightmare",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Nexus of Nightmare": {
+     "objective": "This zone has a boss fight. The endgame lies beyond it.",
+     "short": "Endgame lies beyond",
+     "src": "snapshot:world_areas",
+     "checked": "2026-12-17"
+    },
+    "Act 6": {
      "skip": true,
      "src": "snapshot:world_areas",
-     "checked": "2026-11-21"
-    }
-   }
-  },
-  "P1": {
-   "default": "Interlude 1: from the Refuge to Holten Estate.",
-   "src": "research:0034",
-   "checked": "2026-11-17",
-   "zones": {
-    "The Refuge": {
-     "objective": "Town: leave for the Scorched Farmlands.",
-     "short": "Town: out to the Farmlands",
-     "next": "Scorched Farmlands"
+     "checked": "2026-12-17"
     },
-    "Scorched Farmlands": {
-     "objective": "Beat Isolde and Heldra.",
-     "short": "Bosses: Isolde and Heldra",
-     "next": "The Blackwood"
-    },
-    "Stones of Serle": {
-     "objective": "Optional: wake six megaliths on the edge, then face Siora in the centre.",
-     "short": "Side: 6 megaliths, Siora",
-     "main": false
-    },
-    "The Blackwood": {
-     "objective": "Find the hidden way into Holten.",
-     "short": "Hidden path into Holten",
-     "next": "Holten"
-    },
-    "Holten": {
-     "objective": "Free the ferryman's soul in the centre.",
-     "short": "Free the ferryman",
-     "layout": "The side path to Wolvenhold starts in this zone.",
-     "next": "Holten Estate"
-    },
-    "Wolvenhold": {
-     "short": "Ledger: book of 2 points",
-     "optional": [
-      {
-       "kind": "other",
-       "text": "A book of 2 points - beat Oswin, the Dread Warden, for his ledger."
-      }
-     ],
-     "main": false
-    },
-    "Holten Estate": {
-     "objective": "Final fight: Thane Wulfric and Lady Elswyth.",
-     "short": "Last: Wulfric and Elswyth"
-    }
-   }
-  },
-  "P2": {
-   "default": "Interlude 2: from the Khari Bazaar to Qimah Reservoir.",
-   "src": "research:0034",
-   "checked": "2026-11-17",
-   "zones": {
-    "The Khari Bazaar": {
-     "objective": "Town: any exit leads to the Khari Crossing.",
-     "short": "Town: any exit to Crossing",
-     "next": "The Khari Crossing"
-    },
-    "The Khari Crossing": {
-     "objective": "Head on to the Pools of Khatal.",
-     "short": "North shrine: +5% life",
-     "optional": [
-      {
-       "kind": "life",
-       "text": "+5% maximum life - at the molten shrine up the north stairway."
-      },
-      {
-       "kind": "other",
-       "text": "A book of 2 points - beat the two bosses in the east arena, then see Risu."
-      }
-     ],
-     "next": "Pools of Khatal"
-    },
-    "Pools of Khatal": {
-     "objective": "No boss: go on to the sanctuary.",
-     "short": "No boss; on to sanctuary",
-     "next": "Sel Khari Sanctuary"
-    },
-    "Sel Khari Sanctuary": {
-     "objective": "Beat Elzarah.",
-     "short": "Elzarah is the boss here",
-     "next": "The Galai Gates"
-    },
-    "The Galai Gates": {
-     "objective": "Beat Vornas to reach Qimah.",
-     "short": "Vornas, then on to Qimah",
-     "next": "Qimah"
-    },
-    "Qimah": {
-     "objective": "Cross the city to the reservoir.",
-     "short": "Wall pillar: pick a bonus",
-     "optional": [
-      {
-       "kind": "other",
-       "text": "A permanent bonus of your choice - at a pillar down a narrow passage on the outer wall."
-      }
-     ],
-     "next": "Qimah Reservoir"
-    },
-    "Qimah Reservoir": {
-     "objective": "Final fight: Azmadi, the Faridun Prince.",
-     "short": "Last fight: Prince Azmadi"
-    },
-    "[DNT] River Barrens": {
+    "[DNT] Endgame Transition": {
      "skip": true,
      "src": "snapshot:world_areas",
-     "checked": "2026-11-21"
+     "checked": "2026-12-17"
     }
-   }
-  },
-  "P3": {
-   "default": "Interlude 3: from the Glade up to the Cuachic Vault.",
-   "src": "research:0034",
-   "checked": "2026-11-17",
-   "zones": {
-    "The Glade": {
-     "objective": "Town: leave for the Ashen Forest.",
-     "short": "Town: out to Ashen Forest",
-     "next": "Ashen Forest"
-    },
-    "Ashen Forest": {
-     "objective": "Walk on to Kriar Village.",
-     "short": "Next: Kriar Village",
-     "next": "Kriar Village"
-    },
-    "Kriar Village": {
-     "objective": "Head on to the Glacial Tarn.",
-     "short": "Lythara: +40 spirit",
-     "optional": [
-      {
-       "kind": "spirit",
-       "text": "+40 spirit - beat Lythara, the Wayward Spear."
-      }
-     ],
-     "next": "Glacial Tarn"
-    },
-    "Glacial Tarn": {
-     "objective": "Beat Rakkar, the Frozen Talon.",
-     "short": "Rakkar is the boss here",
-     "layout": "The side path to the Howling Caves starts in this zone.",
-     "next": "Kriar Peaks"
-    },
-    "Howling Caves": {
-     "short": "Tusks to Hilda: 2 points",
-     "optional": [
-      {
-       "kind": "other",
-       "text": "A book of 2 points - bring the yeti's tusks to Hilda."
-      }
-     ],
-     "main": false
-    },
-    "Kriar Peaks": {
-     "objective": "Climb on to the Etched Ravine.",
-     "short": "Spirits: a free unique",
-     "optional": [
-      {
-       "kind": "item",
-       "text": "A free unique item - follow the spirits to an elder on a cliff top."
-      }
-     ],
-     "next": "Etched Ravine"
-    },
-    "Etched Ravine": {
-     "objective": "Beat Stormgore, the Guardian.",
-     "short": "Stormgore is the boss here",
-     "next": "The Cuachic Vault"
-    },
-    "The Cuachic Vault": {
-     "objective": "Final fight: Zolin and Zelina.",
-     "short": "Final: Zolin and Zelina"
-    }
-   }
+   },
+   "src": "snapshot:world_areas",
+   "checked": "2026-12-17"
   }
  },
  "endgame": {
