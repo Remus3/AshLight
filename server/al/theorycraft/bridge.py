@@ -849,13 +849,13 @@ class Bridge:
             pass
         lines.put(_EOF)
 
-    def _read(self, rid, timeout):
-        deadline = time.monotonic() + timeout
+    def _read(self, rid, timeout, deadline=None):
+        if deadline is None:
+            deadline = time.monotonic() + timeout
         while True:
             left = deadline - time.monotonic()
             if left <= 0:
-                self._stop(kill=True)
-                raise BridgeTimeout(f"bridge call timed out after {timeout:g} s")
+                self._timed_out(timeout)
             try:
                 msg = self._lines.get(timeout=left)
             except queue.Empty:
@@ -922,17 +922,49 @@ class Bridge:
         req["id"] = rid
         req["cmd"] = cmd
         line = json.dumps(req, ensure_ascii=True, separators=(",", ":")) + "\n"
-        try:
-            self._proc.stdin.write(line.encode("ascii"))
-            self._proc.stdin.flush()
-        except (OSError, ValueError, AttributeError) as exc:
-            self._stop(kill=True)
-            raise _Crashed(f"bridge exited (write failed: {exc})") from exc
-        msg = self._read(rid, timeout)
+        deadline = time.monotonic() + timeout
+        self._write(line.encode("ascii"), timeout)
+        msg = self._read(rid, timeout, deadline)
         if not msg.get("ok"):
             raise BridgeError(str(msg.get("error", "bridge error")))
         result = msg.get("result")
         return result if isinstance(result, dict) else {}
+
+    def _write(self, data, timeout):
+        """TC-BRIDGE-SEND-TIMEOUT: a child that stops reading blocks a large
+        write for good, so a timer kills it at the call's deadline, which
+        breaks the pipe and frees the writer."""
+        proc = self._proc
+        expired = threading.Event()
+
+        def expire():
+            expired.set()
+            try:
+                proc.kill()  # only the kill: _stop stays on the calling thread
+            except OSError:
+                pass
+
+        timer = threading.Timer(timeout, expire)
+        timer.daemon = True
+        timer.start()
+        failed = None
+        try:
+            proc.stdin.write(data)
+            proc.stdin.flush()
+        except (OSError, ValueError, AttributeError) as exc:
+            failed = exc
+        finally:
+            timer.cancel()
+            timer.join()  # expire() has finished or will never run
+        if expired.is_set():
+            self._timed_out(timeout)
+        if failed is not None:
+            self._stop(kill=True)
+            raise _Crashed(f"bridge exited (write failed: {failed})") from failed
+
+    def _timed_out(self, timeout):
+        self._stop(kill=True)
+        raise BridgeTimeout(f"bridge call timed out after {timeout:g} s")
 
     def _replay(self, timeout):
         if self._build is not None:

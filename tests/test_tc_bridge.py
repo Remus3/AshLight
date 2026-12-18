@@ -12,6 +12,7 @@ import functools
 import os
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -115,6 +116,52 @@ def test_timeout_kills_the_process_and_next_call_restarts(tmp_path):
         assert _starts(marker) == 2
     finally:
         b.close()
+
+
+# TC-BRIDGE-SEND-TIMEOUT: a fake child that is ready and then never reads stdin
+DEAF_CHILD = r"""
+import json, sys, time
+sys.stdout.write("ALB1 " + json.dumps({"id": 0, "ok": True, "result": {}}) + "\n")
+sys.stdout.flush()
+time.sleep(120)
+"""
+
+
+def test_a_child_that_stops_reading_times_out_the_write(tmp_path):
+    script = tmp_path / "deaf.py"
+    script.write_text(DEAF_CHILD, encoding="ascii")
+    b = bridge.Bridge([sys.executable, "-I", str(script)], cwd=str(tmp_path),
+                      timeout=1.0)
+    raised = []
+
+    def load():
+        try:
+            b.load_build("<x>" + "a" * (8 << 20) + "</x>")  # fills the pipe
+        except Exception as exc:
+            raised.append(exc)
+
+    caller = threading.Thread(target=load, daemon=True)
+    closer = threading.Thread(target=b.close, daemon=True)
+    proc = None
+    try:
+        t0 = time.monotonic()
+        caller.start()
+        while proc is None and time.monotonic() - t0 < 10:
+            proc = b._proc
+            time.sleep(0.01)
+        caller.join(10)
+        assert not caller.is_alive(), "the write blocked past its timeout"
+        assert time.monotonic() - t0 < 8
+        assert len(raised) == 1 and isinstance(raised[0], bridge.BridgeTimeout)
+        assert proc.poll() is not None  # killed
+        assert not b.running()  # and not restarted
+        closer.start()
+        closer.join(5)
+        assert not closer.is_alive()
+    finally:
+        if caller.is_alive() and proc is not None:
+            proc.kill()  # a red run must not leave the child behind
+            caller.join(10)
 
 
 def test_crash_restarts_and_replays_build_and_items(tmp_path):
