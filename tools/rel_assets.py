@@ -106,13 +106,13 @@ def _git(root, *args):
     return proc.stdout
 
 
-def _show(root, commit, rel):
-    """The blob bytes of rel at the commit, or None when it is absent."""
-    proc = subprocess.run(["git", "cat-file", "blob", "%s:%s" % (commit, rel)],
-                          cwd=str(root), capture_output=True, check=False)
-    if proc.returncode != 0:
-        return None
-    return proc.stdout
+def _blobs(root, commit, rels):
+    """{rel: bytes or None when absent}, one git process (sbom.read_blobs)."""
+    sbom = _load("sbom")
+    try:
+        return sbom.read_blobs(root, commit, rels)
+    except sbom.SbomError as exc:
+        raise AssetError(str(exc))
 
 
 def commit_time(root, commit):
@@ -124,14 +124,11 @@ def decision_texts(root, commit):
     """{rel: text} of every decision file under docs/decisions at the ref."""
     out = _git(root, "ls-tree", "-r", "-z", "--name-only", "--full-tree",
                commit, "--", DECISIONS_REL)
-    texts = {}
-    for rel in sorted(p for p in out.decode("utf-8", "replace").split("\0") if p):
-        if not _DECISION_FILE.match(rel):
-            continue
-        data = _show(root, commit, rel)
-        if data is not None:
-            texts[rel] = data.decode("utf-8", "replace")
-    return texts
+    rels = sorted(p for p in out.decode("utf-8", "replace").split("\0")
+                  if p and _DECISION_FILE.match(p))
+    return {rel: data.decode("utf-8", "replace")
+            for rel, data in _blobs(root, commit, rels).items()
+            if data is not None}
 
 
 # --- helpers ---------------------------------------------------------------
@@ -253,10 +250,13 @@ def stamp_installer(data, version):
     return data
 
 
-def copy_notes(root, commit, version):
+def notes_rel(version):
+    return "%s/%s.md" % (NOTES_DIR_REL, version)
+
+
+def copy_notes(data, commit, version):
     """The bytes of docs/releases/<version>.md at the ref; refuses when absent."""
-    rel = "%s/%s.md" % (NOTES_DIR_REL, version)
-    data = _show(root, commit, rel)
+    rel = notes_rel(version)
     if data is None:
         raise AssetError("%s is missing at %s (release.py notes %s --write)"
                          % (rel, commit[:12], version))
@@ -386,7 +386,8 @@ def stage(root, ready, needles=None):
     root = Path(root)
     commit, version = ready["commit"], ready["version"]
     files, notes = ready["files"], []
-    present = {rel: _show(root, commit, rel) for rel in RELEASE_INPUTS}
+    present = _blobs(root, commit, RELEASE_INPUTS
+                     + (INSTALLER_REL, notes_rel(version)))
     missing = [rel for rel in RELEASE_INPUTS if present[rel] is None]
     assets = {}
     if len(missing) == len(RELEASE_INPUTS):
@@ -397,13 +398,14 @@ def stage(root, ready, needles=None):
                          % (commit[:12], ", ".join(missing)))
     else:
         pins = runtime_pins(present[RUNTIME_REL], present[ELECTRON_REL])
-        installer = _show(root, commit, INSTALLER_REL)
+        installer = present[INSTALLER_REL]
         if installer is None:
             notes.append("install.ps1 not built: %s does not exist at %s"
                          % (INSTALLER_REL, commit[:12]))
         else:
             assets[INSTALLER_NAME] = stamp_installer(installer, version)
-        assets[notes_name(version)] = copy_notes(root, commit, version)
+        assets[notes_name(version)] = copy_notes(
+            present[notes_rel(version)], commit, version)
         assets[sbom_name(version)] = run_sbom(root, commit)
         listed = [(ready["zip_name"], ready["zip"])] + sorted(assets.items())
         assets[RELEASE_NAME] = release_json(version, commit, ready["created"],
