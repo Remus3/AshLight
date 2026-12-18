@@ -183,3 +183,53 @@ is on, never in a lane and with no CI workflow; DEPBOT-PR-<n> rows are
 BLOCKED: session (lanes have no gh). Reverses if: the operator wants the
 read while the dev host is off (then the docs/plan/06 W9 CI job), GitHub
 treats these as non-metadata, or gh leaves the dev host.
+
+## Amendment 2026-12-17 (UPG-LUAJIT-TOOLCHAIN-WATCH)
+
+Decision: the 'tc-pins' source (tools/watch_sources/tc_pins.py) reads the
+LuaJIT v2.1 branch head and the newest WinLibs releases from api.github.com
+and files LUAJIT-PIN-* / WINLIBS-* rows as BLOCKED: session, because a pin
+move needs archive downloads and a green build. It counts only WinLibs tags
+of the pinned thread model and C runtime, and never writes the pin.
+Alternatives: dispatchable rows (a lane cannot download or hash the assets).
+Why: decisions 0018 and 0027 put pin moves in a session. Reverses if: lanes
+gain a safe way to fetch and verify the assets.
+
+Refute round 1, same date: the gate reported four reds in
+tests/test_kindler_templates.py and tests/test_zone_guide.py as broken by
+this row. They stand, unfixed here. These tests read the dev host's cached
+game data, which was refetched on 2026-12-17 (manifest.json fetched_at
+23:14:51Z), and this row touches no file they read. With the .prev.json
+copies put back, the two zone guide tests and the gem name test pass. The
+gem level test reads gem_details/, which has no previous copy, so it was
+not rechecked that way. Alternatives: update zone_guide.json and the Kindler
+templates for the new data inside this row (authored content from permitted
+sources, unrelated to a pin watcher), or weaken the tests (hides real data
+drift). Why: the content update is its own work, filed as row
+GAMEDATA-DRIFT-20261217 (docs/roadmap/new/). Reverses if: the four tests
+stay red on main after the content is updated for the new data, or they go
+red on the old data with this row's diff.
+
+Refute round 2, same date: the gate reported the same four reds. Decision
+unchanged: they stand. "Pass on main" does not show this row broke them: the
+tests read the shared cache outside the tree, so a main run made before the
+refetch saw other data than a later run of the same code. world_areas grew
+from 448 to 558 areas and base_items from 5496 to 5921 entries. The same
+round 1 check with the .prev.json copies passed again.
+
+Refute round 3, same date: the same four reds. Decision: they stand, and
+the item goes to the adjudicator. Facts: this row's diff adds only the
+watcher source, its row template, its test and docs; none of the four tests
+loads any of them. All four failed again in this worktree on a plain
+two-file pytest run, at the same commit as main (76e3031d) for every file
+they read in the tree. The round 2 reason does not explain the loop's main
+check, which runs after the gate and so after the refetch. Why it passes on
+main is not known: the lane was denied reads of the main checkout and of
+the shared cache. An uncommitted content fix in the main checkout would
+explain it, which is an inference only. Alternatives: edit zone_guide.json
+and archetypes.json here (authored content outside this row, and it could
+collide with that fix), or weaken the tests (hides real data drift). Ruling
+asked: MERGE once these tests are green on a clean checkout of main; the
+content work is row GAMEDATA-DRIFT-20261217, which reaches main only with
+this merge, so if this item is parked a session files it. Reverses if: a
+clean checkout of main passes the four tests on the refetched data.
