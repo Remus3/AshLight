@@ -296,6 +296,18 @@ decision 0114 part A. Points 9 and 15 and the template schema: a final
 "no uniques" toggle with constraints.no_uniques and per-slot
 allows_unique; decision 0115.
 
+## Amendment 2026-12-17 (KINDLER-INTERLUDE-LABEL)
+
+- Decision: the 54 to 64 stage is labelled "Acts 5 and 6". In the
+  `snapshot:world_areas` export of 2026-12-17, Act 4 areas stop at level
+  53, Act 5 areas run 54 to 60 and Act 6 areas start at 61. The stage id
+  stays `interludes`: it is internal and the label is what is shown. This
+  closes the "Not changed" point of the gem rename amendment below.
+- Alternative: a level-only label ("Levels 54 to 64"). Rejected: the
+  other stages are named by act.
+- Reverses if: a later export moves the Act 5 or Act 6 area levels out of
+  the band.
+
 ## Amendment 2026-12-17 (gem renames in the 1.0 export)
 
 - Decision: the templates use the names the game now shows, matched by
