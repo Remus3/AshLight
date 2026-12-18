@@ -597,10 +597,11 @@ def test_augments_parse_runs_nothing(monkeypatch):
         assert word not in src, word
 
 
-# (augments, slot rows) per pinned PoB commit: v0.23.1, v0.25.0
+# (augments, slot rows) per pinned PoB commit: v0.23.1, v0.25.0, v0.26.0
 REAL_AUGMENTS = {
     "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41": (287, 570),
     "9a094f80853e72e5ca4a71530363dd5ea478dcb0": (305, 627),
+    "3d6df1a6600976d50131baa5698e606f31e51db5": (318, 686),
 }
 
 

@@ -485,11 +485,12 @@ def test_pinned_mod_runes_shape_and_hash():
     assert len(idx) == want, f"PoB data drift: {len(idx)} augments parsed. {AUGMENT_HINT}"
 
 
-# augments in ModRunes.lua per pinned PoB commit (v0.23.1, v0.25.0); a pin
-# move adds its own count after reading the file
+# augments in ModRunes.lua per pinned PoB commit (v0.23.1, v0.25.0, v0.26.0);
+# a pin move adds its own count after reading the file
 AUGMENTS_BY_COMMIT = {
     "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41": 287,
     "9a094f80853e72e5ca4a71530363dd5ea478dcb0": 305,
+    "3d6df1a6600976d50131baa5698e606f31e51db5": 318,
 }
 
 

@@ -133,6 +133,17 @@ One dated line per drift check that changed nothing or moved the pin;
   reference carries the session's dated acceptance of the v0.25.0 deltas
   (14 of 17 outputs equal; FullDPS +0.253%, TotalEHP -0.537%); a v0.25.0
   GUI reference is still owed (runbook 9a step 3).
+- 2026-12-17 MOVED v0.25.0 -> v0.26.0 (commit 3d6df1a6, released
+  2026-12-14; POB-V0-26-0). Read back: `tc_drift.py trial --tag v0.26.0
+  --live` live-green, then `tc_drift.py apply` and `tc_pin.py check`
+  (pins ok). Bridge and ModRunes parser unchanged (same field set, 318
+  augments / 686 slots parsed, equal to the raw block count); the drift
+  guard records the new augment count. The v0.25.0 GUI reference carries
+  the session's dated acceptance of the v0.26.0 deltas (11 of 17 outputs
+  equal; CombinedDPS -11.29%, FullDPS -2.16%, Life -1.43%, TotalEHP
+  -0.75%), traced to PoB 1.0 gem data (Rapid Attacks II 25 -> 20 attack
+  speed, Ice Shot projectiles, Cold Attunement, Ice Bite II); a v0.26.0
+  GUI reference is owed (POB-GUI-REF-V0-26-0).
 
 ## Reverses if
 
