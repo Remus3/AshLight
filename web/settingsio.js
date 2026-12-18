@@ -39,10 +39,12 @@
   /* RUN-NO-DEAD-ENDS (research 0042 F3): the export is the "settings
      backup", never a "settings file" (that name belongs to no file the
      player edits). */
-  var TOO_BIG = "That file is over 16 KB, so it isn't an AshLight settings backup. Nothing changed.";
-  var NOT_JSON = "That file isn't an AshLight settings backup. Nothing changed.";
+  var PICK = " Pick the file Download settings backup saved.";
+  var TOO_BIG = "That file is over 16 KB, so it isn't an AshLight settings backup. Nothing changed." +
+    PICK;
+  var NOT_JSON = "That file isn't an AshLight settings backup. Nothing changed." + PICK;
   var FAILED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
-  var OFFLINE = "Can't reach AshLight - is it running?";
+  var OFFLINE = "Can't reach AshLight. Reopen it from the Start Menu.";
   var SAVED = "Downloaded your settings backup, " + FILE_NAME + ". It holds " +
     "AshLight's settings only: no contact, password or file paths.";
   var SAVED_NOTES = "Downloaded your settings backup, " + FILE_NAME + ". It holds " +

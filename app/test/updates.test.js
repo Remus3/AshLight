@@ -276,8 +276,12 @@ test("game data from <date>, the newest 3 versions, and no string over the desig
    name where web data is, and no update line says "a later start". */
 test("the off lines name Settings, Reading and web data; no line says a later start", () => {
   assert.equal(U.TEXT.off,
-    "Update checks are off while web data is off. Turn it on in Settings, Reading and web data.");
-  assert.equal(U.NOW_SAID.off, "Turn on web data in Settings, Reading and web data first.");
+    "Update checks need web data. Tick Use web data under Settings, Reading and web data.");
+  assert.equal(U.NOW_SAID.off, "Tick Use web data under Settings, Reading and web data first.");
+  // UX-AUDIT-SETTINGS-COPY: plain words; no pointer to Update now, which is
+  // hidden in this state
+  assert.equal(U.TEXT.error,
+    "The last update check didn't finish. AshLight tries again in 6 hours by itself.");
   assert.equal(U.TEXT.ack,
     "Web data now checks for updates every 6 hours and installs them while you are " +
     "not playing.");
