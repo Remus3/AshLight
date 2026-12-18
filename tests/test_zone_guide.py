@@ -365,16 +365,10 @@ def test_every_guide_zone_names_a_snapshot_zone_of_its_act():
         info = acts.act_of(area_id)
         if info is not None and isinstance(a, dict) and isinstance(a.get("name"), str):
             names.setdefault(info["key"], set()).add(a["name"].strip())
-    # an act the snapshot no longer lists at all (the interludes P1-P3 left
-    # the 2026-12-17 repoe-fork export when Acts 5 and 6 arrived) is not
-    # checked: its entries never match a live log line, and they are kept
-    # until ZONE-GUIDE-INTERLUDES-GONE confirms the game dropped them
     for key, entry in SHIPPED["acts"].items():
-        if key not in names:
-            continue
         for zone in entry.get("zones", {}):
-            assert zone in names[key], (key, zone)
-    assert {"G1", "G2", "G3", "G4"} <= set(names)
+            assert zone in names.get(key, set()), (key, zone)
+    assert {"G1", "G2", "G3", "G4", "G5", "G6"} <= set(names)
 
 
 def test_later_main_path_zone_marks_earlier_steps_done():
@@ -467,7 +461,28 @@ def test_point_books_claim_no_kind_of_point():
                 if low.startswith("a book of 2 points"):
                     books += 1
                     assert o["kind"] == "other", (key, zone)
-    assert books == 11
+    assert books == 8
+
+
+def test_the_guide_carries_no_interlude_act():
+    """ZONE-GUIDE-INTERLUDES-GONE: PoE2 1.0 removed the interludes (the
+    1.0 world_areas export lists no P1_ / P2_ / P3_ area), so the guide has
+    none and lists Acts 1 to 6 only."""
+    assert sorted(SHIPPED["acts"]) == ["G1", "G2", "G3", "G4", "G5", "G6"]
+
+
+def test_shipped_act_5_and_6_goals_cite_the_snapshot():
+    """Acts 5 and 6 have no permitted source but the export (decision 0043):
+    every entry cites it, and no reward is claimed."""
+    for key in ("G5", "G6"):
+        act = SHIPPED["acts"][key]
+        assert act["src"] == "snapshot:world_areas", key
+        for zone, z in act["zones"].items():
+            assert z["src"] == "snapshot:world_areas", (key, zone)
+            assert "optional" not in z and "boss" not in z, (key, zone)
+    v = zoneguide.view(SHIPPED, {}, "G5_1", "Oriath Harbour", False, 54, 54, None)
+    assert v["act"] == "Act 5" and v["next"] == "The Hideaway"
+    assert v["objective"] and v["short"] == "Next: The Hideaway"
 
 
 def test_a_skipped_zone_shows_no_act_default_only_its_waypoint(tmp_path):
