@@ -483,6 +483,48 @@ def test_pinned_mod_runes_shape_and_hash():
         f"PoB data drift: no augment count recorded for this commit; read "
         f"{pobtext.AUGMENTS} and add it to AUGMENTS_BY_COMMIT. {AUGMENT_HINT}")
     assert len(idx) == want, f"PoB data drift: {len(idx)} augments parsed. {AUGMENT_HINT}"
+    problem = slot_keys_problem(idx, AUGMENT_SLOT_KEYS_BY_COMMIT.get(pins["pob2"]["commit"]))
+    assert problem is None, f"PoB data drift: {problem}. {AUGMENT_HINT}"
+
+
+# TC-SHIELD-TYPES-1-0: the count alone stayed green when v0.26.0 split the
+# "shield" slot key into four, so the key set is pinned too; a pin move records
+# its own set and checks augment.CLASS_KEYS against it
+AUGMENT_SLOT_KEYS_BY_COMMIT = {
+    "3d6df1a6600976d50131baa5698e606f31e51db5": frozenset((
+        "armour", "body armour", "boots", "bow", "buckler", "caster",
+        "crest shield", "crossbow", "dagger", "focus", "gloves", "helmet",
+        "one hand mace", "one hand sword", "quarterstaff", "sceptre", "spear",
+        "staff", "sword", "talisman", "targe", "tower shield", "trap",
+        "two hand mace", "two hand sword", "wand", "weapon")),
+}
+
+
+def slot_keys_problem(idx, want):
+    """None when the parsed augments use exactly the `want` slot keys, else
+    what was lost or added."""
+    if want is None:
+        return "no augment slot key set recorded for this commit"
+    have = {k for entry in idx.values() for k in entry["slots"]}
+    if have == want:
+        return None
+    return f"augment slot keys lost {sorted(want - have)}, added {sorted(have - want)}"
+
+
+def test_slot_keys_problem_names_lost_and_added_keys():
+    idx = {"a": {"slots": {"weapon": {}, "targe": {}}}, "b": {"slots": {"armour": {}}}}
+    want = frozenset(("weapon", "targe", "armour"))
+    assert slot_keys_problem(idx, want) is None
+    assert "lost ['shield'], added []" in slot_keys_problem(idx, want | {"shield"})
+    assert "lost [], added ['targe']" in slot_keys_problem(idx, want - {"targe"})
+    assert "no augment slot key set" in slot_keys_problem(idx, None)
+
+
+def test_new_shield_and_trap_keys_are_pinned_and_mapped():
+    from server.al.theorycraft import augment
+    keys = AUGMENT_SLOT_KEYS_BY_COMMIT[bridge._load_pins()["pob2"]["commit"]]
+    for name in ("tower shields", "targes", "crest shields", "bucklers", "traps"):
+        assert augment.CLASS_KEYS[name][1] in keys, name
 
 
 # augments in ModRunes.lua per pinned PoB commit (v0.23.1, v0.25.0, v0.26.0);

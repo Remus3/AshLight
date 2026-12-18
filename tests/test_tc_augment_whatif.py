@@ -174,6 +174,42 @@ def test_keys_follow_pob_augment_types():
     assert augment.keys_for(p(ADVANCED_RING)) is None
 
 
+def _classed(item_class):
+    return ("Item Class: %s\nRarity: Rare\nDusk Ward\nExample Base\n--------\n"
+            "Sockets: S\n--------\nItem Level: 40\n--------\n"
+            "+30 to maximum Life\n" % item_class)
+
+
+# TC-SHIELD-TYPES-1-0: (item class, PoB augment keys, gear slot). Keys follow
+# PoB Classes/Item.lua GetSocketedAugmentTypes at the v0.26.0 pin; a trap is a
+# two-hand weapon base
+@pytest.mark.parametrize("item_class, keys, slot", [
+    ("Tower Shields", ("armour", "tower shield"), "Weapon 2"),
+    ("Targes", ("armour", "targe"), "Weapon 2"),
+    ("Crest Shields", ("armour", "crest shield"), "Weapon 2"),
+    ("Bucklers", ("armour", "buckler"), "Weapon 2"),
+    ("Traps", ("weapon", "trap"), "Weapon 1"),
+    ("Shields", ("armour", "shield"), "Weapon 2"),
+])
+def test_shield_classes_and_traps_get_their_augments_and_slot(item_class, keys, slot):
+    base_key, own_key = keys
+    index = pobtext.parse_augments(runes_text(extra=[_rune("Own Kind Rune", [
+        (own_key, "Rune", ["+7% to Cold Resistance"], 15)])]))
+    parsed = item_parser.parse(_classed(item_class))
+    assert augment.keys_for(parsed) == keys
+    assert augment.room(parsed) is True
+    names = [c["name"] for c in augment.candidates(parsed, index)]
+    assert "Own Kind Rune" in names
+    assert ("Heart Core" in names) is (base_key == "armour")
+    assert ("Swift Rune" in names) is (base_key == "weapon")
+    assert tc_evaluate.slots_for_class(item_class) == (slot,)
+
+
+def test_an_unknown_shield_class_is_not_guessed():
+    assert augment.keys_for(item_parser.parse(_classed("Kite Shields"))) is None
+    assert tc_evaluate.slots_for_class("Kite Shields") == ()
+
+
 def test_candidates_one_per_family_bonded_left_out():
     cands = augment.candidates(item_parser.parse(SOCKETED_BOW), INDEX)
     names = [c["name"] for c in cands]

@@ -62,7 +62,11 @@ _BONDED = "Bonded:"
 # PoB Classes/Item.lua GetSocketedAugmentTypes and src/Data/Bases (pin
 # 7d6f530c): weapon bases have a weapon table, wands / staves / sceptres
 # are "caster", armour bases (bucklers: a shield of subType Evasion) are
-# "armour"; the specific key is PoB's base type, lower case
+# "armour"; the specific key is PoB's base type, lower case.
+# TC-SHIELD-TYPES-1-0 (pin 3d6df1a6, research 0076 F1): PoB splits shields by
+# subType into "tower shield", "targe", "crest shield" and "buckler" and has no
+# "shield" key any more; traps are weapon bases. The 1.0 "Item Class:" line is
+# unseen, so the old "shields" stays (it gets the "armour" rows only there)
 CLASS_KEYS = {
     "bows": ("weapon", "bow"),
     "crossbows": ("weapon", "crossbow"),
@@ -86,6 +90,10 @@ CLASS_KEYS = {
     "boots": ("armour", "boots"),
     "body armours": ("armour", "body armour"),
     "shields": ("armour", "shield"),
+    "tower shields": ("armour", "tower shield"),
+    "targes": ("armour", "targe"),
+    "crest shields": ("armour", "crest shield"),
+    "traps": ("weapon", "trap"),
     "bucklers": ("armour", "buckler"),
     "foci": ("armour", "focus"),
 }
