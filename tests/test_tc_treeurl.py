@@ -161,6 +161,15 @@ def test_build_with_ascendancy_and_weapon_sets(tree):
     assert by[9995]["weapon_set"] is None and by[44343]["override"] == DEX
 
 
+def test_third_weapon_set_leaves_the_set_byte_out(tree):
+    """TC-WEAPON-SET-3: unknown whether the game's link accepts set 3."""
+    nodes = (START, 52980) + ATTR + (48198,)
+    b = model.parse(xml(nodes=nodes, extra='<WeaponSet3 nodes="48198"/>'))
+    assert b.active_spec.weapon_sets == {48198: 3}
+    link = treeurl.from_build(b, tree)
+    assert link and link == treeurl.from_build(model.parse(xml(nodes=nodes)), tree)
+
+
 def test_no_link_when_not_checkable(tree):
     assert treeurl.from_build(model.parse(xml(asc="Titan")), tree) is None
     assert treeurl.from_build(model.parse(xml(cls="Nobody")), tree) is None

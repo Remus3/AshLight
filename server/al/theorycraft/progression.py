@@ -737,9 +737,10 @@ def _points(source, main, asc, level, build, spec, trial, guide_books):
             else:
                 lines.append(words.SPIRIT_ONLY.format(spirit=_num(spirit)))
         if spec is not None and spec.weapon_sets:
-            one = sum(1 for v in spec.weapon_sets.values() if v == 1)
-            two = sum(1 for v in spec.weapon_sets.values() if v == 2)
-            lines.append(words.WEAPON_SETS.format(one=one, two=two))
+            one, two, three = (sum(1 for v in spec.weapon_sets.values() if v == k)
+                               for k in (1, 2, 3))
+            line = words.WEAPON_SETS_3 if three else words.WEAPON_SETS
+            lines.append(line.format(one=one, two=two, three=three))
     label, found, _here = guide_books
     if label is None:
         lines.append(words.BOOKS_UNKNOWN)

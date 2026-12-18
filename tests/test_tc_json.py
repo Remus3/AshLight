@@ -186,3 +186,23 @@ def test_weapon_set_membership_kept():
                                                          "WeaponSet2": "60,20"}
     # the generated XML is still a lossless share code
     assert codec.decode(b.to_code()) == b.raw_xml
+
+
+def test_third_weapon_set_kept():
+    """TC-WEAPON-SET-3: both third-set weapons and the third set's nodes."""
+    weapons = [("Weapon", "Example Mace"), ("Offhand", "Example Shield"),
+               ("Weapon2", "Example Spear"), ("Offhand2", "Example Buckler"),
+               ("Weapon3", "Example Wand"), ("Offhand3", "Example Focus")]
+    doc = {"class": "Monk", "level": 90,
+           "passives": {"hashes": [10], "specialisations": {
+               "set1": [20], "set2": [30], "set3": [40, 50]}},
+           "equipment": [{"rarity": "Normal", "typeLine": base, "inventoryId": inv,
+                          "x": 0, "y": 0} for inv, base in weapons]}
+    b = charjson.from_json(_text(doc))
+    assert {slot: item.base for slot, item in b.gear.items()} == {
+        "Weapon 1": "Example Mace", "Weapon 2": "Example Shield",
+        "Weapon 1 Swap": "Example Spear", "Weapon 2 Swap": "Example Buckler",
+        "Weapon 1 Set 3": "Example Wand", "Weapon 2 Set 3": "Example Focus"}
+    assert b.active_spec.weapon_sets == {20: 1, 30: 2, 40: 3, 50: 3}
+    # the saved share code carries them too
+    assert model.from_code(b.to_code()).to_dict() == b.to_dict()

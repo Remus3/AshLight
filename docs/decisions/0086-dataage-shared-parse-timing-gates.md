@@ -28,3 +28,24 @@ that ran 17 timing tests under contention.
 
 The loop's gated whole-suite run fails these two tests again on a quiet machine;
 then bisect the attach-time get().
+
+## Note 2026-12-18 - TC-WEAPON-SET-3 gate findings
+
+Decision: the three round 1 gate failures of row TC-WEAPON-SET-3 stand with no
+code change, as load noise:
+
+- tests/test_al_loop_gate_cache.py::test_moved_main_is_gated_again_before_push
+- tests/test_budgets.py::test_resume_scan_of_full_32mb_cap_under_500ms
+- tests/test_budgets.py::test_full_tree_frame_cost_and_ram_ceiling
+
+Why: the diff reads and counts a third weapon set; it touches no loop tool,
+Client.txt scan, full_view or web/ file. In targeted runs the first two passed
+every time. The frame test varied around its 8.0 ms budget on identical input
+(8.60 and 8.67 ms red, then eleven green runs from 5.12 to 7.43 ms). It was not
+run on main from this lane.
+
+Alternatives: raise the frame budget (rejected, no cost added to that path);
+skip the tests (rejected, they stay the loop's gate).
+
+Reverses if: any of the three fails on a quiet machine with only this diff;
+then file a regression row and bisect.

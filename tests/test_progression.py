@@ -214,6 +214,25 @@ def test_a_pob_build_shows_its_active_spec_with_no_due_nodes(tree):
         "Here: A book of 2 points - bring the demo lute back.")}]
 
 
+@pytest.mark.parametrize("sets, line", [
+    ({1: [1001, 1002], 2: [1003], 3: [1004, 1005, 1006]},
+     "Weapon set points: 2 on set 1, 1 on set 2, 3 on set 3"),
+    ({3: [1004]}, "Weapon set points: 0 on set 1, 0 on set 2, 1 on set 3"),
+    # a build without a third set reads as before
+    ({1: [1001, 1002], 2: [1003]}, "Weapon set points: 2 on set 1, 1 on set 2"),
+    ({1: [1001]}, "Weapon set points: 1 on set 1, 0 on set 2"),
+    (None, None),
+])
+def test_every_weapon_set_is_kept_and_counted(tree, sets, line):
+    """TC-WEAPON-SET-3: PoB's WeaponSet3 nodes keep their set."""
+    b = pf.build(tree, 30, weapon_sets=sets)
+    assert b.active_spec.weapon_sets == {n: k for k, ids in (sets or {}).items()
+                                         for n in ids}
+    m = progression.build_model(build=b, tree=tree, level=30, area_id="G1_4",
+                                zone="Demo Farm", guide=pf.GUIDE)
+    assert [p for p in m["points"] if p.startswith("Weapon set")] == ([line] if line else [])
+
+
 def test_pick_specs_falls_back_to_the_active_spec(tree):
     nodes = pf.path_from_start(tree, 40)
     b = pf.model.parse(pf.build_xml(tree, nodes, specs=[("Level 1-20", nodes[:15]),
