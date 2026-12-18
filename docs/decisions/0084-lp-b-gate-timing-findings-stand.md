@@ -60,3 +60,32 @@ the B14 budget number is unchanged; after the slices the window runs
 regardless, so a real regression still fails. Reverses if: the settle
 masks a regression seen locally on a quiet machine, or the window or
 budget changes.
+
+## Amendment 2026-12-18 (TC-BRIDGE-SEND-TIMEOUT, refute round 1)
+
+Decision: the one gate red,
+`tests/test_budgets.py::test_real_loop_body_10_s_worst_case_under_half_percent`,
+stands as load noise. No code change for it and no budget moves.
+
+Why:
+
+- The row changes only `server/al/theorycraft/bridge.py` (the request
+  write gets the call's deadline), its test, and this record.
+- The measured path cannot reach that code: a probe built the test's own
+  worst-case core, ran its ticks and found
+  `server.al.theorycraft.bridge` absent from `sys.modules`.
+- Run alone on this tree with the diff applied, 9 of 10 passed, reading
+  0.000 to 0.616 percent of one core. One run failed at 0.920 percent
+  (46.9 ms, 3 CPU clock steps of 15.6 ms), so the red reproduces without
+  the changed code loaded.
+- Decision 0002 names a 3-step red on a quiet main as its reversal. These
+  runs do not show the machine was quiet and were not made on main, so
+  that is not established here. A follow-up row should measure B1 on a
+  quiet main (TEST-BUDGET-LOOPBODY-3STEP, to be filed by the integrator).
+
+Alternatives: raise the bound or allow a second clock step (rejected,
+decision 0002 budgets are settled); add a rerun (rejected, decision 0080).
+
+Reverses if: the test fails on a quiet machine with only this diff
+applied (then a regression row and a bisect), or the loop body comes to
+load the bridge.
