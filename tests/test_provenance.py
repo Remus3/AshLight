@@ -359,8 +359,9 @@ def test_new_or_changed_guide_entries_carry_their_own_src_and_checked(tmp_path):
     assert len(BASELINE) == 101
     found = _new_or_changed(guide)
     narrowed = sorted(k for k, (_, how) in found.items() if how == "narrowed")
-    # 11 book rewords (S5 f) plus the 49 other CARD-LINE-LIMIT-COPY2 shorts
-    assert len(narrowed) == 60
+    # 8 book rewords (S5 f) plus the other CARD-LINE-LIMIT-COPY2 shorts left
+    # after ZONE-GUIDE-INTERLUDES-GONE removed the interlude acts
+    assert len(narrowed) == 47
     assert all(len(s) <= 26 < len(o) for s, o in SHORT_REWORD.items())
     for key, (entry, how) in found.items():
         if how == "narrowed":
