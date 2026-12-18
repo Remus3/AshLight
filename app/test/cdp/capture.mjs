@@ -78,6 +78,14 @@ const CI = process.env.AL_CI === "1";
 // one loopback GET (core or DevTools); decision 0080 widens it 3x in CI,
 // where a cold headless browser can take over 5 s to list its targets
 const GET_MS = CI ? 15000 : 5000;
+// REL-CI-RELEASE-FLAKES (decision 0080): how long a dashboard shot keeps
+// polling for its first shot-clock state frame after the settle wait. 0
+// locally (one check, unchanged); under AL_CI one widened GET bound (3x
+// 5000 ms), since a slow runner's page can still be on its first
+// /api/state read.
+export function frameWaitMs(ci = CI) {
+  return ci ? 15000 : 0;
+}
 
 // The browser command: headless only, no window, no GPU, no extension, no
 // first-run UI, an OS-chosen DevTools port. Frozen: no option changes it.
@@ -500,7 +508,14 @@ async function capture(opts, target) {
     if ((await evaluate(tabShown)) !== true) {
       throw new Error(`the ${opts.tab} tab is no longer shown`);
     }
-    const frames = want.overlay ? null : await evaluate("window.__alShotFrames");
+    let frames = want.overlay ? null : await evaluate("window.__alShotFrames");
+    if (!want.overlay) {
+      const until = Date.now() + frameWaitMs();
+      while (!(frames > 0) && Date.now() < until) {
+        await sleep(100);
+        frames = await evaluate("window.__alShotFrames");
+      }
+    }
     if (!want.overlay && !(frames > 0)) {
       throw new Error("the dashboard got no state frame on the shot clock");
     }

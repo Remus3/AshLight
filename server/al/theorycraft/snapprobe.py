@@ -63,8 +63,11 @@ PROBES = {
     "mods": {"kind": "object", "min": 4000, "fields": ()},
     "stats": {"kind": "object", "min": 5000, "fields": ()},
     # tradestats.build_index (trade_stats rows)
+    # weights_min: the fewest DEFAULT_WEIGHTS keys that must map (the
+    # 2026-12-17 repoe-fork file kept every trade_stats key but nulled
+    # every row and emptied English, so a key count alone passed it)
     "stat_translations": {"kind": "list", "min": 2000, "fields": ("trade_stats",),
-                          "weights": True},
+                          "weights": True, "weights_min": 1},
     # treedata.parse: the nodes object, each node's name and stats
     "skilltree": {"kind": "object", "container": "nodes", "min": 500,
                   "fields": ("name", "stats")},
@@ -190,6 +193,10 @@ def probe(name, doc, table=None):
                    reason=f"only {out['names']} gem names, at least {named} expected")
     elif out["missing"]:
         out.update(verdict=FAIL, reason="no entry has " + ", ".join(out["missing"]))
+    elif spec.get("weights") and out["weights"]["mapped"] < int(spec.get("weights_min") or 0):
+        out.update(verdict=FAIL,
+                   reason=(f"only {out['weights']['mapped']} of {out['weights']['keys']}"
+                           " weight keys map to a trade id"))
     return out
 
 

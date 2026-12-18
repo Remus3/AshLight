@@ -328,6 +328,16 @@ def test_live_calc_outputs_for_build_view():
         # CalcDefence values the saved build lacks, from the live calc
         assert "StunThreshold" in ids and "IgniteAvoidChance" in ids
         assert doc["calc_on"] is True
-        assert out.get("LifeUnreserved") == pytest.approx(b.stats["LifeUnreserved"], rel=1e-6)
+        # the saved build's stats are the reference tag's; another tag's
+        # numbers move with PoB data and stand on the session's dated
+        # acceptance (decision 0028 amendment, LOOP-DRIFT-REF)
+        import tc_live_util
+        tag = tc_live_util.tested_tag()
+        if ref[0]["pob"] == tag:
+            assert out.get("LifeUnreserved") == pytest.approx(b.stats["LifeUnreserved"],
+                                                              rel=1e-6)
+        else:
+            assert tc_live_util.accepted_for(ref[0], tag) is not None
+            assert out.get("LifeUnreserved") > 0
     finally:
         bridge.shutdown_shared()

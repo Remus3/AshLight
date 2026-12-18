@@ -114,6 +114,32 @@ guide with a Checks note.
   old fixed rule (more than 2 levels under) equals the default. The
   "push" band is unchanged.
 
+## Amendment 2026-12-17 (ZONE-GUIDE-INTERLUDES-GONE)
+
+- The interludes are gone. The repoe-fork world_areas export of
+  2026-12-17 (the first with `G5_` / `G6_` areas) lists no `P1_` / `P2_` /
+  `P3_` area and links Act 4 to Act 5 to Act 6 to the endgame; research
+  0038 recorded the announced removal at 1.0. The guide acts P1-P3 and the
+  `G6` "Interlude" entry are removed. acts.py still reads `P` ids, so old
+  run history keeps its labels. The point books in the guide are now 8.
+- Acts 5 and 6 are authored from `snapshot:world_areas` alone: zone names,
+  links, town flag and whether a zone has a boss. `next` is the zone on the
+  shortest link route to the next act; a zone off that route is
+  `"main": false`. No reward, boss name or element, layout tip or act
+  default is claimed. Where two routes are equally short (Fallen Estates)
+  no `next` is given.
+- Ruling (adjudicator, 2026-12-17): remove P1-P3 now and drop the
+  `test_zone_guide.py` skip for unlisted acts (added in af2650f9), without
+  the row's later export or patch notes. Neither was read: the patch notes
+  are on GGG's forum, which is never read (decision 0050), this lane cannot
+  run tools/webfetch.py, and the only export it has is the 2026-12-17 one.
+  The evidence is that export and the announced removal in research 0038
+  (a press source, not the shipped game).
+- Alternative: keep P1-P3 until a second export. Rejected: with no skip,
+  the snapshot test fails on acts the export no longer lists.
+- Reverses if: a later export or the player's log shows `P` area ids again
+  (restore the acts from git), or a zone link or boss proves wrong in play.
+
 ## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
 
 The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.

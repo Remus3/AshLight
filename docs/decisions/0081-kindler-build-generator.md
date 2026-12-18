@@ -295,3 +295,35 @@ decision 0114 part A. Points 9 and 15 and the template schema: a final
 "endgame" stage kind, text respec advice as a set difference, and the
 "no uniques" toggle with constraints.no_uniques and per-slot
 allows_unique; decision 0115.
+
+## Amendment 2026-12-17 (KINDLER-INTERLUDE-LABEL)
+
+- Decision: the 54 to 64 stage is labelled "Acts 5 and 6". In the
+  `snapshot:world_areas` export of 2026-12-17, Act 4 areas stop at level
+  53, Act 5 areas run 54 to 60 and Act 6 areas start at 61. The stage id
+  stays `interludes`: it is internal and the label is what is shown. This
+  closes the "Not changed" point of the gem rename amendment below.
+- Alternative: a level-only label ("Levels 54 to 64"). Rejected: the
+  other stages are named by act.
+- Reverses if: a later export moves the Act 5 or Act 6 area levels out of
+  the band.
+
+## Amendment 2026-12-17 (gem renames in the 1.0 export)
+
+- Decision: the templates use the names the game now shows, matched by
+  item id in the cached base_items snapshot of 2026-12-17: "Lightning
+  Penetration" is "Elemental Penetration", "Projectile Acceleration I" is
+  "Projectile Acceleration", "Overcharge" is "Overamplification". The
+  renames landed in commit af2650f9, when the refreshed shared cache failed
+  the gem name and gem level tests; this entry records them.
+- Known cost: the pinned PoB (v0.25.0) predates 1.0. Its Gems.lua has
+  "Lightning Penetration" and no "Elemental Penetration", so Kindler's
+  PoB numbers may leave that support out until the pin moves (TC-DRIFT).
+  The other two new names were not checked against it.
+- Not changed: the template stage labelled "Interludes" is an area level
+  band (54 to 64), so it still triggers; its label is stale, filed as row
+  KINDLER-INTERLUDE-LABEL.
+- Alternative: keep the old names and relax the tests. Rejected: the
+  player could not find those gems in game.
+- Reverses if: a later export restores a name, or a live copy shows a
+  different one.

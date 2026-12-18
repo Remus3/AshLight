@@ -1,6 +1,7 @@
 """GP-09 (decision 0080): what a test does differently on a CI runner.
 
-AL_CI=1 is set only in .github/workflows/ci.yml. Decision 0002's timing
+AL_CI=1 is set only in .github/workflows/ci.yml and release.yml (amended
+2026-12-17). Decision 0002's timing
 budgets are for the player's PC; a shared runner is slower and noisier,
 so a wall-clock or CPU-share budget assert skips there with the measured
 value printed, after the test's structural checks ran. Waits that only

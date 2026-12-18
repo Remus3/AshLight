@@ -1,2 +1,0 @@
-- [ ] W50-FLEET-3 (review) Sweep the unmerged lane refs (99 per Fleet Insights W50, order N4d50c2 item 4): merge each or retire it (archive-ref then delete; irreplaceable goes via the Recycle Bin, method said first; a keep ref held by an open loop item is kept with that reason). ACCEPT: unmerged lane refs under 20, or each remaining ref has a keep reason in a dated docs/ops record. ZERO-CLICK: one session pass. BLOCKED: session (git branch / update-ref / merge are outside the lane allow list).
-  Blocked since 2026-12-13, unblocks on 2026-12-14.
