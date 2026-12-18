@@ -306,17 +306,44 @@ def test_two_builds_give_identical_sums(tmp_path, monkeypatch):
     assert net.calls == []
 
 
+def test_one_build_starts_few_git_processes(tmp_path, monkeypatch):
+    # TEST-RELEASE-ASSETS-FLAKE: each process start is slow on a loaded box,
+    # so blob reads go through `git cat-file --batch`, not one git per file.
+    repo = _scratch(tmp_path, extra={
+        "scripts/install.ps1": INSTALLER,
+        "docs/decisions/9001-poe-ninja-yes.md": YES_DECISION,
+        "docs/decisions/9002-other.md": "# 9002\n"})
+    started = []
+
+    class Spy(subprocess.Popen):
+        def __init__(self, args, *a, **k):
+            started.append(args[:2])
+            super().__init__(args, *a, **k)
+
+    monkeypatch.setattr(subprocess, "Popen", Spy)
+    _build(repo, tmp_path, "out")
+    assert len(started) <= 13, started
+
+
 def test_cli_builds_twice_with_identical_sums(tmp_path):
     repo = _scratch(tmp_path)
-    env = dict(os.environ, AL_SIDECAR_ROOT=str(tmp_path / "sidecar"),
-               AL_LEAK_NEEDLES=NEEDLE)
+    # One Python per build: without AL_REL_ANY_PYTHON an unpinned interpreter
+    # probes `py` and re-runs itself, three starts per build (the re-exec is
+    # covered in test_release_tool.py).
+    env = dict(os.environ, AL_LEAK_NEEDLES=NEEDLE, AL_REL_ANY_PYTHON="1")
+    # The two builds share nothing but the repo, so they run side by side:
+    # the call costs one build's wall time, not two (TEST-SLOW-BUDGET).
+    procs = [subprocess.Popen(
+        [sys.executable, str(ROOT / "tools" / "release.py"), "build",
+         "--root", str(repo), "--ref", "HEAD", "--out", str(tmp_path / name)],
+        cwd=str(ROOT), env=dict(env, AL_SIDECAR_ROOT=str(tmp_path / ("s-" + name))),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        for name in ("c1", "c2")]
     outs = []
-    for name in ("c1", "c2"):
-        proc = subprocess.run(
-            [sys.executable, str(ROOT / "tools" / "release.py"), "build",
-             "--root", str(repo), "--ref", "HEAD", "--out", str(tmp_path / name)],
-            cwd=str(ROOT), env=env, capture_output=True, text=True, check=False)
-        assert proc.returncode == 0, proc.stderr
+    for name, proc in zip(("c1", "c2"), procs):
+        stdout, stderr = proc.communicate()
+        assert proc.returncode == 0, stderr
+        assert "re-running" not in stdout
         outs.append((tmp_path / name / "SHA256SUMS.txt").read_bytes())
     assert outs[0] == outs[1]
     assert len(outs[0].splitlines()) == 4
