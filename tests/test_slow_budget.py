@@ -140,8 +140,10 @@ def test_suite_clock_starts_at_the_runner_mark(tmp_path):
 
 
 def test_five_worst_call_times_are_printed_in_order(tmp_path):
+    # 150 ms apart: scheduler jitter on a loaded box must not swap neighbours,
+    # and the longest (0.9 s) stays under the 1.5 s unmarked ceiling.
     body = "import time\n" + "".join(
-        f"\ndef test_t{i}():\n    time.sleep({i * 0.06:.2f})\n" for i in range(1, 7))
+        f"\ndef test_t{i}():\n    time.sleep({i * 0.15:.2f})\n" for i in range(1, 7))
     project = _project(tmp_path, {"test_worst.py": body})
     rc, out, _ = _run(project)
     assert rc == 0, out
