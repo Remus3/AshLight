@@ -32,6 +32,8 @@ DELIVERY_REL = CONTROL_REL / "delivery.jsonl"  # plan 093: one line per destinat
 # main serialize on MERGE_LOCK_REL; one push worker at a time (PUSH_WORKER_REL)
 MERGE_LOCK_REL = CONTROL_REL / "merge.lock"
 PUSH_WORKER_REL = CONTROL_REL / "push_worker.json"
+# LOOP-ADJ-GATE-RACE: one <ID>.lock per parked item being gated, ruled on or moved
+ADJ_LOCKS_REL = CONTROL_REL / "adjudicate_locks"
 # LOOP-WAVE-HOLD (F-033, AUTO-06): {wave, prefixes, time} written by the
 # session at wave start, removed at wave end (docs/plan/08); a loop merge
 # whose diff touches a held prefix parks as wave-hold; a file older than

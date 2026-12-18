@@ -26,7 +26,8 @@ def test_every_tick_state_path_is_ignored():
     rels = [loop_base.ITEMS_REL / "X-1.json", loop_base.WATCH_REL, loop_base.ORDERS_REL,
             loop_base.BACKOFF_REL, loop_base.GATE_CACHE_REL, loop_base.PUSH_WORKER_REL,
             loop_base.PUSH_LAST_REL, loop_base.CONTROL_REL / ledger_rotate.MARKER,
-            loop_base.LOCK_REL, loop_base.MERGE_LOCK_REL]
+            loop_base.LOCK_REL, loop_base.MERGE_LOCK_REL,
+            loop_base.ADJ_LOCKS_REL, loop_base.ADJ_LOCKS_REL / "X-1.lock" / "pid"]
     for rel in rels:
         assert ignored(rel.as_posix()), rel
 

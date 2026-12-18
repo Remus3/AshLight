@@ -43,6 +43,9 @@ LOOP_TICK_STATE = (
     "ops/loop/control/loop.lock/*",
     "ops/loop/control/merge.lock",
     "ops/loop/control/merge.lock/*",
+    # LOOP-ADJ-GATE-RACE: a live adjudicate run's per-item lock
+    "ops/loop/control/adjudicate_locks",
+    "ops/loop/control/adjudicate_locks/*",
 )
 
 fleet_test_guard.install(globals(), root=ROOT, env_roots={},
