@@ -41,7 +41,8 @@
   var MAX_PATH = 1024; // the core's own cap (logfile.consent_path_ok)
   /* the core's 400 answer (core.record_consent: "path must be a local
      Client.txt or the folder holding it") as what happened and what to do */
-  var BAD_PATH = "AshLight can't use that path. Type the full path to Client.txt or to its folder on this PC.";
+  var BAD_PATH = "AshLight can't use that path. Type the full path to Client.txt or to its folder " +
+    "on this PC. Client.txt is in the logs folder inside the game's install folder.";
   var NOT_SAVED = "Not saved. Try again.";
   var SAVED = "Saved. AshLight uses this path for Client.txt.";
   var OPENER = "rail-reading"; // the rail button that opens the section

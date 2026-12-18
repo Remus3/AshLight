@@ -100,14 +100,15 @@ test("a fallback shows the alternate and the field says which key was taken", ()
   assert.equal(doc.spans[0].textContent, "Ctrl+Shift+F9");
   assert.equal(doc.ids["hotkey-eval"].value, "Ctrl+Alt+K");
   assert.equal(doc.ids["hotkey-eval-said"].textContent,
-    "Another program holds Ctrl+Alt+K, so AshLight uses Ctrl+Shift+F9 instead.");
+    "Another program already uses Ctrl+Alt+K, so AshLight uses Ctrl+Shift+F9 instead.");
   assert.equal(doc.ids["hotkey-toggle-said"].textContent, "");
   // a key the client could not bind at all: off, and said so
   hk.paint(doc, snapOf(entry(null, "Ctrl+Alt+K", false, false),
     entry("Ctrl+Alt+L", "Ctrl+Alt+L", true, false), true));
   assert.equal(doc.spans[0].textContent, "the item check key");
   assert.equal(doc.ids["hotkey-eval-said"].textContent,
-    "Another program holds Ctrl+Alt+K, so this key is off. Type another key.");
+    "Another program already uses Ctrl+Alt+K, so this key is off. Type another key " +
+    "in its box.");
 });
 
 test("the field never changes under the player's fingers", () => {
