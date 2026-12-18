@@ -57,6 +57,10 @@ _ACT = (
     (re.compile(r"^P(\d{1,2})_"), "P", "Interlude {n}"),
 )
 _ENDGAME = re.compile(r"^Map")
+# UTIL-10-DATA: campaign ids the export lists that no player stands in: each
+# act's world map screen ("Act 5", level 1) and developer-only areas.
+_MAP_SCREEN_SUFFIX = "_WorldMap"
+_DEV_NAME_PREFIX = "[DNT"
 
 # Shown under the zone level table whenever it is (decision 0009 item 2).
 ATTRIBUTION = datacredit.ZONE_LEVELS_CREDIT  # one source: theorycraft/datacredit.py
@@ -222,7 +226,8 @@ def load_table(path):
     """{act key: [{"id", "name", "level", "town"}, ...]} from a cached
     world_areas.json (an object keyed by area id; fields `name`,
     `area_level`, `is_town`, as checked 2026-11-17, decision 0020). Only
-    campaign ids (act_of) are kept; a name seen twice in one act keeps its
+    campaign ids (act_of) are kept, without world map screens and "[DNT...]"
+    developer areas; a name seen twice in one act keeps its
     lowest level; rows sort by level, then name; at most ZONES_PER_ACT per
     act. A missing, oversized or malformed file gives {}; a malformed entry
     is skipped."""
@@ -250,6 +255,9 @@ def table_from_doc(doc):
         name = a.get("name")
         level = a.get("area_level")
         if not isinstance(name, str) or not name.strip():
+            continue
+        if (area_id.endswith(_MAP_SCREEN_SUFFIX)
+                or name.strip().startswith(_DEV_NAME_PREFIX)):
             continue
         if not isinstance(level, int) or isinstance(level, bool) or level < 1:
             continue
