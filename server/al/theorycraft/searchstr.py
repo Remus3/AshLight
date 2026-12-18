@@ -21,6 +21,7 @@ dropped from the end to fit, never cut.
 
 import re
 
+from .. import num
 from . import waystone
 
 MAX_LEN = 250
@@ -50,26 +51,22 @@ def join(terms, negate=False, cap=MAX_LEN):
     return None, 0
 
 
-def _num(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-
-
 def _resist_terms(stats):
     terms = []
     for el in ("fire", "cold", "lightning"):
-        v = _num(stats.get(waystone.RES_STAT[el]))
+        v = num.plain(stats.get(waystone.RES_STAT[el]))
         if v is None or v < RES_CAP:
             terms.append(f"{el} res")
     if len(terms) >= 2:
         terms.append("all elemental res")
-    chaos = _num(stats.get(waystone.RES_STAT["chaos"]))
+    chaos = num.plain(stats.get(waystone.RES_STAT["chaos"]))
     if chaos is None or chaos < 0:
         terms.append("chaos res")
     return terms
 
 
 def _defence_terms(stats):
-    life, es = _num(stats.get("Life")), _num(stats.get("EnergyShield"))
+    life, es = num.plain(stats.get("Life")), num.plain(stats.get("EnergyShield"))
     if life is None and es is None:
         return ["maximum life", "maximum energy shield"]
     life, es = life or 0, es or 0

@@ -55,7 +55,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .. import jsonfile
+from .. import jsonfile, num
 
 DIR_NAME = "gem_details"
 STAMP = "stamp.json"
@@ -99,10 +99,6 @@ def plain(raw, cap=LINE_MAX):
         return m.group(2) if m.group(2) is not None else (m.group(3) or "")
     out = " ".join(_MARKUP.sub(shown, raw).split())
     return out[:cap] if out else None
-
-
-def _num(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
 def _levels(per_level):
@@ -184,17 +180,17 @@ def _level_row(skill, sets, level, kind, attack):
     costs = _pick(row, static, "costs")
     if isinstance(costs, dict):
         cl = [{"type": t, "amount": a} for t, a in costs.items()
-              if isinstance(t, str) and COST_ID.match(t) and _num(a) is not None and a > 0]
+              if isinstance(t, str) and COST_ID.match(t) and num.plain(a) is not None and a > 0]
         if cl:
             out["costs"] = cl
     res = _pick(row, static, "reservations")
-    if isinstance(res, dict) and _num(res.get("spirit")) and res["spirit"] > 0:
+    if isinstance(res, dict) and num.plain(res.get("spirit")) and res["spirit"] > 0:
         out["spirit"] = res["spirit"]
-    cd = _num(_pick(row, static, "cooldown"))
+    cd = num.plain(_pick(row, static, "cooldown"))
     if cd and cd > 0:
         out["cooldown_s"] = round(cd / 1000.0, 3)
     if kind == "support":
-        cm = _num(_pick(row, static, "cost_multiplier"))
+        cm = num.plain(_pick(row, static, "cost_multiplier"))
         if cm and cm > 0:
             out["cost_multiplier"] = cm
     shown = []
@@ -206,10 +202,10 @@ def _level_row(skill, sets, level, kind, attack):
             label = _set_label(st)
             if label:
                 one["label"] = label
-        dmg = _num(_pick(srow, sst, "damage_multiplier"))
+        dmg = num.plain(_pick(srow, sst, "damage_multiplier"))
         if dmg and attack:
             one["damage_pct"] = dmg
-        crit = _num(_pick(srow, sst, "crit_chance"))
+        crit = num.plain(_pick(srow, sst, "crit_chance"))
         if crit and crit > 0:
             one["crit_pct"] = round(crit / 100.0, 2)
         one["lines"] = _set_lines(st, level)
@@ -263,7 +259,7 @@ def detail(entry, skills, tag_words):
         doc["description"] = desc
     types = active.get("types") if isinstance(active.get("types"), list) else []
     attack = "Attack" in types
-    cast = _num(skill.get("cast_time"))
+    cast = num.plain(skill.get("cast_time"))
     if cast and cast > 0 and not attack and kind != "support":
         doc["cast_time_s"] = round(cast / 1000.0, 3)
     grants = _grants(granted, skills, doc["name"])
@@ -369,14 +365,14 @@ def _clean_row(row):
         return out
     costs = [c for c in row.get("costs") or () if isinstance(c, dict)
              and isinstance(c.get("type"), str) and COST_ID.match(c["type"])
-             and _num(c.get("amount")) is not None and c["amount"] > 0]
+             and num.plain(c.get("amount")) is not None and c["amount"] > 0]
     req = _requirements(row.get("requirements"))
     if req:
         out["requirements"] = req
     if costs:
         out["costs"] = [{"type": c["type"], "amount": c["amount"]} for c in costs[:4]]
     for f in ("spirit", "cooldown_s", "cost_multiplier"):
-        v = _num(row.get(f))
+        v = num.plain(row.get(f))
         if v is not None and v > 0:
             out[f] = v
     sets = []
@@ -387,7 +383,7 @@ def _clean_row(row):
         if isinstance(s.get("label"), str) and 0 < len(s["label"]) <= 40:
             one["label"] = s["label"]
         for f in ("damage_pct", "crit_pct"):
-            v = _num(s.get(f))
+            v = num.plain(s.get(f))
             if v is not None and v > 0:
                 one[f] = v
         one["lines"] = _text_list(s.get("lines"), LINE_MAX, LINES_MAX)
@@ -420,7 +416,7 @@ class GemDetails:
             out["tags"] = tags
         if isinstance(doc.get("description"), str) and 0 < len(doc["description"]) <= TEXT_MAX:
             out["description"] = doc["description"]
-        cast = _num(doc.get("cast_time_s"))
+        cast = num.plain(doc.get("cast_time_s"))
         if cast is not None and cast > 0:
             out["cast_time_s"] = cast
         grants = _text_list(doc.get("grants"), NAME_MAX, GRANTS_MAX)
