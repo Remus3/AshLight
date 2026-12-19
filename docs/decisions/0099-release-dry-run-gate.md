@@ -141,3 +141,28 @@ before any tag.
 A SHA-only change hides a harmful release.yml edit, the regex misses a
 pin form (the uses-count test fails), GitHub changes the uses: syntax,
 or the operator rules each bump needs its own decision.
+
+## Amendment 2026-12-19 - Node 22.24.0 (NODE-22-24-0)
+
+### Decision
+
+The exact node-version of ci.yml, release.yml, release-dry.yml and
+watch.yml moves from 22.12.0 to 22.24.0, and RELEASE_NORMALISED_SHA256
+moves with that one release.yml line. The Node floor in setup.ps1,
+run.ps1 and the README stays 22.12.0 (the Electron engines field).
+
+### Alternatives
+
+- Mask node-version in the lock like the action SHAs. Rejected: a
+  toolchain change is rare and worth a recorded move.
+- Keep release.yml on 22.12.0. Rejected: release-dry.yml must use the
+  same toolchain as release.yml.
+
+### Why
+
+ROADMAP row NODE-22-24-0 (watch node): a newer patch of the pinned line.
+
+### Reverses if
+
+22.24.0 breaks the dry run, the tag run or the npm tests; then the four
+workflows and the hash go back together.

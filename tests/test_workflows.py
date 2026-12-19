@@ -321,7 +321,7 @@ DRY = WF_DIR / "release-dry.yml"
 PIN_SUB_RX = re.compile(
     rb"(uses:\s*[\w.-]+/[\w./-]+)@[0-9a-f]{40}(?:[ \t]+#[ \t]*v[0-9][\w.+-]*)?")
 RELEASE_NORMALISED_SHA256 = (
-    "b856f8401b784478ef57639b79a2ce90bb4cc18dd82edd5a0819d35424251a07")
+    "0b8a2c34b1ec360824885d5cd961b7dd5fb215238bcd7db128279950a23a0940")
 
 
 def _release_normalised():

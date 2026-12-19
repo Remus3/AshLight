@@ -21,7 +21,7 @@ ATTRS = ROOT / ".gitattributes"
 PINNED_RX = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(?:\.\d+)*$")
 # docs/plan/04 GP-05: the required job keeps these strings exactly.
 FIXED_PY = '"3.11"'
-FIXED_NODE = '"22.12.0"'
+FIXED_NODE = '"22.24.0"'
 PIP_STEP = "python -m pip install --require-hashes -r requirements-dev.txt"
 NPM_STEP = "npm ci --prefix app --ignore-scripts"
 
