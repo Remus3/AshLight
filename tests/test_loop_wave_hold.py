@@ -18,7 +18,8 @@ import al_loop  # noqa: E402
 import loop_base  # noqa: E402
 import loop_merge  # noqa: E402
 
-from al_loopkit import FakeSpawn, deps, git, isolate_git, make_root, real_git  # noqa: E402
+from al_loopkit import (FakeSpawn, deps, git, isolate_git, make_root,  # noqa: E402
+                        memo_tree_key, real_git)
 
 A, B = "GRIND-012", "SEASON-013"
 RM = f"""# AshLight roadmap
@@ -80,7 +81,8 @@ def test_diff_in_a_held_prefix_parks_as_wave_hold_then_merges(tmp_path):
     hold = _hold(root, ["src/", "server/al"], age_s=3600)
     head0 = git(root, "rev-parse", "main")
     sp = _passing(2)
-    d = deps(root, spawn=sp, git=real_git, lane_state=_running)
+    d = deps(root, spawn=sp, git=real_git, lane_state=_running,
+             tree_key=memo_tree_key())
     al_loop.tick(deps=d, no_push=True)
     rec = al_loop.Items(root).get(A)
     assert rec["state"] == "wave-hold" and rec["commit"]
@@ -108,7 +110,8 @@ def test_diff_in_a_held_prefix_parks_as_wave_hold_then_merges(tmp_path):
 def test_hold_file_older_than_48_h_is_reported_not_obeyed(tmp_path):
     root, wt = _world(tmp_path)
     _hold(root, ["src"], age_s=49 * 3600, wave=7)
-    d = deps(root, spawn=_passing(), git=real_git, lane_state=_running)
+    d = deps(root, spawn=_passing(), git=real_git, lane_state=_running,
+             tree_key=memo_tree_key())
     al_loop.tick(deps=d, no_push=True)
     assert al_loop.Items(root).get(A)["state"] == "merged"  # not obeyed
     notice = al_loop.Items(root).get(loop_base.WAVE_HOLD_NOTICE_ID)
