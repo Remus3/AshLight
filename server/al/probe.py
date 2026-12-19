@@ -21,6 +21,7 @@ player. Standard library only.
 """
 
 import argparse
+import http.client
 import json
 import re
 import sys
@@ -160,7 +161,7 @@ def probe(port, out, timeout=TIMEOUT_S):
     try:
         health = _fetch(port, "/api/health", token, timeout)
         debug = _fetch(port, "/api/debug", token, timeout)
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         hello.forget(port)
         return stopped(out, f"no core answers on port {int(port)}")
     render(health, debug, out)

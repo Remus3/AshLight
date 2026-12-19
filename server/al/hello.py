@@ -22,6 +22,7 @@ request error. Nothing here looks at a process (clear of decision 0029).
 
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
@@ -131,8 +132,8 @@ def verify(port, token, opener=None, timeout=3.0):
             data = r.read(MAX_ANSWER + 1)
             if r.status == 200 and len(data) <= MAX_ANSWER:
                 ok = _answer_ok(json.loads(data or b"null"), token, nonce, port)
-    except (OSError, ValueError):
-        ok = False
+    except (OSError, ValueError, http.client.HTTPException):
+        ok = False  # HTTPException: a non-HTTP or cut-off answer
     if ok:
         with _lock:
             _verified.add(_key(port, token))
