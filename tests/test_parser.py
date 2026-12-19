@@ -387,3 +387,129 @@ def test_live1_verified_ids_left_the_unverified_comments():
     for word in ("has been slain. - VERIFIED live", "has left the area. - VERIFIED live",
                  "Trade accepted. - VERIFIED live"):
         assert word in src, word
+
+
+# --- ENGINE-PARSER-SYSTEM-DISPATCH: _system checks a cheap prefix / suffix
+# before each regex. The reference below is the old regex-in-a-row chain;
+# every corpus line must give the same event through both.
+
+_SYSTEM_REGEXES = ("LEVEL_UP", "DEATH", "ENTERED", "AFK", "DND", "JOINED", "LEFT",
+                   "TRADE_ACCEPTED", "TRADE_CANCELLED")
+
+
+def _reference_system(body):
+    p = parser
+    m = p.LEVEL_UP.match(body)
+    if m:
+        return {"type": "level_up", "character": m.group(1), "class": m.group(2),
+                "level": int(m.group(3))}
+    m = p.DEATH.match(body)
+    if m:
+        return {"type": "death", "character": m.group(1),
+                "suicide": m.group(2) == "committed suicide"}
+    m = p.ENTERED.match(body)
+    if m:
+        return {"type": "area_entered", "name": m.group(1)}
+    for rx, kind in ((p.AFK, "afk_changed"), (p.DND, "dnd_changed")):
+        m = rx.match(body)
+        if m:
+            ev = {"type": kind, "on": m.group(1) == "ON"}
+            if m.group(2):
+                ev["autoreply"] = m.group(2)
+            return ev
+    m = p.JOINED.match(body)
+    if m:
+        return {"type": "player_joined_area", "character": m.group(1)}
+    m = p.LEFT.match(body)
+    if m:
+        return {"type": "player_left_area", "character": m.group(1)}
+    if p.TRADE_ACCEPTED.match(body):
+        return {"type": "trade_accepted"}
+    if p.TRADE_CANCELLED.match(body):
+        return {"type": "trade_cancelled"}
+    return {"type": "unknown_system_line", "body": body}
+
+
+_FIXTURES = Path(__file__).parent / "fixtures"
+_EDGE_BODIES = (
+    "Ash (Witch) is now level 7", "Ash (Witch) is now level 7.", "Ash is now level 7",
+    "Ash has been slain", "Ash has been slain.", "Ash has committed suicide.",
+    "Ash has been slain by a Zombie.", "You have entered Clearfell.",
+    "You have entered Clearfell", "AFK mode is now ON. Autoreply \"brb\"",
+    "AFK mode is now OFF.", "DND mode is now ON.", "DND mode is now OFF. x 3",
+    "Pal has joined the area.", "Pal has left the area", "Trade accepted.",
+    "Trade cancelled", "Trade accepted by nobody", "Trade window opened",
+    "AFK mode is now ON. Ash has been slain.",
+    "You have entered X (Y) is now level 5", "AFK mode is now ON. Pal has left the area.",
+    "", ".", "x", "slain", "the area.", "Trade ", "Some new system message.",
+    "12 items were identified",
+)
+
+
+def _corpus_lines():
+    paths = sorted(p for p in _FIXTURES.rglob("*") if p.is_file()
+                   and p.suffix == ".txt" and "client" in p.name.lower())
+    assert len(paths) >= 5, paths
+    lines = []
+    for path in paths:
+        lines.extend(path.read_text(encoding="utf-8").splitlines())
+    lines.extend(P + ": " + body for body in _EDGE_BODIES)
+    lines.extend(P + ":  " + body + "  " for body in _EDGE_BODIES)
+    return lines
+
+
+def test_system_dispatch_same_events_as_regex_chain(monkeypatch):
+    lines = _corpus_lines()
+    new = [parser.parse_line(ln) for ln in lines]
+    monkeypatch.setattr(parser, "_system", _reference_system)
+    old = [parser.parse_line(ln) for ln in lines]
+    assert new == old
+    assert sum(1 for e in new if e and e["type"] == "unknown_system_line") > 0
+    assert sum(1 for e in new if e and e["type"] == "level_up") > 0
+
+
+class _Counting:
+    def __init__(self, rx, calls):
+        self._rx = rx
+        self._calls = calls
+
+    def match(self, text):
+        self._calls.append(self._rx.pattern)
+        return self._rx.match(text)
+
+
+def _count_calls(monkeypatch):
+    calls = []
+    for name in _SYSTEM_REGEXES:
+        monkeypatch.setattr(parser, name, _Counting(getattr(parser, name), calls))
+    return calls
+
+
+def test_unknown_system_body_runs_at_most_one_regex(monkeypatch):
+    calls = _count_calls(monkeypatch)
+    for body in ("Some new system message.", "12 items were identified",
+                 "Ash is now level 7", "Ash has been slain by a Zombie.",
+                 "Trade window opened", "You have entered", "slain", "x", ""):
+        del calls[:]
+        ev = parser._system(body)
+        assert ev["type"] == "unknown_system_line", body
+        assert len(calls) <= 1, (body, calls)
+    del calls[:]
+    parser._system("Some new system message.")
+    assert calls == []  # no prefix / suffix anchor: no regex at all
+
+
+def test_known_system_body_runs_exactly_one_regex(monkeypatch):
+    calls = _count_calls(monkeypatch)
+    for body, kind in (("Ash (Witch) is now level 7", "level_up"),
+                       ("Ash has been slain.", "death"),
+                       ("You have entered Clearfell.", "area_entered"),
+                       ("AFK mode is now ON.", "afk_changed"),
+                       ("DND mode is now OFF.", "dnd_changed"),
+                       ("Pal has joined the area.", "player_joined_area"),
+                       ("Pal has left the area.", "player_left_area"),
+                       ("Trade accepted.", "trade_accepted"),
+                       ("Trade cancelled.", "trade_cancelled")):
+        del calls[:]
+        assert parser._system(body)["type"] == kind, body
+        assert len(calls) == 1, (body, calls)
