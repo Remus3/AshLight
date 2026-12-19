@@ -305,6 +305,15 @@ Still to verify live: death, whispers in/out and the trade templates, party
 and guild chat, AFK / DND, joined / left, Trade accepted, hideout scene
 names, `Load Source`.
 
+Read-back (TEST-LIVE-CLICKS, 2026-12-19): `python tools/live1_report.py` on
+the operator's parse ledger prints `zone`, `character`, `level`, `act` and
+`session_timer` as seen (normal play only, nothing clicked or typed in the
+game by any tool; ledger hits dated 2026-11-21 to 2026-11-29, accessed
+2026-12-19). Each field is a stored True / False that stays True once set, so
+it shows each was read live at least once, not that all five came from one
+game run or from a town or hideout. The per-item verdicts above this note are
+unchanged here; they belong to the LIVE-1 rows.
+
 ## Event schema proposal
 
 All events carry `ts_local` (ISO 8601 without zone, from the line), `counter` (int), `raw` (original
