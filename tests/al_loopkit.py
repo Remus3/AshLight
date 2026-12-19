@@ -186,6 +186,26 @@ def py_tree_key(cwd):
     return "py" + h.hexdigest()
 
 
+def memo_tree_key(real=None):
+    """TEST-SLOW-GATECACHE: a Deps tree_key that returns the real git tree ids
+    (GateCache.carry diffs them) but runs git once per distinct content, not on
+    every call: 3 to 5 git processes saved per repeat. py_tree_key sees every
+    content change, so a moved tree is never answered from the memo. One memo
+    per call of this factory; a None key is not remembered."""
+    real, memo = real or al_loop.tree_key, {}
+
+    def key(cwd):
+        content = py_tree_key(cwd)
+        if content is None or memo.get(content) is None:
+            found = real(cwd)
+            if content is None:
+                return found
+            memo[content] = found
+        return memo[content]
+
+    return key
+
+
 def deps(root, **over):
     seen = {"launch": [], "record": []}
     if _STUB["on"]:

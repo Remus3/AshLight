@@ -115,3 +115,30 @@ def test_deps_uses_the_stand_ins_only_when_opted_in(tmp_path, monkeypatch):
     assert d.git is L.stub_default_git and d.tree_key is L.py_tree_key
     d = L.deps(root, git=L.real_git)
     assert d.git is L.real_git and d.tree_key is L.py_tree_key
+
+
+def test_memo_tree_key_is_the_real_key_once_per_content(tmp_path):
+    """TEST-SLOW-GATECACHE: the wrapped key's own ids, asked for again only
+    when the content changed. No git here: a .git directory is enough."""
+    root, calls = tmp_path / "repo", []
+    (root / ".git").mkdir(parents=True)
+    (root / "a.py").write_text("x = 1\n", newline="\n")
+
+    def real(cwd):
+        calls.append(cwd)
+        return f"id{len(calls)}" if (Path(cwd) / ".git").exists() else None
+
+    key = L.memo_tree_key(real)
+    assert key(root) == key(root) == "id1" and len(calls) == 1
+    (root / "a.py").write_text("x = 2\n", newline="\n")
+    assert key(root) == key(root) == "id2"  # a change is never missed
+    (root / "a.py").write_text("x = 1\n", newline="\n")
+    assert key(root) == "id1" and len(calls) == 2
+    assert key(tmp_path) is None and key(tmp_path) is None
+    assert len(calls) == 4  # no key: nothing is remembered
+
+
+def test_memo_tree_key_defaults_to_the_git_tree_id(tmp_path, monkeypatch):
+    L.isolate_git(monkeypatch)
+    root, _wt = L.git_world(tmp_path)
+    assert L.memo_tree_key()(root) == L.git(root, "rev-parse", "HEAD^{tree}")

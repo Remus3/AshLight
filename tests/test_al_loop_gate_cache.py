@@ -102,8 +102,8 @@ def test_tree_key_outside_git_is_none(tmp_path):
 
 def test_gate_runs_once_per_tree_state(tmp_path):
     root = repo(tmp_path)
-    gates = Counter()
-    t = al_loop.Tick(L.deps(root, git=L.real_git, gates=gates))
+    gates, key = Counter(), L.memo_tree_key()
+    t = al_loop.Tick(L.deps(root, git=L.real_git, gates=gates, tree_key=key))
     assert t.gate(root)[0] and t.gate(root)[0]
     assert len(gates.calls) == 1
     assert any("gates cached green" in s for s in t.log)
@@ -111,7 +111,7 @@ def test_gate_runs_once_per_tree_state(tmp_path):
     assert t.gate(root)[0]
     assert len(gates.calls) == 2
     # a fresh tick (next fire) reads the same cache file
-    t2 = al_loop.Tick(L.deps(root, git=L.real_git, gates=gates))
+    t2 = al_loop.Tick(L.deps(root, git=L.real_git, gates=gates, tree_key=key))
     assert t2.gate(root)[0] and len(gates.calls) == 2
 
 
@@ -185,7 +185,8 @@ def test_lane_review_passes_the_lane_diff_to_the_gate(tmp_path, monkeypatch):
         return real(self, cwd, changed=changed)
     monkeypatch.setattr(al_loop.Tick, "gate", gate)
     sp = L.FakeSpawn([{"rc": 0, "error": None, "result": "VERDICT: PASS"}])
-    d = L.deps(root, spawn=sp, git=L.real_git, lane_state=running)
+    d = L.deps(root, spawn=sp, git=L.real_git, lane_state=running,
+               tree_key=L.memo_tree_key())
     al_loop.tick(deps=d, no_push=True)
     lane = [c for w, c in seen if w == wt]
     assert lane and lane[0]  # the lane worktree's own changed names
@@ -193,12 +194,13 @@ def test_lane_review_passes_the_lane_diff_to_the_gate(tmp_path, monkeypatch):
 
 def test_infrastructure_red_is_never_cached(tmp_path):
     root = repo(tmp_path)
+    key = L.memo_tree_key()
     for detail in ("python -m pytest -q rc=3\nSUITE-GATE: no suite slot free after 3600s",
                    "python -m pytest -q: TimeoutExpired",
                    "npm test --prefix app: OSError",
                    "no .github/workflows/ci.yml: gates fail closed"):
         gates = Counter((False, detail))
-        t = al_loop.Tick(L.deps(root, git=L.real_git, gates=gates))
+        t = al_loop.Tick(L.deps(root, git=L.real_git, gates=gates, tree_key=key))
         t.gate(root)
         t.gate(root)
         assert len(gates.calls) == 2, detail
@@ -264,12 +266,14 @@ def test_kit_traceback_then_green_is_green_and_logged(tmp_path):
 def test_plain_red_is_not_retried_and_kit_crash_then_red_is_cached(tmp_path):
     root = repo(tmp_path)
     seen, gates = _gates_with(root, tmp_path, ["red"])
-    t = al_loop.Tick(L.deps(root, git=L.real_git, gates=gates))
+    t = al_loop.Tick(L.deps(root, git=L.real_git, gates=gates,
+                            tree_key=L.memo_tree_key()))
     assert not t.gate(root)[0] and seen == ["red"]
     assert not any(al_loop.GATE_RETRY in s for s in t.log)
     root2 = repo(tmp_path / "two")
     seen2, gates2 = _gates_with(root2, tmp_path / "two", ["crash", "red"])
-    t2 = al_loop.Tick(L.deps(root2, git=L.real_git, gates=gates2))
+    t2 = al_loop.Tick(L.deps(root2, git=L.real_git, gates=gates2,
+                             tree_key=L.memo_tree_key()))
     assert not t2.gate(root2)[0] and seen2 == ["crash", "red"]
     assert not t2.gate(root2)[0] and len(seen2) == 2  # a real red after the retry is cached
 
@@ -374,7 +378,8 @@ def test_merged_plan_is_pushed_on_the_lane_verdict(tmp_path):
     loop_push(root)
     gates, g = Counter(), HybridGit()
     sp = L.FakeSpawn([{"rc": 0, "error": None, "result": "VERDICT: PASS"}])
-    d = L.deps(root, spawn=sp, git=g, gates=gates, lane_state=running)
+    d = L.deps(root, spawn=sp, git=g, gates=gates, lane_state=running,
+               tree_key=L.memo_tree_key())
     al_loop.tick(deps=d)
     assert al_loop.Items(root).get("012")["state"] == "merged"
     assert gates.calls == [wt]  # the lane tree only; main's flip-only tree is carried
@@ -393,7 +398,8 @@ def test_moved_main_is_gated_again_before_push(tmp_path):
     L.git(root, "commit", "-q", "-m", "main moved")
     gates, g = Counter(), HybridGit()
     sp = L.FakeSpawn([{"rc": 0, "error": None, "result": "VERDICT: PASS"}])
-    d = L.deps(root, spawn=sp, git=g, gates=gates, lane_state=running)
+    d = L.deps(root, spawn=sp, git=g, gates=gates, lane_state=running,
+               tree_key=L.memo_tree_key())
     al_loop.tick(deps=d)
     assert al_loop.Items(root).get("012")["state"] == "merged"
     assert gates.calls == [wt, root]  # code differs from the gated tree: one run
@@ -434,7 +440,8 @@ def test_verifier_runs_no_pytest_and_is_told_the_gate_verdict():
 def test_verifier_spawn_uses_the_no_pytest_allow_list(tmp_path):
     root, wt = L.git_world(tmp_path)
     sp = L.FakeSpawn([{"rc": 0, "error": None, "result": "VERDICT: PASS"}])
-    d = L.deps(root, spawn=sp, git=L.real_git, lane_state=running)
+    d = L.deps(root, spawn=sp, git=L.real_git, lane_state=running,
+               tree_key=L.memo_tree_key())
     al_loop.tick(deps=d, no_push=True)
     v = sp.calls[0]
     assert v["extra"] == al_loop.VERIFY_EXTRA and "do not re-run pytest" in v["prompt"].lower()
