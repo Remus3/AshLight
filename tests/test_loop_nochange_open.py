@@ -15,7 +15,7 @@ import al_lane  # noqa: E402
 import al_loop  # noqa: E402
 
 from al_loopkit import (  # noqa: E402
-    deps, git_world, isolate_git, make_root, real_git, stub_git)
+    FakeSpawn, deps, git, git_world, isolate_git, make_root, real_git, stub_git)
 
 BUSY = [{"index": i, "state": "RUNNING", "lane": n}
         for i, n in enumerate(("build", "data", "review"))]
@@ -117,6 +117,66 @@ def test_old_no_change_record_on_a_closed_row_is_not_listed(tmp_path):
     _close_row(root)
     doc = al_loop.tick(deps=deps(root), no_push=True)
     assert _row(doc, "012") is None
+
+
+# ------------------------------------------- W51-AL-3: a clean tree at the commit step
+
+def _emptied_by_review(tmp_path, kind):
+    """The lane tree is dirty when the review starts and clean at the commit."""
+    root, wt = git_world(tmp_path, kind=kind)
+
+    def verify(kw):
+        (wt / "feature.txt").unlink()
+        return {"rc": 0, "error": None, "result": "VERDICT: PASS"}
+
+    head = git(root, "rev-parse", "main")
+    d = deps(root, git=real_git, spawn=FakeSpawn([verify]), lane_state=lambda: BUSY)
+    al_loop.tick(deps=d, no_push=True)
+    assert git(root, "rev-parse", "main") == head
+    assert git(root, "for-each-ref", "refs/al/keep") == ""
+    return al_loop.Items(root).get("012")
+
+
+@pytest.mark.git
+def test_clean_tree_at_the_commit_step_is_no_change(tmp_path):
+    rec = _emptied_by_review(tmp_path, "order")
+    assert rec["state"] == "no-change" and "commit" not in rec
+
+
+@pytest.mark.git
+def test_clean_tree_at_the_commit_step_on_an_open_row_is_refused(tmp_path):
+    rec = _emptied_by_review(tmp_path, "plan")
+    assert rec["state"] == "refused" and rec["error"] == "no change, row still open"
+
+
+def _old_failed(root, iid, commit, error="lane commit refused: nothing to commit, "
+                                         "working tree clean"):
+    ref = f"refs/al/keep/{iid}"
+    git(root, "update-ref", ref, commit)
+    al_loop.Items(root).put({"id": iid, "kind": "order", "state": "failed", "lane": "review",
+                             "title": "t", "label": "l", "commit": commit, "keep_ref": ref,
+                             "error": error})
+
+
+@pytest.mark.git
+def test_old_failed_records_with_nothing_to_commit_are_cleared(tmp_path):
+    root, wt = git_world(tmp_path, kind="order")
+    al_loop.Items(root).drop("012")
+    git(wt, "commit", "-q", "--allow-empty", "-m", "chore: empty")
+    empty = git(wt, "rev-parse", "HEAD")
+    git(wt, "add", "-A")
+    git(wt, "commit", "-q", "-m", "chore: real work")
+    real = git(wt, "rev-parse", "HEAD")
+    _old_failed(root, "N0000001", empty)
+    _old_failed(root, "N0000002", real)  # a kept diff is never cleared
+    _old_failed(root, "N0000003", empty, error="lane commit refused: leak sweep HALT")
+    doc = al_loop.tick(deps=deps(root, git=real_git), no_push=True)
+    recs = al_loop.Items(root).all()
+    assert recs["N0000001"]["state"] == "no-change" and "keep_ref" not in recs["N0000001"]
+    assert recs["N0000002"]["state"] == recs["N0000003"]["state"] == "failed"
+    assert git(root, "for-each-ref", "--format=%(refname)", "refs/al/keep").split() == [
+        "refs/al/keep/N0000002", "refs/al/keep/N0000003"]
+    assert "N0000001: no-change" in doc["log"]
 
 
 def test_lane_tools_grant_docs_fresh_but_not_electron_pin():

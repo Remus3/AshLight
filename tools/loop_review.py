@@ -14,6 +14,7 @@ from loop_base import (
 )
 from loop_gatefail import foreign_only, gate_unknown
 from loop_inbox import missing_ordered
+from loop_load import load_of
 from loop_prompts import fix_prompt, verify_prompt
 from loop_roadmap import commit_body, commit_subject, is_duplicate, plan_titles, result_line
 
@@ -37,13 +38,22 @@ def salvage_message(msg):
 
 PARK_LINE = "gate-fail: "  # AL-W49-2: one commit body line per failing test id
 PARK_SHORT_MAX = 48
+PARK_FILE_MIN = 10  # less room than this for the file name: the test name alone
+LOAD_LINE = "gate-load: "  # W51-AL-4: the load of a red that names no gate-fail line
 
 
 def park_short(test_id):
     """A failing test id short enough for a WIP subject: the file's base
-    name plus the test, cut at PARK_SHORT_MAX."""
-    tid = str(test_id).replace("\\", "/").rsplit("/", 1)[-1]
-    return tid if len(tid) <= PARK_SHORT_MAX else tid[:PARK_SHORT_MAX - 3] + "..."
+    name plus the test, at most PARK_SHORT_MAX. W51-AL-1: the file name is cut
+    first (then left out), the test name only when it alone is too long."""
+    path, sep, test = str(test_id).replace("\\", "/").partition("::")
+    name = path.rsplit("/", 1)[-1]
+    if len(name + sep + test) <= PARK_SHORT_MAX:
+        return name + sep + test
+    room = PARK_SHORT_MAX - len(sep + test)
+    if room >= PARK_FILE_MIN:
+        return name[:room - 3] + "..." + sep + test
+    return test if len(test) <= PARK_SHORT_MAX else test[:PARK_SHORT_MAX - 3] + "..."
 
 
 def gate_park_why(rec):
@@ -77,18 +87,15 @@ class ReviewMixin:
         if not wt.is_dir() or not self.dirty(wt):
             if rec.get("rc") == 0 and self.blocked_marker(rec, wt):
                 return
-            rec["state"] = "no-change" if rec.get("rc") == 0 else "lost"
-            if rec["state"] == "no-change" and self.row_still_open(rec):
-                # LOOP-NOCHANGE-OPEN (decision 0055 amendment 2026-11-24): an
-                # empty run on a row that is still open is a refusal (a tool
-                # the lane lacks, say), retried up to MAX_ATTEMPTS, then a
-                # listed gave-up; never a silent done state
-                rec.update(state="refused", error="no change, row still open")
+            if rec.get("rc") == 0:
+                return self.end_no_change(rec)
+            rec["state"] = "lost"
             self.items.put(rec)
-            self.step(f"{rec['id']}: {rec['state']}")
+            self.step(f"{rec['id']}: lost")
             return
         rounds = rec.get("rounds", 0)
-        for key in ("gate_foreign", "gate_own", "gate_unknown", "gate_unchanged", "park_test"):
+        for key in ("gate_foreign", "gate_own", "gate_unknown", "gate_unchanged", "park_test",
+                    "gate_load"):
             rec.pop(key, None)
         while True:
             # plan 129: after fix round 3 the review is still labelled round 3
@@ -97,6 +104,10 @@ class ReviewMixin:
             ok, detail = self.gate(wt, changed=lambda: self.changed_names(wt))
             findings = [] if ok else ["gates failed: " + detail]
             self.log_round(rec, rnd, "gates", findings)
+            if not ok and load_of(detail):
+                rec["gate_load"] = load_of(detail)  # W51-AL-4: of the last red gate
+            elif not ok:
+                rec.pop("gate_load", None)
             if not ok and (self.park_foreign(rec, detail, wt, findings)
                            or self.park_unknown(rec, detail)
                            or self.park_unchanged(rec)):
@@ -270,6 +281,25 @@ class ReviewMixin:
                    result=result_line(line.get("result")))
         cls.log_denied(rec, 0, line)
 
+    def end_no_change(self, rec):
+        """A lane that changed nothing ends as no-change. LOOP-NOCHANGE-OPEN
+        (decision 0055 amendment 2026-11-24): on a row that is still open it
+        is a refusal (a tool the lane lacks, say), retried up to MAX_ATTEMPTS,
+        then a listed gave-up; never a silent done state."""
+        rec["state"] = "no-change"
+        if self.row_still_open(rec):
+            rec.update(state="refused", error="no change, row still open")
+        self.items.put(rec)
+        self.step(f"{rec['id']}: {rec['state']}")
+
+    def nothing_to_commit(self, wt):
+        """W51-AL-3: True when the staged lane tree equals HEAD and no merge is
+        in progress (a resolve run's merge commit is real with no diff)."""
+        if self.dirty(wt):
+            return False
+        mh = self.d.git(["rev-parse", "-q", "--verify", "MERGE_HEAD"], wt)
+        return mh.returncode != 0
+
     def row_still_open(self, rec):
         """LOOP-NOCHANGE-OPEN: True when rec is a plan item whose ROADMAP row
         (main tree, through the loader) is still open. A missing, closed or
@@ -390,8 +420,11 @@ class ReviewMixin:
                 rec, wip=f"no verifier PASS after {MAX_ROUNDS}/{MAX_ROUNDS}, adjudicate")
         else:
             head = commit_subject(rec)
-        parks = "".join(f"{PARK_LINE}{i}\n" for i in rec.get("gate_foreign") or ()) \
-            if foreign else ""
+        load = "" if gates_ok else rec.get("gate_load") or ""  # W51-AL-4
+        parks = "".join(f"{PARK_LINE}{i} {load}".rstrip() + "\n"
+                        for i in rec.get("gate_foreign") or ()) if foreign else ""
+        if load and not parks:
+            parks = f"{LOAD_LINE}{load}\n"
         msg = (f"{head}{commit_body(rec)}{parks}"
                f"refute-rounds: {rounds}/{MAX_ROUNDS}\n"
                f"verifier: {rec.get('verdict', 'none')}\nloop item: {rec['id']}\n")
@@ -400,6 +433,8 @@ class ReviewMixin:
         if r.returncode == 0:
             r = self.d.git(["commit", "-q", "-F", "-"], wt, input=msg)
         if r.returncode != 0:
+            if self.nothing_to_commit(wt):  # asked only here: no git call on a good commit
+                return self.end_no_change(rec)
             return self.commit_refused(rec, wt, r, msg)
         rec["commit"] = self.d.git(["rev-parse", "HEAD"], wt).stdout.strip()
         if not gates_ok or not passed:

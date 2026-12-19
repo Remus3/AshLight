@@ -1257,15 +1257,17 @@ class Handler(BaseHTTPRequestHandler):
             self._common_headers("text/event-stream; charset=utf-8", None, extra)
             self.send_header("Connection", "close")
             self.end_headers()
+            # HOT-RELOAD (decision 0042): a web/ change bumps
+            # core.reload_web; each stream says "reload" once per bump.
+            # Read before the first frame, so a bump made while it is being
+            # written is not lost
+            sent_reload = getattr(core, "reload_web", 0)
             sent_version, sent_stamp, text = frame()
             self._sse_write("retry: 3000\n\n")
             self._sse_write(text)
             last_push = time.monotonic()
             last_beat = last_push
             pending = []
-            # HOT-RELOAD (decision 0042): a web/ change bumps
-            # core.reload_web; each stream says "reload" once per bump
-            sent_reload = getattr(core, "reload_web", 0)
             while not srv.stopping.is_set():
                 now = time.monotonic()
                 beat_in = SSE_HEARTBEAT_S - (now - last_beat)

@@ -89,3 +89,6 @@ unstartable; 48 of 69 open rows were BLOCKED and only 3 carried a date.
   blocked --past` is the session's edit (lanes never edit CLAUDE.md).
 - AL-W49-3's 'Done when' needs the operator's four Save reason clicks on
   the Checks card; AL-W49-1's needs next week's usage rows.
+
+The W51 follow-up (MAIN order N211764), which changes item 2's WIP subject
+cut, is recorded in decision 0055 under its 2026-12-19 heading.

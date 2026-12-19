@@ -64,6 +64,7 @@ from loop_base import (
 )
 import roadmap
 from loop_gatefail import keep_ids
+from loop_review import SALVAGE_LINE
 from loop_roadmap import base_kind, commit_body, flip_roadmap, merge_subject, resolve_roadmap
 
 
@@ -314,6 +315,13 @@ class MergeMixin:
             self.step(f"{rec['id']}: already merged")
             self.items.put(rec)
             return
+        if self.can_fast_forward(rec, main) and \
+                g(["merge", "--ff-only", "-q", rec["commit"]], main).returncode == 0:
+            rec["state"] = "merged"
+            self.drop_keep(rec)
+            self.step(f"{rec['id']}: merged (fast-forward)")
+            self.items.put(rec)
+            return
         r = g(["merge", "--no-ff", "--no-commit", "-q", rec["commit"]], main)
         why, flipped_row = None, False
         if r.returncode != 0 and not self.resolve_roadmap_conflict(main):
@@ -387,6 +395,29 @@ class MergeMixin:
             self.step(f"{rec['id']}: merged")
             self.carry_verdict(rec, main)
         self.items.put(rec)
+
+    def can_fast_forward(self, rec, main):
+        """W51-FLEET-4: True when a merge commit would add nothing: the lane
+        branch is one commit whose only parent is main's HEAD, and the merge
+        closes no ROADMAP row. A session's ruling rides in the merge body, and
+        a salvaged commit passed no hook yet (main's hook runs on the merge
+        commit), so both keep the merge commit; so does any doubt."""
+        if rec.get("ruling"):
+            return False
+        if base_kind(rec) == "plan":
+            try:
+                rows = roadmap.load_rows(main)
+            except OSError:
+                return False
+            if not rows or any(r["id"] == str(rec["id"]) and r["open"] for r in rows):
+                return False
+        g = self.d.git
+        head = g(["rev-parse", "HEAD"], main)
+        c = g(["log", "-1", "--format=%P%n%B", rec["commit"]], main)
+        if head.returncode or c.returncode or not head.stdout.strip():
+            return False
+        parents, _, body = c.stdout.partition("\n")
+        return parents.strip() == head.stdout.strip() and SALVAGE_LINE not in body.splitlines()
 
     def carry_verdict(self, rec, main):
         """Plan 096: main's new tree inherits the lane tree's green verdict
