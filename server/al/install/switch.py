@@ -66,11 +66,11 @@ health answer of this home's own core; standard library only.
 """
 
 import hashlib
+import http.client
 import json
 import os
 import shutil
 import time
-import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -702,7 +702,7 @@ def _core_doc(home, route, max_bytes, timeout):
         if len(body) > max_bytes:
             return None
         doc = json.loads(body.decode("utf-8"))
-    except (OSError, ValueError, urllib.error.URLError):
+    except (OSError, ValueError, http.client.HTTPException):
         hello.forget(port)
         return None
     return doc if isinstance(doc, dict) else None

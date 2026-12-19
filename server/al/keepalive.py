@@ -307,6 +307,7 @@ def health_check(runtime, port, timeout=3.0, detail=False):
         token = (Path(runtime) / "token").read_text(encoding="ascii").strip()
     except (OSError, ValueError):
         return out(False)
+    import http.client
     import urllib.request
     from . import hello
     opener = _opener()
@@ -318,7 +319,7 @@ def health_check(runtime, port, timeout=3.0, detail=False):
         with opener.open(req, timeout=timeout) as r:
             if r.status == 200:
                 return out(True, _loop_age(r.read(HEALTH_MAX_BYTES)) if detail else None)
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         pass
     hello.forget(port)
     return out(False)
