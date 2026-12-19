@@ -5,7 +5,8 @@ kills it and the scheduled tick had no restart path, so the file sat STALE
 until a session relaunched the driver by hand. This step is that restart.
 
 pre_halt(tick): never on a dry run; nothing while ops/loop/control/HALT or
-  ops/loop/control/STOP_DRIVER exists (both still pause the driver). With
+  ops/loop/control/STOP_DRIVER exists (both still pause the driver); the old
+  ops/runtime/STOP_DRIVER is honoured for one cycle (STOP-DRIVER-PATH). With
   progress/lane-driver.json present and its "updated" older than
   max(2 x its own eta_s, FLOOR_S) (FLEET item 12 stale rule; the floor keeps
   one long driver pass from starting a second driver), the step starts the
@@ -39,6 +40,7 @@ CONTROL = Path("ops/loop/control")
 PROGRESS_REL = CONTROL / "progress" / "lane-driver.json"
 HALT_REL = CONTROL / "HALT"
 STOP_REL = CONTROL / "STOP_DRIVER"
+OLD_STOP_REL = Path("ops/runtime/STOP_DRIVER")  # STOP-DRIVER-PATH: one cycle, then drop
 STATE_REL = Path("ops/runtime/watch/lane_driver_restart.json")
 DEFAULT_ETA_S = 900  # one scheduled tick (PT15M) when the file names no eta_s
 FLOOR_S = 1800
@@ -85,7 +87,8 @@ def pre_halt(tick):
     if getattr(tick, "dry", False):
         return None
     root = Path(tick.root)
-    if getattr(tick, "halted", False) or (root / HALT_REL).exists() or (root / STOP_REL).exists():
+    if getattr(tick, "halted", False) or any(
+            (root / rel).exists() for rel in (HALT_REL, STOP_REL, OLD_STOP_REL)):
         return None
     doc = loop_base.read_json(root / PROGRESS_REL, None)
     now = tick.d.clock()

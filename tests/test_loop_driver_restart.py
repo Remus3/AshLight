@@ -15,7 +15,9 @@ import time
 import types
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+import pytest
+
+ROOT =Path(__file__).resolve().parent.parent
 for _p in (str(ROOT), str(ROOT / "tools")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
@@ -80,12 +82,21 @@ def test_no_relaunch_while_halt(tmp_path):
     assert la.calls == []
 
 
-def test_no_relaunch_while_stop_driver(tmp_path):
+@pytest.mark.parametrize("rel", ["ops/loop/control/STOP_DRIVER", "ops/runtime/STOP_DRIVER"])
+def test_no_relaunch_while_stop_driver(tmp_path, rel):
+    # STOP-DRIVER-PATH: the one path, and the old one the driver used to read
     write_progress(tmp_path, STALE)
-    (tmp_path / "ops/loop/control/STOP_DRIVER").write_text("", encoding="ascii")
+    stop = tmp_path / rel
+    stop.parent.mkdir(parents=True, exist_ok=True)
+    stop.write_text("", encoding="ascii")
     la = Launcher()
-    assert step.pre_halt(make_tick(tmp_path, la)) is None
+    tick = make_tick(tmp_path, la)
+    assert step.pre_halt(tick) is None
     assert la.calls == []
+    # with neither file the same stale driver is relaunched
+    stop.unlink()
+    assert "relaunched" in step.pre_halt(tick)
+    assert la.calls == [tmp_path]
 
 
 def test_no_relaunch_while_fresh(tmp_path):
