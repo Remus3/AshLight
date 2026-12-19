@@ -28,8 +28,9 @@ SOURCE_WORN = "worn"  # worngear.SOURCE_WORN: a baseline slot answered by the wo
 _ONE_HAND = ("wand", "sceptre", "one hand mace", "one hand sword", "one hand axe",
              "claw", "dagger", "spear", "flail")
 _TWO_HAND = ("bow", "crossbow", "quarterstaff", "quarterstaves", "staff", "staves",
-             "two hand mace", "two hand sword", "two hand axe", "talisman", "warstaff")
-_OFF_HAND = ("shield", "buckler", "focus", "foci", "quiver")
+             "two hand mace", "two hand sword", "two hand axe", "talisman", "warstaff", "trap")
+_OFF_HAND = ("shield", "tower shield", "targe", "crest shield", "buckler", "focus", "foci",
+             "quiver")
 _SLOTS_BY_CLASS = (
     (("body armour", "body armours"), ("Body Armour",)),
     (("helmet", "helmets"), ("Helmet",)),
