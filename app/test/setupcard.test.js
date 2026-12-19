@@ -127,8 +127,8 @@ function setupBlock(over) {
       { kind: "step", text: "AshLight follows your game through its log file.", state: "pending",
         glyph: "[ ]", step: "log" },
       o.path ? { kind: "path", text: o.path, full: o.path }
-        : { kind: "path", text: "Client.txt not found yet. Start the game once.",
-          full: "Client.txt not found yet. Start the game once." },
+        : { kind: "path", text: "Client.txt path not set. Type it in Settings.",
+          full: "Client.txt path not set. Type it in Settings." },
       { kind: "button", text: "Allow reading Client.txt", action: "consent" },
       step("Your build", o.build, "loaded", "not set, optional"),
       step("Prices", o.prices, "on", "off, optional"),
@@ -231,7 +231,7 @@ test("no setup block: the same words, the path and the one button", () => {
   C.paint(doc, snap, 0, {});
   assert.equal(byClass(doc, "su-title")[0].textContent, "Set up AshLight");
   assert.equal(byClass(doc, "su-path")[0].textContent,
-    "Client.txt not found yet. Start the game once.");
+    "Client.txt path not set. Type it in Settings.");
   assert.equal(primaries(doc).length, 1);
   // UX-46-P3 (P3-4): the ask has no colon and leaves "read only" to the promise
   const ask = byClass(doc, "su-row")[0].textContent;
@@ -351,8 +351,8 @@ test("nopath names the typed game folder field and jumps to it (UX-NOPATH-TYPE-F
   const v = U.view("error", snap);
   assert.equal(v.kind, "nopath");
   const texts = v.rows.filter((r) => r.kind === "text").map((r) => r.text);
-  assert.equal(texts[3], "Start the game once so it writes the log.");
-  assert.equal(texts[4], "Or type the game folder in Settings.");
+  assert.equal(texts[2], "AshLight never searches your drives for it.");
+  assert.equal(texts[4], "Type the game folder in Settings.");
   assert.ok(!/Checks/.test(texts.join(" ")), "nopath no longer sends the player to Checks");
   const btns = v.rows.filter((r) => r.kind === "button");
   assert.equal(btns.length, 1);

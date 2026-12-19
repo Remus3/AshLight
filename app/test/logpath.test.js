@@ -201,7 +201,7 @@ test("the markup: a labelled field in Reading and web data, hidden, a quiet answ
   const form = body.slice(body.indexOf("<form id=\"logpath-form\""), body.indexOf("</form>"));
   assert.ok(form.length > 0, "the form sits inside #set-reading");
   assert.match(form, /<form id="logpath-form"[^>]*\bhidden\b/);
-  assert.match(form, /<label for="logpath-in">Can't find Client\.txt\?/);
+  assert.match(form, /<label for="logpath-in">Where is Client\.txt\?/);
   assert.match(form, /<input id="logpath-in" type="text" maxlength="1024"/);
   assert.match(form, /<button id="logpath-use" type="submit"[^>]*>Use<\/button>/);
   assert.doesNotMatch(form, /aria-live|role="status"|role="alert"|id="logpath-said"/);

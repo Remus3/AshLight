@@ -34,7 +34,7 @@ from .http import new_token, serve
 def build_parser():
     p = argparse.ArgumentParser(prog="python -m server.al",
                                 description=f"{NAME} {VERSION} core server")
-    p.add_argument("--log", help="path to Client.txt (default: config, then Steam scan)")
+    p.add_argument("--log", help="path to Client.txt or the game folder (default: config \"client_log\")")
     p.add_argument("--port", type=int, default=None,
                    help=f"port (default: env {ports.PORT_ENV}, then config "
                         f"\"port\", then {ports.AL_PORT}; block "

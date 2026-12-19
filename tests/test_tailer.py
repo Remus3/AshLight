@@ -1,5 +1,5 @@
 """Tailer: start at end, append, partial line, truncation, replacement, missing,
-UTF-8 replacement, libraryfolders discovery. All under tmp_path.
+UTF-8 replacement, the configured path rule. All under tmp_path.
 
 RUN-TAIL-HEAL-READER (research 0050 R1): the chaos tests C1 and C3 to C6
 - a listener error, a file renamed away and back, an old file that shows
@@ -229,27 +229,19 @@ def test_thread_picks_up_appends(tmp_path):
     assert not t.running
 
 
-def test_libraryfolders_discovery(tmp_path):
-    steam = tmp_path / "Steam"
-    lib2 = tmp_path / "Lib2"
-    (steam / "steamapps").mkdir(parents=True)
-    vdf = ('"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n'
-           '\t"1"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n}\n') % (
-        str(steam).replace("\\", "\\\\"), str(lib2).replace("\\", "\\\\"))
-    (steam / "steamapps" / "libraryfolders.vdf").write_text(vdf, encoding="utf-8")
-    log = lib2 / logfile.LOG_REL
+def test_configured_path_rule_and_no_steam_lookup(tmp_path):
+    """SEC-STEAM-SCAN-A03: the typed value is the only route. A Client.txt
+    path is used as is; a folder gives its logs/Client.txt or Client.txt;
+    logfile has no Steam library lookup left."""
+    log = tmp_path / "game" / "logs" / "Client.txt"
     log.parent.mkdir(parents=True)
     log.write_bytes(b"")
-    assert logfile.steam_libraries([steam]) == [steam, lib2]
-    assert logfile.discover_client_log(None, steam_roots=[steam]) == log
-    assert logfile.discover_client_log(str(log), steam_roots=[]) == log
-    assert logfile.discover_client_log(None, steam_roots=[tmp_path / "none"]) is None
-    # UX-FIRSTRUN: a Steam root spelled in another case (the registry keeps
-    # it lower case) still gives the file's real spelling on the consent card.
-    if os.name == "nt":
-        lower = Path(str(steam).lower())
-        found = logfile.discover_client_log(None, steam_roots=[lower])
-        assert str(found) == str(log.resolve())
+    assert logfile.configured_log_file(str(log)) == log
+    assert logfile.configured_log_file(str(tmp_path / "game")) == log
+    assert logfile.configured_log_file(str(tmp_path / "none")) == tmp_path / "none" / "Client.txt"
+    for name in ("steam_libraries", "parse_libraryfolders", "discover_client_log",
+                 "_steam_roots_from_registry", "_steam_roots_from_env", "LOG_REL"):
+        assert not hasattr(logfile, name), name
 
 
 # ---------------------------------------------------------------- chaos (R1)

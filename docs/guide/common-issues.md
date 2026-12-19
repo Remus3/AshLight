@@ -11,17 +11,16 @@ one install line in the README; it lives in its install folder,
 settings in its `data` folder. A source copy is a folder of AshLight's source
 code that you set up yourself.
 
-## The dashboard says Client.txt was not found
+## The dashboard says there is no Client.txt path
 
-Start Path of Exile 2 once so it writes its log file, Client.txt. AshLight
-finds it by itself.
+AshLight does not search your drives for the game's log file. Type the Path
+of Exile 2 game folder, or the full path to Client.txt (it is in the game's
+`logs` folder), under Settings, Reading and web data, then press Use.
+AshLight remembers it for next time.
 
-If the path AshLight has is wrong, type the game folder or the Client.txt path
-under Settings, Reading and web data, then press Use. To have AshLight find
-Client.txt by itself again, remove "client_log" from your settings file:
-
-- Installed copy: edit `data\local.json` in the install folder.
-- Source copy: edit `config\local.json` in the AshLight folder.
+If the path in your settings is missing, the game may have moved: type the
+new folder the same way. If the file is not there yet, start the game once so
+it writes Client.txt; AshLight reads it as soon as it appears.
 
 ## The dashboard says "not reading Client.txt"
 

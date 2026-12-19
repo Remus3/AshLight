@@ -1,8 +1,8 @@
 """SEC-LOG-PATH-FIELD (finding F-098): a typed Client.txt path on the
 dashboard, sent through the existing consent API.
 
-When no Client.txt is found (the Checks row "log" fails), Settings,
-Reading and web data shows "Can't find Client.txt?" (web/logpath.js). Use
+While no Client.txt path is set (the Checks row "log" fails), Settings,
+Reading and web data shows "Where is Client.txt?" (web/logpath.js). Use
 posts POST /api/consent {"consent": true, "path": ...}: the player's own
 opt-in for that one file. A good path starts the tailer, a bad one gets the
 existing 400 text (which the page turns into its own what-to-do line), and the request
@@ -108,7 +108,7 @@ def wait_for(cond):
 
 
 def test_posted_path_starts_the_tailer(core, tmp_path):
-    assert core.discover is False and core.log_path is None and core.tailer is None
+    assert core.log_path is None and core.tailer is None
     log = game_log(tmp_path)
     status, doc = post(core, {"consent": True, "path": str(log.parent.parent)})
     assert status == 200, doc
@@ -150,7 +150,8 @@ def test_no_registry_vdf_or_directory_listing_call_is_added(core, tmp_path, monk
 
     for name in ("_steam_roots_from_registry", "_steam_roots_from_env",
                  "steam_libraries", "parse_libraryfolders"):
-        monkeypatch.setattr(logfile, name, spy("logfile." + name))
+        # SEC-STEAM-SCAN-A03: the Steam lookup is gone from logfile
+        assert not hasattr(logfile, name), name
     try:
         import winreg
     except ImportError:
@@ -197,7 +198,6 @@ def test_typed_path_is_kept_in_local_json_and_a_new_core_keeps_it(core, tmp_path
     core.close()
     again = Core(runtime=runtime, poll_s=0.02)
     try:
-        assert again.discover is False
         assert again.log_path == log
         assert again.consented() is True
         assert again.state.snapshot()["tailer"]["path"] == str(log)

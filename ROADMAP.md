@@ -495,7 +495,7 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   tests/test_leak_sweep.py passes. ZERO-CLICK: The operator only plays one map with the client
   running. DEPENDS: RUN-BUDGET-LOG-CORE, RUN-BUDGET-LOG-CLIENT, RUN-BUDGET-TESTS-LIVE. BLOCKED:
   normal play with the budget log on (no operator act); closes from the log; re-checked 2026-12-19: budgetlog check has
-  0 in_map rows (4438 rows) and FAIL on 1043 B12 breaches.
+  0 in_map rows (4438 rows) and FAIL on 1043 breaches (1034 B10, 9 B12; row BUDGET-LOG-B10-B12).
   Blocked since 2026-11-18, unblocks on 2027-01-02.
 - (TC-OAUTH-REG: its row is replaced in place under '## Theorycraft and item optimization (decision 0004, research 0010)'.)
 - (OVL-FPS: its row is replaced in place under '## Lane: build'.)

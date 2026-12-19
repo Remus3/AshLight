@@ -144,7 +144,8 @@ installer:
   never asks for admin rights;
 - adds an AshLight shortcut in the Start Menu and on the desktop and an
   AshLight entry in Installed apps, then opens AshLight. The first window
-  asks before it reads `Client.txt`; that is the one click.
+  asks before it reads `Client.txt` (one click). You also type the game
+  folder once under Settings; AshLight never searches your drives.
 
 It needs about 400 MB of disk. Every request names AshLight and its
 version, goes only to GitHub and python.org, and carries no cookie or

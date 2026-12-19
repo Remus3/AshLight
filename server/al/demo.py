@@ -10,7 +10,7 @@ it, turns hot reload off (AL_HOT_RELOAD=0) and writes the demo consent
 record, which covers the fixture's Client.txt only.
 
 `DemoCore(demo)` is a Core on that scratch runtime: the fixture's Client.txt
-is the only log, the Steam scan is off, web data is off and its fetcher
+is the only log (no core looks for one), web data is off and its fetcher
 refuses every request, the consent API cannot name another log, and a log
 path outside the fixture folder ends the process with exit code 97 before
 anything opens it.
@@ -178,7 +178,7 @@ def _hard_exit(code):
 class DemoCore(Core):
     """A Core that can only ever read the fixture's Client.txt."""
 
-    FIXED = ("runtime", "log_path", "discover", "web_fetch", "config_path")
+    FIXED = ("runtime", "log_path", "web_fetch", "config_path")
 
     def __init__(self, demo, exit_fn=None, **kwargs):
         fixed = sorted(set(kwargs) & set(self.FIXED))
@@ -186,7 +186,7 @@ class DemoCore(Core):
             raise TypeError(f"a demo core sets {', '.join(fixed)} itself")
         self.demo = demo
         self._exit = exit_fn or _hard_exit
-        super().__init__(runtime=demo.runtime, log_path=str(demo.log), discover=False,
+        super().__init__(runtime=demo.runtime, log_path=str(demo.log),
                          web_fetch=refuse_fetch, config_path=demo.config, **kwargs)
 
     def log_allowed(self, path):

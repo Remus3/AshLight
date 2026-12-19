@@ -167,7 +167,6 @@ def test_recipe_builds_pinned_and_yields_its_fields(name, tmp_path):
         with ps.open_state(name, root) as st:
             assert st.port != ports.AL_PORT
             assert ports.AL_PORT < st.port <= ports.PORT_BLOCK[1]
-            assert st.core.discover is False
             assert st.core.log_path == st.log and st.log.parent == root
             snap = st.state()
             st.pinned()
@@ -200,7 +199,7 @@ def test_reg_open_stat_uses_the_cores_own_runtime_root(tmp_path, monkeypatch):
     from server.al import paths
     from server.al.core import Core
     rt = tmp_path / "rt"
-    core = Core(runtime=rt, tail=False, discover=False)
+    core = Core(runtime=rt, tail=False)
     try:
         live = os.path.normcase(os.path.abspath(str(ps.ROOT / "ops" / "runtime")))
         seen = []

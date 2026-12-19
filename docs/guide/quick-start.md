@@ -49,8 +49,8 @@ powershell -ExecutionPolicy Bypass -File scripts\run.ps1
 
 On the Play tab, press "Allow reading Client.txt". AshLight reads the game's
 own log file only after you allow it, and the status word at the top right
-says "reading Client.txt" while it does. Start Path of Exile 2 once if AshLight
-says Client.txt was not found yet; it finds the file by itself.
+says "reading Client.txt" while it does. If AshLight has no Client.txt path
+yet, type the game folder under Settings, Reading and web data and press Use.
 
 From then on the dashboard and the overlay show your zone and zone timer,
 level, deaths and session time, plus incoming whispers and trade requests.

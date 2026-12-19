@@ -619,9 +619,8 @@ def test_fix_cases_static_xml_cross_site_discovery(srv, tmp_path):
     # origin no longer reads /api/state
     assert req(srv, "GET", "/api/state", {"Sec-Fetch-Site": "same-site"})[0].status == 403
     assert req(srv, "GET", "/api/state", {**auth(), "Origin": "null"})[0].status == 403
-    # SEC-NO-DISCOVERY: a pointed core never scans, and consent to a file
-    # not named Client.txt is refused with nothing changed
-    assert srv.core.discover is False
+    # SEC-NO-DISCOVERY: consent to a file not named Client.txt is refused
+    # with nothing changed
     other = tmp_path / "notes" / "secrets"
     other.parent.mkdir()
     other.write_bytes(b"not a log\n")

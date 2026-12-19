@@ -60,8 +60,10 @@ def _source_sections():
 
 
 def test_the_source_only_fixes_are_found():
-    # the five fixes GH-24 named; a rewrite that drops them all is caught
-    assert len(_source_sections()) >= 5
+    # the five fixes GH-24 named, less the Client.txt one: since
+    # SEC-STEAM-SCAN-A03 its fix is the Settings field alone, no file edit;
+    # a rewrite that drops them all is caught
+    assert len(_source_sections()) >= 4
 
 
 def test_every_source_only_fix_has_both_forms():

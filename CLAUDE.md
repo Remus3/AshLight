@@ -463,11 +463,12 @@ full text and win on any difference (decision 0110).
 - Reads: clipboard / screen only per AshLight hotkey press, never a watcher,
   never input to the game (decision 0003). Reverses if: GGG's overlay rules
   change.
-- NO-DISCOVERY: only the real entry point with no configured log path runs the
-  Steam scan; a configured missing Client.txt stays configured, no
-  fall-through (decision 0003 amendment 2026-11-18). Reverses if: the operator
-  rules on A-03 that the scan must go, or stale configured paths strand
-  players.
+- NO-DISCOVERY: AshLight never reads Steam's registry key or
+  libraryfolders.vdf; Client.txt is read only at the path the player types,
+  and a configured missing path stays configured (decision 0003 amendments
+  2026-11-18 and 2026-12-19, A-03 strict branch). Reverses if: the operator
+  adds a read-list line that allows the Steam library scan, or stale or
+  missing typed paths strand players.
 - Theorycraft: Path of Building PoE2 interop (codes, then an optional pinned
   LuaJIT subprocess), never an own calc engine (decision 0004). Reverses if:
   PoB drift breaks the bridge every release, PoB ships a headless API, or its

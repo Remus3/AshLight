@@ -24,9 +24,9 @@ test("F-131: the bar word and the strip's next step come from the one table", ()
   assert.deepEqual(v.barStatus(read, "open"),
     { state: "running", glyph: "[>]", word: "reading Client.txt", id: "reading", next: "" });
   const missing = v.barStatus({ consented: true, reading: false, path: null }, "open");
-  assert.equal(missing.word, "Client.txt not found - start the game once");
+  assert.equal(missing.word, "no Client.txt path - type it in Settings");
   assert.equal(missing.next,
-    "Start Path of Exile 2 once so it writes Client.txt. AshLight finds it by itself.");
+    "Type the game folder or the Client.txt path under Settings, Reading and web data, then press Use.");
   assert.equal(v.zoneNext({ consented: false }, "open"),
     "Press \"Allow reading Client.txt\" on the Play tab.");
   assert.equal(v.zoneNext(read, "error", false), "Start AshLight again from its Start Menu shortcut.");
@@ -45,7 +45,7 @@ test("log pill: unknown while the feed is down, never a stale claim", () => {
   assert.deepEqual(v.readingView({ consented: true, reading: false, path: "logs" }, true),
     { state: "blocked", glyph: "[#]", word: "waiting for Client.txt" });
   assert.deepEqual(v.readingView({ consented: true, reading: false, path: null }, true),
-    { state: "blocked", glyph: "[#]", word: "Client.txt not found - start the game once" });
+    { state: "blocked", glyph: "[#]", word: "no Client.txt path - type it in Settings" });
   assert.deepEqual(v.readingView({ consented: false }, true),
     { state: "idle", glyph: "[-]", word: "not reading Client.txt" });
 });

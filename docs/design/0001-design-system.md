@@ -518,7 +518,7 @@ file, never here. The states, by kit state:
 - blocked `[#]`: waiting for Client.txt, the log quiet for 20 min
   (decision 0029; the overlay hides then, and Settings > Overlay says
   "Overlay hidden: no game activity for 20 min. It comes
-  back with the next log line."), Client.txt not found, can't read
+  back with the next log line."), no Client.txt path set, can't read
   Client.txt, the Client.txt path in the settings missing (all rank 4);
   the reader stalled (rank 5, Checks row "Not reading Client.txt.", no
   bar or overlay word of its own).

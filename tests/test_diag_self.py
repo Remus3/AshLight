@@ -36,9 +36,11 @@ def test_all_green_folds_to_one_line():
 def test_log_found():
     assert status({}, "log") == "pass"
     r = row({"log_found": False}, "log")
-    assert r["status"] == "fail" and "Start Path of Exile 2" in r["fix"]
+    # SEC-STEAM-SCAN-A03: no path typed yet; the fix names the typed field
+    assert r["status"] == "fail" and "Settings, Reading and web data" in r["fix"]
+    assert r["fix"] == diag.FIX_TYPE_PATH
     # SEC-NO-DISCOVERY: a configured path that is missing stays configured
-    # and says so, with its own fix (no Steam scan replaces it).
+    # and says so, with its own fix.
     r = row({"log_found": False, "log_configured": True}, "log")
     assert r["status"] == "fail"
     assert r["detail"] == "The Client.txt path in your settings is missing."

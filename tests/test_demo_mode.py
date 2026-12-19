@@ -215,7 +215,7 @@ def test_consent_api_cannot_move_the_demo_log(env):
         core.close()
     with pytest.raises(TypeError):
         demo.DemoCore(d, log_path=str(other / "Client.txt"))
-    with pytest.raises(TypeError):
+    with pytest.raises(TypeError):  # SEC-STEAM-SCAN-A03: no such switch left
         demo.DemoCore(d, discover=True)
 
 
@@ -230,7 +230,6 @@ def test_fetcher_refuses_every_request(env):
     try:
         assert core.web_fetch is demo.refuse_fetch
         assert core.rates.fetch is demo.refuse_fetch
-        assert core.discover is False
         # even a turned-on setting in the scratch config stays off
         d.config.write_text(json.dumps({"web_data": True, "contact": "demo contact"}),
                             encoding="ascii")

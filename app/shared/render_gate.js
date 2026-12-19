@@ -126,12 +126,12 @@
         "rank": 4,
         "kit": "blocked",
         "glyph": "[#]",
-        "bar": "Client.txt not found - start the game once",
+        "bar": "no Client.txt path - type it in Settings",
         "overlay": "no Client.txt",
         "overlay_alone": false,
         "check_row": "log",
-        "check": "Not found yet.",
-        "next": "Start Path of Exile 2 once so it writes Client.txt. AshLight finds it by itself.",
+        "check": "No path set yet.",
+        "next": "Type the game folder or the Client.txt path under Settings, Reading and web data, then press Use.",
         "fault": true
       },
       "unreadable": {

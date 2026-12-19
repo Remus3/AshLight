@@ -1,4 +1,4 @@
-"""Client.txt discovery and a read-only, low-CPU tailer.
+"""The Client.txt path rule and a read-only, low-CPU tailer.
 
 Read policy (decision 0003): the tailer runs only after the user's opt-in,
 opens the file read-only with full sharing, never writes to it and never
@@ -17,10 +17,10 @@ NEW_FILE_MAX bytes, else it jumps to the end and asks for the resume scan
 row it publishes tailer_unreadable, and tailer_readable on the next good
 poll.
 
-Discovery reads Steam's libraryfolders.vdf (read only) and looks for
-steamapps/common/Path of Exile 2/logs/Client.txt in every library. It runs
-only when no path is configured; the core runs it only from the real entry
-point (SEC-NO-DISCOVERY).
+No discovery (SEC-STEAM-SCAN-A03, decision 0003 amendment 2026-12-19):
+AshLight never looks for Client.txt. It opens only the path the player
+typed (Settings, the --log flag or "client_log"); without one nothing is
+read.
 """
 
 import logging
@@ -31,8 +31,6 @@ from pathlib import Path
 
 LOG = logging.getLogger("al.logfile")
 
-GAME_DIR = "Path of Exile 2"
-LOG_REL = Path("steamapps") / "common" / GAME_DIR / "logs" / "Client.txt"
 DEFAULT_POLL_S = 0.25
 # RUN-PERF-IDLE-BACKOFF (F-178): while the core says the game is idle
 # (decision 0029) the reader polls at most once a second; the first line read
@@ -58,78 +56,7 @@ MARK_LEN = 256
 MARK_MIN = 16
 
 
-# ---------------------------------------------------------------- discovery
-
-def _steam_roots_from_registry():
-    """Steam install dirs from the registry (read only). Windows only."""
-    roots = []
-    if os.name != "nt":
-        return roots
-    try:
-        import winreg
-    except ImportError:
-        return roots
-    keys = [
-        (winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
-        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
-        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Valve\Steam", "InstallPath"),
-    ]
-    for hive, sub, name in keys:
-        try:
-            with winreg.OpenKey(hive, sub) as key:
-                value, _ = winreg.QueryValueEx(key, name)
-                if value:
-                    roots.append(Path(value))
-        except OSError:
-            continue
-    return roots
-
-
-def _steam_roots_from_env(environ=None):
-    env = os.environ if environ is None else environ
-    roots = []
-    for var in ("ProgramFiles(x86)", "ProgramFiles"):
-        base = env.get(var)
-        if base:
-            roots.append(Path(base) / "Steam")
-    return roots
-
-
-_VDF_PATH = re.compile(r'^\s*"path"\s*"((?:[^"\\]|\\.)*)"', re.M)
-_VDF_OLD = re.compile(r'^\s*"\d+"\s*"((?:[^"\\]|\\.)*)"', re.M)
-
-
-def _vdf_unescape(value):
-    return value.replace("\\\\", "\\")
-
-
-def parse_libraryfolders(text):
-    """Library paths from a libraryfolders.vdf text (new and old layout)."""
-    out = [Path(_vdf_unescape(m.group(1))) for m in _VDF_PATH.finditer(text)]
-    if not out:  # old layout: "1"  "<path>"
-        out = [Path(_vdf_unescape(m.group(1))) for m in _VDF_OLD.finditer(text)]
-    return out
-
-
-def steam_libraries(steam_roots=None):
-    """Every Steam library dir: the Steam roots plus libraryfolders.vdf entries."""
-    if steam_roots is None:
-        steam_roots = _steam_roots_from_registry() + _steam_roots_from_env()
-    libs = []
-    for root in steam_roots:
-        root = Path(root)
-        if root not in libs:
-            libs.append(root)
-        vdf = root / "steamapps" / "libraryfolders.vdf"
-        try:
-            text = vdf.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        for lib in parse_libraryfolders(text):
-            if lib not in libs:
-                libs.append(lib)
-    return libs
-
+# ---------------------------------------------------------------- the path
 
 _DRIVE = re.compile(r"^[A-Za-z]:$")
 LOG_NAME = "client.txt"
@@ -140,7 +67,7 @@ def consent_path_ok(path, windows=None):
     lexical (no stat, so a UNC name never reaches SMB): an absolute local
     path (a drive letter on Windows; no UNC, no device form, no NUL, no ':'
     stream suffix, no '..') that names Client.txt or a folder without a dot
-    in its name (the game folder or its logs folder; discover_client_log then
+    in its name (the game folder or its logs folder; configured_log_file then
     opens only a file named Client.txt inside it)."""
     from pathlib import PurePosixPath, PureWindowsPath
     windows = (os.name == "nt") if windows is None else windows
@@ -174,25 +101,6 @@ def configured_log_file(configured):
     if p.name.lower() == LOG_NAME:
         return p
     return p / "logs" / "Client.txt" if (p / "logs").is_dir() else p / "Client.txt"
-
-
-def discover_client_log(configured=None, steam_roots=None):
-    """The Client.txt path. A configured value always wins, existing or not,
-    with no fall-through to the Steam libraries (SEC-NO-DISCOVERY, decision
-    0003 amendment 2026-11-18). Without one: the first Steam library holding
-    the PoE2 log, or None when nothing is found."""
-    if configured:
-        return configured_log_file(configured)
-    for lib in steam_libraries(steam_roots):
-        cand = lib / LOG_REL
-        if cand.is_file():
-            # UX-FIRSTRUN: the registry may hold a lower-case Steam path;
-            # the consent card shows the file's real spelling.
-            try:
-                return cand.resolve()
-            except OSError:
-                return cand
-    return None
 
 
 # ---------------------------------------------------------------- open

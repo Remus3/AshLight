@@ -10,7 +10,7 @@ Every recipe builds on a fresh in-process core and its real HTTP / SSE
 server (the stack fixture of tests/test_dash_console.py):
 - the runtime, the config and Client.txt live under the root the caller
   gives (a pytest tmp_path); the log file is created BEFORE the core
-  starts and the core is pinned to it (discover=False, SEC-NO-DISCOVERY):
+  starts and the core is pinned to it (no core looks for one, SEC-STEAM-SCAN-A03):
   a recipe can never find or tail the live Client.txt (evidence pack
   incident, plan 03 risk R12);
 - a leased test port of 8962-8969 (tests/tc_live_util.lease_port: an OS
@@ -230,7 +230,7 @@ class PlayStack:
 
     def _start(self, port):
         self.core = Core(runtime=self.rt, log_path=str(self.log), poll_s=0.02,
-                         config_path=self.cfg, web_fetch=self.fetch, discover=False)
+                         config_path=self.cfg, web_fetch=self.fetch)
         # The GGG docs flag lives under the real runtime dir; a recipe core
         # never looks there (tick_diag reads it through this method).
         self.core._ggg_reg_open = lambda: False
@@ -269,8 +269,6 @@ class PlayStack:
         for p in (self.core.log_path, getattr(self.core.tailer, "path", None)):
             if p is not None and Path(p).resolve() != self.log.resolve():
                 raise RecipeError(f"core points at a log outside the recipe: {p}")
-        if self.core.discover:
-            raise RecipeError("core may scan for the live Client.txt")
 
     def req(self, method, path, body=None, timeout=10):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=timeout)

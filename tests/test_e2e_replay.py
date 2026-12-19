@@ -312,60 +312,53 @@ def test_resume_near_the_32mb_cap_on_core_start(tmp_path, live_factory):
     lv.wait_for(lambda x: x["level"] == s.level + 1, "a live level-up after resume")
 
 
-def test_log_found_later_starts_tailing_without_a_click(tmp_path, monkeypatch):
-    """Consent was given, but at core start no Client.txt was found (the game
-    not installed yet, or its Steam library moved). The core keeps looking
-    and starts tailing on its own once the log appears."""
-    found = {"path": None}
-    monkeypatch.setattr(logfile, "discover_client_log", lambda configured=None: found["path"])
+def test_typed_log_that_appears_later_starts_without_a_click(tmp_path):
+    """Consent was given and the typed Client.txt path does not exist yet
+    (the game not started since its install). The core keeps the path and
+    reads the log once it appears, with no further click
+    (SEC-STEAM-SCAN-A03: the typed path is the only route)."""
+    log = tmp_path / "game" / "logs" / "Client.txt"
     rt = tmp_path / "rt"
     rt.mkdir()
     (rt / "consent.json").write_text('{"consented": true}\n', encoding="ascii")
-    core = Core(runtime=rt, poll_s=0.02, discover=True)  # SEC-NO-DISCOVERY: opt in
+    core = Core(runtime=rt, log_path=str(log), poll_s=0.02)
     try:
-        assert core.log_path is None and not core.start_tailing()
-        assert core.ensure_tailing(now=100.0) is False
-        log = tmp_path / "lib2" / "Client.txt"
-        log.parent.mkdir()
-        log.write_bytes(b"")
-        found["path"] = log
-        assert core.ensure_tailing(now=100.5) is False  # rate limited
-        assert core.ensure_tailing(now=200.0) is True
-        assert core.tailer is not None and core.log_path == log
+        assert core.log_path == log and core.start_tailing()
+        end = time.monotonic() + WAIT_S
+        while not core.tailer._missing and time.monotonic() < end:
+            time.sleep(0.02)
+        assert core.tailer._missing
         s = synth_client.Session(seed=10, character="Latecomer", klass="Huntress")
         s.level_up()
+        log.parent.mkdir(parents=True)
         append(log, s.text().encode())
         end = time.monotonic() + WAIT_S
         while core.state.snapshot()["level"] != 2 and time.monotonic() < end:
             time.sleep(0.02)
         assert core.state.snapshot()["level"] == 2
+        assert core.log_path == log and core.tailer.path == log
     finally:
         core.close()
 
 
-def test_discovered_log_moving_library_follows_it(tmp_path, monkeypatch):
-    """A discovered (not configured) log that vanishes and shows up in another
-    Steam library is followed; a configured path is never second-guessed."""
-    old = tmp_path / "lib1" / "Client.txt"
-    new = tmp_path / "lib2" / "Client.txt"
-    old.parent.mkdir()
-    new.parent.mkdir()
-    old.write_bytes(b"")
-    found = {"path": old}
-    monkeypatch.setattr(logfile, "discover_client_log", lambda configured=None: found["path"])
+def test_no_typed_path_never_tails_until_one_is_typed(tmp_path):
+    """Consent with no typed path: the core never looks for Client.txt and
+    never tails (SEC-STEAM-SCAN-A03). The path typed in Settings (the
+    consent API's path) starts the reader at once."""
+    log = tmp_path / "lib2" / "Client.txt"
+    log.parent.mkdir()
+    log.write_bytes(b"")
     rt = tmp_path / "rt"
     rt.mkdir()
     (rt / "consent.json").write_text('{"consented": true}\n', encoding="ascii")
-    core = Core(runtime=rt, poll_s=0.02, discover=True)  # SEC-NO-DISCOVERY: opt in
+    core = Core(runtime=rt, poll_s=0.02)
     try:
-        assert core.start_tailing() and core.log_path == old
-        old.unlink()
-        end = time.monotonic() + WAIT_S
-        while not core.tailer._missing and time.monotonic() < end:
-            time.sleep(0.02)
-        new.write_bytes(b"")
-        found["path"] = new
-        assert core.ensure_tailing(now=1000.0) is True
-        assert core.log_path == new and core.tailer.path == new
+        assert core.log_path is None and not core.start_tailing()
+        for i in range(3):
+            assert core.ensure_tailing(now=1000.0 + 10 * i) is False
+        assert core.tailer is None and core.log_path is None
+        core.record_consent(True, path=str(log))
+        assert core.log_path == log and core.tailer is not None
+        assert core.tailer.path == log
     finally:
         core.close()

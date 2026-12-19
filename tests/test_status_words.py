@@ -100,7 +100,7 @@ def test_view_never_counts_a_pending_choice_or_a_quiet_log_as_a_fix():
 
 
 def test_diag_fix_texts_are_the_tables_next_steps():
-    assert diag.FIX_START_GAME == statuswords.next_step("missing")
+    assert diag.FIX_TYPE_PATH == statuswords.next_step("missing")
     assert diag.FIX_LOG_PATH == statuswords.next_step("path_missing")
     assert diag.FIX_RUN == statuswords.next_step("stalled")
 

@@ -69,7 +69,7 @@ MODES = ("setup", "idle", "map", "town", "guide")
 # -- words (design 0001 section 9) -----------------------------------------------
 SETUP_TITLE = "Set up AshLight"
 SETUP_ASK = "AshLight follows your game through its log file."
-SETUP_NO_PATH = "Client.txt not found yet. Start the game once."
+SETUP_NO_PATH = "Client.txt path not set. Type it in Settings."
 SETUP_BUTTON = "Allow reading Client.txt"  # the floor's opt-in words, unchanged
 SETUP_PROMISE = "Read only. Play in Windowed Fullscreen."
 # UX-SETUP-STEP-PLACES (P1-3): a step row that is not done names its place

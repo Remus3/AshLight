@@ -1,16 +1,17 @@
-"""SEC-NO-DISCOVERY: a pointed, test or demo core never looks for the live
-Client.txt.
+"""SEC-NO-DISCOVERY and SEC-STEAM-SCAN-A03: no core looks for Client.txt.
 
-Only the real entry point (no runtime dir, no log path) with no configured
-"client_log" runs the Steam library scan. A configured path that is missing
-stays configured (a Checks row says so) and never falls through to the
-scan. Only a file named Client.txt is ever opened. The conftest guard fails
-any test that reaches the real registry or Program Files lookup.
+A-03's strict branch (decision 0003 amendment 2026-12-19, OA-29 default):
+Steam's registry key and libraryfolders.vdf are never read and the typed
+Client.txt path (Settings, --log or "client_log") is the only route. A
+configured path that is missing stays configured (a Checks row says so).
+Only a file named Client.txt is ever opened.
 
-Every Steam root here is a fake folder under tmp_path; the real registry
-and the live Client.txt are never read.
+Every fake Steam folder here is under tmp_path; the real registry and the
+live Client.txt are never read.
 """
 
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -23,22 +24,6 @@ from server.al.core import Core
 WAIT_S = 5.0
 
 
-@pytest.fixture
-def scans(monkeypatch):
-    """Every Steam library scan the code under test starts (steam_roots
-    of each call). The scan itself still runs, so the conftest guard stays
-    armed behind it."""
-    calls = []
-    real = logfile.steam_libraries
-
-    def spy(steam_roots=None):
-        calls.append(steam_roots)
-        return real(steam_roots)
-
-    monkeypatch.setattr(logfile, "steam_libraries", spy)
-    return calls
-
-
 def consented_runtime(tmp_path):
     rt = tmp_path / "rt"
     rt.mkdir(parents=True)
@@ -47,37 +32,64 @@ def consented_runtime(tmp_path):
 
 
 def fake_steam(tmp_path):
-    """A Steam root whose libraryfolders.vdf names a second library that
-    holds the PoE2 log. Returns (steam_root, library_log)."""
-    steam = tmp_path / "Steam"
+    """A fake Steam root (registry-shaped and Program Files-shaped) whose
+    libraryfolders.vdf names a library holding a PoE2 log. Returns
+    (program_files, library_log)."""
+    pf = tmp_path / "pf"
+    steam = pf / "Steam"
     lib = tmp_path / "Lib2"
     (steam / "steamapps").mkdir(parents=True)
     vdf = ('"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n'
            '\t"1"\n\t{\n\t\t"path"\t\t"%s"\n\t}\n}\n') % (
         str(steam).replace("\\", "\\\\"), str(lib).replace("\\", "\\\\"))
     (steam / "steamapps" / "libraryfolders.vdf").write_text(vdf, encoding="utf-8")
-    log = lib / logfile.LOG_REL
+    log = lib / "steamapps" / "common" / "Path of Exile 2" / "logs" / "Client.txt"
     log.parent.mkdir(parents=True)
     log.write_bytes(b"")
-    return steam, log
+    return pf, log
 
 
-def use_fake_steam(monkeypatch, steam):
-    """Point the two root lookups at the fake root (over the guard)."""
-    monkeypatch.setattr(logfile, "_steam_roots_from_registry", lambda: [steam])
-    monkeypatch.setattr(logfile, "_steam_roots_from_env", lambda environ=None: [])
+class _NoRegistry:
+    """Stands in for winreg: any use fails the test."""
+
+    def __getattr__(self, name):
+        raise AssertionError("SEC-STEAM-SCAN-A03: winreg.%s used" % name)
 
 
-def test_pointed_core_never_calls_discovery(tmp_path, scans):
+@pytest.fixture
+def no_steam(tmp_path, monkeypatch):
+    """Program Files points at a fake Steam root holding a PoE2 log, winreg
+    refuses every use and every libraryfolders.vdf open is recorded."""
+    pf, log = fake_steam(tmp_path)
+    monkeypatch.setenv("ProgramFiles", str(pf))
+    monkeypatch.setenv("ProgramFiles(x86)", str(pf))
+    monkeypatch.setitem(sys.modules, "winreg", _NoRegistry())
+    opened = []
+    real_open = Path.open
+    real_read = Path.read_text
+
+    def spy_open(self, *a, **k):
+        if self.name.lower() == "libraryfolders.vdf":
+            opened.append(str(self))
+        return real_open(self, *a, **k)
+
+    def spy_read(self, *a, **k):
+        if self.name.lower() == "libraryfolders.vdf":
+            opened.append(str(self))
+        return real_read(self, *a, **k)
+
+    monkeypatch.setattr(Path, "open", spy_open)
+    monkeypatch.setattr(Path, "read_text", spy_read)
+    return log, opened
+
+
+def test_pointed_core_never_calls_discovery(tmp_path, no_steam):
     rt = consented_runtime(tmp_path)
     log = tmp_path / "game" / "logs" / "Client.txt"
     log.parent.mkdir(parents=True)
     log.write_bytes(b"")
-    assert core_mod.discover_default(None, str(log)) is False
-    assert core_mod.discover_default(rt, str(log)) is False
     core = Core(runtime=rt, log_path=str(log), poll_s=0.02)
     try:
-        assert core.discover is False
         assert core.log_path == log
         assert core.start_tailing()
         # The log vanishes: a pointed core keeps its path, never scans.
@@ -93,15 +105,13 @@ def test_pointed_core_never_calls_discovery(tmp_path, scans):
         assert core.log_path == log
     finally:
         core.close()
-    assert scans == []
+    assert no_steam[1] == []
 
 
-def test_runtime_only_core_never_calls_discovery(tmp_path, scans):
+def test_runtime_only_core_never_calls_discovery(tmp_path, no_steam):
     rt = consented_runtime(tmp_path)
-    assert core_mod.discover_default(rt, None) is False
     core = Core(runtime=rt, poll_s=0.02)
     try:
-        assert core.discover is False
         assert core.log_path is None
         assert core.start_tailing() is False
         for i in range(4):
@@ -112,17 +122,13 @@ def test_runtime_only_core_never_calls_discovery(tmp_path, scans):
         assert facts["log_found"] is False and facts["log_configured"] is False
     finally:
         core.close()
-    assert scans == []
+    assert no_steam[1] == []
 
 
-def test_configured_missing_path_stays_beside_a_fake_steam_library(tmp_path, monkeypatch,
-                                                                    scans):
-    steam, lib_log = fake_steam(tmp_path)
-    use_fake_steam(monkeypatch, steam)
+def test_configured_missing_path_stays_beside_a_fake_steam_library(tmp_path, no_steam):
     rt = consented_runtime(tmp_path)
     missing = tmp_path / "moved" / "logs" / "Client.txt"
-    # Even a core allowed to scan keeps a configured path.
-    core = Core(runtime=rt, log_path=str(missing), poll_s=0.02, discover=True)
+    core = Core(runtime=rt, log_path=str(missing), poll_s=0.02)
     try:
         assert core.log_path == missing
         assert core.start_tailing()
@@ -141,32 +147,9 @@ def test_configured_missing_path_stays_beside_a_fake_steam_library(tmp_path, mon
         assert rows["log"]["fix"] == diag.FIX_LOG_PATH
     finally:
         core.close()
-    assert scans == []
-    # The function itself: a configured value wins, existing or not.
-    assert logfile.discover_client_log(str(missing), steam_roots=[steam]) == missing
-    assert scans == []
-    # The library log is there all along (the fake is real enough).
-    assert logfile.discover_client_log(None, steam_roots=[steam]) is not None
-
-
-def test_unconfigured_real_shape_still_finds_the_library_log(tmp_path, monkeypatch, scans):
-    steam, lib_log = fake_steam(tmp_path)
-    use_fake_steam(monkeypatch, steam)
-    assert core_mod.discover_default(None, None) is True
-    assert core_mod.discover_default(None, "") is True
-    rt = consented_runtime(tmp_path)
-    # discover=True stands in for the real entry point (runtime None), whose
-    # core would read the live runtime dir and config.
-    core = Core(runtime=rt, poll_s=0.02, discover=True)
-    try:
-        assert core.log_path is not None
-        assert Path(core.log_path).resolve() == lib_log.resolve()
-        assert core.start_tailing()
-        facts = core.diag_facts()
-        assert facts["log_found"] is True and facts["log_configured"] is False
-    finally:
-        core.close()
-    assert scans and all(r is None for r in scans)
+    assert no_steam[1] == []
+    # The rule itself: a configured value wins, existing or not.
+    assert logfile.configured_log_file(str(missing)) == missing
 
 
 def test_only_a_file_named_client_txt_is_ever_opened(tmp_path, monkeypatch):
@@ -196,7 +179,7 @@ def test_only_a_file_named_client_txt_is_ever_opened(tmp_path, monkeypatch):
         str(upper): upper,
     }
     for configured, want in cases.items():
-        got = logfile.discover_client_log(configured, steam_roots=[])
+        got = logfile.configured_log_file(configured)
         assert got == want, configured
         assert got.name.lower() == "client.txt"
     # A core pointed at a file of another name tails <file>/Client.txt,
@@ -232,29 +215,46 @@ def test_only_a_file_named_client_txt_is_ever_opened(tmp_path, monkeypatch):
     assert secret not in opened and dotted not in opened
 
 
-def test_conftest_guard_fails_a_real_registry_scan(tmp_path, request, _no_real_steam_scan):
-    hits = _no_real_steam_scan
-    with pytest.raises(pytest.fail.Exception):
-        logfile._steam_roots_from_registry()
-    with pytest.raises(pytest.fail.Exception):
-        logfile._steam_roots_from_env()
-    with pytest.raises(pytest.fail.Exception):
-        logfile.steam_libraries()
-    with pytest.raises(pytest.fail.Exception):
-        logfile.discover_client_log(None)
-    # A core told to scan with no stub fails the same way.
-    with pytest.raises(pytest.fail.Exception):
-        Core(runtime=tmp_path / "rt", discover=True)
-    assert "_steam_roots_from_registry" in hits
-    # An explicit steam_roots never reaches the guard.
-    assert logfile.steam_libraries([tmp_path / "none"]) == [tmp_path / "none"]
-    markers = "\n".join(request.config.getini("markers"))
-    assert "discovery:" in markers
-    hits.clear()  # the refusals above were the point of this test
+def test_strict_branch_never_reads_steam_registry_or_library_file(tmp_path, no_steam):
+    """A-03 strict branch: no server module names winreg or
+    libraryfolders, and a consented core beside a findable Steam log (the
+    Program Files root points at it) neither opens libraryfolders.vdf, nor
+    touches winreg, nor finds the log."""
+    log, opened = no_steam
+    root = Path(__file__).resolve().parents[1]
+    out = subprocess.run(["git", "grep", "-n", "-i", r"libraryfolders\|winreg", "--", "server"],
+                         cwd=root, capture_output=True, text=True, check=False)
+    assert out.stdout == "", out.stdout
+    for name in ("steam_libraries", "parse_libraryfolders", "discover_client_log",
+                 "_steam_roots_from_registry", "_steam_roots_from_env"):
+        assert not hasattr(logfile, name), name
+    assert not hasattr(core_mod, "discover_default")
+    rt = consented_runtime(tmp_path)
+    core = Core(runtime=rt, poll_s=0.02)
+    try:
+        assert core.locate_log() is None and core.start_tailing() is False
+        for i in range(3):
+            assert core.ensure_tailing(now=500.0 + 10 * i) is False
+        assert core.tailer is None and core.log_path is None
+    finally:
+        core.close()
+    assert opened == []
+    assert log.is_file()  # it was there to be found; nothing looked
 
 
-@pytest.mark.discovery
-def test_discovery_marker_turns_the_guard_off(_no_real_steam_scan):
-    assert _no_real_steam_scan == []
-    assert logfile._steam_roots_from_env(environ={"ProgramFiles": "X"}) == [
-        Path("X") / "Steam"]
+def test_unconfigured_core_shows_the_typed_path_row(tmp_path, no_steam):
+    """With no typed path the Checks row "log" fails with the table's
+    missing words and its fix names the typed path field in Settings."""
+    rt = consented_runtime(tmp_path)
+    core = Core(runtime=rt, poll_s=0.02)
+    try:
+        facts = core.diag_facts()
+    finally:
+        core.close()
+    assert facts["log_found"] is False and facts["log_configured"] is False
+    rows = {r["id"]: r for r in diag.checks(facts, time.time())}
+    assert rows["log"]["status"] == diag.FAIL
+    assert rows["log"]["detail"] == "No path set yet."
+    assert rows["log"]["fix"] == diag.FIX_TYPE_PATH
+    assert "Settings, Reading and web data" in rows["log"]["fix"]
+    assert "by itself" not in rows["log"]["fix"]

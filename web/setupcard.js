@@ -69,7 +69,7 @@
   var CONSENT_BUTTON = "Allow reading Client.txt";
   var SETUP_TITLE = "Set up AshLight";
   var SETUP_ASK = "AshLight follows your game through its log file.";
-  var SETUP_NO_PATH = "Client.txt not found yet. Start the game once.";
+  var SETUP_NO_PATH = "Client.txt path not set. Type it in Settings.";
   var SETUP_PROMISE = "Read only. Play in Windowed Fullscreen.";
   var NOT_SAVED = "Not saved. Try again.";
   var CHECKS_BUTTON = "Open Checks";
@@ -95,12 +95,12 @@
              "Open Checks to see the path AshLight uses."]
     },
     nopath: {
-      title: "Client.txt not found",
-      rows: ["AshLight has not found the game's log yet.",
-             "Zone, level and deaths wait until it is found.",
-             "AshLight keeps checking for it by itself.",
-             "Start the game once so it writes the log.",
-             "Or type the game folder in Settings."],
+      title: "Client.txt path not set",
+      rows: ["AshLight does not know where the log is yet.",
+             "Zone, level and deaths wait until it is set.",
+             "AshLight never searches your drives for it.",
+             "Client.txt is in the game's logs folder.",
+             "Type the game folder in Settings."],
       button: { text: FOLDER_BUTTON, action: "logpath" }
     },
     lost: {

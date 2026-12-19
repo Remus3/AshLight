@@ -134,7 +134,7 @@ def test_setup_block_rows():
     assert b["title"] == "Set up AshLight"
     assert [(r["kind"], r.get("glyph"), r["text"]) for r in b["rows"]] == [
         ("step", "[ ]", "AshLight follows your game through its log file."),
-        ("path", None, "Client.txt not found yet. Start the game once."),
+        ("path", None, "Client.txt path not set. Type it in Settings."),
         ("button", None, "Allow reading Client.txt"),
         ("step", "[ ]", "Build: paste in Build and items"),
         ("step", "[ ]", "Prices: Settings > Use web data"),

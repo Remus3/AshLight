@@ -93,8 +93,8 @@ def write_private(path, text, backup=False):
             pass
 
 
-# TEST-E2E: how often a consented core without a running tailer looks for
-# Client.txt again (a few stat calls and one libraryfolders.vdf read).
+# TEST-E2E: how often a consented core without a running tailer looks at
+# the configured Client.txt path again (a few stat calls).
 LOCATE_RETRY_S = 5.0
 # RUN-TAIL-HEAL-CORE (research 0050 R1, F10): a reader thread found dead is
 # restarted at once, then at most once per this many seconds while it keeps
@@ -117,13 +117,6 @@ def _client_log_of(cfg):
     non-empty string, else None."""
     value = cfg.get("client_log") if isinstance(cfg, dict) else None
     return value if isinstance(value, str) and value else None
-
-
-def discover_default(runtime, log_path):
-    """SEC-NO-DISCOVERY: may a core built with these arguments run the Steam
-    library scan? Only the real entry point: no runtime dir and no log
-    path. A configured "client_log" still wins over the scan (locate_log)."""
-    return runtime is None and not log_path
 
 
 # REL-UPDATE-WIRE (ruling Q-21): the local config key holding the opt-in
@@ -160,12 +153,10 @@ IDLE_LOOP_S = 1.0
 class Core:
     def __init__(self, runtime=None, log_path=None, tail=True, poll_s=None,
                  character=None, start_at_end=True, config_path=None, web_fetch=None,
-                 discover=None, update_repo=None):
-        # SEC-NO-DISCOVERY: only the real entry point with no log path looks
-        # for the live Client.txt in the Steam libraries. A core given a
-        # runtime dir (a test or demo core) or a log path never scans,
-        # unless a test passes discover=True on purpose.
-        self.discover = discover_default(runtime, log_path) if discover is None else bool(discover)
+                 update_repo=None):
+        # SEC-STEAM-SCAN-A03 (decision 0003 amendment 2026-12-19): no core
+        # looks for Client.txt; only a typed path (log_path, "client_log" or
+        # the consent path) is ever read.
         self.runtime = Path(runtime) if runtime else paths.runtime_dir()
         self.consent_path = self.runtime / "consent.json"
         # A test core (runtime given) never reads or writes the real config.
@@ -1838,13 +1829,10 @@ class Core:
     # -- Client.txt location
     def locate_log(self):
         """A configured path is used as is, existing or not (it may appear
-        later; Checks says when it is missing) and never falls through to
-        the Steam scan. Without one, the scan runs only when self.discover
-        (SEC-NO-DISCOVERY)."""
+        later; Checks says when it is missing). Without one there is no
+        path: AshLight never looks for Client.txt (SEC-STEAM-SCAN-A03)."""
         if self._configured_log:
-            found = logfile.discover_client_log(self._configured_log)
-        elif self.discover:
-            found = logfile.discover_client_log(None)
+            found = logfile.configured_log_file(self._configured_log)
         else:
             found = None
         self.log_path = found
@@ -2047,11 +2035,11 @@ class Core:
 
     def ensure_tailing(self, now=None):
         """TEST-E2E, ZERO-CLICK: called from the core's main loop. With
-        consent recorded, start the tailer once Client.txt is found (the game
-        installed after the core started, a Steam library added), and follow
-        a DISCOVERED log that vanished and shows up in another library. A
-        configured path is never second-guessed. Rate limited to one look per
-        LOCATE_RETRY_S. True when a tailer was started.
+        consent recorded, start the tailer once a typed Client.txt path is
+        known (the tailer itself waits for a missing file to appear). A
+        configured path is never second-guessed and nothing is searched for
+        (SEC-STEAM-SCAN-A03). Rate limited to one look per LOCATE_RETRY_S.
+        True when a tailer was started.
 
         RUN-TAIL-HEAL-CORE (research 0050 R1, F10): a reader whose thread
         died is restarted on the first call that sees it (not rate limited
@@ -2066,19 +2054,9 @@ class Core:
         self._next_locate = now + LOCATE_RETRY_S
         if not self.tail_enabled or not self.consented():
             return False
-        t = self.tailer
-        if t is None:
+        if self.tailer is None:
             return self.start_tailing()
-        if self._configured_log or not t._missing or not self.discover:
-            return False
-        found = logfile.discover_client_log(None)
-        if found is None or Path(found) == t.path:
-            return False
-        self.stop_tailing()
-        with self._lock:
-            self.log_path = Path(found)
-        self.state.set_tailer(path=str(found))
-        return self.start_tailing()
+        return False
 
     def reader_alive(self):
         """True while a tailer exists and its thread runs."""

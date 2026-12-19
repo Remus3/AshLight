@@ -1,6 +1,7 @@
-/* AshLight dashboard: "Can't find Client.txt?" (SEC-LOG-PATH-FIELD, F-098).
+/* AshLight dashboard: "Where is Client.txt?" (SEC-LOG-PATH-FIELD, F-098).
 
-   Today's discovery runs first. Only while the core's Checks row "log"
+   The typed path is the only route: AshLight never looks for Client.txt
+   (SEC-STEAM-SCAN-A03). Only while the core's Checks row "log"
    fails (snapshot diag.checks, id "log", status "fail": no Client.txt
    found, or the configured one is missing) does Settings, Reading and web
    data show one field for the game folder or the Client.txt path. Use (or

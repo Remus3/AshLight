@@ -41,7 +41,7 @@ SNAPSHOT_OLD_S = 60 * 86400  # older data may miss a new league's zones
 
 # F-131: the reading-state wording and its next step come from the one
 # status table (server/al/data/status_words.json); "fix" only for faults.
-FIX_START_GAME = words.next_step("missing")
+FIX_TYPE_PATH = words.next_step("missing")
 FIX_LOG_PATH = words.next_step("path_missing")
 FIX_RUN = words.next_step("stalled")
 # DATA-CONTACT-FIELD (F-018): the contact is typed in the dashboard, never
@@ -138,8 +138,8 @@ def check_log(f):
     if f.get("log_found"):
         return _check("log", "Client.txt", PASS, "Found.")
     if f.get("log_configured"):
-        # SEC-NO-DISCOVERY: a configured path is kept, never replaced by a
-        # Steam library scan; the player decides.
+        # SEC-NO-DISCOVERY: a configured path is kept as typed; the player
+        # decides (nothing searches for another, SEC-STEAM-SCAN-A03).
         return _state_check("log", "Client.txt", "path_missing")
     return _state_check("log", "Client.txt", "missing")
 

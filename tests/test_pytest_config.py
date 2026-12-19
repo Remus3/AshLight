@@ -31,7 +31,7 @@ def test_new_markers_are_registered_in_the_ini():
 def test_markers_reach_the_running_session(pytestconfig):
     names = {m.split(":", 1)[0].split("(", 1)[0].strip()
              for m in pytestconfig.getini("markers")}
-    for name in ("timing", "calc", "xdist_group", "slow", "server", "git", "discovery"):
+    for name in ("timing", "calc", "xdist_group", "slow", "server", "git"):
         assert name in names, name
 
 
