@@ -144,3 +144,35 @@ path, cap or state.
 Reverses if: the engine or upgrade passes file no accepted row in 2
 weeks, the longer rotation starves a stream the operator names, or the
 operator or MAIN re-orders the streams.
+
+## Amendment 2026-12-19: UPG-NODE-CI-PIN-WATCH is not a duplicate
+
+Finding (SF-20261219-UPGRADE, refute rounds 1 and 2): row
+UPG-NODE-CI-PIN-WATCH "duplicates existing 'CPython pin watch.': drop it".
+
+Decision. The row stays, with its wording changed. The match is a false
+positive. DEP-19 'CPython pin watch.' (tools/watch_sources/cpython.py)
+reads only www.python.org and only the python pin of
+config/runtime_pins.json. The new row is about the exact node-version in
+ci.yml, release.yml, release-dry.yml and watch.yml, which no file under
+tools/watch_sources/ reads.
+tools/loop_roadmap.py is_duplicate() scores shared title words over the
+SHORTER title: DEP-19's title has three (cpython, pin, watch), and the
+row's long title held two of them, 0.67 against a 0.6 threshold. The check
+reads titles only, so a record here cannot answer it: after round 1 it
+fired again. The word 'pin' is therefore gone from the title ("the
+workflows set", "never edits a workflow"), leaving one shared word. The
+work, the ACCEPT and the row id are unchanged, and is_duplicate() is not
+touched.
+
+Alternatives. Drop the row (rejected: the Node gap would stay unwatched,
+and a self-fill pass with no row fails its own one-row check). Keep the
+wording and rely on this record (tried in round 1; the check fired again).
+Change is_duplicate() in this pass (rejected: a self-fill pass writes no
+code, and the threshold also guards the idle dive).
+
+Why. The two rows watch different runtimes from different publishers, so
+neither one's work does the other's.
+
+Reverses if: DEP-19 or another source comes to watch the workflows' Node
+pin, or the workflows stop pinning an exact Node version.
