@@ -191,6 +191,16 @@ def is_trade_url(parts):
     return path.startswith(("/trade", "/api/trade"))
 
 
+def join_location(url, location):
+    """The redirect target of `location` seen from `url`, or UrlNotAllowed
+    when it does not join (urljoin raises a bare ValueError for a value
+    such as "https://[", which no FetchError caller would catch)."""
+    try:
+        return urllib.parse.urljoin(url, location)
+    except ValueError as e:
+        raise UrlNotAllowed(f"redirect Location does not parse: {e}") from e
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """Hand every 3xx back as an HTTPError; this module decides."""
 
@@ -396,7 +406,7 @@ def request(method, url, headers, allowed_hosts, body=None, fetch=None,
         location = header(rh, "Location")
         if not location:
             raise FetchError(f"HTTP {status} without Location")
-        current = urllib.parse.urljoin(current, location)
+        current = join_location(current, location)
         if status == 303 or (status in (301, 302) and method == "POST"):
             method, body = "GET", None
     check_url(current, allowed_hosts)  # report an off-list target first

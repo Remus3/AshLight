@@ -145,9 +145,12 @@ def installer_stream(url, max_bytes, version=None, opener=None,
             if e.code in webfetch.REDIRECT_CODES:
                 loc = e.headers.get("Location") or ""
                 e.close()
-                url = urllib.parse.urljoin(url, loc)
+                url = webfetch.join_location(url, loc)
                 continue
             raise
+        except ValueError as e:
+            # urllib parses a Location inside open(), before _NoRedirect
+            raise webfetch.UrlNotAllowed(f"request refused: {e}") from e
         with resp:
             got = 0
             while True:
