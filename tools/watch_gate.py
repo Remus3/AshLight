@@ -17,8 +17,9 @@ asks this module three things:
   watch and release check keep their own reads, decisions 0044 and 0025),
   the trade site (webfetch.is_trade_url, decision 0017), raw / codeload /
   objects hosts and GitHub contents, archive, blob, raw and release-asset
-  paths are refused, a listed URL included. Never a game data file
-  (decisions 0009, 0013; floor audit L3).
+  paths are refused, a listed URL included, except the exact
+  EXACT_FILE_URLS. Never a game data file (decisions 0009, 0013; floor
+  audit L3).
 - fetch(root, source, url, transport): one GET through
   server/al/webfetch.request with webfetch.check_url(url, hosts). It raises
   webfetch.WebDataOff before any request while web data is off, sends
@@ -52,6 +53,10 @@ GGG_DOMAINS = ("pathofexile.com", "pathofexile2.com", "grindinggear.com",
 # File-serving hosts: these hosts and every subdomain of them.
 FILE_DOMAINS = ("githubusercontent.com", "codeload.github.com",
                 "objects.githubusercontent.com", "githubassets.com")
+# The only file-host URLs that pass, each exact and also listed by its source:
+# the nodejs/Release schedule, public release metadata that GitHub serves no
+# other way (decision 0069 amendment 2026-12-19).
+EXACT_FILE_URLS = ("https://raw.githubusercontent.com/nodejs/Release/main/schedule.json",)
 # api.github.com/repos/<owner>/<repo><tail>: the metadata tails that pass.
 _SEG = r"[A-Za-z0-9._-]+"
 _REF = r"[A-Za-z0-9._/-]+"
@@ -157,6 +162,8 @@ def check_url(source, url):
     except ValueError:
         parts, host = None, ""
     webfetch.check_url(url, [host] if host else [])
+    if url in EXACT_FILE_URLS and url in listed_urls(source):
+        return parts
     _refuse_hosts(parts)
     if host == GITHUB_API:
         if _github_metadata(parts):
