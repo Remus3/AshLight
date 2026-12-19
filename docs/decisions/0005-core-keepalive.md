@@ -165,3 +165,57 @@ There is no tray note (design 0001 section 7.1). Reverses if: the watch
 restarts a core the player stopped on purpose, 4 x 30 s proves too slow or
 too eager in play, or a give-up reason has to say more than the count and
 the reason.
+
+## Amendment 2026-12-19 (row HELLO-HTTP-EXCEPTION stays filed)
+
+Finding (refute of self-fill SF-20261219-AUDIT): the ROADMAP row
+HELLO-HTTP-EXCEPTION duplicates the done row "The client restarts a core
+that stays down." (RUN-SECOND-LINE-CLIENT, done 2026-11-21); drop it.
+
+Decision: keep the row. It is not the same work.
+
+Why:
+
+- RUN-SECOND-LINE-CLIENT is JavaScript: the desktop client's main process
+  runs a hello check and runs scripts\run.ps1 after 4 failures. Its ACCEPT
+  is npm test and its files are app/client/window.js,
+  app/client/launcher.js and app/test/client.test.js (docs/plan/07).
+- HELLO-HTTP-EXCEPTION is Python: an unhandled http.client.HTTPException
+  in hello.verify and the request arms behind it. The done row touched none
+  of those files.
+- Reproduced 2026-12-19 with a loopback socket probe: a non-HTTP answer
+  makes both hello.verify and keepalive.health_check raise BadStatusLine.
+  A short Content-Length body reads False already; the IncompleteRead path
+  is the chunked one (read from code, not probed).
+- The client's restart does not cover it: the supervisor that run.ps1
+  starts runs the same health check against the same listener, and
+  Keepalive.run has no guard around step(). The client watch also needs the
+  desktop client to be running.
+
+Alternatives: drop the row, as the finding asks (the crash stays in the
+code with no row to fix it); fix the code in the filing run (the row is the
+work item and gets its own gates). A separate decision file was not used:
+each new one needs its own Settled bullet in CLAUDE.md, which this run does
+not edit.
+
+Reverses if: a later change catches http.client.HTTPException at those
+request arms (the row's ACCEPT then passes), or the supervisor no longer
+calls them.
+
+Round 3 finding: the row duplicates the done row "Probe and restore zoom in
+the desktop client." (OVL-CLIENT-ZOOM, done 2026-11-19); drop it.
+
+Decision: keep the row, with a short title.
+
+Why: OVL-CLIENT-ZOOM is window zoom (app/client/zoom.js,
+app/parts/30-zoom.js and their tests); this row changes no zoom or app/
+file. The match is the self-fill word-overlap check
+(tools/loop_roadmap.py is_duplicate, 0.6 of the shorter title): the long
+row title held "probe", "desktop" and "client". The title now states the
+outcome only and the cause and fix follow ACCEPT:. The RUN-SECOND-LINE-CLIENT
+note left the row text; it is recorded above.
+
+Alternatives: drop the row (the crash stays unfiled); change the check's
+threshold (loop code, outside a self-fill pass, which files one row).
+
+Reverses if: as above.
