@@ -1,0 +1,1 @@
+ -- done 2026-12-19 (session; tests/test_fullstack.py WAIT_S = ci_scale(8.0) (decision 0080, 24 s under AL_CI=1, 8 s locally), covering wait_for, the SSE wait and both price-book rounds; IDLE_PUSH_S stays 3 s (asserted latency bound); new test_fullstack_wait_widens_only_under_al_ci; 5 passed locally)

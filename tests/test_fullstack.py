@@ -44,10 +44,15 @@ from server.al.theorycraft import codec  # noqa: E402
 
 from fullstack_mocks import (CAMPAIGN, CONTACT, HIDEOUT, LEAGUE, WAYSTONE,  # noqa: E402,F401
                              MockNinja, Transport, campaign_and_maps, trades)
+from ci_timing import ci_scale  # noqa: E402
 
 pytestmark = pytest.mark.server
 TOKEN = "f" * 48
-WAIT_S = 8.0
+# CI-FULLSTACK-WAIT (decision 0080): every bounded wait below (wait_for,
+# the SSE wait, the two price-book rounds) is 8 s locally and 3x under
+# AL_CI=1 on a shared runner; no assertion changes with it.
+WAIT_BASE_S = 8.0
+WAIT_S = ci_scale(WAIT_BASE_S)
 # TEST-FULLSTACK-SSE-IDLE: the idle state reaches SSE within ~1 s of the
 # loop tick (design); the bound leaves room for a loaded box and is still
 # far below any heartbeat.
@@ -497,6 +502,21 @@ def test_synth_marker_has_the_live_shape():
     ev = parser.parse_line(line)
     assert ev is not None and ev["type"] == "log_opened"
     assert resume._marker_ts(line.encode()) == "2026-11-16T21:00:01"
+
+
+def test_fullstack_wait_widens_only_under_al_ci(monkeypatch):
+    """CI-FULLSTACK-WAIT: the stage waits keep 8 s locally and get the
+    decision 0080 3x only under AL_CI=1; IDLE_PUSH_S is a latency bound
+    asserted as such, so it is not widened."""
+    import ci_timing
+    assert WAIT_BASE_S == 8.0 and IDLE_PUSH_S == 3.0
+    assert WAIT_S == (WAIT_BASE_S * ci_timing.CI_FACTOR if ci_timing.on_ci() else WAIT_BASE_S)
+    monkeypatch.delenv("AL_CI", raising=False)
+    assert ci_scale(WAIT_BASE_S) == 8.0
+    monkeypatch.setenv("AL_CI", "0")
+    assert ci_scale(WAIT_BASE_S) == 8.0
+    monkeypatch.setenv("AL_CI", "1")
+    assert ci_timing.CI_FACTOR == 3 and ci_scale(WAIT_BASE_S) == 24.0
 
 
 @LIVE_CALC(group=CALC_GROUP_B)  # TEST-CALC-GROUP-SPLIT: one of the heavy three
