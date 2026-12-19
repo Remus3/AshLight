@@ -22,7 +22,6 @@ import os
 import shutil
 import stat
 import urllib.error
-import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -79,9 +78,12 @@ def http_stream(url, max_bytes, hosts, purpose, max_redirects=MAX_REDIRECTS,
             if e.code in webfetch.REDIRECT_CODES:
                 loc = e.headers.get("Location") or ""
                 e.close()
-                url = urllib.parse.urljoin(url, loc)
+                url = webfetch.join_location(url, loc)
                 continue
             raise
+        except ValueError as e:
+            # urllib parses a Location inside open(), before _NoRedirect
+            raise webfetch.UrlNotAllowed(f"request refused: {e}") from e
         with resp:
             got = 0
             while True:
