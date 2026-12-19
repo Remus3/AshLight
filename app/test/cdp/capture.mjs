@@ -345,7 +345,10 @@ async function devtoolsPort(profile, child) {
 export const SHOT_ZONE_S = 754;
 
 /** The demo state as the shot shows it: a copy whose clock is SHOT_ZONE_S
-    into its zone with the log just read (not idle, game not idle). */
+    into its zone with the log just read (not idle, game not idle). The
+    core judged the Checks row "Last log line" on its own clock, so that row
+    becomes the one server/al/diag.py check_last_line gives for a line read
+    just now (SHOTS-REFRESH-CHECKS-CLOCK). */
 export function shotFrame(state) {
   const f = JSON.parse(JSON.stringify(state || {}));
   if (typeof f.zone_entered_at === "number") { f.now = f.zone_entered_at + SHOT_ZONE_S; }
@@ -354,6 +357,16 @@ export function shotFrame(state) {
     if (typeof f.now === "number") { f.tailer.last_line_at = f.now; }
   }
   if ("game_idle" in f) { f.game_idle = false; }
+  const rows = f.diag && Array.isArray(f.diag.checks) ? f.diag.checks : [];
+  for (const row of rows) {
+    if (row && row.id === "last_line" && typeof row.at === "number"
+        && typeof f.now === "number") {
+      row.status = "pass";
+      row.detail = "{ago}.";
+      row.fix = null;
+      row.at = f.now;
+    }
+  }
   return f;
 }
 

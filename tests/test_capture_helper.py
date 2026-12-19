@@ -49,7 +49,7 @@ from capture_util import HELPER, NO_WINDOW, NODE, demo_core, run_helper  # noqa:
 from ci_timing import ci_scale  # noqa: E402
 from tc_live_util import lease_port  # noqa: E402
 
-from server.al import hello, ports  # noqa: E402
+from server.al import diag, hello, ports  # noqa: E402
 
 TOKEN = "k" * 48
 OFFLINE_PORT = 8977  # never dialled: refused or tripped before any socket
@@ -354,7 +354,8 @@ _DASH_VM = r"""
 import vm from "node:vm";
 import { dashReplayScript, SHOT_ZONE_S } from "%s";
 const state = { now: 9000000, zone_entered_at: 1000, game_idle: true, version: 3,
-  tailer: { idle: true, consented: true, last_line_at: 5, path: "x" } };
+  tailer: { idle: true, consented: true, last_line_at: 5, path: "x" },
+  diag: %s };
 const body = JSON.stringify(state);
 const added = [];
 class FakeES {
@@ -398,7 +399,14 @@ process.stdout.write(JSON.stringify(out) + "\n");
 @needs_node
 def test_dashboard_state_frames_pass_through_the_shot_clock(tmp_path):
     script = tmp_path / "dash_vm.mjs"
-    script.write_text(_DASH_VM % HELPER.resolve().as_uri(), encoding="ascii", newline="\n")
+    # SHOTS-REFRESH-CHECKS-CLOCK: the core judged the demo log's old lines
+    quiet = diag.check_last_line({"last_line_at": 5, "idle": True}, 9000000)
+    assert quiet["status"] == diag.NOTE
+    other = {"id": "web_data", "label": "Web data", "status": "off", "detail": "Off.",
+             "fix": None}
+    view = json.dumps({"checks": [other, quiet], "failed": 0, "summary": "s"})
+    script.write_text(_DASH_VM % (HELPER.resolve().as_uri(), view),
+                      encoding="ascii", newline="\n")
     r = subprocess.run([NODE, str(script)], cwd=str(ROOT), capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=ci_scale(60),
                        creationflags=NO_WINDOW)
@@ -413,6 +421,10 @@ def test_dashboard_state_frames_pass_through_the_shot_clock(tmp_path):
         assert got["tailer"]["last_line_at"] == 1000 + zone
         assert got["game_idle"] is False
         assert got["version"] == 3 and got["tailer"]["path"] == "x"
+        # the Checks row is the core's own row for a line read just now
+        fresh = diag.check_last_line({"last_line_at": got["now"]}, got["now"])
+        assert fresh["status"] == diag.PASS
+        assert got["diag"] == {"checks": [other, fresh], "failed": 0, "summary": "s"}
     assert out["native"] is True
     assert out["reload"] == "R"            # other frames are left alone
     assert out["rates"] == {"rates": 1}    # other reads are left alone
