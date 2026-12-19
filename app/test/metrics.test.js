@@ -70,7 +70,7 @@ test("no pid, path or name ever reaches the file", () => {
     for (const k of Object.keys(o)) { keys.push(k); if (o[k] && typeof o[k] === "object") { walk(o[k]); } }
   })(JSON.parse(text));
   const allowed = new Set(["schema", "updated", "period_s", "processes", "working_set_kb", "private_kb",
-    "cpu_pct", "by_type", "overlay_shown", "companion_open", "overlay_state", "count",
+    "cpu_pct", "cpu_window_s", "by_type", "overlay_shown", "companion_open", "overlay_state", "count",
     ...Object.values(M.TYPE_KEYS), "other"]);
   for (const k of keys) { assert.ok(allowed.has(k), k); }
   // empty or broken input gives an all-zero document
@@ -277,4 +277,35 @@ test("state field written on change, no screen or window query", () => {
     assert.ok(!mod.includes(word), word);
   }
   assert.match(mod, /require\("\.\/overlay_gate\.js"\)/);
+});
+
+/* BUDGET-LOG-B10-B12 (research 0077): percentCPUUsage covers the time since
+   the previous read, so every sample says how long that was. */
+test("each sample carries its CPU window", () => {
+  const t = fakeTimers();
+  const written = [];
+  const fsi = { mkdirSync() {}, writeFileSync: (f, txt) => written.push(JSON.parse(txt)), renameSync() {} };
+  let at = Date.parse("2026-12-19T10:00:00Z");
+  let state = "starting";
+  const s = M.createSampler({ getMetrics: () => rows(), dir: "rt", fs: fsi, log: () => {},
+    overlayState: () => state, now: () => new Date(at), processType: "browser",
+    setInterval: t.setInterval, clearInterval: t.clearInterval });
+  s.start();
+  at += 60000;
+  t.set[0].fn();
+  assert.strictEqual(written[0].cpu_window_s, 60);
+  at += 1500;
+  state = "hidden_idle";
+  assert.strictEqual(s.noteState(), true);
+  assert.strictEqual(written[1].cpu_window_s, 1.5);
+  at += 58500;
+  t.set[0].fn();
+  assert.strictEqual(written[2].cpu_window_s, 58.5);
+  // a clock set back gives no negative window
+  at -= 3600000;
+  t.set[0].fn();
+  assert.strictEqual(written[3].cpu_window_s, 0);
+  // a first read has no window to name
+  M.createSampler({ getMetrics: () => rows(), dir: "rt", fs: fsi, processType: "browser" }).sample();
+  assert.strictEqual(written[4].cpu_window_s, 0);
 });
