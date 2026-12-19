@@ -199,6 +199,26 @@ The game-data test reds seen during refute were fixed on main by
 ZONE-GUIDE-INTERLUDES-GONE and KINDLER-INTERLUDE-LABEL; no separate row is
 needed.
 
+## Amendment 2026-12-19 (UPG-NODE-CI-PIN-WATCH)
+
+Decision: the 'node' source (tools/watch_sources/node.py) reads two exact
+URLs once per 24 h while web data is on and HALT is absent:
+https://nodejs.org/dist/index.json and
+https://raw.githubusercontent.com/nodejs/Release/main/schedule.json. It
+compares them with the oldest exact node-version of .github/workflows/ and
+files NODE-<version> for a newer release of that major (dispatchable) or
+NODE-EOL-<major> for an end of life within 90 days (BLOCKED: session, as a
+major move changes the CI toolchain). It never edits a workflow. watch_gate
+gains EXACT_FILE_URLS: the schedule URL passes only when exact and listed by
+the source; every other raw or file host URL stays refused. watch.yml does
+not run the source. Alternatives: a third-party end-of-life API (not the
+publisher); the GitHub contents API (a contents path, refused too); end of
+life dates typed into the tree (they go stale unseen). Why: the schedule is
+published only as that file, and the dates are metadata, not game data.
+Reverses if: the Node project publishes the schedule on nodejs.org or as
+API metadata, an owner asks tools not to read it, or the workflows stop
+pinning an exact Node version.
+
 Refute round 2, finding that stands: one whole-suite run reported
 tests/test_al_loop_gate_cache.py::test_merged_plan_is_pushed_on_the_lane_verdict
 red. Decision: no code change. Alternatives: change the test or the loop
@@ -207,3 +227,34 @@ the tc-pins tests and in 40 repeated runs; the loop reaches this source only
 through the watcher step, which on a test's scratch root makes no request
 and finds no pin file. The cause of the one red is not known. Reverses if:
 it reds again, then a regression row with the traceback.
+
+Refute round 1/3 of the gate, findings that stand: one whole-suite run
+reported eight reds in the loop, stub git, commit message, wave hold and
+Electron pin tests, and one in
+tests/test_budgets.py::test_full_tree_frame_cost_and_ram_ceiling.
+Decision: no code, ceiling or budget change. Alternatives: mark the tests
+slow or raise a ceiling (moves a number for a load effect); change the
+source (none of the tracebacks seen reach it). Why: the reds seen again in
+targeted runs were wall-clock ceilings (TEST-SLOW-BUDGET: git and
+PowerShell children at 1.57 to 4.09 s against 1.50 s) and the frame time
+(8.53 and 10.78 ms against 8 ms); the set of red tests changed from run to
+run, with and without tests/test_watch_node.py; the same six files then
+passed 99 of 99 in 23 s and the frame test passed at 5.55 ms. This reads
+as machine load. It also covers the round 2 red above. Reverses if: any of
+them reds on a quiet machine with only this diff, then a regression row
+and a bisect.
+
+Refute round 2/3 of the gate, finding that stands: the gated run reported
+tests/test_budgets.py::test_full_tree_frame_cost_and_ram_ceiling as its one
+red (13 passed beside it in the timing-rest phase) and marked it green on
+main. Decision: no code, ceiling or budget change. Alternatives: raise the
+8 ms frame budget or mark the test slow (moves a number; decision 0002
+budgets are not this row's); change the source (nothing to change: the test
+runs server/al/theorycraft/progression.py and web/panels/tree.js, and this
+diff touches neither, nor anything they load). Why: 13 targeted runs on this
+tree with the whole diff in place were all green (whole frame 4.85 to
+6.01 ms, zoomed 0.75 to 1.21 ms, page heap 2.1 MB, core peak 4.7 MB); it is
+a wall-clock median that has reddened the same way on unrelated diffs
+(decision 0086, note 2026-12-18). Its green on main is one sample, not
+evidence of a cause. Not run on main from this lane. Reverses if: it reds on
+a quiet machine with only this diff, then a regression row and a bisect.
