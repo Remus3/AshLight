@@ -25,6 +25,10 @@ Findings (templates ops/loop/watch_rows/dependabot.json):
   GHSA(-[0-9A-Z]{4}){3}. Row DEPBOT-<PACKAGE>-<GHSA>, lane data,
   '(priority)', so the soft budget gate never holds it. Key
   'alert:<package>:<GHSA>'.
+- depbotpip: the same for an open alert of the pip ecosystem whose package
+  is pinned in requirements-dev.txt (compared in lower case with '-', '_'
+  and '.' as one). Row DEPBOT-PIP-<PACKAGE>-<GHSA>, lane data,
+  '(priority)'. Key 'pipalert:<package>:<GHSA>'. The watcher moves no pin.
 - depbotpr: one per open pull request whose author is the Dependabot app
   (user login dependabot[bot], type Bot), open for at least PR_AGE_S (the
   daily re-apply worker, tools/loop_depbot.py, had its turn first), and
@@ -58,6 +62,8 @@ API = "https://api.github.com/repos/"
 ALERTS_TAIL = "/dependabot/alerts?state=open&per_page=100"
 PULLS_TAIL = "/pulls?state=open&per_page=100"
 LOCK_REL = Path("app") / "package-lock.json"
+REQS_REL = Path("requirements-dev.txt")
+PIN_RX = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==", re.MULTILINE)
 DAY_S = 24 * 3600
 PR_AGE_S = 2 * DAY_S
 TIMEOUT_S = 60
@@ -144,7 +150,9 @@ def read(runner, root, repo, tail):
     return [d for d in doc if isinstance(d, dict)]
 
 
-def alert_findings(alerts, names):
+def alert_findings(alerts, names, pins=frozenset()):
+    """names: lockfile packages (npm alerts); pins: canonical
+    requirements-dev.txt names (pip alerts). Neither matches the other."""
     out = []
     for a in alerts:
         if a.get("state", "open") != "open":
@@ -155,17 +163,40 @@ def alert_findings(alerts, names):
         adv = a.get("security_advisory") if isinstance(a.get("security_advisory"), dict) else {}
         ghsa = str(adv.get("ghsa_id") or "").upper()
         sev = SEVERITIES.get(str(adv.get("severity") or "").lower())
-        if not (isinstance(name, str) and PKG_RX.fullmatch(name) and name in names):
+        if not (isinstance(name, str) and PKG_RX.fullmatch(name)):
+            continue
+        pip = str(pkg.get("ecosystem") or "").lower() == "pip"
+        if pip:
+            name = canon(name)
+        if name not in (pins if pip else names):
             continue
         if not GHSA_RX.fullmatch(ghsa) or sev is None:
             continue
         pid, word = pkg_id(name), pkg_word(name)
         if not pid or not word:
             continue
-        out.append({"kind": "depbotalert", "key": f"alert:{name}:{ghsa}",
+        if not pip and pid.startswith("PIP-"):
+            pid = "NPM-" + pid  # DEPBOT-PIP-... is the pip kind's id space
+        kind, prefix = ("depbotpip", "pipalert") if pip else ("depbotalert", "alert")
+        out.append({"kind": kind, "key": f"{prefix}:{name}:{ghsa}",
                     "tokens": {"PACKAGE": pid, "GHSA": ghsa, "package": word,
                                "severity": sev}})
     return out
+
+
+def canon(name):
+    """A pip name as one spelling: lower case, '-', '_' and '.' alike."""
+    return re.sub(r"[-_.]+", "-", str(name)).lower()
+
+
+def pip_names(root):
+    """The canonical names pinned in requirements-dev.txt (empty when
+    unreadable)."""
+    try:
+        text = (Path(root) / REQS_REL).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return set()
+    return {canon(m) for m in PIN_RX.findall(text)}
 
 
 def pr_findings(pulls, now, covered):
@@ -183,7 +214,7 @@ def pr_findings(pulls, now, covered):
         if made is None or now - made < PR_AGE_S:
             continue
         m = BUMP_RX.match(str(p.get("title") or ""))
-        if m and m.group(1).lower() in covered:
+        if m and (m.group(1).lower() in covered or canon(m.group(1)) in covered):
             continue
         out.append({"kind": "depbotpr", "key": f"pr:{n}", "tokens": {"n": str(n)}})
     return out
@@ -201,7 +232,8 @@ def check(state, now, fetch, ctx):
     if repo is None or runner is None:
         state["data"] = {"idle": "no github.com remote or no gh runner"}
         return []
-    alerts = alert_findings(read(runner, root, repo, ALERTS_TAIL), lock_names(root))
+    alerts = alert_findings(read(runner, root, repo, ALERTS_TAIL), lock_names(root),
+                            pip_names(root))
     covered = {f["key"].split(":")[1].lower() for f in alerts}
     prs = pr_findings(read(runner, root, repo, PULLS_TAIL), now, covered)
     state["data"] = {"alerts": len(alerts), "pulls": len(prs)}

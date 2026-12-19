@@ -8,7 +8,7 @@
    "blocked": null,
    "text": "Dependabot alert <GHSA> (<severity>) is open on <package> in the app lockfile: move it to the newest release at least 3 days old that clears it, within 24 h (decision 0070 item 2; for electron also config/electron_pin.json); nothing is merged on GitHub (FLEET item 17). ACCEPT: the lockfile holds a <package> release outside <GHSA>; npm test, the static guards and npm audit signatures pass. ZERO-CLICK: the loop works it. SOURCE: watch dependabot <package> <GHSA>, filed <YYYY-MM-DD>.",
    "tokens": {
-    "PACKAGE": "[A-Z0-9]+(?:-[A-Z0-9]+)*",
+    "PACKAGE": "(?!PIP-)[A-Z0-9]+(?:-[A-Z0-9]+)*",
     "GHSA": "GHSA(?:-[0-9A-Z]{4}){3}",
     "package": "[A-Za-z0-9][A-Za-z0-9._-]*",
     "severity": "low|moderate|high|critical"
@@ -17,6 +17,26 @@
     "PACKAGE": "ELECTRON",
     "GHSA": "GHSA-8F24-V5VV-GM5J",
     "package": "electron",
+    "severity": "high"
+   }
+  },
+  "depbotpip": {
+   "act": "row",
+   "id": "DEPBOT-PIP-<PACKAGE>-<GHSA>",
+   "lane": "data",
+   "priority": true,
+   "blocked": null,
+   "text": "Dependabot alert <GHSA> (<severity>) is open on <package> pinned in requirements-dev.txt: pin the newest release at least 3 days old that clears it, exactly, with its --hash line; nothing is merged on GitHub (FLEET item 17) and the watcher never moves a pin. ACCEPT: requirements-dev.txt pins a <package> release outside <GHSA> and the test suite passes. ZERO-CLICK: the loop works it. SOURCE: watch dependabot pip <package> <GHSA>, filed <YYYY-MM-DD>.",
+   "tokens": {
+    "PACKAGE": "[A-Z0-9]+(?:-[A-Z0-9]+)*",
+    "GHSA": "GHSA(?:-[0-9A-Z]{4}){3}",
+    "package": "[a-z0-9][a-z0-9-]*",
+    "severity": "low|moderate|high|critical"
+   },
+   "sample": {
+    "PACKAGE": "PYTEST",
+    "GHSA": "GHSA-8F24-V5VV-GM5J",
+    "package": "pytest",
     "severity": "high"
    }
   },

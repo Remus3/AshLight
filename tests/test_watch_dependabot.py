@@ -116,6 +116,85 @@ def test_scoped_package_renders_a_valid_row(tmp_path):
     assert rid == "DEPBOT-ELECTRON-GET-GHSA-8F24-V5VV-GM5J" and "electron.get" in text
 
 
+# ---------------------------------------------------------------- pip alerts
+
+REQS = ("# dev pins\npytest==9.2.0 \\\n    --hash=sha256:" + "0" * 64 + "\n"
+        "pytest-xdist==3.8.0 \\\n    --hash=sha256:" + "1" * 64 + "\n")
+
+
+def _pip_root(tmp_path, **kw):
+    root = _root(tmp_path, **kw)
+    (root / "requirements-dev.txt").write_text(REQS, encoding="ascii")
+    return root
+
+
+def _pip_alert(name="pytest", **kw):
+    a = _alert(name=name, **kw)
+    a["dependency"] = {"package": {"ecosystem": "pip", "name": name},
+                       "manifest_path": "requirements-dev.txt"}
+    return a
+
+
+def test_recorded_pip_alert_yields_one_priority_row(tmp_path):
+    found = _check(_pip_root(tmp_path), Gh(alerts=[_pip_alert()]))
+    assert [(f["kind"], f["key"]) for f in found] == [
+        ("depbotpip", "pipalert:pytest:GHSA-8F24-V5VV-GM5J")]
+    rid, text = _render(found[0])
+    assert rid == "DEPBOT-PIP-PYTEST-GHSA-8F24-V5VV-GM5J"
+    assert text.startswith(f"- [ ] {rid} (data) (priority) Dependabot alert ")
+    assert "requirements-dev.txt" in text and "--hash" in text
+    assert "lockfile" not in text.lower() and "npm" not in text.lower()
+    assert "BLOCKED" not in text and text.isascii() and len(text) <= 700
+
+
+@pytest.mark.parametrize("name", ["PyTest_XDist", "pytest.xdist", "pytest--xdist"])
+def test_pip_names_compare_as_one_spelling(tmp_path, name):
+    found = _check(_pip_root(tmp_path), Gh(alerts=[_pip_alert(name=name)]))
+    assert [f["key"] for f in found] == ["pipalert:pytest-xdist:GHSA-8F24-V5VV-GM5J"]
+    assert _render(found[0])[0] == "DEPBOT-PIP-PYTEST-XDIST-GHSA-8F24-V5VV-GM5J"
+
+
+def test_unpinned_pip_name_files_none(tmp_path):
+    # 'electron' is in the app lockfile: a pip alert still never matches it
+    alerts = [_pip_alert(name="requests"), _pip_alert(name="electron"),
+              _pip_alert(state="dismissed")]
+    assert _check(_pip_root(tmp_path), Gh(alerts=alerts)) == []
+
+
+def test_npm_alert_never_matches_the_pip_pins(tmp_path):
+    assert _check(_pip_root(tmp_path), Gh(alerts=[_alert(name="pytest")])) == []
+
+
+def test_npm_package_named_pip_something_keeps_its_own_id_space(tmp_path):
+    root = _root(tmp_path, names=("pip-run",))
+    found = _check(root, Gh(alerts=[_alert(name="pip-run")]))
+    rid, text = _render(found[0])
+    assert rid == "DEPBOT-NPM-PIP-RUN-GHSA-8F24-V5VV-GM5J" and "pip-run" in text
+
+
+def test_missing_requirements_file_files_no_pip_row(tmp_path):
+    assert _check(_root(tmp_path), Gh(alerts=[_pip_alert()])) == []
+
+
+def test_the_tracked_requirements_pins_are_read():
+    names = dependabot.pip_names(ROOT)
+    assert {"pytest", "pytest-xdist", "colorama"} <= names
+
+
+def test_no_pr_row_while_a_pip_advisory_row_names_the_package(tmp_path):
+    pr = _pr(title="Bump pytest_xdist from 3.8.0 to 3.8.1")
+    found = _check(_pip_root(tmp_path),
+                   Gh(alerts=[_pip_alert(name="pytest-xdist")], pulls=[pr]))
+    assert [f["kind"] for f in found] == ["depbotpip"]
+
+
+def test_web_data_off_reads_no_pip_alert(tmp_path):
+    gh = Gh(alerts=[_pip_alert()])
+    with pytest.raises(watch_gate.WebDataOff):
+        _check(_pip_root(tmp_path, web_data=False), gh)
+    assert gh.calls == []
+
+
 # ---------------------------------------------------------------- pull requests
 
 def test_open_dependabot_pull_request_yields_one_depbot_pr_row(tmp_path):

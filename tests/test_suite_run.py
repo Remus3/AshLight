@@ -454,6 +454,11 @@ def test_no_script_runs_pip():
             tree = ast.parse(p.read_text(encoding="utf-8"), str(p))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    # the advisory ecosystem name GitHub sends, compared
+                    # only (UPG-PIP-ALERT-WATCH); that module runs only gh
+                    if (node.value == "pip" and p.name == "dependabot.py"
+                            and p.parent.name == "watch_sources"):
+                        continue
                     if re.fullmatch(r"pip(3)?(\.exe)?", node.value, re.I):
                         hits.append(f"{p.relative_to(ROOT)}:{node.lineno}")
                     elif re.match(r"\s*(python\S*\s+-m\s+)?pip(3)?\s+(install|download)\b",
