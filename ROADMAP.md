@@ -33,9 +33,9 @@ operator phrase.`
   Blocked since 2026-11-29, unblocks on 2026-12-29.
 - [ ] REL-OWN-COPY-WEBDATA (build) BLOCKED: session (live state of the operator's installed copy on 8960). Set web_data true and web_data_ack in the operator's installed home through its core's POST /api/web-data after the hello proof, citing the order of 2026-11-29; read both back with GET /api/web-data; repeat whenever its snapshot reads ack_needed true. Player copies stay default OFF. Why: decision 0102 item 6. ACCEPT: GET /api/web-data on 8960 reads web_data true, acked true, ack_needed false, recorded in docs/ops with the date. ZERO-CLICK: the session does it; no operator act.
   Blocked since 2026-11-29, unblocks on 2026-12-29.
-- [ ] TEST-SLOW-GATECACHE (build) tests/test_al_loop_gate_cache.py::test_moved_main_is_gated_again_before_push reds on main at 1.52-1.62 s against the 1.50 s TEST-SLOW-BUDGET ceiling (assertions pass; 3 of 5 runs red under load, adjudicator 2026-12-18 during TC-SHIELD-TYPES-1-0). Make it faster, or mark it slow if it cannot be. Do NOT raise the ceiling. Watch list (1.2-1.4 s, ENGINE-PARSER-SYSTEM-DISPATCH gate): test_structure.py::test_copy_is_clean, test_loop_wave_hold.py held-prefix wave_hold test. ZERO-CLICK: the loop runs the file alone on a quiet machine before and after.
-- [ ] HELLO-HTTP-EXCEPTION (build) Read a non-HTTP or cut-off answer on the core port as no core, so the keepalive supervisor does not exit. ZERO-CLICK: the supervisor keeps watching by itself, no player step. ACCEPT: a pytest with a loopback listener sending a non-HTTP answer (and one a truncated chunked body) gets False from hello.verify and keepalive.health_check, None from switch.default_health and exit 1 from probe.probe, with no exception. Cause: server/al/hello.py verify() catches only OSError and ValueError, so http.client.BadStatusLine or IncompleteRead raises out of it; Keepalive.run has no guard around step() (seen 2026-12-19 with a raw socket probe). Fix: catch http.client.HTTPException with the other two in verify (forgetting the port) and at the same request arms of keepalive.health_check, install/switch.py _core_doc and probe.py probe (import lazily in keepalive, budget B9).
-- [ ] KEEPALIVE-LAST-RESTART-BOUND (build) A damaged ops/runtime keepalive.json never stops the keepalive supervisor or the core tick. Cause: server/al/keepalive.py read_last_restart reads the file with an unbounded read_text and catches only OSError and ValueError, so deeply nested JSON raises RecursionError and a 400-digit "at" raises OverflowError out of Keepalive.__init__ (and out of the plug/supervisor.py and plug/explain.py readers), and "at": NaN is passed on to the snapshot. Fix: read at most 64 KB, catch RecursionError and OverflowError, and return None unless "at" is finite (math.isfinite). ZERO-CLICK: the supervisor starts and the next restart rewrites the file, no player step. ACCEPT: a pytest writes each of the four files (over the cap, deeply nested, a 400-digit at, NaN) and gets None from read_last_restart with no exception, and a Keepalive builds over the nested one.
+- [ ] BUDGET-LOG-B10-B12 (build) Explain the budget log FAIL (decision 0002 reverses-if): 1043 breaches = 1034 B10 (517 rows of 2026-11-27, game_idle calc_on, client ws 218-224 MB, private 136-141 MB, no companion_open tag) + 9 B12 (3 client samples each repeated in 3 rows, overlay 0.23-0.47 percent while game_idle, overlay hidden, 2026-11-28 to 30); no row since 2026-11-30. Decide per budget: missing tag, stale repeated sample, sampler stopped, or a real cost; fix it or file a regression row. ACCEPT: a research note names each cause and tests/test_budgets.py passes. ZERO-CLICK: log and code only, no play.
+- [ ] STOP-DRIVER-PATH (build) The sidecar lane driver stops on ops/runtime/STOP_DRIVER, but tools/loop_steps/driver_restart.py (STOP_REL) pauses only on ops/loop/control/STOP_DRIVER, so a one-file freeze leaves the driver running or lets the tick relaunch it. Unify on ops/loop/control/STOP_DRIVER (beside HALT); driver_restart also honours the old path for one cycle; the hand-off freeze lesson names one path. ACCEPT: a tmp_path test shows no relaunch with either file, one with neither; tests/test_ascii_lf.py passes. ZERO-CLICK: loop build row; a freeze needs one file. SOURCE: REL-RETRY session, filed 2026-12-19.
+- [ ] TEST-SHOTS-CI-FLAKE (build) On a shared runner tests/test_shots.py::test_real_render_from_a_real_demo_core redded on release.yml 50529614441 attempt 1 (2026-12-19): "the dashboard got no state frame on the shot clock", the run took 973 s against a 260 s budget; attempt 2 was green. Find the wait that gave up in tools/shots.py render and widen it 3x only under AL_CI=1 (decision 0080), as CI-FULLSTACK-WAIT did; never a rerun plugin, never a local budget move. ACCEPT: a tmp_path test shows the wait 3x under AL_CI=1 and unchanged without it; tests/test_shots.py passes. ZERO-CLICK: loop build row. SOURCE: session 78 /done, filed 2026-12-19.
 
 ## Lane: data
 
@@ -63,7 +63,6 @@ operator phrase.`
   Blocked since 2026-11-30, unblocks on 2026-12-30.
 - [ ] TC-URL-POBCODES (data) Accept pob.codes build links (link https://pob.codes/b/<id>, raw code https://api.pob.codes/<id>/raw) in server/al/theorycraft/shareurl.py, which refuses the host today; the code format is unchanged, so codec.py stays as it is and pasting the code itself already works. ACCEPT: a decision records the site's terms and robots reading, and a share URL test with a fake fetch resolves a pob.codes link only while web data is on and refuses any other path. ZERO-CLICK: the player pastes the link as with the other build sites. SOURCE: research 0076 F3, filed 2026-12-17. BLOCKED: operator act (paste the pob.codes terms and robots.txt text; tools/webfetch.py refuses both hosts, decision 0050).
   Blocked since 2026-12-17, unblocks on 2027-01-16.
-- [ ] UPG-NODE-CI-PIN-WATCH (data) Upgrade sweep: the exact node-version the workflows set (22.12.0 in ci.yml, release.yml, release-dry.yml, watch.yml) has no tools/upstream_watch.py source and Dependabot does not move it, so Node patch releases and the pinned major's end of life pass unseen. Add one watch source (web_data gated, HALT respected, once per 24 h, truthful User-Agent) reading only the Node release index and the nodejs/Release schedule, with a decision 0069 amendment for the two URLs, filing a row from a ops/loop/watch_rows template for a newer release of the pinned major or an end of life within 90 days; it never edits a workflow. ZERO-CLICK: the loop tick runs it and files the row by itself. ACCEPT: tests/test_watch_node.py with an injected fetch shows one finding for a newer patch and one for a near end of life, none for the current pin, no request while web_data is off or HALT exists, and unchanged workflow files.
 
 ## Lane: review
 
@@ -390,18 +389,6 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   path or a stored copy); unblocks when the operator adds that read-list line to CLAUDE.md in their
   own words; until then nothing of F-058 is built (operator); re-checked 2026-12-19: no Q-02 line in CLAUDE.md.
   Blocked since 2026-11-18, unblocks on 2027-01-18.
-- [ ] SEC-STEAM-SCAN-A03 (build) Apply operator decision A-03 to the Steam library scan. ACCEPT:
-  Strict branch: `git grep -n -i "libraryfolders\|winreg" -- server` prints nothing and `python -m
-  pytest -q tests/test_no_discovery.py tests/test_e2e_replay.py tests/test_tailer.py
-  tests/test_diag_self.py tests/test_floor_static.py` passes. Allowed branch: decision 0003 cites
-  the operator's read-list line and the same test run passes unchanged. ZERO-CLICK: No player click
-  on either branch. With the scan gone the first-run card shows the typed path field and one Checks
-  line; consent and the visible indicator are unchanged. Narrows what is read; reads nothing new.
-  DEPENDS: SEC-NO-DISCOVERY, SEC-LOG-PATH-FIELD. A-03 condition met 2026-12-19: SEC-LOG-PATH-FIELD flipped
-  2026-11-22 and no A-03 answer is recorded, so the strict branch is due (OA-29 default).
-  BLOCKED: session wave 67 (its integrator rewrites the CLAUDE.md NO-DISCOVERY bullet, which a lane
-  never edits).
-  Blocked since 2026-11-18, unblocks on 2026-12-20.
 - [ ] AUTO-24 (build) POLICY-QUOTES: the floor's 12 source quotes under watch. ACCEPT: `python -m
   pytest -q tests/test_policy_wording_watch.py tests/test_ggg_docs_watch.py
   tests/test_watch_rows.py` passes. ZERO-CLICK: Unattended once allowed: same six pages, cadence and
@@ -483,12 +470,6 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   run with speech output and a visible browser; the agent then runs python tools/sr_pass.py with the
   operator flag once, game_idle true, and commits the transcript (operator); re-checked 2026-12-19: no go-ahead recorded.
   Blocked since 2026-11-18, unblocks on 2027-01-18.
-- [ ] RUN-LIVE-CLICKS-CLOSE (review) Close TEST-LIVE-CLICKS from the passive read-back. ACCEPT:
-  python tools/live1_report.py prints all five read-back fields as seen and python -m pytest -q
-  tests/test_ascii_lf.py tests/test_research_numbers.py tests/test_leak_sweep.py passes. ZERO-CLICK:
-  The operator only logs in as usual with the client running. DEPENDS: RUN-LIVE-CLICKS-STRIKE,
-  RUN-LEDGER-WIRE, RUN-LEDGER-REPORT. Unblocked 2026-12-19: python tools/live1_report.py prints
-  zone, character, level, act and session_timer as seen (ledger 2026-11-21 to 2026-11-29).
 - [ ] RUN-OVL-BUDGET-CLOSE (review) Close OVL-BUDGET from the budget log. ACCEPT: python -m
   server.al.budgetlog check exits 0 and prints at least 10 rows tagged in map with the overlay
   shown, and python -m pytest -q tests/test_ascii_lf.py tests/test_research_numbers.py
