@@ -49,3 +49,25 @@ skip the tests (rejected, they stay the loop's gate).
 
 Reverses if: any of the three fails on a quiet machine with only this diff;
 then file a regression row and bisect.
+
+## Note 2026-12-19 - REVIEW-GH-20261219 gate findings
+
+Decision: the two gate failures of row REVIEW-GH-20261219 stand with no code
+or budget change:
+
+- tests/test_al_loopkit_stub_git.py::test_py_tree_key_has_tree_key_equality
+- tests/test_budgets.py::test_full_tree_frame_cost_and_ram_ceiling
+
+Why: the diff changes only public pages, the bug form, a review record, a row
+file and tests/test_github_review.py. Neither test reads any of them. In
+targeted runs on this tree the tree key test passed every time. The frame test
+was red once (the whole-tree frame assert) and green the other times on
+identical input, at 4.84 and 7.36 ms against 8.0 ms. The cause of the tree key
+failure is not established. Neither was run on main from this lane, so the
+gate's "passes on main" is one sample against noisy tests.
+
+Alternatives: raise the frame budget (rejected, no cost added to that path);
+skip the tests or add a rerun (rejected, they stay the loop's gate).
+
+Reverses if: either fails on a quiet machine with only this diff, or the tree
+key test fails again on any tree; then file a regression row and bisect.

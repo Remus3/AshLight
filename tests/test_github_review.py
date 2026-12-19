@@ -163,3 +163,26 @@ def test_quick_start_optional_scripts_say_source_copy():
     text = " ".join(_text("docs/guide/quick-start.md").split())
     assert "in a source copy, `scripts\\setup.ps1 -TcCalc`" in text
     assert "in a source copy, `scripts\\autostart.ps1 -Enable`" in text
+
+
+# REVIEW-GH-20261219: v0.9.0, the overlay corner and installed-copy prices
+
+def test_fourth_record_exists():
+    assert (REVIEWS / "2026-12-19.md").is_file()
+
+
+def test_overlay_caption_matches_the_default_corner():
+    from server.al import layout
+    text = " ".join(_text("README.md").split())
+    assert layout.DEFAULT["corner"] + " by default" in text
+    assert "top-left corner" not in text
+
+
+def test_installed_copy_prices_are_said_everywhere():
+    from server.al import ninja
+    if ninja.RELEASE_POLLING:
+        return  # poe.ninja said yes: the pages may promise prices again
+    for rel in ("docs/guide/quick-start.md", "docs/guide/faq.md",
+                "docs/guide/common-issues.md", "README.md"):
+        assert "trade link you open" in " ".join(_text(rel).split()) \
+            or "trade link you" in " ".join(_text(rel).split()), rel

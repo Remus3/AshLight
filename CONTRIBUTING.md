@@ -16,7 +16,7 @@ pick a template. Security problems go privately, see [SECURITY.md](SECURITY.md).
   `python -m pip install --require-hashes -r requirements-dev.txt`.
 - `powershell -ExecutionPolicy Bypass -File scripts\build.ps1` runs the
   test suite and writes a build stamp. It is the dev gate, not a player
-  step, so the README quick start leaves it out.
+  step, so the [Quick start](docs/guide/quick-start.md) guide leaves it out.
 - Do not copy code from other projects without a license check; projects
   under GPL, AGPL or non-commercial licenses are studied for ideas only.
 - By contributing you agree your contribution is licensed under Apache-2.0.

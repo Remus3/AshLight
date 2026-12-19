@@ -26,7 +26,7 @@ For developers, or to run the newest code. You also need:
 
 - Python 3.11 or newer. For a new install take 3.13 or newer: python.org no
   longer offers a Windows installer for 3.11 or 3.12.
-- Node.js 22.12.0 or newer, only if you want the desktop client and the
+- Node.js 22.12.0 or newer from nodejs.org, only if you want the desktop client and the
   in-game overlay. Without it you still get the dashboard in your browser.
 
 1. Get a copy of the AshLight source code onto your computer: on the
