@@ -64,8 +64,8 @@ How these promises are checked: [SECURITY.md](SECURITY.md) and
 ## What it shows
 
 - Live: zone, zone timer, level, deaths and session time from the log, plus
-  trade requests and whispers; the overlay shows the first ones in a small
-  corner box.
+  trade requests and whispers; the overlay shows your zone, timer, level and
+  deaths in a small corner box.
 - Item check: hover an item, press Ctrl+C, then the item check hotkey
   (Alt+Shift+E) for a verdict against your build, with an upgrade search and
   a trade-site link you open yourself.
@@ -73,8 +73,9 @@ How these promises are checked: [SECURITY.md](SECURITY.md) and
   skills and the passive tree, or save a `.build` guide file the game can load.
 - Run: act times and zone levels, maps run, a death recap, run history with
   your best act times and a last-session summary.
-- Prices (web data on): poe.ninja values for items and currency, price movers
-  and a price watch list.
+- Prices (web data on, source copy only for now): poe.ninja values for items
+  and currency, price movers and a price watch list. An installed copy shows a
+  trade link you open instead of prices.
 
 <!-- shots:begin -->
 ## Screenshots
@@ -102,11 +103,11 @@ footage, no game art). They follow your light or dark setting.
   <img src="docs/shots/settings-light-1440.png" width="720" alt="Settings tab: the Checks list, one row per check with its state and the fix when one is needed">
 </picture>
 
-The overlay: a small box in the top-left corner of the screen.
+The overlay: a small box in a corner of the screen, top-right by default.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/shots/overlay-dark-1440.png">
-  <img src="docs/shots/overlay-light-1440.png" width="480" alt="The overlay: a small two-line box in the top-left corner on a plain background, here reading AshLight and offline">
+  <img src="docs/shots/overlay-light-1440.png" width="480" alt="The overlay: a small two-line box on a plain background, reading Clearfell 12m, Lv 6, 2 deaths">
 </picture>
 <!-- shots:end -->
 
@@ -176,7 +177,8 @@ An installed copy updates itself while web data is on. With web data on, it
 looks for a newer release every 6 hours and downloads it while the game
 looks closed. It checks
 the size and SHA-256 against the release's `SHA256SUMS.txt` and GitHub's
-own record of the file. It switches at the next start of AshLight, at least
+own record of the file. It installs the new version while you are not
+playing, or the next time you open AshLight, at least
 a few hours after the release was published. If the new version does not
 start, AshLight goes back to the previous one by itself. Test versions
 (pre-releases) are never offered. With web data off, AshLight checks
@@ -248,7 +250,8 @@ copy of this repository's source:
    dashboard.
 
 Needs Python 3.11 or newer. For a new install take 3.13 or newer, because
-python.org has no Windows installer for 3.11 or 3.12 any more. Check Python
+python.org has no Windows installer for 3.11 or 3.12 any more. Get Node.js
+from nodejs.org. Check Python
 with `python --version` in PowerShell. If it says Python was not found, or
 opens the Microsoft Store, run the python.org installer again and tick "Add
 python.exe to PATH" on its first page. Node.js 22.12.0 or newer is only
@@ -418,7 +421,8 @@ AshLight is not code-signed yet, so Windows may show one of these:
   you turn on web data (off by default). With it on, AshLight fetches currency
   and item prices from poe.ninja at most once an hour and a build share link
   (pobb.in, pastebin) once when you paste it; every request names AshLight and
-  its version and carries no cookie or account id.
+  its version and carries no cookie or account id. An installed copy asks
+  poe.ninja for nothing for now; only a source copy fetches prices.
 - Game data (zone levels, item bases and mods, the passive tree) also needs web
   data. Once it is on, AshLight downloads that data by itself when it starts,
   and again when the copy is a day old: a small hidden helper at low priority

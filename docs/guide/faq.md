@@ -19,12 +19,12 @@ every one of those rules.
 AshLight does:
 
 - Read the game's log file, Client.txt, only after you allow it on the Play
-  tab. The pill at the top says when it is reading.
+  tab. The status word at the top right says when it is reading.
 - Read the clipboard once each time you press the item check key, and at no
   other time.
 - Copy text to your clipboard only when you click a Copy button.
-- Fetch prices from poe.ninja, and open a build link you paste, only when you
-  turn on web data.
+- Fetch prices from poe.ninja (a source copy only, for now), and open a build
+  link you paste, only when you turn on web data.
 - Run on this computer only. Its page can't be opened from another device.
 
 AshLight never:
@@ -53,9 +53,10 @@ budgets: under 1 percent of one CPU core when idle and under 250 MB of memory.
 
 Not while you use it, unless you turn on web data, which is off by default.
 Setup downloads its packages once, when you run it. With web data on,
-AshLight fetches prices from poe.ninja, public game data, and a build share
-link once when you paste it. Every request names AshLight and its version and
-carries no cookie or account id.
+AshLight fetches public game data and a build share link once when you paste
+it; only a source copy also fetches poe.ninja prices for now (an installed copy
+shows a trade link you open instead). Every request names AshLight and its
+version and carries no cookie or account id.
 
 ## Does it store my chat?
 
@@ -92,7 +93,8 @@ AshLight releases appear at github.com/Remus3/AshLight/releases.
 ## Does an installed copy update itself?
 
 Yes, while web data is on. It downloads a new release while the game looks
-closed and switches a few hours after the release was published. With web
+closed and installs it while you are not playing, or the next time you open
+AshLight, at least a few hours after the release was published. With web
 data off it checks nothing. See the README's
 [Update](../../README.md#update) section.
 

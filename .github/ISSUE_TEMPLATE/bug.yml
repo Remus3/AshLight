@@ -13,7 +13,7 @@ body:
     attributes:
       label: AshLight version
       description: Shown in the dashboard footer and at the top of the Checks report.
-      placeholder: "0.8.0"
+      placeholder: "x.y.z"
     validations:
       required: true
   - type: dropdown
@@ -44,7 +44,7 @@ body:
     id: report
     attributes:
       label: Checks report
-      description: In the dashboard, open Checks and click Copy report, then paste it here. The report is redacted; read it before pasting.
+      description: In the dashboard, open Settings, Checks and click Copy report, then paste it here. The report is redacted; read it before pasting.
       render: text
     validations:
       required: true

@@ -48,8 +48,8 @@ powershell -ExecutionPolicy Bypass -File scripts\run.ps1
 ## 3. Say yes to the log
 
 On the Play tab, press "Allow reading Client.txt". AshLight reads the game's
-own log file only after you allow it, and the pill at the top says
-"reading Client.txt" while it does. Start Path of Exile 2 once if AshLight
+own log file only after you allow it, and the status word at the top right
+says "reading Client.txt" while it does. Start Path of Exile 2 once if AshLight
 says Client.txt was not found yet; it finds the file by itself.
 
 From then on the dashboard and the overlay show your zone and zone timer,
@@ -57,21 +57,25 @@ level, deaths and session time, plus incoming whispers and trade requests.
 
 ## 4. Check an item
 
-Hover an item in the game and press Ctrl+C yourself, then press AshLight's
-item check key (Alt+Shift+E by default). AshLight reads the clipboard once for
-that press and shows a verdict for 20 seconds. Paste your Path of Building code
-on the Build tab first to check items against your build.
+To check against your build, first paste your Path of Building code on the
+Build and items tab. Then hover an item in the game and press Ctrl+C yourself,
+and press AshLight's item check key (Alt+Shift+E by default). AshLight reads
+the clipboard once for that press and shows a verdict for 20 seconds.
 
 The overlay shows and hides with Alt+Shift+A by default. Both keys can be
 changed with Change a key under Settings, Keys.
 
 ## Optional
 
-- Prices: tick "Use web data" under Prices and web data (a contact there is
-  optional). AshLight then fetches prices and game data by itself.
-- Full build numbers: in a source copy, `scripts\setup.ps1 -TcCalc` installs the optional calc
+- Web data: tick "Use web data" under Settings, Reading and web data (a
+  contact there is optional). AshLight then fetches game data by itself. An
+  installed copy shows a trade link you open instead of prices; only a source
+  copy fetches poe.ninja prices for now.
+- Full build numbers: installed copy, press "Set up the calc" under Settings,
+  Checks; in a source copy, `scripts\setup.ps1 -TcCalc` installs the optional calc
   component (Path of Building PoE2 run unmodified as a separate program).
-- Start at logon: in a source copy, `scripts\autostart.ps1 -Enable` starts AshLight in the tray
+- Start at logon: installed copy, tick "Start with Windows" in the tray menu or
+  under Settings, Appearance and tools; in a source copy, `scripts\autostart.ps1 -Enable` starts AshLight in the tray
   when you log on; `-Disable` turns it off.
 
 To stop AshLight, right-click the tray icon and choose Quit AshLight. An

@@ -16,8 +16,9 @@ code that you set up yourself.
 Start Path of Exile 2 once so it writes its log file, Client.txt. AshLight
 finds it by itself.
 
-If you typed a Client.txt path in your settings and that file is gone, correct
-"client_log" there, or remove it so AshLight finds Client.txt by itself:
+If the path AshLight has is wrong, type the game folder or the Client.txt path
+under Settings, Reading and web data, then press Use. To have AshLight find
+Client.txt by itself again, remove "client_log" from your settings file:
 
 - Installed copy: edit `data\local.json` in the install folder.
 - Source copy: edit `config\local.json` in the AshLight folder.
@@ -46,7 +47,7 @@ AshLight itself is not running. Start it again from its Start Menu shortcut.
 The page was opened without its one-time access link. Use the AshLight window,
 or open the link AshLight showed when it started.
 
-## "log quiet - game closed or AFK?"
+## "log quiet, still reading - game closed or AFK?"
 
 Nothing to fix. The game has written nothing to its log for 20 minutes, so it
 may be closed or you are away. The overlay hides itself and comes back with
@@ -68,9 +69,12 @@ the clipboard is empty, the card says "Copy the item first".
 
 ## No prices
 
-- Prices need web data. Tick "Use web data" under Prices and web data.
-- A contact in the Prices and web data card is optional; without it
-  AshLight names its issues page in each request.
+- An installed copy shows a trade link you open instead of prices; only a
+  source copy fetches poe.ninja prices for now.
+- Prices need web data. Tick "Use web data" under Settings, Reading and web
+  data.
+- A contact there is optional; without it AshLight names its issues page in
+  each request.
 - If prices still do not come, check this computer's internet connection.
   AshLight tries again by itself.
 
