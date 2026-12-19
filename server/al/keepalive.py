@@ -325,20 +325,34 @@ def health_check(runtime, port, timeout=3.0, detail=False):
     return out(False)
 
 
+STATE_MAX_BYTES = 64 * 1024  # keepalive.json is under 1 KB
+
+
 def read_last_restart(path):
     """last_restart of a keepalive.json ({"at": wall time, "reason": a
-    RESTART_REASONS code}), or None when absent or malformed."""
+    RESTART_REASONS code}), or None when absent or malformed.
+
+    KEEPALIVE-LAST-RESTART-BOUND: the read is capped, and deep nesting, a
+    huge or a non-finite "at" read as no record, so a damaged file never
+    stops the supervisor's start or the core tick."""
     try:
-        doc = json.loads(Path(path).read_text(encoding="ascii"))
-    except (OSError, ValueError):
+        with open(path, "rb") as fh:
+            raw = fh.read(STATE_MAX_BYTES + 1)
+        if len(raw) > STATE_MAX_BYTES:
+            return None
+        doc = json.loads(raw.decode("ascii"))
+        rec = doc.get("last_restart") if isinstance(doc, dict) else None
+        if not isinstance(rec, dict) or rec.get("reason") not in RESTART_REASONS:
+            return None
+        at = rec.get("at")
+        if isinstance(at, bool) or not isinstance(at, (int, float)):
+            return None
+        at = float(at)
+    except (OSError, ValueError, RecursionError, OverflowError):
         return None
-    rec = doc.get("last_restart") if isinstance(doc, dict) else None
-    if not isinstance(rec, dict) or rec.get("reason") not in RESTART_REASONS:
+    if not math.isfinite(at):
         return None
-    at = rec.get("at")
-    if isinstance(at, bool) or not isinstance(at, (int, float)):
-        return None
-    return {"at": float(at), "reason": rec["reason"]}
+    return {"at": at, "reason": rec["reason"]}
 
 
 def answered(result):

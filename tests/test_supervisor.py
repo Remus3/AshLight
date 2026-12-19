@@ -272,6 +272,35 @@ def test_read_last_restart_rejects_bad_records(tmp_path):
     assert ka.read_last_restart(f) == {"at": 12.0, "reason": "hung"}
 
 
+NESTED = "[" * 60_000  # under the read cap, far past the recursion limit
+
+
+@pytest.mark.parametrize("body", [
+    pytest.param('{"last_restart": {"at": 12, "reason": "hung"}}'
+                 + " " * ka.STATE_MAX_BYTES, id="over-the-cap"),
+    pytest.param(NESTED, id="deeply-nested"),
+    pytest.param('{"last_restart": {"at": ' + "9" * 400 + ', "reason": "hung"}}',
+                 id="400-digit-at"),
+    pytest.param('{"last_restart": {"at": NaN, "reason": "hung"}}', id="nan"),
+    pytest.param('{"last_restart": {"at": Infinity, "reason": "hung"}}', id="infinity"),
+])
+def test_read_last_restart_survives_a_damaged_file(tmp_path, body):
+    # KEEPALIVE-LAST-RESTART-BOUND
+    f = tmp_path / ka.STATE_FILE
+    f.write_text(body, encoding="ascii")
+    assert ka.read_last_restart(f) is None
+
+
+def test_supervisor_starts_over_a_deeply_nested_state_file(tmp_path):
+    # KEEPALIVE-LAST-RESTART-BOUND: the next state write repairs the file
+    w = World(tmp_path)
+    (w.runtime / ka.STATE_FILE).write_text(NESTED, encoding="ascii")
+    s = w.sup()
+    assert s.last_restart is None
+    s._write_state("started")
+    assert _state(w)["last_restart"] is None
+
+
 def test_last_restart_row_shows_for_10_minutes(tmp_path):
     from server.al import diag, plug
     from server.al.plug import supervisor as sp
