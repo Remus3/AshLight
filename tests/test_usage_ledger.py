@@ -136,6 +136,20 @@ def test_spawn_block_under_cap_with_usage_rows(tmp_path):
     assert al_loop.spawn_block(root, d.budget, d.clock()) is None
 
 
+def test_spend_sorts_item_named_runs_by_their_slot():
+    """W51-AL-2: a lane run noted by its row id counts on its slot's line."""
+    rows = [row(NOW - 10, note="ROW-1 reason:plan", slot="build", cost_usd=5.0),
+            row(NOW - 11, note="DATA-1", slot="data", cost_usd=2.0),
+            row(NOW - 12, note="REVIEW-GH-1", slot="review", cost_usd=1.0),
+            row(NOW - 13, note="lane-review-ROW-1", slot="slot-0", cost_usd=1.0),
+            row(NOW - 14, note="adjudicate-ROW-1", slot=None, cost_usd=0.5),
+            row(NOW - 15, kind="inbox", note="n.md", slot="build", cost_usd=0.25),
+            row(NOW - 16, note="probe", slot="slot-1", cost_usd=0.25)]
+    lines, total, unpriced = usage_ledger.spend(rows, NOW)
+    assert lines == {"build": 5.0, "data": 2.0, "review": 2.5, "inbox": 0.25, "other": 0.25}
+    assert total == 10.0 and unpriced == 0 and lines["other"] / total < 0.10
+
+
 def test_backfill_kind_labels_only_kindless_rows_and_is_idempotent(tmp_path):
     p = tmp_path / "u.jsonl"
     rows = [row(NOW - 5, kind=None, kit=7), row(NOW - 4, kind="inbox"),

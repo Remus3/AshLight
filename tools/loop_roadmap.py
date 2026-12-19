@@ -129,6 +129,8 @@ def base_kind(rec):
 # `merge: <topic>`. No lane or worktree name ever reaches a subject; session
 # detail (refute rounds, verifier, loop item) stays in the body.
 SUBJECT_MAX = 100
+SCOPE_MIN = 8  # a WIP scope is never cut below this many characters
+WIP_TITLE_MIN = 12  # less room than this after the WIP reason: no title
 _PLAN_DOC_TAIL_RX = re.compile(r"\s*\(plan doc [^)]*\)\s*$", re.I)
 _FIX_HEAD_RX = re.compile(r"^(?:fix|bug)(?:es|ed)?\b[\s:-]*", re.I)
 _SCOPE_BAD_RX = re.compile(r"[^a-z0-9-]+")
@@ -165,10 +167,18 @@ def _subject_parts(rec):
 
 def commit_subject(rec, wip=None):
     """Conventional Commits subject of an item's lane commit; `wip` (the
-    reason) marks a kept-unmerged commit as chore + WIP."""
+    reason) marks a kept-unmerged commit as chore + WIP. W51-AL-1: the reason
+    (a gate-fail test name) is kept whole: the row id in the scope is cut
+    first, then the title; the body's `loop item:` line has the full id."""
     ctype, scope, desc = _subject_parts(rec)
     if wip:
-        ctype, desc = "chore", f"WIP ({wip}) {desc}"
+        mark = f"WIP ({wip})"
+        room = max(SUBJECT_MAX - len("chore(): ") - len(mark), SCOPE_MIN)
+        scope = scope[:room].rstrip("-")
+        head = f"chore({scope}): {mark}"
+        left = SUBJECT_MAX - len(head) - 1
+        tail = _clip(desc, left) if left >= WIP_TITLE_MIN else ""
+        return f"{head} {tail}".rstrip()
     head = f"{ctype}({scope}): "
     return head + _clip(desc, SUBJECT_MAX - len(head))
 

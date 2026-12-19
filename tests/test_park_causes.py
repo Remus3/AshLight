@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import commit_subject  # noqa: E402
 import loop_review  # noqa: E402
 import park_causes  # noqa: E402
 
@@ -41,6 +42,28 @@ def test_subject_reason_names_the_first_test():
     assert len(loop_review.park_short(long)) == loop_review.PARK_SHORT_MAX
     assert why({"gate_unknown": True}) == "gate-unknown red, no failing test ids"
     assert why({}) is None
+
+
+def test_long_row_id_still_shows_the_test_name():
+    """W51-AL-1: the row id is shortened first, the test name kept whole."""
+    rid = "ENGINE-PARSER-SYSTEM-DISPATCH-ORDER-ABCD"
+    assert len(rid) == 40
+    for ids, want in (
+            (["tests/test_al_loop_gate_cache.py::test_moved_main_is_gated_again"],
+             "::test_moved_main_is_gated_again"),
+            (["tests/test_budgets.py::test_real_loop_body"] * 12,
+             "test_budgets.py::test_real_loop_body +11"),
+            (["tests/test_release_assets.py::test_cli_builds_twice_with_the_same_bytes"],
+             "gate-fail test_cli_builds_twice_with_the_same_bytes")):
+        why = loop_review.gate_park_why({"gate_foreign": ids})
+        s = loop_review.commit_subject({"id": rid, "kind": "plan", "title": "Parser dispatch"},
+                                       wip=f"{why}, adjudicate")
+        assert want in s and s.startswith("chore(plan-engi") and len(s) <= 100, s
+        assert ", adjudicate)" in s and park_causes.is_park(s)
+        assert commit_subject.check(s) is None
+    short = loop_review.commit_subject({"id": "X", "kind": "plan", "title": "Parser dispatch"},
+                                       wip="gate-fail a.py::t, adjudicate")
+    assert short == "chore(plan-x): WIP (gate-fail a.py::t, adjudicate) Parser dispatch"
 
 
 def _park(row, *tests, scope=None):

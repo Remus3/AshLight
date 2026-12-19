@@ -1,0 +1,1 @@
+- [ ] W51-FLEET-4 (build) Fast-forward a one-commit lane branch onto an unmoved main when the merge would add no ROADMAP row flip (Fleet Insights W51, MAIN order N211764 item 5). ACCEPT: python -m pytest -q tests/test_loop_ff.py passes: a one-commit branch on an unmoved main lands with no merge commit. ZERO-CLICK: the loop picks the merge form itself.

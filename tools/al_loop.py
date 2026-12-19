@@ -29,7 +29,8 @@ One tick, under ops/loop/control/loop.lock (fleet_watch.watch_lock):
      and counts a dead one (MAX_ATTEMPTS, then parked); the worker runs:
      gates, review-lane verifier (refute rounds capped at 3, then
      accept and record), commit, merge --no-ff into main, flip the ROADMAP row
-     in main inside the merge commit (never in the lane commit); a conflict in
+     in main inside the merge commit (never in the lane commit; W51-FLEET-4: one
+     commit on an unmoved main with no row to flip fast-forwards); a conflict in
      ROADMAP.md alone is resolved row by row (resolve_roadmap). Any other
      conflict keeps the lane commit under refs/al/keep/<id> and the item
      goes back out as a `resolve` run (plan 058, before new rows, at most
@@ -134,6 +135,7 @@ from loop_inbox import (  # noqa: E402
     missing_ordered, order_prompt, order_settled, session_needs, settled_notes,  # noqa: F401
 )
 from loop_gatefail import failing, foreign_only, ids_block  # noqa: E402  LOOP-GATE-RERUN, LOOP-TRUNC
+from loop_load import LoadMeter  # noqa: E402  W51-AL-4
 from loop_merge import GateCache, MergeMixin, last_lines  # noqa: E402
 from loop_review import ReviewMixin  # noqa: E402
 from loop_review import ROUND_LOG_CAP, ROUND_LOG_MAX_FINDINGS  # noqa: E402,F401
@@ -384,7 +386,7 @@ def gate_commands(cwd):
     return ci_gate_commands(text), CI_WORKFLOW_REL.as_posix()
 
 
-def _gates(cwd, run=_run_gate):
+def _gates(cwd, run=_run_gate, meter=LoadMeter):
     """(ok, detail): exactly cwd's own gate commands (ops/loop/gates.txt, else
     .github/workflows/ci.yml), in order; fail closed without one."""
     cmds, src = gate_commands(cwd)
@@ -402,7 +404,8 @@ def _gates(cwd, run=_run_gate):
     for cmd in cmds:
         for attempt in (1, 2):
             try:
-                rc, tail = run(_gate_argv(cmd), cwd)
+                with meter() as load:  # W51-AL-4: CPU busy share while it runs
+                    rc, tail = run(_gate_argv(cmd), cwd)
             except (OSError, subprocess.SubprocessError, ValueError) as exc:
                 return False, "".join(retries) + f"{cmd}: {type(exc).__name__}"
             # TEST-GATE-CALLERS: a kit traceback is infrastructure, not a red
@@ -412,7 +415,7 @@ def _gates(cwd, run=_run_gate):
                 continue
             break
         if rc != 0:
-            return False, "".join(retries) + f"{cmd} rc={rc}\n{tail}"
+            return False, "".join(retries) + f"{cmd} rc={rc} {load.text()}".rstrip() + f"\n{tail}"
     return True, "".join(retries) + f"gates green ({len(cmds)}, {src})"
 
 

@@ -25,6 +25,9 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from loop_load import strip_load  # noqa: E402
+
 PARK_LINE = "gate-fail: "  # tools/loop_review.py PARK_LINE
 NO_ID = "(no test id)"
 NO_ROW = "(no row id)"
@@ -51,7 +54,8 @@ def count(messages):
 
 
 def _park_ids(lines):
-    return sorted({ln[len(PARK_LINE):].strip() for ln in lines[1:]
+    # W51-AL-4: a line may end in the gate's load figure, never part of the id
+    return sorted({strip_load(ln[len(PARK_LINE):].strip()) for ln in lines[1:]
                    if ln.startswith(PARK_LINE) and ln[len(PARK_LINE):].strip()})
 
 

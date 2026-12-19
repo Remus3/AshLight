@@ -170,14 +170,19 @@ def gate_line(budget):
 
 def spend_line_of(row):
     """The AL spend line a usage row belongs to: the lane roster (build / data /
-    review, from the note label) or the note classes (inbox / triage)."""
+    review, from the note label, else W51-AL-2 from the kit row's slot: an
+    item-named lane run carries its row id as the note) or the note classes
+    (inbox / triage)."""
     kind, note = row.get("kind"), str(row.get("note") or "")
     if kind in ("inbox", "triage"):
         return kind
     for lane in SPEND_LANES:
         if note == f"lane-{lane}" or note.startswith(f"lane-{lane}-"):
             return lane
-    return "other"
+    if note.startswith("adjudicate-"):  # loop_steps/adjudicate_dispatch.py: no lane slot
+        return "review"
+    slot = row.get("slot")
+    return slot if slot in SPEND_LANES else "other"
 
 
 def spend(rows, now, days=SPEND_DAYS):

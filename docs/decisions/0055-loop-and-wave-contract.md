@@ -132,3 +132,67 @@ limit is the account's state, not the row's.
 Reverses if: a row whose own work triggers the limit loops without bound
 (then count every Nth limit failure), or the kit gains its own limit
 retry for lanes.
+
+## Amendment 2026-12-19 (W51, MAIN order N211764)
+
+Decision:
+1. W51-AL-1, amends decision 0112 item 2. A WIP subject keeps its reason
+   whole: the row id in the scope is cut first, then the title (left out
+   under 12 characters). A long test id loses its file name before its test
+   name; only a test name over 48 characters on its own is cut. The body's
+   `loop item:` and `gate-fail:` lines keep both ids in full.
+2. W51-AL-2. `usage_ledger.py spend` reads the kit row's `slot` (build,
+   data, review) when the note names no lane; `adjudicate-<id>` runs, which
+   hold no lane slot, count as review (the route they run on).
+3. W51-AL-3. A commit step that finds a clean lane tree and no merge in
+   progress ends the item like any empty run: `no-change`, or `refused` on
+   a ROADMAP row that is still open (the 2026-11-24 amendment above
+   stands). The tick clears old `failed` records whose error is git's
+   "nothing to commit"; a kept commit with a real diff is never cleared.
+4. W51-AL-4. Each gate command runs under tools/loop_load.py LoadMeter
+   (machine-wide CPU counters, one reading per 5 s, no process list). A red
+   verdict's first line, each `gate-fail:` line (else one `gate-load:`
+   line) and `gate_load` in the item record read `(cpu 62% avg, 98% peak)`.
+   A command under 1 s, or a host without the counters, has no figure.
+5. W51-FLEET-4. The loop fast-forwards when the lane branch is one commit
+   whose only parent is main's HEAD and the merge would close no row. A
+   commit with a ruling keeps its merge commit (the ruling is recorded in
+   its body), and so does a salvaged commit (main's hook has to check it).
+
+Alternatives: cut the test name and rely on the body (rejected: subjects
+are what the weekly report reads); mark an empty run on an open row
+`no-change` too (rejected: the row would never be sent again); one load
+reading at the red (rejected: the load that slowed the test may be gone);
+fast-forward salvaged commits (rejected: no hook would ever read them); a
+new amendment heading in 0112 (rejected: its Settled bullet does not say
+amended, and a lane may not edit CLAUDE.md).
+
+Reverses if: subjects without the full row id break a reader, the kit drops
+`slot`, the sampler shows in a timing budget, or a reader needs a `merge:`
+subject for every loop item.
+
+Gate red on this diff, left standing:
+tests/test_budgets.py::test_full_tree_frame_cost_and_ram_ceiling. Decision:
+load noise, no budget moves and no rerun plugin. The diff touches nothing
+under web/ or app/, and under server/ only the SSE line below. In the lane it
+failed once (9.77 ms frame against 8 ms), then passed twice alone.
+Alternatives: raise the frame budget (rejected: nothing measured changed);
+park the row (rejected: the red is not its code). Reverses if: it fails on a
+quiet machine with only this diff (then a regression row and a bisect).
+
+Gate reds of the second round, on a busy machine:
+- tests/test_watch_ledger.py
+  (test_first_hit_writes_exactly_that_rows_done_file), test_state_equiv.py
+  (test_identical_for_head_on_a_clean_tree), test_math_perf.py (three
+  budgets) and the slow-test ceilings in test_loop_failed_park.py. Decision:
+  load noise, left standing: no slow mark and no budget move. The same
+  files run from a `git archive HEAD` export broke the same ceilings by the
+  same amounts (1.7 to 3.1 s main, 1.5 to 3.0 s lane, ceiling 1.50 s);
+  state_equiv and math_perf passed on a rerun. Reverses if: they fail on a
+  quiet machine with only this diff.
+- tests/test_hot_reload.py::test_web_change_sends_sse_reload failed on main
+  too (1 run in 3): a real race, fixed here. server/al/http.py read
+  reload_web after writing the first state frame, so a bump in between never
+  reached that stream; it now reads it before the frame. Alternative: a
+  sleep in the test (rejected: the dashboard would still miss the reload).
+  Reverses if: a stream sends a second reload for one bump.
