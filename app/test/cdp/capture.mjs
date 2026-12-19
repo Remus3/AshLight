@@ -80,11 +80,11 @@ const CI = process.env.AL_CI === "1";
 const GET_MS = CI ? 15000 : 5000;
 // REL-CI-RELEASE-FLAKES (decision 0080): how long a dashboard shot keeps
 // polling for its first shot-clock state frame after the settle wait. 0
-// locally (one check, unchanged); under AL_CI one widened GET bound (3x
-// 5000 ms), since a slow runner's page can still be on its first
-// /api/state read.
+// locally (one check, unchanged); under AL_CI 45 s, since a slow runner's
+// page can still be on its first /api/state read. TEST-SHOTS-CI-FLAKE: 3x
+// the 15 s that gave up on a release runner; inside the CI watchdog below.
 export function frameWaitMs(ci = CI) {
-  return ci ? 15000 : 0;
+  return ci ? 45000 : 0;
 }
 
 // The browser command: headless only, no window, no GPU, no extension, no

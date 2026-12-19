@@ -436,7 +436,8 @@ def test_dashboard_state_frames_pass_through_the_shot_clock(tmp_path):
 @needs_node
 def test_the_first_frame_wait_widens_only_under_al_ci(tmp_path):
     # REL-CI-RELEASE-FLAKES (decision 0080): locally one check after the
-    # settle wait (0 ms of polling); under AL_CI=1 one widened GET bound.
+    # settle wait (0 ms of polling). TEST-SHOTS-CI-FLAKE: under AL_CI=1 it
+    # is 45 s, 3x the 15 s that gave up on a release runner.
     script = tmp_path / "frame_wait.mjs"
     script.write_text('import { frameWaitMs } from "%s";\n'
                       'process.stdout.write(JSON.stringify([frameWaitMs(), '
@@ -450,8 +451,8 @@ def test_the_first_frame_wait_widens_only_under_al_ci(tmp_path):
                            timeout=ci_scale(60), creationflags=NO_WINDOW)
         assert r.returncode == 0, (r.stdout, r.stderr)
         seen[ci] = json.loads(r.stdout.strip().splitlines()[-1])
-    assert seen[""] == [0, 0, 15000]
-    assert seen["1"] == [15000, 0, 15000]
+    assert seen[""] == [0, 0, 45000]
+    assert seen["1"] == [45000, 0, 45000]
     text = HELPER.read_text(encoding="utf-8")
     assert "const until = Date.now() + frameWaitMs();" in text
 

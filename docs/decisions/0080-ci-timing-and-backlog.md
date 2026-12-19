@@ -106,6 +106,18 @@ the workflow). Reverses if: the release suite should hold the local
 budgets hard, shared runners make timing stable, or an AL_CI skip in
 release.yml hides a regression that a local run catches.
 
+## Record 2026-12-19: TEST-SHOTS-CI-FLAKE (the ruling is unchanged)
+
+The 15 s first-frame wait above gave up once on a release runner (the
+suite took 973 s). capture.mjs frameWaitMs is now 45 s under AL_CI (3x the
+bound that gave up) and still 0 ms locally, so "3x" is of the CI bound: 3x
+the local 0 would widen nothing. tools/shots.py `capture_s` gives one
+helper run 270 s under AL_CI (90 s locally, unchanged), since its fixed
+90 s sat below the helper's own 180 s CI watchdog and could cut the wider
+wait short. Alternative: a page reload or a second capture (rejected: a
+blanket retry hides a feed that is really dead). Reverses if: a runner
+still gets no frame in 45 s (then the feed is a defect, not a slow read).
+
 ## Record 2026-12-17: TEST-RELEASE-ASSETS-FLAKE (the ruling is unchanged)
 
 The release build tests red only in a loaded suite because each build
