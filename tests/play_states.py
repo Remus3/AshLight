@@ -56,6 +56,7 @@ import synth_client  # noqa: E402
 import tc_eval_fixtures as fx  # noqa: E402
 import fullstack_mocks as fs  # noqa: E402
 import tc_live_util  # noqa: E402
+from ci_timing import ci_scale  # noqa: E402
 import pytest  # noqa: E402
 
 from server.al import acts, buildinfo, ninja, ports, summary, zoneguide  # noqa: E402
@@ -68,7 +69,8 @@ from server.al.theorycraft import codec  # noqa: E402
 # used to swap one in for its pages).
 TOKEN = "0123456789abcdef" * 3
 NAMED_PORT_WAIT_S = 10.0  # a named lease port another holder keeps
-WAIT_S = 8.0
+WAIT_BASE_S = 8.0
+WAIT_S = ci_scale(WAIT_BASE_S)  # decision 0080: 3x under AL_CI=1
 HOLD_CARD_S = 6 * 3600  # the item card stays up while a harness measures
 
 # -- caps (plan 03 section 3.4, character budgets [D]) ----------------------
@@ -304,8 +306,12 @@ class PlayStack:
     def wait_for(self, pred, what, timeout=WAIT_S):
         end = time.monotonic() + timeout
         snap = None
+        looks, slowest = 0, 0.0
         while time.monotonic() < end:
+            t0 = time.monotonic()
             snap = self.state()
+            looks += 1
+            slowest = max(slowest, time.monotonic() - t0)
             try:
                 if pred(snap):
                     self.pinned()
@@ -314,7 +320,20 @@ class PlayStack:
                 pass
             time.sleep(0.02)
         raise RecipeError(f"timed out waiting for {what}; last: "
-                          f"{ {k: (snap or {}).get(k) for k in ('zone', 'level', 'tailer')} }")
+                          f"{ {k: (snap or {}).get(k) for k in ('zone', 'level', 'tailer')} }; "
+                          f"{looks} looks, slowest {slowest:.2f} s; {self.reader()}")
+
+    def reader(self):
+        """PLAY-FIT-CI: the log reader in one line, so a timed-out wait
+        tells a slow runner (few or slow looks, the reader behind) from a
+        reader that stopped or lost a line."""
+        t = self.core.tailer
+        if t is None:
+            return "no reader"
+        return (f"reader {'running' if t.running else 'stopped'}, {t.lines} lines, "
+                f"{t.bytes} of {self.log.stat().st_size if self.log.exists() else 0} bytes, "
+                f"{t.failed_polls} failed polls, "
+                f"{t.listener_errors + self.core.bus.listener_errors} listener errors")
 
     def append(self, s):
         with open(self.log, "ab") as fh:

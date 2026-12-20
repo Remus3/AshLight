@@ -457,6 +457,33 @@ def test_the_first_frame_wait_widens_only_under_al_ci(tmp_path):
     assert "const until = Date.now() + frameWaitMs();" in text
 
 
+@needs_node
+def test_the_theme_wait_is_3x_under_al_ci_and_an_unshown_theme_fails(tmp_path):
+    # CI-RED-V39: a dashboard shot waits until the page shows the demo
+    # core's Theme choice; shownTheme maps it as web/theme.js attrFor does
+    script = tmp_path / "theme_wait.mjs"
+    script.write_text(
+        'import { createRequire } from "node:module";\n'
+        'import { shownTheme, themeWaitMs } from "%s";\n'
+        'const T = createRequire(import.meta.url)(process.argv[2]);\n'
+        'const bad = [null, {}, { theme: "neon" }].map((a) => {\n'
+        '  try { shownTheme(a); return false; } catch { return true; } });\n'
+        'const out = { waits: [themeWaitMs(false), themeWaitMs(true)], bad,\n'
+        '  same: T.CHOICES.map((c) => shownTheme({ theme: c }) === T.attrFor(c)) };\n'
+        'process.stdout.write(JSON.stringify(out) + "\\n");\n'
+        % HELPER.resolve().as_uri(), encoding="ascii", newline="\n")
+    r = subprocess.run([NODE, str(script), str(ROOT / "web" / "theme.js")], cwd=str(ROOT),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=ci_scale(60), creationflags=NO_WINDOW)
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out == {"waits": [15000, 45000], "bad": [True] * 3, "same": [True] * 3}
+    text = HELPER.read_text(encoding="utf-8")
+    cap = text.index("the one capture call of the repo")
+    assert text.index("if (now !== theme) {") < cap
+    assert "the page never showed the core's theme" in text
+
+
 def test_the_dashboard_page_gets_the_replay_script_before_it_loads():
     text = HELPER.read_text(encoding="utf-8")
     assert "source: dashReplayScript()" in text

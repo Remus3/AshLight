@@ -31,6 +31,10 @@
 // core, and a script added before it loads (dashReplayScript) passes each
 // state answer through the same shotFrame; the capture needs at least one
 // such frame and reports the count as "frames".
+// CI-RED-V39: the page ships dark and takes the stored Theme choice only
+// when its own GET /api/theme is answered, which can be after the first
+// state frame. So this helper reads the demo core's choice itself and
+// captures only once the page's root element shows it (shownTheme).
 // Before any browser starts, every check below must pass, in this order:
 //   1. no network: the url is plain http to exactly 127.0.0.1 with an
 //      explicit port that is not the core port or the dev port (both read
@@ -85,6 +89,21 @@ const GET_MS = CI ? 15000 : 5000;
 // the 15 s that gave up on a release runner; inside the CI watchdog below.
 export function frameWaitMs(ci = CI) {
   return ci ? 45000 : 0;
+}
+
+// CI-RED-V39: how long a dashboard shot waits for the page to show the demo
+// core's Theme choice; it ends as soon as it shows. 3x under AL_CI.
+export function themeWaitMs(ci = CI) {
+  return ci ? 45000 : 15000;
+}
+
+/** The data-theme value web/theme.js sets for a stored choice: "dark",
+    "light", or null (no attribute) for "system". Any other answer throws. */
+export function shownTheme(answer) {
+  const choice = answer && answer.theme;
+  if (choice === "system") { return null; }
+  if (choice === "dark" || choice === "light") { return choice; }
+  throw new Error("the demo core names no known theme");
 }
 
 // The browser command: headless only, no window, no GPU, no extension, no
@@ -520,6 +539,20 @@ async function capture(opts, target) {
     }
     if ((await evaluate(tabShown)) !== true) {
       throw new Error(`the ${opts.tab} tab is no longer shown`);
+    }
+    if (!want.overlay) {
+      const theme = shownTheme(await getJson(target.port, "/api/theme",
+        { "X-AL-Token": target.token }));
+      const shows = () => evaluate('document.documentElement.getAttribute("data-theme")');
+      const until = Date.now() + themeWaitMs();
+      let now = await shows();
+      while (now !== theme && Date.now() < until) {
+        await sleep(100);
+        now = await shows();
+      }
+      if (now !== theme) {
+        throw new Error(`the page never showed the core's theme (${theme}, shows ${now})`);
+      }
     }
     let frames = want.overlay ? null : await evaluate("window.__alShotFrames");
     if (!want.overlay) {
