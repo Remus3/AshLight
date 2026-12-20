@@ -211,12 +211,92 @@ def _sample(root):
 
 
 def _smoke_env(side, **extra):
+    """The env of every live shape. OVL-SMOKE-RUNTIME-ISOLATION (research
+    0077 S6): AL_HOME is always a tmp home (side/home unless a shape passes
+    its test core's), so the client resolves its runtime folder (token,
+    local.json, displays.json, hotkeys.json, overlay-state.json,
+    client-exit.json) to <home>/data and never to the checkout's live
+    ops/runtime, whose overlay-state.json feeds the real budget log.
+    AL_RUNTIME_DIR follows it for any Python child."""
+    extra.setdefault("AL_HOME", str(Path(side) / "home"))
+    extra.setdefault("AL_RUNTIME_DIR", str(Path(extra["AL_HOME"]) / "data"))
     env = dict(os.environ, AL_SIDECAR_ROOT=str(side), AL_OVERLAY_SMOKE_S=str(SMOKE_S),
                AL_OVERLAY_TOGGLE="Alt+Shift+F9", AL_EVAL_HOTKEY="Alt+Shift+F10", **extra)
     env.pop("ELECTRON_RUN_AS_NODE", None)
     env.pop("NODE_OPTIONS", None)  # decision 0061: the shell quits on it
     env.pop("AL_DEV", None)
     return env
+
+
+RESOLVE_JS = """
+const Home = require(process.argv[1]);
+const h = Home.resolve(process.argv[2], process.env);
+const out = Object.assign({}, h, {profile: Home.profileDir(h, process.env),
+                                  logs: Home.logDir(h, process.env)});
+process.stdout.write(JSON.stringify(out));
+"""
+LIVE_RUNTIME = ROOT / "ops" / "runtime"
+LIVE_CONFIG = ROOT / "config"
+
+
+def _client_paths(env):
+    """Every runtime path the Electron client resolves under env, through
+    app/client/home.js itself (main.js's runtimeDir is the token file's
+    folder; overlay-state.json, hotkeys.json, client-exit.json, zoom and
+    client.alive go there)."""
+    import shutil
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not installed")
+    env = {k: v for k, v in env.items() if k.upper() not in ("NODE_OPTIONS", "ELECTRON_RUN_AS_NODE")}
+    out = subprocess.run([node, "-e", RESOLVE_JS, str(ROOT / "app" / "client" / "home.js"),
+                          str(ROOT / "app")], env=env, capture_output=True, text=True,
+                         timeout=60)
+    assert out.returncode == 0, out.stderr
+    doc = json.loads(out.stdout)
+    keys = ("dataDir", "tokenFile", "localConfig", "displaysFile", "cacheDir", "profile", "logs")
+    got = {k: Path(doc[k]) for k in keys if doc.get(k)}
+    got["runtimeDir"] = Path(doc["tokenFile"]).parent
+    return got
+
+
+def _inside(p, base):
+    try:
+        Path(p).resolve().relative_to(Path(base).resolve())
+        return True
+    except ValueError:
+        return False
+
+
+@pytest.mark.parametrize("shape", ["overlay", "client"])
+def test_smoke_env_resolves_no_file_to_the_live_runtime(tmp_path, shape, monkeypatch):
+    """OVL-SMOKE-RUNTIME-ISOLATION (research 0077 S6, BUDGET-LOG-B10-B12):
+    the daily smoke's client wrote overlay-state.json, hotkeys.json,
+    displays.json and client-exit.json into the checkout's live ops/runtime,
+    so its short-window samples reached the real budget log. Every shape's
+    env now resolves every client and core runtime path into tmp."""
+    side = tmp_path / "sidecar"
+    extra = {}
+    if shape == "client":
+        extra = {"AL_HOME": str(tmp_path / "home"), "AL_PORT": "8970"}
+    env = _smoke_env(side, **extra)
+    got = _client_paths(env)
+    assert got["runtimeDir"] == got["dataDir"]
+    for name, p in got.items():
+        assert _inside(p, tmp_path), (name, str(p))
+        assert not _inside(p, LIVE_RUNTIME), (name, str(p))
+        assert not _inside(p, LIVE_CONFIG), (name, str(p))
+    # the Python side (any core or tool child of the client) agrees
+    from server.al import paths
+    for k in ("AL_HOME", "AL_RUNTIME_DIR", "AL_SIDECAR_ROOT"):
+        monkeypatch.setenv(k, env[k])
+    py = paths.all_runtime_paths(env)
+    for name, p in py.items():
+        if name == "repo" or not isinstance(p, Path):
+            continue
+        assert not _inside(p, LIVE_RUNTIME), (name, str(p))
+    assert _inside(paths.runtime_dir(), tmp_path)
+    assert _inside(paths.token_file(), tmp_path)
 
 
 def _run_smoke(exe, args, env):
