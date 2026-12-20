@@ -18,6 +18,10 @@ app's own process tree and checks a clean exit.
   token, config and core are never read); the companion shows that core's
   dashboard; at most 3 processes and a summed working set under B11's
   384 MB. The client log must show the dashboard and no run.ps1 start.
+- Client after the companion closed (B10, B10-CLIENT-GROWTH): the same
+  client start; app/parts/50-smoke-close.js closes the companion to the
+  tray, and the samples after a settle must hold B10's process count,
+  working set and private bytes.
 Opt-in because it puts AshLight's own (transparent, click-through) overlay
 and its companion window on the screen for a few seconds; the armed loop's
 suites never set it.
@@ -337,3 +341,85 @@ def test_live_client_smoke_within_budget(tmp_path, test_core):
     assert got["rc"] == 0
     assert got["procs"] <= B11["processes"], f"{got['procs']} Electron processes"
     assert got["peak"] < B11["ws_mb"] * MB, f"summed working set {got['peak'] / MB:.1f} MB"
+
+
+# B10-CLIENT-GROWTH (research 0077, decision 0002 amendment 2026-12-20): the
+# client after its companion was opened and closed (app/parts/50-smoke-close.js
+# closes it as its X does, to the tray) must hold B10 again. The renderer of
+# the closed window has to go and the browser process has to give back what
+# the companion's session held.
+CLOSE_SMOKE_S = 24  # under the 30 s slow-test ceiling (TEST-SLOW-BUDGET)
+CLOSE_AT_S = 10  # the dashboard shows within the 14 s of shape 2
+SETTLE_S = 6  # the closed renderer's exit and the browser's trim
+CLOSED_FROM_S, CLOSED_TO_S = CLOSE_AT_S + SETTLE_S, CLOSE_SMOKE_S - 2
+
+
+def _closed_window(rows_by_t):
+    """From [(t, rows)] the samples at or after CLOSED_FROM_S: (peak process
+    count, peak summed working set, peak summed private, peak single-process
+    working set, peak single-process private) or None when there are none."""
+    after = [rows for t, rows in rows_by_t if CLOSED_FROM_S <= t and rows]
+    if not after:
+        return None
+    return (max(len(r) for r in after),
+            max(sum(x[1] for x in r) for r in after),
+            max(sum(x[3] for x in r) for r in after),
+            max(max(x[1] for x in r) for r in after),
+            max(max(x[3] for x in r) for r in after))
+
+
+def test_closed_window_reads_only_the_samples_after_the_close():
+    rows_open = [(1, 400 * MB, 0, 150 * MB), (2, 150 * MB, 0, 60 * MB), (3, 90 * MB, 0, 50 * MB)]
+    rows_closed = [(1, 120 * MB, 0, 70 * MB), (2, 60 * MB, 0, 35 * MB)]
+    got = _closed_window([(5, rows_open), (CLOSED_FROM_S, rows_closed),
+                          (CLOSED_FROM_S + 1, rows_closed), (CLOSED_FROM_S + 2, [])])
+    assert got == (2, 180 * MB, 105 * MB, 120 * MB, 70 * MB)
+    assert _closed_window([(5, rows_open)]) is None
+    assert CLOSE_AT_S < CLOSED_FROM_S < CLOSED_TO_S < CLOSE_SMOKE_S
+
+
+@pytest.mark.slow
+@LIVE_SMOKE
+def test_live_client_companion_closed_holds_b10(tmp_path, test_core):
+    """Shape 3, B10-CLIENT-GROWTH: the client opens the companion on the test
+    core's dashboard, closes it to the tray at CLOSE_AT_S, and from
+    CLOSED_FROM_S holds B10 (processes, working set, private bytes)."""
+    exe = _electron()
+    if exe is None:
+        pytest.skip("Electron not installed (npm ci --prefix app)")
+    side = tmp_path / "sidecar"
+    env = _smoke_env(side, AL_HOME=str(test_core["home"]), AL_PORT=str(test_core["port"]),
+                     AL_OVERLAY_SMOKE_CLOSE_S=str(CLOSE_AT_S))
+    env["AL_OVERLAY_SMOKE_S"] = str(CLOSE_SMOKE_S)
+    proc = subprocess.Popen([str(exe), str(ROOT / "app"), "--client"], env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    samples, open_peak = [], 0
+    try:
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < CLOSED_TO_S:
+            rows = _sample(proc.pid)
+            t = time.monotonic() - t0
+            samples.append((t, rows))
+            if t < CLOSE_AT_S and rows:
+                open_peak = max(open_peak, sum(r[1] for r in rows))
+            assert proc.poll() is None, f"Electron exited early rc={proc.returncode}"
+            time.sleep(0.5)
+        rc = proc.wait(timeout=CLOSE_SMOKE_S + 20)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    got = _closed_window(samples)
+    assert got is not None, "no Electron process seen after the close"
+    procs, ws, priv, ws_one, priv_one = got
+    print(f"companion-closed smoke: open peak {open_peak / MB:.1f} MB; after the close "
+          f"{procs} processes, working set {ws / MB:.1f} MB, private {priv / MB:.1f} MB, "
+          f"largest process {ws_one / MB:.1f} MB / {priv_one / MB:.1f} MB private")
+    logs = "".join(p.read_text(encoding="utf-8", errors="replace")
+                   for p in sorted((side / "Logs").glob("overlay*.log")))
+    assert "run.ps1 started" not in logs, "the client tried to start a core"
+    assert "client: dashboard shown" in logs, "the companion never showed the dashboard"
+    assert "smoke: companion closed" in logs, "the companion was never closed"
+    assert rc == 0
+    assert procs <= B10["processes"], f"{procs} Electron processes after the close"
+    assert ws < B10["ws_mb"] * MB, f"summed working set {ws / MB:.1f} MB after the close"
+    assert priv < B10["private_mb"] * MB, f"summed private {priv / MB:.1f} MB after the close"
