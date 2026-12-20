@@ -469,12 +469,17 @@ rows that packages cover under other ids keep a FOLDED pointer line where they w
   run with speech output and a visible browser; the agent then runs python tools/sr_pass.py with the
   operator flag once, game_idle true, and commits the transcript (operator); re-checked 2026-12-19: no go-ahead recorded.
   Blocked since 2026-11-18, unblocks on 2027-01-18.
-- [ ] RUN-OVL-BUDGET-CLOSE (review) Close OVL-BUDGET from the budget log. ACCEPT: python -m
-  server.al.budgetlog check exits 0 and prints at least 10 rows tagged in map with the overlay
-  shown, and python -m pytest -q tests/test_ascii_lf.py tests/test_research_numbers.py
-  tests/test_leak_sweep.py passes. ZERO-CLICK: The operator only plays one map with the client
-  running. DEPENDS: RUN-BUDGET-LOG-CORE, RUN-BUDGET-LOG-CLIENT, RUN-BUDGET-TESTS-LIVE. BLOCKED:
-  normal play with the budget log on (no operator act); closes from the log; re-checked 2026-12-19: budgetlog check has
+- [ ] RUN-OVL-BUDGET-CLOSE (review) Close OVL-BUDGET from the installed copy's budget log (play
+  runs on the installed copy since the cut-over of 2026-11-29; it logs to its own home, research
+  0077). ACCEPT: python -m server.al.budgetlog check --file <installed home>/logs/budget.jsonl
+  --since 2026-12-01 exits 0 and prints at least 10 rows tagged in map with the overlay
+  shown (the home is the installed copy's AL_HOME / install dir, resolved from the host's
+  gitignored config/local.json, never written in a tracked file), and python -m pytest -q
+  tests/test_ascii_lf.py tests/test_research_numbers.py tests/test_leak_sweep.py passes.
+  ZERO-CLICK: The operator only plays one map with the installed client running. DEPENDS:
+  RUN-BUDGET-LOG-CORE, RUN-BUDGET-LOG-CLIENT, RUN-BUDGET-TESTS-LIVE. BLOCKED:
+  normal play on the installed copy with the budget log on (no operator act); closes from the
+  installed log; re-checked 2026-12-19: the checkout's budgetlog check has
   0 in_map rows (4438 rows) and FAIL on 1043 breaches (1034 B10, 9 B12; row BUDGET-LOG-B10-B12).
   Blocked since 2026-11-18, unblocks on 2027-01-02.
 - (TC-OAUTH-REG: its row is replaced in place under '## Theorycraft and item optimization (decision 0004, research 0010)'.)
