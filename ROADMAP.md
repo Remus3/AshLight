@@ -60,7 +60,6 @@ operator phrase.`
   Blocked since 2026-11-30, unblocks on 2026-12-30.
 - [ ] TC-URL-POBCODES (data) Accept pob.codes build links (link https://pob.codes/b/<id>, raw code https://api.pob.codes/<id>/raw) in server/al/theorycraft/shareurl.py, which refuses the host today; the code format is unchanged, so codec.py stays as it is and pasting the code itself already works. ACCEPT: a decision records the site's terms and robots reading, and a share URL test with a fake fetch resolves a pob.codes link only while web data is on and refuses any other path. ZERO-CLICK: the player pastes the link as with the other build sites. SOURCE: research 0076 F3, filed 2026-12-17. BLOCKED: operator act (paste the pob.codes terms and robots.txt text; tools/webfetch.py refuses both hosts, decision 0050).
   Blocked since 2026-12-17, unblocks on 2027-01-16.
-- [ ] SHOTS-20261220-2 (data) The screenshot manifest is stale again since 2026-12-20 (the session 80 theme and page changes): run tools/shots.py render and commit docs/shots. ACCEPT: shots.py check exits 0; no window appeared. ZERO-CLICK: the loop works it. SOURCE: session 80 /done shots check, filed 2026-12-20.
 
 ## Lane: review
 
