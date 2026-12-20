@@ -29,7 +29,7 @@ from server.al.core import Core, ConfigUnreadable
 from server.al.http import serve
 
 from browser_util import find_browser
-from capture_util import NODE, demo_core, run_helper  # noqa: F401 (fixture)
+from capture_util import NODE, demo_core, run_demo_core, run_helper  # noqa: F401 (fixture)
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "e" * 48
@@ -338,5 +338,23 @@ def test_capture_is_dark_under_a_light_browser_until_light_is_chosen(demo_core, 
     status, body = _req(port, "POST", "/api/theme", {"theme": "light"}, token=token)
     assert status == 200, body
     _w, _h, rows = _capture(browser, tmp_path, "light", port, token)
+    assert _ground(rows) == WHITE, _ground(rows)
+    assert mean_luminance(rows) > 0.5
+
+
+@pytest.mark.server
+@pytest.mark.slow  # one headless capture behind a 4 s theme answer
+@pytest.mark.skipif(not NODE, reason="node not found")
+def test_capture_waits_for_a_theme_answer_later_than_the_settle_wait(tmp_path):
+    """CI-RED-V39: the page ships dark and turns light only once its own
+    GET /api/theme is answered. The state frame can land first, so the
+    helper must wait for the theme itself, not for --wait-ms (1500)."""
+    browser = find_browser()
+    if not browser:
+        pytest.skip("headless Chrome / Edge not found")
+    with run_demo_core(tmp_path, theme_delay_s=4) as (port, token):
+        status, body = _req(port, "POST", "/api/theme", {"theme": "light"}, token=token)
+        assert status == 200, body
+        _w, _h, rows = _capture(browser, tmp_path, "late", port, token)
     assert _ground(rows) == WHITE, _ground(rows)
     assert mean_luminance(rows) > 0.5

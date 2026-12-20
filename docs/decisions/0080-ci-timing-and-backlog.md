@@ -118,6 +118,19 @@ wait short. Alternative: a page reload or a second capture (rejected: a
 blanket retry hides a feed that is really dead). Reverses if: a runner
 still gets no frame in 45 s (then the feed is a defect, not a slow read).
 
+## Record 2026-12-20: CI-RED-V39 (the ruling is unchanged)
+
+Two light captures came out dark in one `ci` run (test_theme_setting and
+test_shots). The page ships dark and turns light when its own GET
+/api/theme is answered; capture.mjs waited a fixed time and for the first
+state frame, and neither says the theme has landed. Delaying only that
+answer by 4 s gives the same dark pixels. capture.mjs now reads the demo
+core's choice and captures once the page's data-theme shows it, for up to
+15 s locally and 45 s under AL_CI, then fails by name. No assertion and no
+settle wait changed. Alternative: a longer --wait-ms (rejected: it slows
+every shot and still guesses). Reverses if: a runner still does not show
+the theme in 45 s (then the page's one theme read is a defect, not slow).
+
 ## Record 2026-12-17: TEST-RELEASE-ASSETS-FLAKE (the ruling is unchanged)
 
 The release build tests red only in a loaded suite because each build

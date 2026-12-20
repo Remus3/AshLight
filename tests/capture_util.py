@@ -8,6 +8,7 @@ A non-test module so no test file imports another test file
 it never targets the live core, config/local.json or the live Client.txt.
 """
 
+import contextlib
 import json
 import os
 import queue
@@ -60,11 +61,30 @@ def _child_env(sidecar):
     return env
 
 
-@pytest.fixture
-def demo_core(tmp_path):
-    """A real `python -m server.al --demo <fixture> --port 0` process."""
+# CI-RED-V39: the same entry point with the page's GET /api/theme answered
+# late (argv 1, seconds), as on a slow runner. Only a browser's read waits
+# (its User-Agent says Mozilla); the capture helper's own read does not.
+SLOW_THEME = """
+import sys, time
+from server.al import __main__, http
+delay = float(sys.argv.pop(1))
+real = http.GET_ROUTES["/api/theme"]
+def late(handler, *args):
+    if "Mozilla" in (handler.headers.get("User-Agent") or ""):
+        time.sleep(delay)
+    return real(handler, *args)
+http.GET_ROUTES["/api/theme"] = late
+sys.exit(__main__.main(sys.argv[1:]))
+"""
+
+
+@contextlib.contextmanager
+def run_demo_core(tmp_path, theme_delay_s=0):
+    """A real `python -m server.al --demo <fixture> --port 0` process:
+    (port, token). theme_delay_s > 0 runs it through SLOW_THEME."""
+    entry = ["-c", SLOW_THEME, str(theme_delay_s)] if theme_delay_s else ["-m", "server.al"]
     proc = subprocess.Popen(
-        [sys.executable, "-m", "server.al", "--demo", str(FIXTURE), "--port", "0"],
+        [sys.executable, *entry, "--demo", str(FIXTURE), "--port", "0"],
         cwd=str(ROOT), env=_child_env(tmp_path / "sidecar"), stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
         errors="replace", creationflags=NO_WINDOW)
@@ -122,3 +142,9 @@ def demo_core(tmp_path):
         if proc.poll() is None:
             proc.kill()
             proc.wait(30)
+
+
+@pytest.fixture
+def demo_core(tmp_path):
+    with run_demo_core(tmp_path) as core:
+        yield core
