@@ -493,7 +493,9 @@ attribute, so `prefers-color-scheme` decides through the kit tokens.css,
 and the client's native theme follows the same choice. Every colour
 reference is a `var(--fk-*)` or `var(--al-*)`; no literal hex in
 component CSS. The overlay is always dark and never reads the choice
-(5.1).
+(5.1). A failed read of the choice is tried again every 3 s, at most 20
+times, and from the feed's next open after that; until an answer the page
+keeps the theme it shows, with no words.
 
 ## 6. State-colour semantics
 

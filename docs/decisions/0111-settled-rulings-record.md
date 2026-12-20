@@ -126,3 +126,14 @@ ticker runs only while the page shows and game_idle is not true (web/app.js
 pacer). Reverses if: a core restart that keeps its token is misread as a
 restart, the 3 s retry loads the core, the 45 s mark misfires in play, or a
 hidden page misses a needed update.
+
+Record 2026-12-20, THEME-RETRY (the ruling is unchanged): web/theme.js read
+GET /api/theme once and ignored a failure, so a player who chose Light
+stayed on dark until a reload. Found by reading the code, not seen in play.
+A failed read is now tried again after the same 3 s, at most 20 times (a
+minute), and ends at the first answer, a saved choice or a 401; when the
+tries run out, the feed's next open starts them again. An unchanged theme
+writes nothing to the page. Alternative: read it in connect() with the
+panels' first reads (rejected: connect() runs again only when the feed dies,
+so one lost answer beside a live feed would still stick). Reverses if: the
+page still shows the wrong theme after the feed is back.

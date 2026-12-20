@@ -201,7 +201,7 @@ const ids = {};
 function el(id) {
   const ls = {};
   return ids[id] = { id: id, value: "", textContent: "",
-    setAttribute() {}, removeAttribute() {},
+    getAttribute() { return null; }, setAttribute() {}, removeAttribute() {},
     addEventListener(t, fn) { (ls[t] = ls[t] || []).push(fn); },
     fire(t) { return (ls[t] || []).map((fn) => fn({ type: t })); } };
 }

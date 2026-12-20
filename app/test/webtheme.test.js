@@ -46,14 +46,16 @@ function page(opts) {
   const ids = { "theme-pick": el("theme-pick", "SELECT"), "theme-said": el("theme-said"),
     "settings-said": el("settings-said"), "tab-news": el("tab-news") };
   const observers = [];
+  const timers = []; // the page's setTimeout: [fn, ms], run by hand
+  const setTimeout = (fn, ms) => timers.push([fn, ms]);
   function Observer(cb) { this.cb = cb; observers.push(this); }
   Observer.prototype.observe = function (target, init) { this.target = target; this.init = init; };
   const doc = {
     documentElement: root,
     getElementById: (id) => ids[id] || null,
-    defaultView: o.noObserver ? {} : { MutationObserver: Observer }
+    defaultView: o.noObserver ? (o.noTimer ? {} : { setTimeout }) : { setTimeout, MutationObserver: Observer }
   };
-  return { doc, root, ids, observers };
+  return { doc, root, ids, observers, timers };
 }
 
 /* A fake ctx.api: answers from `answers` by "METHOD path", records calls. */
@@ -108,12 +110,13 @@ test("theme.js is a helper on the region registry, never a Play region", () => {
   assert.equal(T.spec.tick, undefined);
   const R = web.load("regions.js").create({ warn: () => {} });
   R.register(T.spec); // a valid spec
-  // no timer, clipboard, storage or live region in the code
+  // one bounded retry timer (THEME-RETRY), no interval, clipboard, storage or live region in the code
   const code = THEME_SRC.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-  for (const banned of ["setInterval", "setTimeout", "clipboard", "localStorage",
+  for (const banned of ["setInterval", "clipboard", "localStorage",
                         "sessionStorage", "aria-live", "innerHTML", "fetch("]) {
     assert.ok(!code.includes(banned), banned + " in web/theme.js");
   }
+  assert.equal(code.split("setTimeout(").length, 2, "one timer: the retry");
 });
 
 test("wire reads the stored choice once and shows it", async () => {
@@ -133,6 +136,167 @@ test("with no answer the page stays dark", async () => {
   await settle();
   assert.equal(p.root.getAttribute("data-theme"), "dark");
   assert.equal(p.ids["theme-said"].textContent, "");
+});
+
+/* THEME-RETRY: run the page's next timer, then let its request settle. */
+async function nextRetry(p) {
+  const [fn, ms] = p.timers.shift();
+  assert.equal(ms, web.load("panels/feedpace.js").FEED_RETRY_MS, "the feed's own pace");
+  fn();
+  await settle();
+}
+
+test("one failed read, then a good one: the page ends in the chosen theme", async () => {
+  const p = page();
+  let down = true;
+  const f = fakeApi({ "GET /api/theme": () => {
+    if (down) { throw new Error("HTTP 503"); }
+    return { theme: "light" };
+  } });
+  T.wire(p.doc, { api: f.api });
+  await settle();
+  assert.equal(p.root.getAttribute("data-theme"), "dark");
+  assert.equal(p.timers.length, 1);
+  down = false;
+  await nextRetry(p);
+  assert.equal(p.root.getAttribute("data-theme"), "light");
+  assert.equal(p.ids["theme-pick"].value, "light");
+  assert.equal(f.calls.length, 2);
+  assert.equal(p.timers.length, 0, "no timer once the theme is known");
+});
+
+test("the retries are bounded, and a refused token is never retried", async () => {
+  const p = page();
+  const f = fakeApi({ "GET /api/theme": new Error("HTTP 503") });
+  T.wire(p.doc, { api: f.api });
+  await settle();
+  while (p.timers.length) { await nextRetry(p); }
+  assert.equal(f.calls.length, 1 + T.RETRIES);
+  assert.equal(T.RETRIES, 20);
+  assert.equal(p.root.getAttribute("data-theme"), "dark");
+  assert.equal(p.ids["theme-said"].textContent + p.ids["tab-news"].textContent, "", "says nothing");
+  const q = page();
+  const refused = fakeApi({ "GET /api/theme": Object.assign(new Error("HTTP 401"), { status: 401 }) });
+  T.wire(q.doc, { api: refused.api });
+  await settle();
+  assert.equal(q.timers.length, 0);
+});
+
+test("when the retries run out, the feed's next open asks again", async () => {
+  const p = page();
+  const opens = [];
+  let down = true;
+  const f = fakeApi({ "GET /api/theme": () => {
+    if (down) { throw new Error("HTTP 503"); }
+    return { theme: "light" };
+  } });
+  T.wire(p.doc, { api: f.api, onOpen: (fn) => opens.push(fn) });
+  opens[0](); // the page's first open: the read is out, so nothing more
+  await settle();
+  assert.equal(f.calls.length, 1);
+  while (p.timers.length) { await nextRetry(p); }
+  down = false;
+  opens[0]();
+  await settle();
+  assert.equal(p.root.getAttribute("data-theme"), "light");
+  const n = f.calls.length;
+  opens[0](); // known: a later open asks nothing
+  await settle();
+  assert.equal(f.calls.length, n);
+  // web/app.js runs the hooks on each feed open and hands onOpen to wire()
+  const app = web.source("app.js");
+  assert.match(app, /if \(event === "open"\) \{ openHooks\.forEach\(function \(fn\) \{ fn\(\); \}\); tick\(\); \}/);
+  assert.match(app, /onOpen: function \(fn\) \{ openHooks\.push\(fn\); \}/);
+  // a page with no timer: no throw, and the open still recovers it
+  const q = page({ noObserver: true, noTimer: true });
+  const late = [];
+  down = true;
+  T.wire(q.doc, { api: f.api, onOpen: (fn) => late.push(fn) });
+  await settle();
+  down = false;
+  late[0]();
+  await settle();
+  assert.equal(q.root.getAttribute("data-theme"), "light");
+});
+
+test("a save answered after a settings import's newer read does not undo it", async () => {
+  const p = page();
+  let saved = null;
+  const f = fakeApi({ "GET /api/theme": () => ({ theme: f.calls.length > 1 ? "light" : "dark" }),
+    "POST /api/theme": () => new Promise((ok) => { saved = ok; }) });
+  T.wire(p.doc, { api: f.api });
+  await settle();
+  p.ids["theme-pick"].value = "system";
+  const done = p.ids["theme-pick"].fire("change")[0];
+  await settle();
+  p.ids["settings-said"].textContent = "Imported 3 settings.";
+  p.observers[0].cb();
+  await settle();
+  saved({ theme: "system" });
+  await done;
+  assert.equal(p.root.getAttribute("data-theme"), "light");
+  assert.equal(p.ids["theme-pick"].value, "light");
+});
+
+test("a read or retry older than the player's change never undoes it", async () => {
+  const p = page();
+  let answer = null;
+  let fail = null;
+  const f = fakeApi({ "GET /api/theme": () => new Promise((ok, no) => { answer = ok; fail = no; }),
+    "POST /api/theme": (b) => ({ theme: b.theme }) });
+  T.wire(p.doc, { api: f.api });
+  await settle();
+  fail(new Error("HTTP 503"));
+  await settle();
+  const [retry] = p.timers.shift();
+  p.ids["theme-pick"].value = "light";
+  await p.ids["theme-pick"].fire("change")[0];
+  retry(); // due after the change: asks nothing
+  await settle();
+  assert.equal(f.calls.filter((c) => c.method === "GET").length, 1);
+  assert.equal(p.root.getAttribute("data-theme"), "light");
+  // an answer still out when the player changes the choice is dropped
+  const q = page();
+  T.wire(q.doc, { api: f.api });
+  await settle();
+  q.ids["theme-pick"].value = "light";
+  const done = q.ids["theme-pick"].fire("change")[0];
+  answer({ theme: "dark" });
+  await done;
+  assert.equal(q.root.getAttribute("data-theme"), "light");
+});
+
+test("a save that fails before the first answer reads the choice again", async () => {
+  const p = page();
+  let down = true;
+  const f = fakeApi({ "POST /api/theme": new Error("HTTP 503"), "GET /api/theme": () => {
+    if (down) { throw new Error("HTTP 503"); }
+    return { theme: "light" };
+  } });
+  T.wire(p.doc, { api: f.api });
+  await settle();
+  p.ids["theme-pick"].value = "system";
+  await p.ids["theme-pick"].fire("change")[0];
+  assert.equal(p.ids["theme-said"].textContent, T.NOT_SAVED);
+  await settle();
+  down = false;
+  while (p.timers.length) { await nextRetry(p); }
+  assert.equal(p.root.getAttribute("data-theme"), "light");
+  assert.equal(p.ids["theme-pick"].value, "light");
+});
+
+test("an unchanged theme writes nothing to the page", () => {
+  const p = page();
+  const writes = [];
+  for (const k of ["setAttribute", "removeAttribute"]) {
+    const real = p.root[k];
+    p.root[k] = (...a) => { writes.push(a); return real(...a); };
+  }
+  T.apply(p.doc, "dark");
+  assert.deepEqual(writes, []);
+  T.apply(p.doc, "system");
+  T.apply(p.doc, "system");
+  assert.deepEqual(writes, [["data-theme"]]);
 });
 
 test("a change applies at once, posts the one field and keeps the answer", async () => {
