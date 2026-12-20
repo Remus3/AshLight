@@ -17,6 +17,7 @@ write never raises: an exit path must not fail on its record. Nothing here
 reads the game or the network.
 """
 
+import math
 import os
 import re
 import time
@@ -95,7 +96,9 @@ def _valid(doc, reasons):
     if not isinstance(doc, dict) or doc.get("reason") not in reasons:
         return None
     at = doc.get("at")
-    if isinstance(at, bool) or not isinstance(at, (int, float)) or at != at:
+    # NaN and +/-Infinity (json.loads takes both) are no exit time
+    if (isinstance(at, bool) or not isinstance(at, (int, float))
+            or not math.isfinite(at)):
         return None
     pid = doc.get("pid")
     pid = pid if isinstance(pid, int) and not isinstance(pid, bool) else None
