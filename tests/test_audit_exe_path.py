@@ -75,20 +75,64 @@ def test_which_abs_ignores_cwd_and_relative_path_entries(tmp_path, monkeypatch):
     assert exepin.which_abs("evil", env) == tmp_path / "evil.exe"
 
 
+BARE_TOOLS = ("powershell.exe", "cmd.exe", "mingw32-make", "pwsh.exe")
+# TEST-EXE-PATH-SLOW: parsing all of server/ and tools/ is the whole cost, so
+# only a file that could hold a finding is parsed. The pattern finds each "["
+# whose first element starts with a string literal (past whitespace, comments,
+# line joins and parentheses) and captures the literal's plain leading
+# characters, up to a quote or a backslash. A literal that equals a tool name
+# always starts with a prefix of it there, also when the rest is an escape or
+# an adjacent literal. A lookahead, so no match hides a later "[".
+FIRST_LITERAL = re.compile(
+    r"""\[(?=(?:[\s(]|\\\n|#[^\n]*\n)*[rRuU]?["']([A-Za-z0-9.-]*)["'\\])""")
+
+
+def _may_hold_bare_tool(text):
+    return any(tool.startswith(head.lower())
+               for head in set(FIRST_LITERAL.findall(text)) for tool in BARE_TOOLS)
+
+
+def _bare_tool_lines(text):
+    """Lines of the list literals whose first element is a bare tool name."""
+    return [node.lineno for node in ast.walk(ast.parse(text))
+            if isinstance(node, ast.List) and node.elts
+            and isinstance(node.elts[0], ast.Constant)
+            and isinstance(node.elts[0].value, str)
+            and node.elts[0].value.lower() in BARE_TOOLS]
+
+
 def test_no_bare_windows_tool_in_argv_literals():
     """No subprocess argv in server/ or tools/ starts with a bare .exe name."""
     bad = []
     for base in ("server", "tools"):
         for path in (ROOT / base).rglob("*.py"):
-            tree = ast.parse(path.read_text(encoding="ascii"))
-            for node in ast.walk(tree):
-                if isinstance(node, ast.List) and node.elts:
-                    first = node.elts[0]
-                    if (isinstance(first, ast.Constant) and isinstance(first.value, str)
-                            and first.value.lower() in ("powershell.exe", "cmd.exe",
-                                                        "mingw32-make", "pwsh.exe")):
-                        bad.append(f"{path.relative_to(ROOT)}:{node.lineno}")
+            text = path.read_text(encoding="ascii")
+            if _may_hold_bare_tool(text):
+                bad += [f"{path.relative_to(ROOT)}:{n}" for n in _bare_tool_lines(text)]
     assert bad == []
+
+
+@pytest.mark.parametrize("source", [
+    'x = ["cmd.exe", "/c"]',
+    "x = ['PowerShell.EXE']",
+    'x = ["""pwsh.exe"""]',
+    'x = [r"mingw32-make"]',
+    'x = [u"cmd.exe"]',
+    'x = ["power" "shell.exe"]',
+    'x = ["" \'cmd.exe\']',
+    'x = ["cmd"  # why\n     ".exe"]',
+    'x = ["\\x63md.exe"]',
+    'x = ["cmd\\N{FULL STOP}exe"]',
+    'x = ["cmd\\\n.exe"]',
+    'x = [  # why ["\n    (("cmd.exe")), 1]',
+    'x = [\\\n"cmd.exe"]',
+    'y = "[#"; x = ["cmd.exe"]\n"zzz"',
+    'x = [["cmd.exe"]]',
+    'x = f"{[\'cmd.exe\']}"',
+])
+def test_prefilter_keeps_every_spelling_the_parse_finds(source):
+    assert _bare_tool_lines(source), "the planted source must be a finding"
+    assert _may_hold_bare_tool(source)
 
 
 # -- luajit.exe hash pin
