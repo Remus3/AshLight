@@ -59,7 +59,7 @@ import srcpaths  # noqa: E402
 import synth_client  # noqa: E402
 import fullstack_mocks as fs  # noqa: E402
 from ci_timing import ci_scale  # noqa: E402
-from server.al import VERSION, buildinfo, runs  # noqa: E402
+from server.al import VERSION, buildinfo, http as al_http, runs  # noqa: E402
 
 # SUITE-CALC-TIMING-CUT: one worker group, so the module-scoped browser sweep
 # is built once per run, not once on every worker that draws a test
@@ -122,6 +122,10 @@ PAGE_TOKEN = "f" * 48
 # below still writes the full line.
 PIN_COMMIT = "0123456789ab"
 PIN_BUILD = buildinfo.compose(VERSION, PIN_COMMIT, True)
+# PLAY-FIT-CI: the one load error a state's page is loaded again for, once:
+# Windows ran out of loopback sockets (the dash_console.mjs rule,
+# TEST-DASHCONSOLE-NOBUFFER-CI).
+RETRY_ON = "net::ERR_NO_BUFFER_SPACE"
 FOOT_PX = 32  # design 0001's footer budget: one row in compact and full
 
 
@@ -143,7 +147,7 @@ def marker_for(scope, state):
 def covered(f, pending):
     scope = f["scope"]
     if scope == "page":
-        if f["check"] == "G1":
+        if f["check"] in ("G1", "load"):
             return False  # WEB-PLAY-FOOT-ONE-ROW: page overflow is enforced
         return any(m in pending for m in REGION_MARKERS)
     if scope == "skeleton":
@@ -304,6 +308,8 @@ def fit_failures(sweep):
         trades = st.get("trades", 0)
         if not st.get("live"):
             add("page", "load", state, "-", "the page never came live")
+        for what in st.get("missing") or ():
+            add("page", "load", state, "-", f"did not load {what}")
         for key, m in st["sizes"].items():
             w, h = parse_key(key)
             cls, s = size_class(w, h)
@@ -599,8 +605,12 @@ def run_sweep(root, browser, node):
                 snap = st.state()
                 answers = answers_for(snap)
                 r = drv.call({"cmd": "state", "url": st.url, "name": name,
-                              "sizes": [list(x) for x in SIZES], "answers": answers})
+                              "sizes": [list(x) for x in SIZES], "answers": answers,
+                              "retry_on": RETRY_ON})
+                if r["retried"]:
+                    print(f"play_fit loaded state {name} again:", r["retried"])
                 sweep["states"][name] = {"live": r["live"], "sizes": r["sizes"],
+                                         "missing": r["missing"],
                                          "trades": len(snap.get("trade_requests") or ()),
                                          "answers": answers, "rows": rows_counts(snap)}
                 if name == FIT_STATES[-1]:
@@ -865,6 +875,54 @@ def test_play_fits_or_is_pending(sweep):
     left = uncovered(fit_failures(sweep), pending)
     assert not left, ("budgets failed outside every pending marker "
                       f"(pending: {', '.join(sorted(pending)) or 'none'}):\n" + _report(left))
+
+
+def test_a_file_that_did_not_load_is_named_before_the_budgets():
+    sw = _fake_sweep()
+    sw["states"]["c"]["missing"] = ["/web/buildline.css: net::ERR_FAILED"]
+    fails = fit_failures(sw)
+    assert [(f["scope"], f["check"], f["detail"]) for f in fails] == [
+        ("page", "load", "did not load /web/buildline.css: net::ERR_FAILED")]
+    assert uncovered(fails, set(MARKERS)) == fails
+
+
+@pytest.mark.slow  # real page loads, and the driver's 1 s pause before a second one
+@pytest.mark.parametrize("drops, again", [(1, True), (1, False), (2, True)])
+def test_a_dropped_stylesheet_is_reported_or_loaded_again(tmp_path, monkeypatch, drops, again):
+    """PLAY-FIT-CI (ci run 50563820091): without web/buildline.css region B
+    reads exactly 0 px of slack at all 5 cockpit sizes, and nothing else
+    fails. The sweep names the file; it loads the page once more only for
+    the error it is told to."""
+    browser, node = find_browser(), shutil.which("node")
+    if not browser or not node:
+        pytest.skip("headless Chrome / Edge or node not found")
+    real, seen = al_http.Handler._static, []
+
+    def static(handler, rel):
+        if rel == "buildline.css":
+            seen.append(rel)
+            if len(seen) <= drops:
+                return handler._send(503, b"", "text/css")
+        return real(handler, rel)
+
+    monkeypatch.setattr(al_http.Handler, "_static", static)
+    monkeypatch.setattr(ps, "TOKEN", PAGE_TOKEN)
+    drv = Driver(node, browser, tmp_path / "chrome")
+    try:
+        with ps.open_state("a2", tmp_path / "a2") as st:
+            r = drv.call({"cmd": "state", "url": st.url, "name": "a2", "answers": [],
+                          "sizes": [list(x) for x in COCKPIT],
+                          "retry_on": "status of 503" if again else RETRY_ON})
+    finally:
+        drv.close()
+    fails = fit_failures({"states": {"a2": dict(r, trades=0)}})
+    assert len(r["retried"]) == (1 if again else 0)
+    if again and drops == 1:
+        assert r["missing"] == [] and fails == []
+        return
+    assert [f["scope"] for f in fails] == ["page"] + ["b"] * len(COCKPIT), _report(fails)
+    assert fails[0]["detail"].startswith("did not load /web/buildline.css: ")
+    assert all(f["check"] == "G4" and f["detail"].startswith("slack 0 px") for f in fails[1:])
 
 
 # -- PLAY-FEED-VERB-FIT: a feed trade row with a long item name ------------------

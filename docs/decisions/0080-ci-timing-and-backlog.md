@@ -131,6 +131,30 @@ settle wait changed. Alternative: a longer --wait-ms (rejected: it slows
 every shot and still guesses). Reverses if: a runner still does not show
 the theme in 45 s (then the page's one theme read is a defect, not slow).
 
+## Record 2026-12-20: PLAY-FIT-CI (the ruling is unchanged)
+
+tests/test_play_fit.py was red in two `ci` runs, for two causes.
+
+Run 50563881304 (de60738e): the recipe wait gave up after 8 s with the
+synthetic log half applied (The Riverbank, level 2). tests/play_states.py
+never took item 3's 3x; WAIT_S is now ci_scale(8.0). Why the runner stood
+still for 8 s is not known: the reader handles those 20 lines in about
+25 ms locally and no wait was found on that path. A timed-out wait now also
+says how many looks it took, the slowest one, and how far the reader got,
+which tells a slow runner from a stopped reader.
+
+Run 50563820091 (393da407): region B had 0 px of slack in state rows10 at
+all 5 cockpit sizes. The layout is not tight (8 to 13 px in every state).
+Dropping each script and stylesheet of the page in turn (all but app.js and
+registry.js), only a missing web/buildline.css gives that result, exactly
+and alone: B's 4 px padding falls back to 8. The page was "complete", so
+the file had failed, not come late. The run logged no network error, so why
+it failed is not proven; ERR_NO_BUFFER_SPACE (TEST-DASHCONSOLE-NOBUFFER-CI)
+is the one known such error on these runners. play_fit.mjs now names every
+page file that did not load, and loads the page once more only when that
+error is the only one. No slack minimum changed. Reverses if: B is red again
+with no file named (then the layout or the runner's fonts are the cause).
+
 ## Record 2026-12-17: TEST-RELEASE-ASSETS-FLAKE (the ruling is unchanged)
 
 The release build tests red only in a loaded suite because each build
