@@ -23,7 +23,7 @@ only: no path, no name, no pid (clean_row enforces it).
 
 The file stops at MAX_BYTES; the oldest rows are dropped first.
 
-    python -m server.al.budgetlog check [--file PATH]
+    python -m server.al.budgetlog check [--file PATH] [--since YYYY-MM-DD]
 
 prints the row count per tag, the newest row's time, the count of overlay
 CPU samples dropped for a window under 30 s (a flapping overlay) and every
@@ -514,6 +514,19 @@ def read_rows(path):
     return rows
 
 
+def rows_since(rows, day):
+    """The rows whose "at" is on or after UTC midnight of day (YYYY-MM-DD);
+    a row without a usable time is dropped. ValueError on a bad day."""
+    start = datetime.datetime.strptime(day, "%Y-%m-%d").replace(
+        tzinfo=datetime.timezone.utc).timestamp()
+    out = []
+    for row in rows:
+        at = _num(row.get("at"))
+        if at is not None and at >= start:
+            out.append(row)
+    return out
+
+
 def tag_counts(rows):
     counts = {t: 0 for t in TAGS}
     for row in rows:
@@ -570,9 +583,17 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="row count per tag; exit 1 on a breach or no row")
     c.add_argument("--file", default=None, help="the budget log (default: sidecar Logs)")
+    c.add_argument("--since", default=None, metavar="YYYY-MM-DD",
+                   help="only rows from this UTC day on")
     args = ap.parse_args(argv)
     path = Path(args.file) if args.file else default_file()
-    lines, rc = report(read_rows(path))
+    rows = read_rows(path)
+    if args.since:
+        try:
+            rows = rows_since(rows, args.since)
+        except ValueError:
+            ap.error("--since wants YYYY-MM-DD")
+    lines, rc = report(rows)
     for line in lines:
         print(line)
     return rc

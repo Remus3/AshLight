@@ -300,6 +300,26 @@ def test_check_command_counts_rows_per_tag_and_exits_1_on_breach(tmp_path, capsy
     assert proc.returncode == 1 and "breach B10" in proc.stdout
 
 
+def test_check_since_keeps_rows_from_that_utc_day_on(tmp_path, capsys):
+    day = datetime.datetime(2026, 12, 1, tzinfo=datetime.timezone.utc).timestamp()
+    fat = budgetlog.client_figures(client_doc(0.0, ws_kb=260 * 1024), 0.0)[0]
+    log = tmp_path / "since.jsonl"
+    write_log(log, [
+        budgetlog.make_row(day - 1, FAKE_PROC, None, fat, ["game_active"]),
+        budgetlog.make_row(day, FAKE_PROC, None, None, ["game_active", "in_map"]),
+        budgetlog.make_row(day + 60, FAKE_PROC, None, None, ["game_active", "in_map"]),
+    ])
+    assert budgetlog.main(["check", "--file", str(log)]) == 1  # the old breach
+    capsys.readouterr()
+    assert budgetlog.main(["check", "--file", str(log), "--since", "2026-12-01"]) == 0
+    out = capsys.readouterr().out
+    assert "rows: 2" in out and "tag in_map: 2" in out
+    assert budgetlog.main(["check", "--file", str(log), "--since", "2027-01-01"]) == 1
+    assert "no row" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        budgetlog.main(["check", "--file", str(log), "--since", "yesterday"])
+
+
 def test_checks_row_says_ashlight_uses_n_mb(core):
     f = core.diag_facts()
     assert f["budget_mb"] is None
