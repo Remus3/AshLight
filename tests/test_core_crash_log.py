@@ -132,6 +132,34 @@ def test_read_rejects_malformed_and_oversized(tmp_path):
     assert exitrecord.read_client(tmp_path) is None
 
 
+def test_read_refuses_non_finite_at_in_both_reads(tmp_path):
+    # json.loads takes NaN / Infinity / -Infinity; none is a real exit time
+    for name, reason in ((exitrecord.FILE, "crash"),
+                         (exitrecord.CLIENT_FILE, "relaunch")):
+        for at in ("NaN", "Infinity", "-Infinity"):
+            (tmp_path / name).write_text(
+                '{"at": %s, "reason": "%s"}' % (at, reason), encoding="ascii")
+            assert exitrecord.read(tmp_path) is None
+            assert exitrecord.read_client(tmp_path) is None
+
+
+def test_read_drops_bad_pid_and_detail_types(tmp_path):
+    cases = (('"pid": true', "pid"), ('"pid": "123"', "pid"),
+             ('"detail": 42', "detail"), ('"detail": 1.5', "detail"),
+             ('"detail": ["x"]', "detail"))
+    for name, reason, read in ((exitrecord.FILE, "crash", exitrecord.read),
+                               (exitrecord.CLIENT_FILE, "crash",
+                                exitrecord.read_client)):
+        for field, key in cases:
+            (tmp_path / name).write_text(
+                '{"at": 7, "pid": 9, "detail": "ok", "reason": "%s", %s}'
+                % (reason, field), encoding="ascii")
+            got = read(tmp_path)
+            want = {"at": 7.0, "pid": 9, "reason": reason, "detail": "ok"}
+            want[key] = None
+            assert got == want, (name, field)
+
+
 def test_main_thread_crash_writes_record(tmp_path, monkeypatch):
     monkeypatch.setattr(threading, "excepthook", threading.excepthook)
     monkeypatch.setattr(sys, "excepthook", sys.excepthook)
