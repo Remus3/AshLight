@@ -270,3 +270,14 @@ lightweight v* tag (push_guard and rel_publish prepush_check), a tag
 message without exactly one sums-sha256 line equal to the stage report's
 sums_sha256, and a build toolchain off config/release_toolchain.json.
 Reverses if: release.yml stops reading the tag message's sums line.
+
+## Note 2026-12-20 (KIT-ID-TAGS): push_guard keeps its tagger check
+
+Fleet kit v39 now checks pushed tag objects, which is half of the last
+Reverses-if above. It still passes two tags: one by an AI name on the
+operator's address (a matching address is accepted before the name is
+read), and a nested tag whose inner tagger is a bot (only the outer tag is
+read). tools/push_guard.py refuses both, so it keeps its tagger check. The
+proof is in tests/test_pre_push_hook.py (test_kit_tag_gap_is_closed, two
+expected failures). Reverses if: a kit version closes both gaps (both cases
+then XPASS).
