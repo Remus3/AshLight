@@ -1,6 +1,6 @@
 AL NEXT SESSION
 ---------------
-SESSION: 82   (FLEET item 13 counter; /done writes n+1)
+SESSION: 83   (FLEET item 13 counter; /done writes n+1)
 
 WAVE POINTER: wave 66 done (TC-CALC-LOW-IL 1b5de7f3 merge 4a91f9d2, decision 0022 amended; W66-CLOSE session 49), no next wave planned (only the wave 99 deferred bucket in packages.json). Earlier: wave 65 done (REL-46-P2 merge 17a8f022; W65-CLOSE session 48, close 53c45f8e); wave 64 done (REL-CONFIRM-CLIENT merge 865b6f2f, AUDIT-46-P3 merge dd6960d6).
 (record "NOTE (session 68, 2026-12-11)" archived to docs/handoff-archive/AL-2026-12-18.txt)
@@ -82,6 +82,7 @@ stay local, nothing is pushed.
 
 Carried forward (not acted on yet):
 - POB-GUI-REF-V0-26-0 (row, BLOCKED: operator; batch into the one ask): the operator reads the v0.26.0 reference numbers in the PoB GUI (CombinedDPS -11.3 percent, FullDPS -2.2 percent, Life -1.4 percent vs the v0.25.0 reference, accepted dated in the sidecar gui_expected-v0.25.0.json).
+- POB-V0-27-0 (row filed 2026-12-20 by the pob-release watch, BLOCKED: session, undated): PoB-PoE2 v0.27.0 is out (pin v0.26.0), static trial red; a session runs the live trial, then `tc_drift.py apply` or records a HOLD naming the failing rows (decision 0025). Date its BLOCKED line when worked (decision 0112).
 - OPERATOR ASK (sessions 77 and 78, posted to the operator in chat session 78, unanswered; batch into the one ask): pob.codes terms + robots.txt for TC-URL-POBCODES; PoB GUI v0.26.0 reference numbers POB-GUI-REF-V0-26-0; OA-38 reasons for the four Refused verdicts; OVL-ROT-LINE ruling; INSTALLED COPY / REL-AUTO-E2E idle-apply run; 1.0 patch notes, Act 5 session, 1.0 PoB export; PEER-REVIEW robots flag; HISTORY REBUILD confirm; DATA-PRICE-ALT-ASK; Q-02 / A-01 / Q-09 (line OPERATOR DECISIONS).
 - W51 ORDER (MAIN 2026-12-19 10:44): done, ANSWER HOP 2 sent 2026-12-19 14:03. Never answer again.
 - OPERATOR ORDER 2026-12-17: keep headless lanes on research plus implement, UI/UX audit plus updates, code audit, engine improvements, update / upgrade sweeps (recorded in the decision 0113 amendment). Of the session 75 rows only POB-GUI-REF-V0-26-0 is still open.
@@ -197,10 +198,10 @@ Do NOT redo (sessions 6 to 34): docs/handoff-archive/ (closed blocks per session
 
 Start with: read this file, then CLAUDE.md, ROADMAP.md, git log -10.
 (record "Do NOT redo (session 76, pushed)" archived to docs/handoff-archive/AL-2026-12-18.txt)
-CI: ci 50667837689 on ce8871b0 success (also fleet-identity-guard 50667837659, CodeQL 50667836476). The two session 81 /done commits are docs only and come after it. Read the result of main's current head first; if it is red, report the failing tests to the operator, never close it quietly.
+CI: ci 50675264167 on 3aeb7049 success (also fleet-identity-guard 50675264177, Push on main 50675263676). The session 82 /done commits are docs only and come after it. Read the result of main's current head first; if it is red, report the failing tests to the operator, never close it quietly.
 (record "Do NOT redo (session 78, pushed)" archived to docs/handoff-archive/AL-2026-12-19.txt)
-In flight (session 81 /done): the loop only (ops/loop/control/progress/lane-driver.json); driver idle at tick 85, next tick about 14:11; no lane running.
+In flight (session 82 /done): the loop only (ops/loop/control/progress/lane-driver.json); driver idle at tick 97, runs 30/120; lanes 0-2 done; no lane running.
 (record "NOTE (session 78 /done)" archived to docs/handoff-archive/AL-2026-12-19.txt)
 (record "Do NOT redo (session 80, pushed)" archived to docs/handoff-archive/AL-2026-12-20.txt)
-NOTE (session 81 /done): /done ran right after /clear; the session did no work of its own. Since session 80 the loop merged SHOTS-20261220-2 (ce8871b0; shots.py check reads fresh). Inbox: newest note MAIN kit v39 ORDER, answered in session 80; nothing unseen. reap applied: 0 removed, 3 kept, 1 listed (base main). roadmap_fold: 1 row file applied, 1 row pruned (dbb6e18a). blocked --past: none. No new decisions. Board skipped (opt-out). lane-feed.json still reads failed from 2026-12-17 (old, unrelated).
-Status (session 81 /done, 2026-12-20, fresh): gated whole suite GREEN on main ce8871b0 (parallel 7873 passed, 10 skipped, 2 xfailed in 94.60 s; timing-calc-a 5, timing-calc-b 6, timing-rest 15 passed); npm 997/997; leak sweep ARMED needles=44, no HALT. Step 2 push: nothing to push (ce8871b0 was already on origin). The loop's push worker gated and pushed the fold dbb6e18a at 14:06 (0 / 0 with origin/main read back). Only this hand-off commit is local, 1 ahead when made; the push worker sends it, or the next session does after its gate. After the edit: 226 tests that read these docs passed.
+NOTE (session 82 /done): operator order "complete what is running in background and merge/prune/close/push/commit and process done for clear". Nothing was running (lanes 0-2 done, driver idle); no unmerged branch or lane commit. Pruned: worktree Temp/adj-reroll (clean, merged), local branches adj/rel-check-6h and w21-intA (merged, -d); lane-0..2 worktrees kept (driver lanes). Remote dependabot branches (3) untouched: re-apply them locally per FLEET item 17 when a lane takes them. Inbox: newest note MAIN 2026-12-19 ORDER, answered; nothing unseen. reap applied: 0 removed, 3 kept, 0 listed (base main). roadmap_fold: 1 row file applied (POB-V0-27-0), 0 pruned (d86fb773). blocked --past: none (POB-V0-27-0 BLOCKED undated). No new decisions. Board skipped (opt-out).
+Status (session 82 /done, 2026-12-20, fresh): gated whole suite GREEN on main 3aeb7049 (parallel 7873 passed, 10 skipped, 2 xfailed in 124.41 s; timing-calc-a 5, timing-calc-b 6, timing-rest 15 passed); npm 997/997; leak sweep ARMED needles=44, no HALT. origin/main was 0 / 0 with main before the fold commit.
