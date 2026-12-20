@@ -314,6 +314,42 @@ allows one measured step of the process CPU clock on top of it.
   process clock a finer step (the allowance then shrinks by itself), or
   the window or the budget changes (then re-derive the step arithmetic).
 
+## Loop body cycle clock (TEST-B1-CYCLE-CLOCK, 2026-12-20)
+
+Amended 2026-12-20 (TEST-B1-CYCLE-CLOCK, session 80 merge batch): on
+Windows B1 reads the process cycle counter instead of `process_time()`, and
+the one-step allowance of the 2026-11-24 amendment is dropped there. The
+0.5 percent budget and its `0.005 * load_factor()` literal are unchanged.
+
+- Finding: with a 15.6 ms step one noisy step decided the verdict; session
+  80 read 3 steps (0.906 percent) on a tree whose server/ equalled main's,
+  while QueryProcessCycleTime over the same body read about 0.36 percent.
+- Rule: `_CpuClock` reads kernel32 QueryProcessCycleTime (stdlib ctypes)
+  and scales cycles to seconds with the highest rate of five 20 ms busy
+  loops on this thread's QueryThreadCycleTime (preemption only lowers a
+  burst's rate); its step is 0, so the assert is the plain share. Off
+  Windows it keeps `process_time()` plus one measured step.
+- Second cause found: run 20 times in one process the share climbed from
+  0.36 to 0.61 percent, with flat thread counts and cycle scale: a gen-2
+  garbage pass over earlier tests' objects landed in the window. The test
+  now calls `gc.collect()` before the window opens; the climb is gone.
+- Evidence (2026-12-20, one dev host, lane worktree): 20 runs in one
+  process 0.350 to 0.397 percent, all green; a planted 10 ms per 1 s busy
+  loop reads 1.365 percent and reds; `test_cycle_clock_resolves_a_one_
+  percent_busy_loop` keeps a 1 s resolution check in the suite.
+- Alternatives: keep the one-step allowance on top of the cycle clock (it
+  would hide 0.3 percent of real growth the finer clock can now see); the
+  nominal TSC frequency from the registry (a registry read the test does
+  not need, and invariant-TSC versus cycle-time scaling differ per CPU);
+  a longer window (cost noted in the 2026-11-24 amendment).
+- Why: the 2026-11-24 objection (a load-dependent cycles-to-seconds guess)
+  is met by measuring the scale on the same thread at test time; the scale
+  read 4.488 to 4.491 GHz over 20 runs.
+- Reverses if: the cycle scale proves unstable (power states, hybrid cores)
+  so B1 reds on a quiet main, ctypes is refused for tests, or a reading on
+  main passes 0.45 percent on a quiet host (then a regression row and a
+  bisect, not a budget move).
+
 ## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
 
 The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
