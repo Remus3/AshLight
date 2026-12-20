@@ -222,12 +222,14 @@ def js_worded(token, scripts):
     lit = re.compile(r"[\"'](?:[^\"'\n]*\s)?%s(?:\s[^\"'\n]*)?[\"']" % re.escape(token))
     prop = re.compile(r"\.%s\.textContent\s*=" % re.escape(token))
     for js in scripts:
+        if token not in js:  # both patterns hold the token as it is written
+            continue
         if prop.search(js):
             return True
         helpers = _text_helpers(js)
         lines = js.split("\n")
         for i, line in enumerate(lines):
-            if not lit.search(line):
+            if token not in line or not lit.search(line):
                 continue
             if any(_writes_text(l, helpers) for l in lines[i:i + WINDOW + 1]):
                 return True
