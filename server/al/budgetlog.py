@@ -25,8 +25,9 @@ The file stops at MAX_BYTES; the oldest rows are dropped first.
 
     python -m server.al.budgetlog check [--file PATH]
 
-prints the row count per tag, the newest row's time and every budget
-breach, and exits 1 on a breach or when the log holds no row (0 otherwise).
+prints the row count per tag, the newest row's time, the count of overlay
+CPU samples dropped for a window under 30 s (a flapping overlay) and every
+budget breach, and exits 1 on a breach or when the log holds no row (0 otherwise).
 It reads this copy's log: a checkout never sees an installed copy's rows
 (<home>/logs/budget.jsonl, pass --file). Budgets (research 0048,
 MB unless named): B9 supervisor under 35 (only a row that carries it; the
@@ -88,7 +89,7 @@ BUDGETS = {
 ROW_KEYS = ("v", "at", "core_mb", "core_cpu_s", "core_cpu_pct", "luajit_mb",
             "luajit_peak_mb", "luajit_cpu_s", "client", "total_mb", "tags")
 CLIENT_KEYS = ("processes", "ws_mb", "private_mb", "cpu_pct", "overlay_cpu_pct",
-               "browser_ws_mb", "browser_private_mb", "tab_ws_mb",
+               "overlay_cpu_window_s", "browser_ws_mb", "browser_private_mb", "tab_ws_mb",
                "tab_private_mb", "age_s")
 
 
@@ -140,6 +141,7 @@ def client_figures(doc, now):
     companion = doc.get("companion_open") is True
     by_type = doc.get("by_type") if isinstance(doc.get("by_type"), dict) else {}
     overlay_cpu = None
+    window = None
     tab = by_type.get("tab")
     if not companion and isinstance(tab, dict) and _num(tab.get("count")) == 1:
         # with the companion closed the one renderer is the overlay
@@ -151,6 +153,7 @@ def client_figures(doc, now):
               "private_mb": None if priv is None else _mb_from_kb(priv),
               "cpu_pct": None if cpu is None else round(cpu, 3),
               "overlay_cpu_pct": None if overlay_cpu is None else round(overlay_cpu, 3),
+              "overlay_cpu_window_s": None if window is None else round(window, 1),
               "browser_ws_mb": _type_mb(by_type, "browser", "working_set_kb"),
               "browser_private_mb": _type_mb(by_type, "browser", "private_kb"),
               "tab_ws_mb": _type_mb(by_type, "tab", "working_set_kb"),
@@ -474,6 +477,26 @@ def check(rows, budgets=None):
     return out
 
 
+def short_window_count(rows):
+    """How many overlay CPU samples client_figures dropped because their
+    window was under MIN_CPU_WINDOW_S (an overlay state change writes one
+    at once, research 0077): many of them mean a flapping overlay. A sample
+    repeated in the next rows counts once, as in check."""
+    n = 0
+    last = None
+    for row in rows:
+        client = row.get("client") if isinstance(row, dict) else None
+        if not isinstance(client, dict):
+            continue
+        sample = _sample_of(row, client)
+        repeated = _same_sample(last, sample)
+        last = sample
+        window = _num(client.get("overlay_cpu_window_s"))
+        if not repeated and window is not None and window < MIN_CPU_WINDOW_S:
+            n += 1
+    return n
+
+
 def read_rows(path):
     """The parsed rows of a budget log (bad lines skipped); [] when absent."""
     try:
@@ -520,6 +543,8 @@ def report(rows):
         lines.append(f"newest row: {newest}")
     for tag, n in tag_counts(rows).items():
         lines.append(f"tag {tag}: {n}")
+    lines.append(f"overlay cpu samples dropped (window under "
+                 f"{MIN_CPU_WINDOW_S:g} s): {short_window_count(rows)}")
     breaches = check(rows)
     for br in breaches:
         lines.append(f"breach {br['budget']} row {br['row']}: {br['field']} "

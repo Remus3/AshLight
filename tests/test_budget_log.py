@@ -490,6 +490,38 @@ def test_overlay_cpu_of_a_short_window_is_not_recorded():
         "overlay_cpu_pct"] == 0.47
 
 
+def test_check_counts_overlay_cpu_samples_dropped_for_a_short_window():
+    """B12-SHORT-WINDOW-COUNT (research 0077): a flapping overlay writes many
+    short-window samples; the check prints how many were dropped, one per
+    sample (a repeated sample counts once), and no budget moves."""
+    def row(at, window, updated=None, companion=False):
+        doc = client_doc(at if updated is None else updated, companion=companion,
+                         tab_cpu=0.47)
+        if window is not None:
+            doc["cpu_window_s"] = window
+        client = budgetlog.client_figures(doc, at)[0]
+        tags = ["game_active"] + (["companion_open"] if companion else ["overlay_shown"])
+        return budgetlog.make_row(at, FAKE_PROC, None, client, tags)
+
+    short = row(1000, 2.0)
+    assert short["client"]["overlay_cpu_window_s"] == 2.0
+    assert short["client"]["overlay_cpu_pct"] is None
+    rows = [short,
+            row(1060, 2.0, updated=1000),  # the same sample, repeated
+            row(1120, budgetlog.MIN_CPU_WINDOW_S - 0.1),
+            row(1180, budgetlog.MIN_CPU_WINDOW_S),  # kept, judged by B12
+            row(1240, None),  # an older client: no window, not counted
+            row(1300, 2.0, companion=True)]  # no overlay sample to drop
+    assert budgetlog.short_window_count(rows) == 2
+    lines, rc = budgetlog.report(rows)
+    assert "overlay cpu samples dropped (window under 30 s): 2" in lines, lines
+    assert rc == 1  # the 30 s and the no-window rows still breach B12 at 0.47
+    assert [b["row"] for b in budgetlog.check(rows)] == [3, 4]
+    lines, rc = budgetlog.report(clean_rows(2))
+    assert rc == 0 and "overlay cpu samples dropped (window under 30 s): 0" in lines
+    assert budgetlog.BUDGETS["B12"] == {"idle_pct": 0.2, "map_pct": 1.0}
+
+
 def test_a_row_splits_client_memory_by_process_type():
     """A B10 breach names the process that grew: browser or renderer."""
     client = budgetlog.client_figures(client_doc(0.0), 0.0)[0]
