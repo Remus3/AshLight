@@ -25,8 +25,10 @@ The file stops at MAX_BYTES; the oldest rows are dropped first.
 
     python -m server.al.budgetlog check [--file PATH]
 
-prints the row count per tag and every budget breach, and exits 1 on a
-breach or when the log holds no row (0 otherwise). Budgets (research 0048,
+prints the row count per tag, the newest row's time and every budget
+breach, and exits 1 on a breach or when the log holds no row (0 otherwise).
+It reads this copy's log: a checkout never sees an installed copy's rows
+(<home>/logs/budget.jsonl, pass --file). Budgets (research 0048,
 MB unless named): B9 supervisor under 35 (only a row that carries it; the
 core never measures the supervisor), B10 client with the companion closed
 at most 2 processes, working set under 200, private under 120, B11 client
@@ -62,6 +64,8 @@ CLIENT_SCHEMA = 1
 CLIENT_MAX_BYTES = 4096
 CLIENT_FRESH_S = 150.0  # 2.5 client periods; older figures are not used
 CLIENT_TYPES = ("browser", "tab", "gpu", "utility", "other")
+MIN_CPU_WINDOW_S = 30.0  # half a period; a CPU percent over less is not kept
+SAME_SAMPLE_S = 2.0  # "at" is whole seconds, age_s tenths: one sample's jitter
 
 GAME_IDLE, GAME_ACTIVE = "game_idle", "game_active"
 IN_MAP, OVERLAY_SHOWN, COMPANION_OPEN, CALC_ON = (
@@ -84,7 +88,8 @@ BUDGETS = {
 ROW_KEYS = ("v", "at", "core_mb", "core_cpu_s", "core_cpu_pct", "luajit_mb",
             "luajit_peak_mb", "luajit_cpu_s", "client", "total_mb", "tags")
 CLIENT_KEYS = ("processes", "ws_mb", "private_mb", "cpu_pct", "overlay_cpu_pct",
-               "age_s")
+               "browser_ws_mb", "browser_private_mb", "tab_ws_mb",
+               "tab_private_mb", "age_s")
 
 
 def _mb_from_kb(kb):
@@ -139,12 +144,26 @@ def client_figures(doc, now):
     if not companion and isinstance(tab, dict) and _num(tab.get("count")) == 1:
         # with the companion closed the one renderer is the overlay
         overlay_cpu = _num(tab.get("cpu_pct"))
+        window = _num(doc.get("cpu_window_s"))  # absent from an older client
+        if window is not None and window < MIN_CPU_WINDOW_S:
+            overlay_cpu = None  # an early state-change sample, not a minute
     client = {"processes": int(procs), "ws_mb": _mb_from_kb(ws),
               "private_mb": None if priv is None else _mb_from_kb(priv),
               "cpu_pct": None if cpu is None else round(cpu, 3),
               "overlay_cpu_pct": None if overlay_cpu is None else round(overlay_cpu, 3),
+              "browser_ws_mb": _type_mb(by_type, "browser", "working_set_kb"),
+              "browser_private_mb": _type_mb(by_type, "browser", "private_kb"),
+              "tab_ws_mb": _type_mb(by_type, "tab", "working_set_kb"),
+              "tab_private_mb": _type_mb(by_type, "tab", "private_kb"),
               "age_s": round(max(0.0, age), 1)}
     return client, shown, companion
+
+
+def _type_mb(by_type, kind, field):
+    """One process type's memory in MB, or None when the doc lacks it."""
+    part = by_type.get(kind)
+    kb = _num(part.get(field)) if isinstance(part, dict) else None
+    return None if kb is None else _mb_from_kb(kb)
 
 
 def read_client(runtime, now):
@@ -391,11 +410,29 @@ def _breach(i, budget, field, value, limit):
     return {"row": i, "budget": budget, "field": field, "value": value, "limit": limit}
 
 
+def _sample_of(row, client):
+    """(time the client took its sample, its figures without the age), or
+    None when the row cannot say."""
+    at, age = _num(row.get("at")), _num(client.get("age_s"))
+    if at is None or age is None:
+        return None
+    return at - age, {k: v for k, v in client.items() if k != "age_s"}
+
+
+def _same_sample(a, b):
+    return (a is not None and b is not None and a[1] == b[1]
+            and abs(a[0] - b[0]) < SAME_SAMPLE_S)
+
+
 def check(rows, budgets=None):
     """Every budget breach in rows (a list of row dicts), as dicts
-    {"row", "budget", "field", "value", "limit"}; [] when all are inside."""
+    {"row", "budget", "field", "value", "limit"}; [] when all are inside.
+    A client sample repeated in the next rows (the client stopped; its last
+    file stays fresh for CLIENT_FRESH_S) is judged for B10 to B12 once, in
+    its first row (research 0077)."""
     b = BUDGETS if budgets is None else budgets
     out = []
+    last = None  # the client sample of the last row that had one
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
             continue
@@ -404,7 +441,11 @@ def check(rows, budgets=None):
         if sup is not None and sup >= b["B9"]["supervisor_mb"]:
             out.append(_breach(i, "B9", "supervisor_mb", sup, b["B9"]["supervisor_mb"]))
         client = row.get("client") if isinstance(row.get("client"), dict) else None
+        sample = _sample_of(row, client) if client else None
+        repeated = _same_sample(last, sample)
         if client:
+            last = sample
+        if client and not repeated:
             key = "B11" if COMPANION_OPEN in tags else "B10"
             lim = b[key]
             n = _num(client.get("processes"))
@@ -459,9 +500,24 @@ def tag_counts(rows):
     return counts
 
 
+def newest_text(rows):
+    """The last row's time as UTC text, or None when it holds none."""
+    at = _num(rows[-1].get("at")) if rows else None
+    if at is None:
+        return None
+    try:
+        dt = datetime.datetime.fromtimestamp(at, datetime.timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+    return dt.strftime("%Y-%m-%d %H:%M UTC")
+
+
 def report(rows):
     """(lines, exit code) of the check command for rows."""
     lines = [f"rows: {len(rows)}"]
+    newest = newest_text(rows)
+    if newest:
+        lines.append(f"newest row: {newest}")
     for tag, n in tag_counts(rows).items():
         lines.append(f"tag {tag}: {n}")
     breaches = check(rows)

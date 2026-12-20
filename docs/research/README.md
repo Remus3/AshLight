@@ -324,3 +324,8 @@ its code (license notes: 0006).
   with the v0.26.0 pin, third weapon set and pob.codes links missing; three
   rows, no floor change
   ([0076-pob-0-26-changes.md](0076-pob-0-26-changes.md))
+- 0077 Budget log FAIL 2026-12-19 - B10 a real, unexplained client growth on
+  2026-11-27 (row filed), B12 three samples counted three times (fixed),
+  likely from the daily overlay smoke's short-lived client, no rows since
+  2026-11-30 because daily use moved to the installed copy
+  ([0077-budget-log-fail-20261219.md](0077-budget-log-fail-20261219.md))

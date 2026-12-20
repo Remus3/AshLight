@@ -449,3 +449,65 @@ def test_calibrated_budgets_are_quoted_in_decision_0002_and_research_0048():
     assert f"B11 {b11} MB" in res and f"B18 {b18} MB" in res
     for figure in ("median 319.2", "p95 330.2", "max 340.5", "400 rows"):
         assert figure in amend, figure
+
+
+# BUDGET-LOG-B10-B12 (research 0077): what the first long log showed.
+def test_a_repeated_client_sample_is_judged_once():
+    """The client stopped: its last overlay-state.json stays fresh for
+    CLIENT_FRESH_S, so up to three rows carry one sample. One sample is one
+    finding; the next real sample is judged again."""
+    doc = client_doc(1000.0, shown=False, tab_cpu=0.47, ws_kb=220 * 1024)
+    rows = [budgetlog.make_row(at, FAKE_PROC, None, budgetlog.client_figures(doc, at)[0],
+                               ["game_idle"]) for at in (1005.9, 1065.2, 1125.6)]
+    got = [(b["row"], b["budget"]) for b in budgetlog.check(rows)]
+    assert got == [(0, "B10"), (0, "B12")], got
+    # equal figures from a new sample a period later are a new finding
+    again = budgetlog.make_row(1185, FAKE_PROC, None, budgetlog.client_figures(
+        client_doc(1180.0, shown=False, tab_cpu=0.47, ws_kb=220 * 1024), 1185.0)[0],
+        ["game_idle"])
+    assert [b["row"] for b in budgetlog.check(rows + [again])] == [0, 0, 3, 3]
+    # two samples close in time with other figures both count
+    near = budgetlog.make_row(1006, FAKE_PROC, None, budgetlog.client_figures(
+        client_doc(1000.0, shown=False, tab_cpu=0.9, ws_kb=220 * 1024), 1006.0)[0],
+        ["game_idle"])
+    assert {b["row"] for b in budgetlog.check([rows[0], near])} == {0, 1}
+
+
+def test_overlay_cpu_of_a_short_window_is_not_recorded():
+    """An overlay state change writes a sample at once (noteState); its CPU
+    percent covers only the seconds since the last read, so B12 skips it."""
+    def overlay_pct(window):
+        doc = dict(client_doc(0.0, tab_cpu=0.47), cpu_window_s=window)
+        return budgetlog.client_figures(doc, 0.0)[0]["overlay_cpu_pct"]
+
+    assert overlay_pct(2.0) is None
+    assert overlay_pct(budgetlog.MIN_CPU_WINDOW_S - 0.1) is None
+    assert overlay_pct(budgetlog.MIN_CPU_WINDOW_S) == 0.47
+    assert overlay_pct(60.0) == 0.47
+    # a client before this field, or a broken value, is judged as before
+    assert overlay_pct(None) == 0.47
+    assert budgetlog.client_figures(client_doc(0.0, tab_cpu=0.47), 0.0)[0][
+        "overlay_cpu_pct"] == 0.47
+
+
+def test_a_row_splits_client_memory_by_process_type():
+    """A B10 breach names the process that grew: browser or renderer."""
+    client = budgetlog.client_figures(client_doc(0.0), 0.0)[0]
+    assert (client["browser_ws_mb"], client["browser_private_mb"]) == (58.6, 29.3)
+    assert (client["tab_ws_mb"], client["tab_private_mb"]) == (48.8, 39.1)
+    budgetlog.make_row(1, FAKE_PROC, None, client, ["game_idle"])  # clean_row takes it
+    bare = client_doc(0.0)
+    del bare["by_type"]
+    client = budgetlog.client_figures(bare, 0.0)[0]
+    assert client["browser_ws_mb"] is None and client["tab_private_mb"] is None
+
+
+def test_report_names_the_newest_row():
+    """A stopped log is seen at once: the check prints its newest row."""
+    rows = clean_rows(2)
+    rows[1]["at"] = 1796083200
+    lines, rc = budgetlog.report(rows)
+    assert rc == 0 and "newest row: 2026-12-01 00:00 UTC" in lines, lines
+    for bad in (None, "x", 1e300):
+        lines, rc = budgetlog.report([{"at": bad, "tags": []}])
+        assert rc == 0 and not any(ln.startswith("newest row") for ln in lines)

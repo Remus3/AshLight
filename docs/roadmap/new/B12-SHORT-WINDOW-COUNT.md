@@ -1,0 +1,1 @@
+- [ ] B12-SHORT-WINDOW-COUNT (build) Count the overlay CPU samples dropped for a window under 30 s in the `budgetlog check` output, so a flapping overlay is visible (research 0077). ACCEPT: the check prints the count and a test in tests/test_budget_log.py covers it; no budget moves. ZERO-CLICK: log and code only. SOURCE: BUDGET-LOG-B10-B12, filed 2026-12-20.

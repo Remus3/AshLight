@@ -16,12 +16,15 @@
    must). Shape (schema 1):
      { "schema": 1, "updated": "<UTC ISO>", "period_s": 60,
        "processes": n, "working_set_kb": n, "private_kb": n, "cpu_pct": n,
+       "cpu_window_s": n,
        "by_type": { "<browser|tab|gpu|utility|other>":
                     { "count", "working_set_kb", "private_kb", "cpu_pct" } },
        "overlay_shown": bool, "companion_open": bool,
        "overlay_state": "<shown|hidden_user|hidden_idle|starting>" }
    Memory is in KB as Electron reports it; cpu_pct is percent of one core
-   since the previous sample (Electron's percentCPUUsage).
+   since the previous sample (Electron's percentCPUUsage); cpu_window_s is
+   how long ago that was (0: no earlier read), short when noteState() wrote
+   early, so the budget log can leave such a percent out (research 0077).
    RUN-EXPLAIN-OVERLAY-STATE (F-129): overlay_state is why the overlay is
    shown or hidden, read from AshLight's own overlay gate
    (app/overlay_gate.js state(); opts.overlayState), never from a screen
@@ -111,6 +114,7 @@ function snapshot(rows, view, now) {
     working_set_kb: s.total.working_set_kb,
     private_kb: s.total.private_kb,
     cpu_pct: s.total.cpu_pct,
+    cpu_window_s: round(num(v.cpu_window_s), 1),
     by_type: s.byType,
     overlay_shown: v.overlay_shown === true,
     companion_open: v.companion_open === true,
@@ -150,6 +154,16 @@ function createSampler(opts) {
   let timer = null;
   let failing = false;
   let lastState = null; // the overlay_state of the last file written
+  let lastRead = null; // ms of the last getMetrics read (the CPU window's start)
+
+  /* One getMetrics read at `at` (a Date): its rows and CPU window. */
+  function read(at) {
+    const metricRows = o.getMetrics();
+    const ms = at.getTime();
+    const windowS = lastRead === null ? 0 : (ms - lastRead) / 1000;
+    lastRead = ms;
+    return { rows: metricRows, windowS: windowS };
+  }
 
   function currentState() {
     try {
@@ -169,7 +183,9 @@ function createSampler(opts) {
      succeeds again; it never throws into the timer. */
   function sample() {
     try {
-      const doc = snapshot(o.getMetrics(), view(), now());
+      const at = now();
+      const got = read(at);
+      const doc = snapshot(got.rows, Object.assign(view(), { cpu_window_s: got.windowS }), at);
       writeState(o.dir, doc, o.fs);
       if (failing) { say("metrics: overlay state written again"); }
       failing = false;
@@ -189,7 +205,7 @@ function createSampler(opts) {
     const ptype = Object.prototype.hasOwnProperty.call(o, "processType") ? o.processType : process.type;
     if (ptype !== "browser") { say("metrics: not the main process; no sampler"); return false; }
     if (timer !== null || !o.dir || typeof o.getMetrics !== "function") { return false; }
-    try { o.getMetrics(); } catch (e) { /* the first real sample logs it */ }
+    try { read(now()); } catch (e) { /* the first real sample logs it */ }
     timer = setI(sample, PERIOD_MS);
     if (timer && typeof timer.unref === "function") { timer.unref(); }
     return true;

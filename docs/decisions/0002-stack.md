@@ -314,6 +314,22 @@ allows one measured step of the process CPU clock on top of it.
   process clock a finer step (the allowance then shrinks by itself), or
   the window or the budget changes (then re-derive the step arithmetic).
 
+## Budget log judging (BUDGET-LOG-B10-B12, 2026-12-19)
+
+Amended (research 0077): the budgets stay; how the log is judged changes.
+
+- A client sample that several rows repeat is judged for B10 to B12 once.
+- An overlay CPU percent measured over less than 30 s (a sample written at
+  an overlay state change) is not recorded, so B12 does not judge it.
+- B10's 517 rows of 2026-11-27 are a real client growth of about 30 MB with
+  no known cause: regression row B10-CLIENT-GROWTH, no budget move.
+- Alternatives: raise B10 (hides the growth); drop every sample written at a
+  state change (loses its memory figures); shorten the 150 s freshness (a
+  late client write would then leave rows with no client figures); filter the
+  old rows out of the check (hides the finding).
+- Reverses if: a lasting overlay cost shows only in short windows, or a
+  repeated sample proves to be a new one with equal figures.
+
 ## Loop body cycle clock (TEST-B1-CYCLE-CLOCK, 2026-12-20)
 
 Amended 2026-12-20 (TEST-B1-CYCLE-CLOCK, session 80 merge batch): on
