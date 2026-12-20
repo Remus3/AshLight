@@ -366,6 +366,48 @@ the one-step allowance of the 2026-11-24 amendment is dropped there. The
   main passes 0.45 percent on a quiet host (then a regression row and a
   bisect, not a budget move).
 
+## Companion close holds B10 (B10-CLIENT-GROWTH, 2026-12-20)
+
+Amended 2026-12-20 (B10-CLIENT-GROWTH, research 0077): B10 is unchanged; the
+daily live overlay smoke gains a third shape that opens the companion, closes
+it, and then checks B10.
+
+- Shape: tests/test_overlay_smoke.py
+  `test_live_client_companion_closed_holds_b10` starts the client (`--client`)
+  against its own test core in a tmp profile and home. At 10 s
+  app/parts/50-smoke-close.js closes the companion to the tray the way its X
+  does. That part is armed only by AL_OVERLAY_SMOKE_S plus
+  AL_OVERLAY_SMOKE_CLOSE_S, in a client start, never in the self-test. The
+  samples from 16 s to 22 s must hold B10's 2 processes, 200 MB working set
+  and 120 MB private bytes. The loop step tools/loop_steps/overlay_smoke.py
+  runs the whole file once a local day, so it runs with no click.
+- Evidence (2026-12-20, one dev host, lane worktree, Electron of the main
+  checkout): with the companion open, the peak was 317 to 323 MB over 3
+  processes. After the close, three runs read 2 processes, 191.3 to 194.4 MB
+  working set, and 109.0 to 114.7 MB private. In those runs the largest
+  process (the browser) held 115 to 118 MB working set and 85 to 91 MB
+  private. The
+  overlay-alone shape read 176.4 MB / 111.4 MB in the same session.
+- Finding: opening and closing the companion is not the 2026-11-27 cause.
+  The closed window's renderer exits, and the browser keeps about 15 MB of
+  working set and 3 MB of private bytes over overlay-alone. That is half of
+  the 30 MB growth or less, and the result stays under B10. Long uptime and
+  repeated page reloads are not reproduced here: each would need hours of
+  smoke time on the daily run. Since research 0077 the budget-log rows carry
+  per-process figures, so a repeat names the process. The 2026-11-27 rows
+  stay unexplained.
+- Alternatives: a multi-hour soak in the smoke (it would hold the idle
+  window for hours each day, against OVL-SMOKE-DAILY's bounded run); a
+  dashboard reload loop in the smoke (it needs a new reload trigger in the
+  client for a test only); raising B10 (it would hide the growth).
+- Why: the row's question was whether the companion leaves memory behind
+  after it closes. The smoke now answers that every day, and it fails if the
+  answer changes.
+- Reverses if: the closed shape reds on a quiet host (then a regression row
+  and a bisect); a budget-log row with the companion closed breaches B10
+  again with per-process figures (then a row for the named process); or the
+  margin under B10 private (about 5 MB) proves too small and the smoke flaps.
+
 ## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
 
 The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
