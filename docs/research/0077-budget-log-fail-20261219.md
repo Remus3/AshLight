@@ -16,6 +16,16 @@ on the checkout's log print FAIL with 1043 breaches, and does decision
   DEV-PORT in AL-2026-12-11.txt.
 - S5: git history of config/electron_pin.json's bumps (45.4.1 on
   2026-11-24, 45.5.0 on 2026-11-30).
+- S6 (read 2026-12-20, B12 only): the live budget log, overlay log and
+  runtime files of the checkout, tests/test_overlay_smoke.py and
+  app/client/home.js. The smoke's overlay-alone run moves only the sidecar
+  (logs), not the runtime folder, so its client resolves to the checkout's
+  ops/runtime. On 2026-11-30 that folder's hotkeys.json (00:03:03) holds the
+  smoke's own test keys, overlay-state.json is from 00:03:03, and
+  client-exit.json reads a normal quit at 00:03:17, the smoke's 14 s limit;
+  the smoke's state file reads green at 00:03:32. The live overlay log has no
+  client start near 00:03 on any of the three nights. The loop's daily jobs
+  ran at 00:03 to 00:05 on all three.
 
 Each verdict says PROVEN (follows from the figures and the code) or
 INFERRED (fits them; no record shows it directly).
@@ -60,16 +70,23 @@ Figures (S1): 3 client samples, each in 3 rows, overlay 0.23 to 0.47 percent
 - Repeated (PROVEN): 6 of the 9 are the same sample read again. The core
   takes a sample for up to 150 s; a client that stops writing leaves its last
   file behind for up to three rows. So the client stopped after each of the
-  three samples. Those days hold the cut-over and the first self-updates
-  (S4), which restart the client.
+  three samples. The three samples were taken at 00:03:04, 00:03:02 and
+  00:03:03 local on 2026-11-28, 11-29 and 11-30, the same minute each night.
+  That matches the daily live overlay smoke (a short-lived client, 29.5 s on
+  11-30), not restarts from the cut-over or self-updates (the cut-over was
+  11-29). The smoke's client does write into the live runtime folder (S6:
+  PROVEN for 11-30). INFERRED for 11-28 and 11-29: no smoke record is left
+  for those days, because the smoke's state file keeps only its last run.
 - The 3 samples (INFERRED): Electron's CPU percent covers the time since the
   previous read. noteState() writes at once when the overlay hides or shows,
   so that sample may cover a second or two and reads high; a full minute of
   the hidden overlay reads 0.000 (S3 median and p95). Both transients of S3
   were at an overlay hide too. The old file did not say how long its window
-  was, so this cannot be shown for these three.
+  was, so this cannot be shown for these three. The smoke's short window
+  also explains the high percent.
 
-Verdict: a sampling fault, no sign of a lasting cost. Fixed:
+Verdict: a sampling fault. The likely cause (INFERRED) is the daily smoke's
+short-lived client, not a lasting overlay cost. Fixed:
 
 - check() judges a client sample once for B10 to B12, in its first row. On
   the same log B12 would go from 9 breaches to 3.
