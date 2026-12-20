@@ -17,8 +17,7 @@ the item check already uses (hand or PoB-measured, decision 0024); it
 models no game mechanic and computes no damage or EHP (decision 0004).
 """
 
-import math
-
+from .. import num
 from . import item as item_mod
 from . import weights as weights_mod
 
@@ -26,7 +25,18 @@ MAX_MODS = 32
 
 
 def _finite(n):
-    return isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n)
+    # num.finite, not math.isfinite: an int too large for a float (10**400
+    # from item text) raises OverflowError there (POTENTIAL-FINITE-OVERFLOW).
+    return num.finite(n) is not None
+
+
+def _product(w, v):
+    """w * v when both are finite and so is the product, else None (float
+    times a huge int raises OverflowError)."""
+    if not (_finite(w) and _finite(v)):
+        return None
+    p = float(w) * float(v)
+    return p if _finite(p) else None
 
 
 def _clean(n):
@@ -103,13 +113,15 @@ def item_potential(parsed, weights=None):
         w = hit[1] if hit else 0.0
         pot = mod_potential(mod)
         if pot is None:
-            if value is not None and _finite(w * value):
-                score += w * value
-                worst += w * value
-                best += w * value
+            wv = _product(w, value)
+            if wv is not None:
+                score += wv
+                worst += wv
+                best += wv
             continue
-        terms = [w * pot["value"], w * pot["low"], w * pot["high"]]
-        if not all(_finite(t) for t in terms):
+        terms = [_product(w, pot["value"]), _product(w, pot["low"]),
+                 _product(w, pot["high"])]
+        if any(t is None for t in terms):
             continue
         score += terms[0]
         worst += min(terms[1], terms[2])

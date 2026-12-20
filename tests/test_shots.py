@@ -21,11 +21,14 @@
   Theme choice set to its scheme (POST /api/theme, read back); a core that
   does not take it fails the render; every committed light shot differs
   from its dark twin;
+- TEST-SHOTS-CI-FLAKE: render's bound on one helper run is 3x under AL_CI=1
+  and unchanged without it (decision 0080);
 - with node and a browser present, one real render from a real demo core.
 """
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -371,6 +374,42 @@ def test_every_dashboard_shot_is_replayed_and_the_overlay_needs_no_count(
     assert seen.count(True) == len([s for s in shots.SHOTS if s["page"] == "/"]) > 0
     assert seen.count(False) == len([s for s in shots.SHOTS
                                      if s["page"] == shots.OVERLAY_PAGE])
+
+
+# ------------------------------------------------------------ CI waits
+
+@pytest.mark.parametrize("ci, factor", [(None, 1), ("", 1), ("0", 1), ("1", 3)])
+def test_the_capture_wait_is_3x_only_under_al_ci(tmp_path, monkeypatch, ci, factor):
+    # TEST-SHOTS-CI-FLAKE (decision 0080): render's bound on one helper run
+    # is 90 s locally and 3x that under AL_CI=1 only, so it never cuts the
+    # helper's own CI waits short
+    if ci is None:
+        monkeypatch.delenv("AL_CI", raising=False)
+    else:
+        monkeypatch.setenv("AL_CI", ci)
+    seen = []
+
+    def fake_run(cmd, **kw):
+        seen.append(kw["timeout"])
+        return subprocess.CompletedProcess(cmd, 0, '{"ok": true}\n', "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert shots.run_capture(["node"], tmp_path) == (0, {"ok": True})
+    assert seen == [90.0 * factor]
+
+
+def test_the_helper_ends_itself_before_render_kills_it(monkeypatch):
+    # the helper's watchdog (local, CI) fires inside render's bound, and its
+    # first-frame wait fits inside the watchdog, so a slow run ends with the
+    # helper's own reason
+    text = (ROOT / shots.HELPER).read_text(encoding="utf-8")
+    dog = re.search(r"CI \? (\d+) : (\d+)\);\s+try \{", text)
+    wait = re.search(r"return ci \? (\d+) : (\d+);", text)
+    assert dog and wait
+    for ci, group in (("1", 1), ("", 2)):
+        monkeypatch.setenv("AL_CI", ci)
+        watchdog_ms = int(dog.group(group))
+        assert int(wait.group(group)) < watchdog_ms < shots.capture_s() * 1000
 
 
 # ------------------------------------------------------------ light theme

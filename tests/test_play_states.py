@@ -29,6 +29,28 @@ def test_caps_are_the_plan_figures():
     assert ps.NAME_LEN == 40 and ps.LONG_TRADES == 5
 
 
+def test_the_recipe_wait_widens_only_under_al_ci(monkeypatch):
+    """PLAY-FIT-CI (ci run 50563881304): 8 s locally, decision 0080's 3x
+    only under AL_CI=1."""
+    assert ps.WAIT_BASE_S == 8.0
+    assert ps.WAIT_S == ps.ci_scale(ps.WAIT_BASE_S)
+    for value, want in ((None, 8.0), ("0", 8.0), ("1", 24.0)):
+        if value is None:
+            monkeypatch.delenv("AL_CI", raising=False)
+        else:
+            monkeypatch.setenv("AL_CI", value)
+        assert ps.ci_scale(ps.WAIT_BASE_S) == want, value
+
+
+def test_a_timed_out_wait_says_how_far_the_reader_got(tmp_path):
+    with ps.open_state("a2", tmp_path) as st:
+        with pytest.raises(ps.RecipeError) as err:
+            st.wait_for(lambda x: False, "never", timeout=0.1)
+    text = str(err.value)
+    assert "timed out waiting for never" in text and " looks, slowest " in text
+    assert "reader running, 0 lines, 0 of 0 bytes, 0 failed polls, 0 listener errors" in text
+
+
 def test_long_rows_sit_exactly_at_their_caps():
     assert set(ps.LONG_ROWS) == set(ps.CAPS)
     for key, text in ps.LONG_ROWS.items():

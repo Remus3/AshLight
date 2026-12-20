@@ -12,8 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 KIT_DIR = ROOT / "ops" / "fleet_kit"
 KIT = KIT_DIR / "fleet_headless.py"
-KIT_VERSION = 38
-MANIFEST_SHA256 = "22a3f2016ed07075f8a9aa5c3d01948fe12d7286c35c962231369e02c26ca02f"
+KIT_VERSION = 39
+MANIFEST_SHA256 = "5ab033e6c7c668b9d89b1c2b8861d6aaa31d6631b82c389875dcf3313e9bd013"
 SF_CMD = 'bash "$CLAUDE_PROJECT_DIR/ops/fleet_kit/fleet_hook.sh" fleet_subagent_first.py'
 CLAIMS_CMD = 'bash "$CLAUDE_PROJECT_DIR/ops/fleet_kit/fleet_hook.sh" fleet_claims.py hook'
 RELEASE_CMD = 'python "$CLAUDE_PROJECT_DIR/ops/fleet_kit/fleet_claims.py" release-hook'

@@ -8,7 +8,8 @@
 //   node play_fit.mjs <chrome.exe> <profile dir>
 //
 // Reads one JSON command per stdin line and answers one JSON line each:
-//   {"cmd": "state", "url", "name", "sizes": [[w, h], ...], "answers": [...]}
+//   {"cmd": "state", "url", "name", "sizes": [[w, h], ...], "answers": [...],
+//    "retry_on": "net::ERR_..."}
 //   {"cmd": "placeholder", "sizes": [[w, h], ...]}   data-fit forced on
 //                                                    every region, legacy
 //                                                    groups hidden
@@ -27,6 +28,13 @@
 // measure also waits until the page itself reports the intended viewport,
 // and a load only counts once the new document (not the last state's page
 // on the same url) is live.
+//
+// PLAY-FIT-CI: a script or stylesheet that does not load leaves the page
+// live but unstyled in part, which reads as a layout defect (ci run
+// 50563820091: region B without web/buildline.css). Each state answer
+// lists the page files that failed ("missing", with Chrome's error). One
+// reload, only when every failure is the command's "retry_on" error (as
+// dash_console.mjs does); a second failure, or any other, is reported.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -85,9 +93,16 @@ const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 0;
 const pending = new Map();
+let missing = []; // the current page's files that did not load
 ws.addEventListener("message", (e) => {
   const m = JSON.parse(e.data);
-  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
+  if (m.method !== "Log.entryAdded") { return; }
+  const entry = m.params.entry;
+  const file = /^https?:\/\/[^/]+(\/[^?#]*\.(?:css|js))(?:[?#]|$)/.exec(entry.url || "");
+  if (entry.source === "network" && entry.level === "error" && file) {
+    missing.push(`${file[1]}: ${entry.text}`);
+  }
 });
 const send = (method, params = {}) => new Promise((r) => {
   const i = ++seq; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params }));
@@ -102,6 +117,7 @@ const evaluate = async (expression) => {
 };
 await send("Page.enable");
 await send("Runtime.enable");
+await send("Log.enable");
 await send("Emulation.setEmulatedMedia", { features: [
   { name: "prefers-color-scheme", value: "dark" }, { name: "forced-colors", value: "none" },
   { name: "prefers-reduced-motion", value: "reduce" }] });
@@ -456,6 +472,7 @@ async function load(url) {
     // document can count as live
     try { await evaluate("window.__alFitOld = true"); } catch { /* no page */ }
     await send("Page.navigate", { url: "about:blank" });
+    missing = [];
     await send("Page.navigate", { url });
     for (let i = 0; i < tries; i++) {
       await sleep(100);
@@ -473,14 +490,20 @@ async function load(url) {
 
 async function run(cmd) {
   if (cmd.cmd === "state") {
-    const live = await load(cmd.url);
+    let live = await load(cmd.url);
+    let retried = [];
+    if (cmd.retry_on && missing.length && missing.every((x) => x.includes(cmd.retry_on))) {
+      retried = missing;
+      await sleep(1000);
+      live = await load(cmd.url);
+    }
     const sizes = {};
     for (const [w, h] of cmd.sizes) {
       await resize(w, h);
       sizes[`${w}x${h}`] = await call(measure,
         { regions: REGIONS, answers: cmd.answers || [], tabs: true });
     }
-    return { name: cmd.name, live, sizes };
+    return { name: cmd.name, live, sizes, missing, retried };
   }
   if (cmd.cmd === "placeholder") {
     await call(placeholder, null);

@@ -18,7 +18,7 @@ making that text from log events (section 9; ruling Q-15, 2026-11-18).
   produces (the card and event text package `server/al/text/`, e.g.
   `events.py` `summarize`; status words in `server/al/data/status_words.json`).
 - Colours, themes and the state vocabulary come from the fleet kit:
-  `ops/fleet_kit/tokens.json` / `tokens.css` (kit v38). The kit is never
+  `ops/fleet_kit/tokens.json` / `tokens.css` (kit v39). The kit is never
   edited here. AshLight adds only `--al-*` tokens for needs the kit does not
   cover (the overlay plate, control boundaries) and documents them below.
 - Kit UI/UX standard rules this builds on: colour never carries a state
@@ -327,7 +327,7 @@ Reverses-if (the allowance is recomputed).
 
 ### 5.1 Palette
 
-Kit tokens (from `ops/fleet_kit/tokens.json`, kit v38):
+Kit tokens (from `ops/fleet_kit/tokens.json`, kit v39):
 
 | Token | Light | Dark |
 |---|---|---|
@@ -493,7 +493,9 @@ attribute, so `prefers-color-scheme` decides through the kit tokens.css,
 and the client's native theme follows the same choice. Every colour
 reference is a `var(--fk-*)` or `var(--al-*)`; no literal hex in
 component CSS. The overlay is always dark and never reads the choice
-(5.1).
+(5.1). A failed read of the choice is tried again every 3 s, at most 20
+times, and from the feed's next open after that; until an answer the page
+keeps the theme it shows, with no words.
 
 ## 6. State-colour semantics
 

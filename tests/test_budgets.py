@@ -287,6 +287,132 @@ def _cpu_clock_unit(samples=3):
     return min(step, 0.02)  # never more than about one Windows tick
 
 
+def _cycle_counter():
+    """TEST-B1-CYCLE-CLOCK: (process_cycles, thread_cycles) readers from
+    kernel32 QueryProcessCycleTime / QueryThreadCycleTime on Windows, else
+    None. Both count CPU cycles charged to the process / this thread, with
+    no 15.6 ms tick."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    k32 = ctypes.WinDLL("kernel32")
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    k32.GetCurrentThread.restype = wintypes.HANDLE
+    for fn in (k32.QueryProcessCycleTime, k32.QueryThreadCycleTime):
+        fn.argtypes = [wintypes.HANDLE, ctypes.POINTER(ctypes.c_uint64)]
+        fn.restype = wintypes.BOOL
+
+    def reader(fn, handle):
+        def read():
+            v = ctypes.c_uint64()
+            assert fn(handle(), ctypes.byref(v))
+            return v.value
+        return read
+
+    return (reader(k32.QueryProcessCycleTime, k32.GetCurrentProcess),
+            reader(k32.QueryThreadCycleTime, k32.GetCurrentThread))
+
+
+def _cycles_per_second(thread_cycles, bursts=5, burst_s=0.02):
+    """Cycles per CPU second from a short busy loop on this thread: the
+    highest rate of a few bursts, since preemption only lowers a burst's
+    rate (TEST-B1-CYCLE-CLOCK)."""
+    best = 0.0
+    for _ in range(bursts):
+        c0, t0 = thread_cycles(), time.perf_counter()
+        while time.perf_counter() - t0 < burst_s:
+            pass
+        best = max(best, (thread_cycles() - c0) / (time.perf_counter() - t0))
+    assert best > 1e8, best  # any real CPU runs past 100 MHz
+    return best
+
+
+class _CpuClock:
+    """B1's CPU clock: the process cycle counter scaled to seconds on
+    Windows (no step allowance needed), else time.process_time() with one
+    measured step of allowance (decision 0002, B1 amendments)."""
+
+    def __init__(self):
+        readers = _cycle_counter()
+        if readers is not None:
+            self.read = readers[0]
+            self.scale = _cycles_per_second(readers[1])
+            self.step = 0.0
+            self.name = "process cycle counter"
+        else:
+            self.read = time.process_time
+            self.scale = 1.0
+            self.step = _cpu_clock_unit()
+            self.name = "process_time"
+
+    def seconds(self, a, b):
+        return (b - a) / self.scale
+
+
+def _run_loop_body(tmp_path, plant_s=0.0):
+    """The core's real loop body every 0.5 s for 5.0 s on the worst case;
+    plant_s spins that many seconds of busy loop per pass (the ACCEPT check
+    that 1 percent reds). Returns (cpu_s, wall_s, passes, clock, core)."""
+    import threading
+
+    from server.al import __main__ as entry
+    from server.al import hotreload
+
+    clock = _CpuClock()
+    core = _worst_case_core(tmp_path)
+    rt = core.runtime
+    stop = threading.Event()
+    passes = 0
+    try:
+        core.tick_all()  # the first pass records the 200 maps and builds the view
+        assert core.state.snapshot()["maps"]["ladder_all"]["maps"] > 500
+        assert core.tailer is not None
+        # Earlier tests' garbage (other cores, fixtures) is not the loop
+        # body's cost; without this a gen-2 pass over it lands in the
+        # window and the share climbed 0.36 to 0.61 percent over 20 runs in
+        # one process (TEST-B1-CYCLE-CLOCK).
+        gc.collect()
+        c0, w0 = clock.read(), time.perf_counter()
+        while time.perf_counter() - w0 < 5.0 and not stop.wait(0.5):
+            if entry.stop_requested(rt / entry.STOP_FILE):
+                break
+            if entry.stop_requested(rt / hotreload.RESTART_FILE):
+                break
+            core.tick_all()
+            core.tick_prices()
+            entry.write_heartbeat(rt / "core.alive", os.getpid(), 8961)
+            if plant_s:
+                p0 = time.perf_counter()
+                while time.perf_counter() - p0 < plant_s:
+                    pass
+            passes += 1
+        cpu, wall = clock.seconds(c0, clock.read()), time.perf_counter() - w0
+    finally:
+        core.close()
+    return cpu, wall, passes, clock, core
+
+
+@pytest.mark.slow  # about 1.1 s: four 0.25 s periods plus the scale bursts
+@pytest.mark.skipif(os.name != "nt", reason="the cycle counter is Windows only")
+def test_cycle_clock_resolves_a_one_percent_busy_loop():
+    """TEST-B1-CYCLE-CLOCK: the scaled cycle counter reads a planted 1
+    percent busy loop (10 ms per 1 s) as over the 0.5 percent line, where
+    the 15.6 ms process_time step could read it as 0 or 1 steps."""
+    clock = _CpuClock()
+    assert clock.step == 0.0
+    c0, w0 = clock.read(), time.perf_counter()
+    for _ in range(4):
+        time.sleep(0.24)
+        p0 = time.perf_counter()
+        while time.perf_counter() - p0 < 0.0025:
+            pass
+    cpu, wall = clock.seconds(c0, clock.read()), time.perf_counter() - w0
+    # Over the B1 line (0.5 percent) with no step allowance to hide it.
+    assert 0.007 < cpu / wall < 0.03, f"{cpu / wall * 100:.3f} percent"
+
+
 @pytest.mark.slow
 def test_real_loop_body_10_s_worst_case_under_half_percent(tmp_path):
     """RUN-BUDGET-TESTS-DET (F-108, research 0048 B1): the core's real loop
@@ -302,44 +428,23 @@ def test_real_loop_body_10_s_worst_case_under_half_percent(tmp_path):
     5 s window reads 0, 1 or 2 steps (0, 0.31 or 0.62 percent) and the
     0.5 percent line falls between two of them. The CPU used may exceed the
     budget by at most one measured clock step; the budget stays 0.5
-    percent."""
-    import threading
+    percent.
 
-    from server.al import __main__ as entry
-    from server.al import hotreload
-
-    unit = _cpu_clock_unit()
-    core = _worst_case_core(tmp_path)
-    rt = core.runtime
-    stop = threading.Event()
-    passes = 0
-    try:
-        core.tick_all()  # the first pass records the 200 maps and builds the view
-        assert core.state.snapshot()["maps"]["ladder_all"]["maps"] > 500
-        assert core.tailer is not None
-        c0, w0 = time.process_time(), time.perf_counter()
-        while time.perf_counter() - w0 < 5.0 and not stop.wait(0.5):
-            if entry.stop_requested(rt / entry.STOP_FILE):
-                break
-            if entry.stop_requested(rt / hotreload.RESTART_FILE):
-                break
-            core.tick_all()
-            core.tick_prices()
-            entry.write_heartbeat(rt / "core.alive", os.getpid(), 8961)
-            passes += 1
-        cpu, wall = time.process_time() - c0, time.perf_counter() - w0
-    finally:
-        core.close()
+    TEST-B1-CYCLE-CLOCK (decision 0002 amendment 2026-12-20): on Windows the
+    CPU is read from the process cycle counter (QueryProcessCycleTime),
+    scaled to seconds by a short busy loop, so there is no step and no
+    allowance; elsewhere process_time() keeps its one-step allowance."""
+    cpu, wall, passes, clock, core = _run_loop_body(tmp_path)
     assert passes >= 9, passes
     assert set(core.tick_ms) == {n for n, _ in core.ticks}
     share = cpu / wall
     print(f"loop body {share * 100:.3f} percent of one core over {wall:.1f} s, "
-          f"{passes} passes, CPU clock step {unit * 1000:.3f} ms")
+          f"{passes} passes, {clock.name}, step {clock.step * 1000:.3f} ms")
     skip_if_ci_timing("core loop body on the worst case", f"{share * 100:.3f} percent")
-    # One clock step of rounding (unit / wall) on top of the 0.5 percent share.
-    assert share < 0.005 * fleet_test_guard.load_factor() + unit / wall, (
+    # The plain 0.5 percent share; clock.step / wall is 0 on the cycle counter.
+    assert share < 0.005 * fleet_test_guard.load_factor() + clock.step / wall, (
         f"{share * 100:.3f} percent ({cpu * 1000:.1f} ms CPU over {wall:.2f} s, "
-        f"clock step {unit * 1000:.3f} ms)")
+        f"{clock.name}, step {clock.step * 1000:.3f} ms)")
 
 
 # B5 child: a test core on 10 MB of cached data files plays a four-hour

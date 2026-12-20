@@ -33,8 +33,9 @@
      tick(doc, snap, now, ctx), wire(doc, ctx): each optional. A region
      registered after start() is wired and its groups retired at once.
    - start(doc, ctx): wires every region in register order, then retires
-     their legacy groups. ctx = {api, getSnap, serverNow, tabs}; ctx.tabs
-     may be null (no web/tabs.js), so a region checks it before use.
+     their legacy groups. ctx = {api, getSnap, serverNow, onOpen, tabs};
+     onOpen(fn) runs fn each time the state feed opens; ctx.tabs may be
+     null (no web/tabs.js), so a region checks it before use.
    - paint(doc, snap, now): every painter in register order (each state
      push). tick(doc, snap, now): every ticker in register order (once a
      second). One region that throws is caught and said once on the

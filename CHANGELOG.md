@@ -2,6 +2,21 @@
 
 Every AshLight version, newest first. Generated from docs/releases/<version>.md by `python tools/release.py notes --changelog`; edit those files, never this one.
 
+## [0.10.0] - 2026-12-19
+<!-- lead: hand-written, kept when the notes are regenerated -->
+This version adds 1 feature and fixes 1 problem.
+<!-- /lead -->
+
+### Added
+- Remove the Steam library scan, typed Client.txt path only
+
+### Fixed
+- Decision 0080 treatment for the two release.yml wall-clock reds (REL-CI-RELEASE-FLAKES)
+
+Also: 50 internal changes.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
 ## [0.9.0] - 2026-12-17
 <!-- lead: hand-written, kept when the notes are regenerated -->
 This version fixes 1 problem.

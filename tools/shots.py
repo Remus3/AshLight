@@ -101,7 +101,15 @@ START_S = 60.0
 LOAD_S = 30.0
 STOP_S = 20.0
 CAPTURE_S = 90.0
+CI_FACTOR = 3  # decision 0080: a wait on a shared runner, under AL_CI=1 only
 REFUSED, FAILED = 2, 3
+
+
+def capture_s():
+    """The bound on one helper run: CAPTURE_S, 3x under AL_CI=1, so the
+    helper's own watchdog (capture.mjs: 60 s, 180 s in CI) always ends
+    first and names the reason (TEST-SHOTS-CI-FLAKE)."""
+    return CAPTURE_S * (CI_FACTOR if os.environ.get("AL_CI", "").strip() == "1" else 1)
 
 
 class Refused(Exception):
@@ -389,7 +397,7 @@ def run_capture(cmd, root):
     """Run one helper command hidden, at below-normal priority: (rc, last
     JSON line as a dict)."""
     r = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=CAPTURE_S,
+                       encoding="utf-8", errors="replace", timeout=capture_s(),
                        stdin=subprocess.DEVNULL, creationflags=FLAGS)
     lines = [ln for ln in (r.stdout or "").splitlines() if ln.strip()]
     try:

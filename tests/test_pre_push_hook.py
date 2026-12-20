@@ -377,6 +377,86 @@ def test_tag_object_identity_and_trailer(pushed):
     assert pushed.remote_refs() == before
 
 
+# KIT-ID-TAGS: the vendored kit check alone (no push_guard in front of it).
+# push_guard keeps its own tagger check while a test_kit_tag_gap_is_closed case below
+# still xfails: the kit passes that tag and only push_guard refuses it.
+def _kit_pre_push(world, name):
+    """(rc, stderr) of the vendored fleet_identity.py pre-push for one new tag."""
+    ref = f"refs/tags/{name}"
+    r = subprocess.run([sys.executable, str(ROOT / "ops/fleet_kit/fleet_identity.py"),
+                        "pre-push", "origin", str(world.bare)], cwd=str(world.work),
+                       input=f"{ref} {world.rev(ref)} {ref} {ZERO}\n", capture_output=True,
+                       text=True, env=world.env, timeout=180)
+    return r.returncode, r.stderr
+
+
+def _tag_as(world, name, who, mail, ref="HEAD"):
+    world.git("tag", "-a", name, "-m", "rel", ref,
+              env=dict(world.env, GIT_COMMITTER_NAME=who, GIT_COMMITTER_EMAIL=mail))
+
+
+def test_kit_passes_an_operator_tag(pushed):
+    _tag_as(pushed, "v0.12.0", *OPERATOR)
+    rc, err = _kit_pre_push(pushed, "v0.12.0")
+    assert rc == 0, err
+
+
+@pytest.mark.parametrize("who,mail,cls", [
+    ("dependabot[bot]", "x@example.org", "ai-or-bot-tagger"),
+    ("Claude", "x@example.org", "ai-or-bot-tagger"),
+    ("Some One", "release-bot@example.org", "ai-or-bot-tagger"),
+    ("Some One", "someone@example.org", "non-operator-tagger"),
+    (OPERATOR[0], "someone@example.org", "non-operator-tagger"),
+])
+def test_kit_refuses_a_bot_or_non_operator_tagger(pushed, who, mail, cls):
+    _tag_as(pushed, "v0.12.0", who, mail)
+    rc, err = _kit_pre_push(pushed, "v0.12.0")
+    assert rc == 1 and f"{pushed.rev('v0.12.0')[:10]} {cls}" in err, err
+
+
+def test_kit_refuses_a_tag_without_a_tagger(pushed):
+    body = f"object {pushed.rev('HEAD')}\ntype commit\ntag v0.12.0\n\nrel\n"
+    r = subprocess.run(["git", "hash-object", "-t", "tag", "-w", "--literally", "--stdin"],
+                       cwd=str(pushed.work), input=body.encode("ascii"),
+                       capture_output=True, env=pushed.env, timeout=60)
+    assert r.returncode == 0, r.stderr
+    pushed.git("update-ref", "refs/tags/v0.12.0", r.stdout.decode("ascii").strip())
+    rc, err = _kit_pre_push(pushed, "v0.12.0")
+    assert rc == 1 and "non-operator-tagger" in err, err
+
+
+def _gap_ai_name(world):
+    """The operator's address under an AI name: the kit matches the address."""
+    _tag_as(world, "v0.12.0", "Claude", OPERATOR[1])
+
+
+def _gap_nested(world):
+    """An operator tag on a bot's tag: the kit reads the outer tag only, the
+    push sends both objects."""
+    _tag_as(world, "inner", "dependabot[bot]", "x@example.org")
+    _tag_as(world, "v0.12.0", *OPERATOR, ref="inner")
+
+
+GAPS = [_gap_ai_name, _gap_nested]
+
+
+@pytest.mark.parametrize("make", GAPS)
+@pytest.mark.xfail(strict=False, reason="kit v39 gap; an XPASS on both retires our check")
+def test_kit_tag_gap_is_closed(pushed, make):
+    make(pushed)
+    rc, err = _kit_pre_push(pushed, "v0.12.0")
+    assert rc == 1, err
+
+
+@pytest.mark.parametrize("make", GAPS)
+def test_push_guard_covers_the_kit_tag_gaps(pushed, make):
+    before = pushed.remote_refs()
+    make(pushed)
+    r = pushed.push("v0.12.0")
+    assert _refused(r) and "ai-or-bot-tagger" in r.stderr, r.stderr
+    assert pushed.remote_refs() == before
+
+
 # B-ADD-REMOVE
 def test_needle_added_then_removed_is_refused(pushed):
     before = pushed.remote_refs()

@@ -123,6 +123,7 @@
 
   var pace = null; // pacer(), made in start()
   var pushHooks = []; // host.onPush, in the order the panels wired
+  var openHooks = []; // ctx.onOpen: run each time the feed opens (THEME-RETRY)
 
   function onPush(fn) {
     if (typeof fn === "function") { pushHooks.push(fn); }
@@ -216,7 +217,7 @@
       },
       link: function (event) {
         setLink(event);
-        if (event === "open") { tick(); }
+        if (event === "open") { openHooks.forEach(function (fn) { fn(); }); tick(); }
       },
       frame: function (name, m) {
         if (name === "state") {
@@ -256,6 +257,7 @@
         api: api,
         getSnap: function () { return snap; },
         serverNow: serverNow,
+        onOpen: function (fn) { openHooks.push(fn); },
         tabs: window.ALTabs || null
       });
     }
