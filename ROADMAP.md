@@ -33,6 +33,7 @@ operator phrase.`
   Blocked since 2026-11-29, unblocks on 2026-12-29.
 - [ ] REL-OWN-COPY-WEBDATA (build) BLOCKED: session (live state of the operator's installed copy on 8960). Set web_data true and web_data_ack in the operator's installed home through its core's POST /api/web-data after the hello proof, citing the order of 2026-11-29; read both back with GET /api/web-data; repeat whenever its snapshot reads ack_needed true. Player copies stay default OFF. Why: decision 0102 item 6. ACCEPT: GET /api/web-data on 8960 reads web_data true, acked true, ack_needed false, recorded in docs/ops with the date. ZERO-CLICK: the session does it; no operator act.
   Blocked since 2026-11-29, unblocks on 2026-12-29.
+- [ ] SAVEDSEARCH-REGEX-NEWLINE (build) server/al/savedsearches.py checks an entry id with _ID.match(r"^s[0-9]{1,6}$") and a link host with _HOST.match(r"^...$"), and '$' also matches before a trailing newline, so a hand-edited saved_searches.json id "s1\n" is kept by clean_row (remove("s1") then answers GONE for it) and a link_hosts.json host "poe.ninja\n" is accepted; ninjalink.py already uses fullmatch for this reason. Use fullmatch (or \Z) at both sites. ZERO-CLICK: the stores drop a damaged entry on read by themselves, no player step. ACCEPT: a new test in tests/test_saved_searches.py shows clean_row with id "s1\n" raises SearchError, clean() drops that row, and load_hosts drops "poe.ninja\n" while "s1" and "poe.ninja" still pass.
 
 ## Lane: data
 
