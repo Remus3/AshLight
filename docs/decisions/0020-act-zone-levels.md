@@ -81,3 +81,29 @@ same act the ruling already permits.
   prefixes: fix `acts.act_of` (LIVE-1 fixture first).
 - repoe-fork renames or reshapes `world_areas.json`: the table reads as
   missing (never an error) until the reader is fixed.
+
+## Live check retired 2026-12-22 (LIVE-1-CRUEL-RETIRE, research 0078 F2)
+
+- This is a record, not an amendment: the ruling above and its "Reverses if"
+  are unchanged, so the CLAUDE.md Settled line for 0020 stands as written.
+- Export check, 2026-12-22: the cached repoe-fork `world_areas` export
+  (fetched 2026-12-17T23:14:51Z, 558 areas) lists no `C_G` id (no `C_` id
+  at all, and no id or name with "cruel"). It does list `G5_` and `G6_`.
+- Decision: the Cruel live check is retired. `CRUEL` leaves the LIVE-1 items
+  (`server/al/logshapes.py`, `tools/live1_report.py`, the watcher's
+  `live1hit` tokens) and row LIVE-1-CRUEL is closed. `acts.py` still reads
+  `C_G<n>_` ids for old run history, and the parse ledger still counts an
+  `area.cruel` hit.
+- Alternatives: keep the row BLOCKED (waits for an id the data does not
+  list); remove the `C_G` prefix too (old run history would lose its acts).
+- Why: a live check that cannot be met only stays on the blocked list.
+- Reverses if: a later export lists a `C_G` id, or a live log shows one.
+- Gate red of this row,
+  `test_real_loop_body_10_s_worst_case_under_half_percent`: stands as load
+  noise. Decision: no code or budget change. Evidence: alone on this tree it
+  passes at 0.395 percent of one core; the red run reported the machine at
+  73 percent average and 99 percent peak CPU; this diff only removes a table
+  entry. Alternatives: move the budget or add a rerun (both mask real
+  regressions). Why: nothing in the diff adds work to the loop body.
+  Reverses if: it fails on a quiet machine with only this diff (then a
+  regression row and a bisect).

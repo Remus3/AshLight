@@ -100,6 +100,24 @@ def test_each_live1_item_gets_one_verdict_line(tmp_path, capsys):
     assert "LIVE-1-DEATH: VERIFIED live (death 1;" in out
 
 
+def test_no_cruel_item_even_with_a_cruel_area_in_the_ledger(tmp_path, capsys):
+    # LIVE-1-CRUEL-RETIRE: the game data lists no C_G area (checked
+    # 2026-12-22), so there is nothing to verify live. acts.py still reads
+    # the id, so an old ledger's area.cruel hit loads and is not a row.
+    wire = _wire()
+    for t in (T0, T0 + 3600):
+        wire.ledger.observe(P + "Generating level 60 area \"C_G1_1\"",
+                            _ev("area_generated", area_id="C_G1_1"), now=t)
+    assert "area.cruel" in wire.ledger.hits
+    path = _write(tmp_path, wire)
+
+    assert "CRUEL" not in logshapes.LIVE1_ITEMS
+    assert "CRUEL" not in live1_report.SHAPE_WORDS
+    assert "CRUEL" not in live1_report.AREA_HINTS
+    assert live1_report.main(["--file", str(path)]) == 0
+    assert "CRUEL" not in capsys.readouterr().out
+
+
 def test_area_id_hint_is_a_new_shape(tmp_path):
     wire = _wire()
     for t in (T0, T0 + 3600):
