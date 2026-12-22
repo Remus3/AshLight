@@ -167,8 +167,13 @@ def parse_overview(body):
     skipped; "lines" counts the dict lines read (DATA-PRICE-SHAPE-GUARD).
     DATA-NINJA-NAMES: line names come from the TOP-LEVEL `items` array (id,
     name, category, detailsId; research 0013, the real response), and
-    `core.items` (only the reference currencies there) fills any gap."""
-    doc = json.loads(body)
+    `core.items` (only the reference currencies there) fills any gap.
+    Raises ValueError for a body that is not a usable overview, one nested
+    too deeply for the parser included (NINJA-DEEP-JSON)."""
+    try:
+        doc = json.loads(body)
+    except RecursionError as e:
+        raise ValueError("overview is nested too deeply") from e
     if not isinstance(doc, dict) or not isinstance(doc.get("lines"), list):
         raise ValueError("overview has no lines")
     core = doc.get("core") if isinstance(doc.get("core"), dict) else {}

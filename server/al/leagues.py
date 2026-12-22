@@ -28,8 +28,12 @@ def parse_list(body):
     without an id uses its name as the id and one without a name uses its
     id; the first entry of an id wins, so ids are unique. Tolerates
     {"leagues": [...]} and {"result": [...]}. Raises ValueError when no
-    league is left."""
-    doc = json.loads(body)
+    league is left, or for a body nested too deeply for the parser
+    (NINJA-DEEP-JSON)."""
+    try:
+        doc = json.loads(body)
+    except RecursionError as e:
+        raise ValueError("leagues response is nested too deeply") from e
     if isinstance(doc, dict):
         doc = doc.get("leagues") or doc.get("result") or []
     out, seen = [], set()
