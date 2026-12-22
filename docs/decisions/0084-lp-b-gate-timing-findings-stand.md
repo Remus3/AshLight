@@ -89,3 +89,32 @@ decision 0002 budgets are settled); add a rerun (rejected, decision 0080).
 Reverses if: the test fails on a quiet machine with only this diff
 applied (then a regression row and a bisect), or the loop body comes to
 load the bridge.
+
+## Amendment 2026-12-22 (SF-20261222-HARDENING, refute round 1)
+
+Decision: the one gate red,
+`tests/test_budgets.py::test_real_loop_body_10_s_worst_case_under_half_percent`,
+stands as load noise. No code change for it and no budget moves.
+
+Why:
+
+- The row's only change before this record is one added ROADMAP.md row
+  (NINJA-DEEP-JSON). A search of `server/` finds ROADMAP only in
+  docstrings and comments, so the measured loop body does not read it.
+- Run alone on this tree, 6 of 6 passed; the 5 runs with printed values
+  read 0.428 to 0.454 percent against the 0.5 line. The file run with
+  the encoding and roadmap tests also passed (36 tests).
+- The timing-rest selection (15 tests, one process) passed on this tree,
+  the loop body at 0.455 percent.
+- The gate run reported 69 percent average and 99 percent peak CPU. Load
+  as the cause is an inference: the failing value was not in the
+  findings, and main was not measured in this run.
+- The headroom is thin (about 10 percent of the budget), so a busy
+  machine can plausibly push a reading over.
+
+Alternatives: raise the bound (rejected, decision 0002 budgets are
+settled); add a rerun (rejected, decision 0080); change the loop body in
+a row that only files work (rejected, outside its scope).
+
+Reverses if: the test fails on a quiet machine with only this diff
+applied, or on a quiet main (then a regression row and a bisect).
