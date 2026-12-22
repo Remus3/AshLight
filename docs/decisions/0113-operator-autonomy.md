@@ -176,3 +176,74 @@ neither one's work does the other's.
 
 Reverses if: DEP-19 or another source comes to watch the workflows' Node
 pin, or the workflows stop pinning an exact Node version.
+
+## Amendment 2026-12-22: CHECKED-ITEMS-ONE-NAME is not a duplicate
+
+Finding (SF-20261222-UX-REVIEW, refute round 1): row CHECKED-ITEMS-ONE-NAME
+"duplicates existing 'Kept checks U: the 3 best checked items.': drop it".
+
+Decision. The row stays, with its wording changed. The match is a false
+positive. PLAY-TD-16B-KEPT-CHECKS (shipped) is the region U list of this
+session's best checks against the build (web/keptchecks.js). The new row
+is about stale "Price watch" and "watched" wording in the Prices card's
+sentences (server/al/pricewatch.py, web/pricewatch.js,
+server/al/plug/stores.py); region U changes none of them. The two shared
+the words "checked", "items" and "checks", which reaches the 0.6 threshold
+of is_duplicate(). The row's prose is far longer than a title, so short
+titles of unrelated rows (PUB-GUIDE-PAGES, TEST-STATE-TEXT-2,
+DATA-LOOT-TALLY) reached it too through everyday words. Those words are
+reworded ("status lines" for "Checks rows", "put" for "move", "plain
+words" for the player's words). The work, what the ACCEPT tests and the
+row id are unchanged, and is_duplicate() is not touched.
+
+Alternatives. Drop the row (rejected: the wrong wording would stay and no
+other row covers it). Keep the wording and rely on this record (rejected:
+the check reads titles only, so it would fire again). Change
+is_duplicate() (rejected: a self-fill pass writes no code).
+
+Reverses if: another open or done row comes to cover the Prices card's
+"watch" wording.
+
+## Amendment 2026-12-22: the round 2 budget reds stand as load noise
+
+Finding (SF-20261222-UX-REVIEW, refute round 2): in the whole-suite gate
+(CPU 72 percent average, 99 percent peak) two tests of tests/test_budgets.py
+failed: test_real_loop_body_10_s_worst_case_under_half_percent and
+test_full_tree_frame_cost_and_ram_ceiling.
+
+Decision. The diff stands as it is; no budget moves and no test changes.
+This change holds only ROADMAP.md and this file, and neither test nor the
+code it runs reads either one. Rerun on the unchanged tree, both passed
+alone (loop body 0.422 percent of one core against 0.5; full tree frame
+5.76 ms whole, 1.21 ms zoomed) and tests/test_budgets.py passed whole,
+10 of 10. A passing run on main and a failing run under load do not
+separate the two trees.
+
+Alternatives. Raise the budgets or add a rerun (rejected: decisions 0084
+to 0086 keep timing budgets and use no rerun plugin). Edit the row to
+force a change (rejected: it cannot affect a timing test).
+
+Reverses if: either test fails on a quiet machine with only this diff
+(then a regression row and a bisect).
+
+## Amendment 2026-12-22: the round 3 loop-body red stands as load noise
+
+Finding (SF-20261222-UX-REVIEW, refute round 3): in the whole-suite gate
+(CPU 72 percent average, 99 percent peak)
+test_real_loop_body_10_s_worst_case_under_half_percent failed again; the
+full tree frame test did not.
+
+Decision. The diff stands; no budget moves and no test changes. Rerun
+alone on the unchanged tree the test passed three times (0.424, 0.424 and
+0.449 percent of one core against 0.5), and tests/test_budgets.py passed
+whole, 10 of 10 (loop body 0.441). A one-off probe with an audit hook ran
+the same loop body and recorded every file it opened: neither ROADMAP.md
+nor this file was among them. The margin under the line is thin (about a
+tenth), so a loaded gate can cross it with no code change.
+
+Alternatives. Raise the budget or add a rerun (rejected as in round 2).
+Cut loop-body cost here (rejected: a self-fill pass writes no code, and
+the reds are not tied to a code change).
+
+Reverses if: the test fails on a quiet machine with only this diff (then
+a regression row and a bisect).
