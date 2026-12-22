@@ -191,7 +191,7 @@ LABELS = {
     "overlay_toggle": "overlay hotkey", "eval_hotkey": "item check hotkey",
     "league": "league", "web_data": "web data switch", "tc_calc": "calc switch",
     "overlay": "overlay position", "underlevel_gap": "under-level gap",
-    "run_history": "run history switch", "price_watch_pct": "price watch threshold",
+    "run_history": "run history switch", "price_watch_pct": "checked items threshold",
     "boots_speed_level": "boots speed level", "worn_gear": "worn gear switch",
     "wear_hotkey": "wear item hotkey", "update_click_only": "update on click only switch",
     "theme": "theme",

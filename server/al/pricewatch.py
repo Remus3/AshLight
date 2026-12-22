@@ -19,6 +19,8 @@ new request of any kind: zero network. While web data is off (decision
 from pathlib import Path
 
 from . import jsonfile, runhistory
+# CHECKED-ITEMS-ONE-NAME: the page prints these sentences as given
+from .text.checkeditems import EMPTY_TEXT, OFF_EMPTY_TEXT, OFF_TEXT, move_text, quiet_text
 
 FILE_NAME = "price_watch.json"
 CONFIG_KEY = "price_watch_pct"
@@ -29,17 +31,6 @@ MAX_BYTES = 64 * 1024
 DEFAULT_PCT = 25
 MIN_PCT, MAX_PCT = 5, 500
 SHOWN = 10
-
-# Dashboard copy (design 0001 section 9); the page prints these as given.
-OFF_TEXT = ("Price watch is paused while web data is off. Turn on web data to "
-            "see price moves of the items you checked.")
-# UX-B9-CARDS: off with nothing watched still says how the card fills
-OFF_EMPTY_TEXT = ("Price watch is paused while web data is off. With web data on, "
-                  "items you price with the item check hotkey are watched here by "
-                  "themselves.")
-EMPTY_TEXT = ("No items watched yet. Items you price with the item check "
-              "hotkey are watched here by themselves.")
-QUIET_TEXT = "Watching {items}. No price moved by {pct}% or more since you checked."
 
 
 def pct_setting(value):
@@ -72,19 +63,6 @@ def _clean(row):
            "value": value, "unit": unit, "at": at,
            "now_value": _value(row.get("now_value")), "now_unit": _text(row.get("now_unit"))}
     return out
-
-
-def _num(n):
-    if n >= 100:
-        return str(int(round(n)))
-    text = f"{n:.2f}".rstrip("0").rstrip(".")
-    return text or "0"
-
-
-def move_text(row, change):
-    word = "up" if change > 0 else "down"
-    return (f"{row['name']}: {word} {abs(round(change * 100))}%, from "
-            f"{_num(row['value'])} to {_num(row['now_value'])} {row['unit']}")
 
 
 class PriceWatch:
@@ -171,6 +149,5 @@ class PriceWatch:
                 moved.append({"name": r["name"], "was": r["value"], "now": r["now_value"],
                               "unit": r["unit"], "change_pct": round(change * 100),
                               "at": r["at"], "text": move_text(r, change)})
-        items = "1 item" if n == 1 else f"{n} items"
-        text = EMPTY_TEXT if not n else ("" if moved else QUIET_TEXT.format(items=items, pct=pct))
+        text = EMPTY_TEXT if not n else ("" if moved else quiet_text(n, pct))
         return {"on": True, "count": n, "moved": moved[:SHOWN], "pct": pct, "text": text}

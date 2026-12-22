@@ -2,7 +2,7 @@
 files, through the plug seam (decision 0056).
 
 - One row while a store has changes its Saver could not write yet (run
-  history, map ladder, price watch, zone visits, session summaries, and
+  history, map ladder, checked items, zone visits, session summaries, and
   the Kindler tabs of plug/genbuilds.py, KINDLER-STORE, and the card
   layout of plug/uilayout.py, UI-CARD-COLLAPSE); the
   core keeps retrying with back-off (1, 5, 30, then every 60 s), so the
@@ -20,6 +20,7 @@ import logging
 from pathlib import Path
 
 from .. import jsonfile
+from ..text.checkeditems import STORE_WORDS
 
 ORDER = 100
 
@@ -29,7 +30,7 @@ log = logging.getLogger("al.stores")
 UNSAVED_WORDS = {
     "history": "run history",
     "ladder": "map ladder",
-    "watch": "price watch list",
+    "watch": STORE_WORDS,  # CHECKED-ITEMS-ONE-NAME (text/checkeditems.py)
     "visits": "zone visits",
     "summary": "session summary",
     "genbuilds": "Kindler tabs",  # KINDLER-STORE (plug/genbuilds.py)
@@ -45,7 +46,7 @@ RESTORED_WORDS = {
     "consent.json": ("your log reading choice", False),
     "run_history.json": ("run history", False),
     "map_ladder.json": ("the map ladder", False),
-    "price_watch.json": ("the price watch list", False),
+    "price_watch.json": (f"your {STORE_WORDS} list", False),
     "session_summaries.json": ("session summaries", True),
     "zone_visits.json": ("zone visits", True),
     "hints.json": ("hint progress", False),

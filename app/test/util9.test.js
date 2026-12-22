@@ -59,8 +59,8 @@ test("price watch: a moved item is a first row of the Prices list and marks the 
   const moved = { count: 2, text: "", moved: [
     { text: "Ember Veil: up 30%, from 1 to 1.3 Divine Orb", change_pct: 30 }] };
   assert.deepEqual(pw.rows(moved), ["You checked Ember Veil: up 30%, from 1 to 1.3 Divine Orb"]);
-  assert.deepEqual(pw.rows({ count: 1, text: "Watching 1 item. No price moved.", moved: [] }),
-    ["Watching 1 item. No price moved."]);
+  assert.deepEqual(pw.rows({ count: 1, text: "No price moved (1 item).", moved: [] }),
+    ["No price moved (1 item)."]);
   assert.deepEqual(pw.rows(null), []);
   const marks = [];
   const saved = globalThis.self;

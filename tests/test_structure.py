@@ -77,8 +77,6 @@ EXEMPT = {
         "Play region C card sentences composed at the source (PLAY-TD-07B)",
     "server/al/playview.py":
         "Play view sentences and caps composed at the source",
-    "server/al/pricewatch.py":
-        "price watch paused and empty-state lines published with the list",
     "server/al/runhistory.py":
         "run history on, off and empty-state lines published with the store",
     "server/al/settingsio.py":
