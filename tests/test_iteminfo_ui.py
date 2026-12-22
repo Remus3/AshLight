@@ -263,7 +263,7 @@ out.trend = P.trendList(movers);
 out.trendRows = P.trendRows(movers);
 out.trendEmpty = P.trendList({ web_data: true, movers: { up: [], down: [] } });
 out.watch = PW.items({ count: 1, moved: [{ name: "Ember Veil", text: "Ember Veil: up 30%", change_pct: 30 }] });
-out.watchQuiet = PW.items({ count: 1, text: "Watching 1 item. No price moved.", moved: [] });
+out.watchQuiet = PW.items({ count: 1, text: "No price moved (1 item).", moved: [] });
 
 // search.js rowPager takes a ready node as a row part
 const d1 = makeDoc();
@@ -461,7 +461,7 @@ def test_price_rows_name_their_items(run):
     assert run["trendRows"] == [r["text"] for r in run["trend"]]
     assert run["trendEmpty"][0]["item"] == ""
     assert run["watch"] == [{"text": "You checked Ember Veil: up 30%", "item": "Ember Veil"}]
-    assert run["watchQuiet"] == [{"text": "Watching 1 item. No price moved.", "item": ""}]
+    assert run["watchQuiet"] == [{"text": "No price moved (1 item).", "item": ""}]
     assert run["row"]["cls"] == "al-row-ctl"
     assert run["row"]["kids"] == [["BUTTON", "Exalted Orb"], ["SPAN", ": 1"]]
 

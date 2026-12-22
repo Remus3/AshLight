@@ -768,6 +768,7 @@ Generation rules:
    - worngap: [`docs/design/copy/worngap.md`](copy/worngap.md)
    - supportrank: [`docs/design/copy/supportrank.md`](copy/supportrank.md)
    - savedsearch: [`docs/design/copy/savedsearch.md`](copy/savedsearch.md)
+   - checkeditems: [`docs/design/copy/checkeditems.md`](copy/checkeditems.md)
    - save-failure (shared by every web/ card, no text module):
      [`docs/design/copy/save-failure.md`](copy/save-failure.md)
 3. **Player text is quoted, never rewritten.** Whisper bodies and names

@@ -1,6 +1,6 @@
 /* AshLight dashboard: your checked items (UTIL-PRICE-WATCH). UMD:
    CommonJS for node --test (app/test/util9.test.js), window.ALPriceWatch
-   for the page. The core re-reads the watched items from the cached
+   for the page. The core re-reads the checked items from the cached
    poe.ninja prices on each price book refresh (no new request) and sends
    every sentence in the snapshot's `price_watch` part; this file only
    words the rows. No timers.
@@ -39,7 +39,7 @@
 }(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var CLEARED = "Watched items cleared.";
+  var CLEARED = "Checked items cleared.";
   var FAILED = "Not saved. Try again.";  /* SAVE-FAIL-WORDS: design 0001 section 9 */
   var MARK = "moved";
   var MOVED_PAGE = "Moved prices are listed first on the card.";
