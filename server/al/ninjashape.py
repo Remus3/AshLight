@@ -406,7 +406,7 @@ class Watch:
         if isinstance(doc, (bytes, bytearray, str)):
             try:
                 doc = json.loads(doc)
-            except ValueError:
+            except (ValueError, RecursionError):  # NINJA-DEEP-JSON
                 doc = None
         key = (family, type_name[:60])
         sig = signature(family, doc, headers, kept, named, type_name)

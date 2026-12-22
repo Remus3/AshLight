@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from server.al import NAME, VERSION, ninja, paths, webfetch
+from server.al import NAME, VERSION, ninja, ninjashape, paths, webfetch
 from server.al.core import Core
 from server.al.http import serve
 
@@ -302,6 +302,58 @@ def test_bad_payload_is_an_error_not_a_crash(tmp_path):
     c, _ = _client(tmp_path, net, clock)
     assert c.refresh().startswith("error")
     assert c.snapshot()["rates"] == {}
+
+
+# NINJA-DEEP-JSON: json.loads raises RecursionError, not ValueError, on this
+DEEP = b"[" * 100000
+
+
+def test_parsers_raise_value_error_for_deep_nesting():
+    with pytest.raises(ValueError):
+        ninja.parse_overview(DEEP)
+    with pytest.raises(ValueError):
+        ninja.parse_leagues(DEEP)
+
+
+def test_the_shape_watch_records_a_deeply_nested_body_as_a_break(tmp_path):
+    watch = ninjashape.Watch(tmp_path / "shape", clock=Clock())
+    assert watch.record("exchange", "Currency", 200, {}, DEEP) == ninjashape.BREAK
+
+
+def _watch(client, tmp_path, watched):
+    if watched:  # the shape watch reads the same body after the parser
+        client.shape_watch = ninjashape.Watch(tmp_path / "shape", clock=client.clock)
+
+
+@pytest.mark.parametrize("watched", [False, True])
+def test_a_deeply_nested_league_list_keeps_the_cached_league(tmp_path, watched):
+    rest, clock = FakeNet(), Clock()
+
+    def net(method, url, headers, body=None):
+        if url.endswith(ninja.LEAGUES_PATH):
+            return 200, {}, DEEP
+        return rest(method, url, headers, body)
+    c, _ = _client(tmp_path, net, clock)
+    _watch(c, tmp_path, watched)
+    c.doc["league_auto"] = "Example League"
+    assert c.refresh() == "fetched"
+    assert c.snapshot()["league"] == "Example League"
+
+
+@pytest.mark.parametrize("watched", [False, True])
+def test_a_deeply_nested_overview_keeps_the_old_rates(tmp_path, watched):
+    net, clock = FakeNet(), Clock()
+    c, _ = _client(tmp_path, net, clock)
+    _watch(c, tmp_path, watched)
+    assert c.refresh() == "fetched"
+    old = c.snapshot()["rates"]
+    net.overview, net.etag = DEEP, '"v2"'
+    clock.t += ninja.MIN_INTERVAL_S + 1
+    assert c.refresh().startswith("error: ")
+    snap = c.snapshot()
+    assert snap["rates"] == old and snap["last_error"]
+    saved = json.loads((tmp_path / "ninja" / ninja.CACHE_NAME).read_text(encoding="ascii"))
+    assert saved["last_error"] == snap["last_error"]
 
 
 def test_cache_dir_is_in_the_al_sidecar(tmp_path):
