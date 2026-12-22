@@ -1,4 +1,6 @@
 import contextlib
+import json
+import os
 import sys
 from pathlib import Path
 
@@ -41,6 +43,81 @@ def test_seed_config_copies_missing_only(tmp_path):
     (root / "config" / "local.json").write_text("{}")
     assert al_lane.seed_config(wt, root) == ["config/local.json"]
     assert al_lane.seed_config(wt, root) == []
+
+
+LOCAL = "config/local.json"
+
+
+def _put_local(base, **doc):
+    p = base / LOCAL
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(doc), encoding="ascii")
+
+
+def _get_local(base):
+    return json.loads((base / LOCAL).read_text(encoding="ascii"))
+
+
+def test_seed_config_follows_main_web_data_both_ways(tmp_path):
+    """LANE-SEED-WEBDATA: every seed refreshes an existing copy."""
+    root, wt = tmp_path / "repo", tmp_path / "wt"
+    _put_local(root, contact="x")
+    assert al_lane.seed_config(wt, root) == [LOCAL]
+    for on in (True, False, True):
+        _put_local(root, contact="x", web_data=on)
+        assert al_lane.seed_config(wt, root) == [LOCAL]
+        assert _get_local(wt)["web_data"] is on
+        assert al_lane.seed_config(wt, root) == []
+
+
+def test_seed_config_same_size_and_mtime_still_refreshes(tmp_path):
+    root, wt = tmp_path / "repo", tmp_path / "wt"
+    (root / "config").mkdir(parents=True)
+    (wt / "config").mkdir(parents=True)
+    (root / LOCAL).write_text('{"web_data": false}', encoding="ascii")
+    (wt / LOCAL).write_text('{"web_data":  true}', encoding="ascii")
+    for base in (root, wt):
+        os.utime(base / LOCAL, ns=(10**18, 10**18))
+    assert al_lane.seed_config(wt, root) == [LOCAL]
+    assert _get_local(wt)["web_data"] is False
+
+
+def test_seed_config_without_main_settings_turns_web_data_off(tmp_path):
+    root, wt = tmp_path / "repo", tmp_path / "wt"
+    root.mkdir()
+    assert al_lane.seed_config(wt, root) == []
+    assert not (wt / LOCAL).exists()  # nothing to drop, nothing made
+    _put_local(wt, contact="x", web_data=True)
+    assert al_lane.seed_config(wt, root) == [LOCAL]
+    assert _get_local(wt) == {"contact": "x"}
+    assert al_lane.seed_config(wt, root) == []
+    (wt / LOCAL).write_text("{broken", encoding="ascii")  # already reads as off
+    assert al_lane.seed_config(wt, root) == []
+
+
+def test_seed_config_never_overwrites_the_leak_needles(tmp_path):
+    root, wt = tmp_path / "repo", tmp_path / "wt"
+    rel = "config/leak_needles.json"
+    for base, text in ((root, '["new"]'), (wt, '["old"]')):
+        (base / "config").mkdir(parents=True)
+        (base / rel).write_text(text, encoding="ascii")
+    assert al_lane.seed_config(wt, root) == []
+    assert (wt / rel).read_text(encoding="ascii") == '["old"]'
+
+
+def test_run_lane_seeds_from_the_main_checkout(tmp_path):
+    """A run started in a linked worktree still follows main's setting."""
+    main, linked = tmp_path / "main", tmp_path / "linked"
+    gitdir = main / ".git" / "worktrees" / "lane-1"
+    gitdir.mkdir(parents=True)
+    linked.mkdir()
+    (linked / ".git").write_text(f"gitdir: {gitdir}\n")
+    _, wt, f = _fakes(tmp_path)
+    _put_local(main, web_data=False)
+    _put_local(linked, web_data=True)
+    _put_local(wt, web_data=True)
+    al_lane.run_lane("build", "x", root=linked, **f)
+    assert _get_local(wt)["web_data"] is False
 
 
 def _fakes(tmp_path, rc=0):
