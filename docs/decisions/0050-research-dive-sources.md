@@ -193,3 +193,28 @@ newest dive, idle or requested, is under 7 days old, whatever it
 proposed. Reverses if: requested dives crowd out row work, the 60 percent
 share proves wrong in practice, or a source needs more than one dive a
 day.
+
+## Amendment 2026-12-22: LANE-SEED-WEBDATA is not a duplicate
+
+Finding (deep-dive 20261222, refute round 1): row LANE-SEED-WEBDATA
+"duplicates existing 'Dependabot config file.': drop it".
+
+Decision. The row stays, with its wording changed. The match is a false
+positive: GP-08 'Dependabot config file.' added .github/dependabot.yml,
+while the new row is about which local settings a lane worktree reads.
+tools/loop_roadmap.py is_duplicate() scores shared title words over the
+shorter title, and the row held 'config' and 'file' of GP-08's three, 0.67
+against a 0.6 threshold. The check reads titles only, so both words are
+gone from the row's title; its ACCEPT still names config/local.json. The
+work and the row id are unchanged, and is_duplicate() is not touched.
+
+Alternatives. Drop the row (rejected: a lane could keep sending requests
+after the operator turned web data off, which decision 0013 forbids).
+Keep the wording and rely on this record (rejected: the check does not read
+decisions). Change is_duplicate() in this pass (rejected: a dive pass files
+rows and writes no code, and the threshold also guards the dive).
+
+Why. Neither row's work does the other's.
+
+Reverses if: the lane seeding stops copying the local settings, or GP-08's
+work comes to cover lane worktrees.

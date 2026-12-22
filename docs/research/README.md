@@ -329,3 +329,6 @@ its code (license notes: 0006).
   likely from the daily overlay smoke's short-lived client, no rows since
   2026-11-30 because daily use moved to the installed copy
   ([0077-budget-log-fail-20261219.md](0077-budget-log-fail-20261219.md))
+- 0078 Deep dive 2026-12-22 - offline: a lane keeps the web-data setting it
+  was first seeded with; no floor change; two rows
+  ([0078-deep-dive-20261222.md](0078-deep-dive-20261222.md))
