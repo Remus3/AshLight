@@ -66,14 +66,12 @@ SHAPE_WORDS = {
     "JOINED": frozenset(("joined", "left")),
     "ACCEPTED": frozenset(("accepted", "cancelled", "declined")),
     "HIDEOUT": frozenset(("hideout",)),
-    "CRUEL": frozenset(),
     "MAP": frozenset(("map",)),
 }
 
 # Unknown area ids (class "other", kept verbatim as engine constants) that
 # look like an item's area class.
 AREA_HINTS = {
-    "CRUEL": re.compile(r"^C\d|cruel", re.IGNORECASE),
     "MAP": re.compile(r"map", re.IGNORECASE),
     "HIDEOUT": re.compile(r"hideout", re.IGNORECASE),
 }

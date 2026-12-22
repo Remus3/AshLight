@@ -7,7 +7,7 @@
    "priority": false,
    "blocked": null,
    "text": "Live-verified: the parse ledger counts a live hit of the <ITEM> log shape.",
-   "tokens": {"ITEM": "DEATH|WHISPER|TRADE|PARTY|GUILD|AFK|JOINED|HIDEOUT|CRUEL|MAP"},
+   "tokens": {"ITEM": "DEATH|WHISPER|TRADE|PARTY|GUILD|AFK|JOINED|HIDEOUT|MAP"},
    "sample": {"ITEM": "DEATH"}
   },
   "live1accepted": {

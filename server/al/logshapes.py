@@ -121,7 +121,6 @@ LIVE1_ITEMS = {
     "JOINED": ("joined", "left"),
     "ACCEPTED": ("trade_accepted",),
     "HIDEOUT": ("area.hideout",),
-    "CRUEL": ("area.cruel",),
     "MAP": ("area.map",),
 }
 
