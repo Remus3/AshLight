@@ -123,6 +123,23 @@ def test_bad_or_missing_data_never_raises():
     assert gfx.recommend({})["tier"] == "unknown"
 
 
+def test_vram_as_registry_bytes_is_little_endian():
+    """Some drivers store the VRAM size as REG_BINARY: a list of bytes, low
+    byte first. It wins over AdapterRAM, which stops at 4 GB."""
+    def vram_gb(data, adapter_ram=4293918720):
+        raw = raw_profile("AMD Radeon RX 6600", 8 * GiB, 16, 12)
+        raw["gpus"][0]["AdapterRAM"] = adapter_ram
+        raw["vram"][0]["bytes"] = data
+        return gfx.parse(raw)["gpu"]["vram_gb"]
+
+    assert vram_gb([0, 0, 0, 0, 2, 0, 0, 0]) == 8
+    # An entry that is not a number is skipped; the others keep their place.
+    assert vram_gb(["x", None, 0, 0, 2, 0, 0, 0]) == 8
+    # All zero means the driver gave no size: the AdapterRAM figure is used.
+    assert vram_gb([0] * 8) == 4
+    assert vram_gb([0] * 8, adapter_ram=3 * GiB) == 3
+
+
 def test_advisor_reads_once_and_reports_failure():
     calls = []
 
