@@ -378,8 +378,8 @@ def test_tag_object_identity_and_trailer(pushed):
 
 
 # KIT-ID-TAGS: the vendored kit check alone (no push_guard in front of it).
-# push_guard keeps its own tagger check while a test_kit_tag_gap_is_closed case below
-# still xfails: the kit passes that tag and only push_guard refuses it.
+# Kit v40 closed the two v39 gaps (test_kit_tag_gap_is_closed below); push_guard keeps
+# its own tagger check as a second line (decision 0046 note 2026-12-22).
 def _kit_pre_push(world, name):
     """(rc, stderr) of the vendored fleet_identity.py pre-push for one new tag."""
     ref = f"refs/tags/{name}"
@@ -426,13 +426,13 @@ def test_kit_refuses_a_tag_without_a_tagger(pushed):
 
 
 def _gap_ai_name(world):
-    """The operator's address under an AI name: the kit matches the address."""
+    """The operator's address under an AI name (kit v39 matched the address first)."""
     _tag_as(world, "v0.12.0", "Claude", OPERATOR[1])
 
 
 def _gap_nested(world):
-    """An operator tag on a bot's tag: the kit reads the outer tag only, the
-    push sends both objects."""
+    """An operator tag on a bot's tag: the push sends both objects (kit v39 read
+    the outer tag only)."""
     _tag_as(world, "inner", "dependabot[bot]", "x@example.org")
     _tag_as(world, "v0.12.0", *OPERATOR, ref="inner")
 
@@ -441,7 +441,6 @@ GAPS = [_gap_ai_name, _gap_nested]
 
 
 @pytest.mark.parametrize("make", GAPS)
-@pytest.mark.xfail(strict=False, reason="kit v39 gap; an XPASS on both retires our check")
 def test_kit_tag_gap_is_closed(pushed, make):
     make(pushed)
     rc, err = _kit_pre_push(pushed, "v0.12.0")

@@ -281,3 +281,10 @@ read). tools/push_guard.py refuses both, so it keeps its tagger check. The
 proof is in tests/test_pre_push_hook.py (test_kit_tag_gap_is_closed, two
 expected failures). Reverses if: a kit version closes both gaps (both cases
 then XPASS).
+
+## Note 2026-12-22 (KIT-ID-TAGS closed): fleet kit v40 closes both gaps
+
+Kit v40 refuses an AI name on the operator's address and reads every nested
+tag, so test_kit_tag_gap_is_closed is a plain test now. push_guard keeps its
+tagger check for now as a second line; it may retire in a session.
+Reverses if: a later kit version passes either tag again.
