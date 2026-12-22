@@ -31,8 +31,9 @@ worktree of this repo with main's committed copy at the same path, sends the
 identical ones to the Recycle Bin (FLEET item 9) and keeps and names the rest,
 then reads back git status; the loop tick runs it before a lane dispatch. A
 file that differs is never removed, so anything else still needs a hand. Gitignored config the gates need
-(config/leak_needles.json, config/local.json) is copied into the worktree when
-missing. The prompt file is read, never echoed to chat.
+(config/leak_needles.json) is copied into the worktree when missing;
+config/local.json is refreshed from the main checkout on every dispatch, and
+its copy loses web_data when main has none. The prompt file is read, never echoed to chat.
 """
 
 import argparse
@@ -51,7 +52,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LANES = ("build", "data", "review")
 CODE = "AL"
-SEED_CONFIG = ("config/leak_needles.json", "config/local.json")
+SEED_CONFIG = ("config/leak_needles.json",)
+# LANE-SEED-WEBDATA: the per-host settings, web_data opt-in included, follow the
+# main checkout on every seed; a copy never outlives the operator's choice.
+SEED_LOCAL = "config/local.json"
 # AUTO-18: the masked LIVE-1 report the ledger watch source writes; a LOG-SHAPE
 # row's lane reads it. Unlike the config seeds, an older copy is overwritten.
 SEED_FRESH = ("ops/runtime/watch/live1_report.json",)
@@ -220,10 +224,37 @@ def _stale(src, dst):
     return a.st_size != b.st_size or a.st_mtime_ns != b.st_mtime_ns
 
 
+def _seed_local(src, dst):
+    """Make the lane's settings copy follow the main checkout's. Compared by
+    content, not mtime: the web_data opt-in rides on it. No main settings =
+    web_data is dropped from the copy, so the lane reads it as off. A write
+    error is raised: no lane starts on a stale opt-in. True when changed."""
+    if src.is_file():
+        data = src.read_bytes()
+        if dst.is_file() and dst.read_bytes() == data:
+            return False
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(data)
+        return True
+    if not dst.is_file():
+        return False
+    try:
+        doc = json.loads(dst.read_text(encoding="utf-8-sig"))
+    except ValueError:
+        return False  # an unreadable copy already reads as off
+    if not isinstance(doc, dict) or "web_data" not in doc:
+        return False
+    del doc["web_data"]
+    dst.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return True
+
+
 def seed_config(worktree, root=ROOT):
-    """Copy gitignored gate config into a lane worktree when missing, and the
-    fresh report seeds (SEED_FRESH) whenever the worktree copy is older or
-    differs (copied with its mtime, so a repeat call is a no-op). Idempotent."""
+    """Copy gitignored gate config into a lane worktree when missing, the local
+    settings (SEED_LOCAL) on every call, and the fresh report seeds
+    (SEED_FRESH) whenever the worktree copy is older or differs (copied with
+    its mtime, so a repeat call is a no-op). Idempotent. Returns the paths
+    changed."""
     copied = []
     for rel in SEED_CONFIG:
         src, dst = Path(root) / rel, Path(worktree) / rel
@@ -231,6 +262,8 @@ def seed_config(worktree, root=ROOT):
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dst)
             copied.append(rel)
+    if _seed_local(Path(root) / SEED_LOCAL, Path(worktree) / SEED_LOCAL):
+        copied.append(SEED_LOCAL)
     for rel in SEED_FRESH:
         src, dst = Path(root) / rel, Path(worktree) / rel
         if src.is_file() and _stale(src, dst):
@@ -400,7 +433,7 @@ def run_lane(lane, prompt, writes_code=False, timeout=3600, dry_run=False, root=
         with lane_ctx(root, CODE, lane, run_id, cap=lane_cap()) as claim:
             task = progress_task(claim["index"])
             wt = Path(claim["worktree"])
-            seed_config(wt, root)
+            seed_config(wt, main)  # the main checkout's, also from a linked root
             step = f"{lane}: running headless in {wt.name}"
             put(PCT_START, step, int(eta_s), "running", _rows_now(checklist, int(eta_s)))
             sampled = lane_samples.begin(main, retry=sample_retry)
@@ -459,7 +492,7 @@ def _text(b):
 
 def untracked(wt, git=_gitb):
     """Untracked, not ignored files of wt (repo-relative, '/'), sorted. The
-    gitignored seeds (SEED_CONFIG, SEED_FRESH) are ignored, so never listed."""
+    gitignored seeds (see seed_config) are ignored, so never listed."""
     r = git(["ls-files", "--others", "--exclude-standard", "-z"], wt)
     if r.returncode != 0:
         raise RuntimeError(f"git ls-files: {_text(r.stderr).strip()[:200]}")

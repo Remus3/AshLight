@@ -325,8 +325,8 @@ def test_lane_worktree_gets_the_fresh_report(tmp_path):
     old.write_text('{"schema": 1, "new_shapes": []}\n', encoding="ascii")
     os.utime(old, ns=(1, 1))
     (wt / "config").mkdir()
-    (wt / "config/local.json").write_text("{}\n", encoding="ascii")
-    assert al_lane.seed_config(wt, root) == [rel]
+    (wt / "config/leak_needles.json").write_text("{}\n", encoding="ascii")
+    assert al_lane.seed_config(wt, root) == ["config/local.json", rel]
     assert old.read_bytes() == src.read_bytes()
     assert al_lane.seed_config(wt, root) == []  # same copy: no-op
 
@@ -335,10 +335,10 @@ def test_lane_worktree_gets_the_fresh_report(tmp_path):
     _tick(root, d, _at(2026, 11, 21, 13), live1_runner=real)
     assert al_lane.seed_config(wt, root) == [rel]
     assert SAFE_SHAPE_2 in old.read_text(encoding="ascii")
-    # The gate config seeds still never overwrite.
-    (root / "config/local.json").write_text('{"web_data": true}\n', encoding="ascii")
+    # The leak needles seed still never overwrites.
+    (root / "config/leak_needles.json").write_text('{"a": 1}\n', encoding="ascii")
     assert al_lane.seed_config(wt, root) == []
-    assert (wt / "config/local.json").read_text(encoding="ascii") == "{}\n"
+    assert (wt / "config/leak_needles.json").read_text(encoding="ascii") == "{}\n"
 
 
 def test_templates_load_and_cover_every_live1_item():
