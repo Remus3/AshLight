@@ -37,14 +37,9 @@ import importlib
 import sys
 from pathlib import Path
 
+from same_path import same_path  # tools/ is on sys.path: this package came from it
+
 DIR = Path(__file__).resolve().parent
-
-
-def _same(a, b):
-    try:
-        return Path(a).resolve() == Path(b).resolve()
-    except (OSError, TypeError, ValueError):
-        return False
 
 
 def load(directory=None, errors=None):
@@ -62,7 +57,7 @@ def load(directory=None, errors=None):
                 continue
             name = f"{__name__}.{path.stem}"
             old = sys.modules.get(name)
-            if old is not None and not _same(getattr(old, "__file__", ""), path):
+            if old is not None and not same_path(getattr(old, "__file__", ""), path):
                 del sys.modules[name]
             try:
                 mods.append(importlib.import_module(name))

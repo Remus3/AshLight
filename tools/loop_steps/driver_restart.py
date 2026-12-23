@@ -34,6 +34,7 @@ for _p in (str(ROOT), str(TOOLS)):
         sys.path.insert(0, _p)
 
 import loop_base  # noqa: E402
+from same_path import same_path  # noqa: E402
 
 CONTROL = Path("ops/loop/control")
 PROGRESS_REL = CONTROL / "progress" / "lane-driver.json"
@@ -46,13 +47,6 @@ RETRY_S = 3600
 LINE_MAX = 160
 
 
-def _same(a, b):
-    try:
-        return Path(a).resolve() == Path(b).resolve()
-    except (OSError, TypeError, ValueError):
-        return False
-
-
 def _default_launch(root):
     import lane_driver_launch
     return lane_driver_launch.launch()
@@ -62,7 +56,7 @@ def _launcher(tick):
     fn = getattr(tick.d, "lane_driver_launch", None)
     if callable(fn):
         return fn
-    return _default_launch if _same(tick.root, ROOT) else None
+    return _default_launch if same_path(tick.root, ROOT) else None
 
 
 def stale_for(doc, now):

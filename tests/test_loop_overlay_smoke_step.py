@@ -175,7 +175,7 @@ def test_step_never_lists_processes_or_sends_input():
         elif isinstance(node, ast.ImportFrom):
             mods.add((node.module or "").split(".")[0])
     assert mods <= {"datetime", "json", "os", "subprocess", "sys", "urllib", "pathlib",
-                    "loop_base", "server"}
+                    "loop_base", "same_path", "server"}
     assert "al_loop" not in mods
     # one subprocess call, the smoke, hidden at below-normal priority
     assert low.count("subprocess.run(") == 1 and "popen" not in low
