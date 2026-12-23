@@ -5,9 +5,12 @@ Every line here is synthetic (invented names, documentation IPs); no real log
 line is copied (FLEET item / CLAUDE.md fixture rule)."""
 
 import time
+import tracemalloc
 from pathlib import Path
 
-from server.al import resume
+import pytest
+
+from server.al import logfile, resume
 from server.al.core import Core
 from server.al.state import SessionState
 
@@ -161,6 +164,71 @@ def test_byte_cap_bounds_the_scan(tmp_path):
     assert r["level"] is None and r["character"] is None  # beyond the cap
     assert r["hit_marker"] is False
     assert resume.scan(p)["level"] == 40  # default cap reaches it
+
+
+def test_newline_free_run_is_skipped_in_bounded_memory(tmp_path):
+    """ENGINE-RESUME-LINE-BOUND: the NUL padding a crash leaves is dropped
+    like the tailer drops it (logfile.MAX_PARTIAL), not carried whole."""
+    p = tmp_path / "Client.txt"
+    with open(p, "wb") as fh:
+        fh.write((OPEN + "\r\n" + L(": Quillfeather (Mercenary) is now level 7")
+                  + "\r\n").encode())
+        for _ in range(16):
+            fh.write(bytes(1024 * 1024))
+        fh.write(b"\r\n" + (L("[SCENE] Set Source [Dusty Gulch]") + "\r\n").encode())
+    tracemalloc.start()
+    try:
+        r = resume.scan(p)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert (r["character"], r["level"], r["zone"]) == (
+        "Quillfeather", 7, "Dusty Gulch")
+    assert r["hit_marker"] is True
+    assert peak < 8 * 1024 * 1024
+
+
+@pytest.mark.parametrize("pad", [logfile.MAX_PARTIAL, 2 * resume.CHUNK + 5])
+def test_tail_of_an_overlong_line_on_a_chunk_boundary_is_not_read(tmp_path, pad):
+    head = (OPEN + "\n" + L(": Quillfeather (Mercenary) is now level 7") + "\n").encode()
+    # the overlong line's last piece looks like a whole system line and
+    # starts exactly where the newest chunk starts
+    tail = (L(": Quillfeather (Mercenary) is now level 99") + "\n").encode()
+    zone = (L("[SCENE] Set Source [Dusty Gulch]") + "\n").encode()
+    filler = b"x" * 99 + b"\n"
+    room = resume.CHUNK - len(tail) - len(zone)
+    fill = b"y" * (room % 100 - 1) + b"\n" if room % 100 else b""
+    newest = tail + fill + filler * (room // 100) + zone
+    assert len(newest) == resume.CHUNK
+    p = tmp_path / "Client.txt"
+    p.write_bytes(head + bytes(pad) + newest)
+    r = resume.scan(p)
+    assert (r["character"], r["level"], r["zone"]) == (
+        "Quillfeather", 7, "Dusty Gulch")
+    assert r["level_ups"] == 1
+
+
+def test_line_length_limit_matches_the_tailer(tmp_path):
+    """A line of exactly MAX_PARTIAL bytes is read, one byte more is not,
+    inside a chunk and across a chunk edge."""
+    for after in (0, resume.CHUNK - 1000):
+        for extra, want in ((0, True), (1, False)):
+            # the marker is the one line no parser length cap drops as well
+            line = OPEN + "z" * (logfile.MAX_PARTIAL + extra - len(OPEN))
+            rest = (b"x" * 99 + b"\n") * (after // 100)
+            p = tmp_path / "Client.txt"
+            p.write_bytes((L("[WINDOW] Gained focus") + "\r\n" + line
+                           + "\r\n").encode() + rest)
+            assert resume.scan(p)["hit_marker"] is want, (after, extra)
+
+
+def test_overlong_first_line_of_the_file_counts_as_scanned(tmp_path):
+    p = tmp_path / "Client.txt"
+    p.write_bytes(bytes(2 * resume.CHUNK) + b"\n"
+                  + (L("[SCENE] Set Source [Shore]") + "\n").encode())
+    r = resume.scan(p)
+    assert r["zone"] == "Shore"
+    assert r["bytes_scanned"] == p.stat().st_size
 
 
 def test_bom_empty_and_missing(tmp_path):
