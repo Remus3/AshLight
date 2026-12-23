@@ -68,37 +68,54 @@ def _lines_newest_first(seg, key=_KEY):
             continue
         last_start = start
         stop = seg.find(b"\n", p)
-        out.append(seg[start:stop if stop >= 0 else len(seg)])
+        if stop < 0:
+            stop = len(seg)
+        if not _overlong(seg, start, stop):
+            out.append(seg[start:stop])
     out.reverse()
     return out
 
 
+def _overlong(buf, start, stop):
+    """True when the line buf[start:stop] (no "\\n") is one the tailer drops
+    (logfile.MAX_PARTIAL, the "\\r" not counted)."""
+    if stop > start and buf[stop - 1:stop] == b"\r":
+        stop -= 1
+    return stop - start > logfile.MAX_PARTIAL
+
+
 def _chunks_backward(fh, end, floor):
     """Yield complete-line segments from end back to floor, newest first, and
-    the start offset reached. A line cut by the cap or by `end` is dropped."""
+    the start offset reached. A line cut by the cap or by `end` is dropped,
+    and so is an overlong one that spans chunks: at most one chunk and one
+    line of logfile.MAX_PARTIAL bytes are held (ENGINE-RESUME-LINE-BOUND)."""
     pos = end
     carry = b""
-    tail_open = True  # the bytes before `end` may end in an unterminated line
+    # Inside a line to drop, back to the newline before it: at first the
+    # bytes before `end`, which may be an unterminated line.
+    skipping = True
     while pos > floor:
         start = max(floor, pos - CHUNK)
         fh.seek(start)
         data = fh.read(pos - start) + carry
         pos = start
-        if tail_open:
+        if skipping:
             cut = data.rfind(b"\n")
             if cut < 0:
-                carry = b""  # all of it belongs to the unterminated line
+                yield b"", start  # all of it belongs to the dropped line
                 continue
-            tail_open = False
+            skipping = False
             data = data[:cut + 1]
+        # From here data is empty (a short read) or ends in a newline.
         if start > 0:
             nl = data.find(b"\n")
-            if nl < 0:
-                carry = data
-                if start == floor:
-                    return
-                continue
-            carry = data[:nl + 1] if start > floor else b""
+            if start == floor:
+                carry = b""
+            elif _overlong(data, 0, nl):
+                carry = b""
+                skipping = True
+            else:
+                carry = data[:nl + 1]
             data = data[nl + 1:]
         else:
             carry = b""
