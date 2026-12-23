@@ -258,3 +258,34 @@ a wall-clock median that has reddened the same way on unrelated diffs
 (decision 0086, note 2026-12-18). Its green on main is one sample, not
 evidence of a cause. Not run on main from this lane. Reverses if: it reds on
 a quiet machine with only this diff, then a regression row and a bisect.
+
+## Amendment 2026-12-23 (UPG-CI-PYTHON-LINE-EOL)
+
+Decision: the 'python-eol' source (tools/watch_sources/python_eol.py) reads
+one exact URL once per 24 h while web data is on and HALT is absent:
+https://raw.githubusercontent.com/python/devguide/main/include/release-cycle.json.
+It looks up the branch named by config/release_toolchain.json and files
+PYTHON-EOL-<major>-<minor> (BLOCKED: session) once, when that branch ends
+within 180 days or has ended. A year-month end date is read as the first day
+of that month. A missing branch or an unreadable date fails the run with the
+cause "shape". It never edits a workflow or that JSON. watch_gate's
+EXACT_FILE_URLS gains this one URL; every other raw or file host URL stays
+refused. watch.yml does not run the source. Alternatives: the rendered
+devguide page (HTML, more to break); a third-party end-of-life API (not the
+publisher); folding it into the 'cpython' source (that one follows the
+embeddable runtime pin, a different branch); a date typed into the tree (it
+goes stale unseen). Why: 180 days leaves room for a toolchain move and a
+release on it, and the file is release metadata, not game data.
+
+Deviation: the row asks for the address to be verified when built. The build
+lane had no network read (WebFetch was not granted), so the address and the
+field names (branch key, "end_of_life") are from knowledge of the file, NOT
+checked live. Alternative: leave the row unbuilt. Why: a wrong address or
+shape cannot misfile; it fails the run with the cause "status" or "shape" and
+a tick line naming it. The first tick with web data on is the check; a
+session reads the 'python-eol' record of ops/runtime/watch/state.json then
+and corrects the URL here, in the source and in the gate if it failed.
+
+Reverses if: the first live read fails on the address or shape, the devguide
+moves the file or publishes it on python.org, an owner asks tools not to read
+it, or the workflows stop building on a named branch.

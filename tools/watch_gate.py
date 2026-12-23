@@ -54,9 +54,13 @@ GGG_DOMAINS = ("pathofexile.com", "pathofexile2.com", "grindinggear.com",
 FILE_DOMAINS = ("githubusercontent.com", "codeload.github.com",
                 "objects.githubusercontent.com", "githubassets.com")
 # The only file-host URLs that pass, each exact and also listed by its source:
-# the nodejs/Release schedule, public release metadata that GitHub serves no
-# other way (decision 0069 amendment 2026-12-19).
-EXACT_FILE_URLS = ("https://raw.githubusercontent.com/nodejs/Release/main/schedule.json",)
+# the nodejs/Release schedule and the python/devguide release cycle, public
+# release metadata that GitHub serves no other way (decision 0069 amendments
+# 2026-12-19 and 2026-12-23).
+EXACT_FILE_URLS = (
+    "https://raw.githubusercontent.com/nodejs/Release/main/schedule.json",
+    "https://raw.githubusercontent.com/python/devguide/main/include/release-cycle.json",
+)
 # api.github.com/repos/<owner>/<repo><tail>: the metadata tails that pass.
 _SEG = r"[A-Za-z0-9._-]+"
 _REF = r"[A-Za-z0-9._/-]+"
