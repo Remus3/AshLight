@@ -118,3 +118,28 @@ a row that only files work (rejected, outside its scope).
 
 Reverses if: the test fails on a quiet machine with only this diff
 applied, or on a quiet main (then a regression row and a bisect).
+
+## Amendment 2026-12-23 (SF-20261223-ENGINE, refute round 1)
+
+Decision: the two gate reds,
+`tests/test_budgets.py::test_real_loop_body_10_s_worst_case_under_half_percent`
+and `tests/test_budgets.py::test_full_tree_frame_cost_and_ram_ceiling`,
+stand as load noise. No code change for them and no budget moves.
+
+Why:
+
+- The row's only change before this record is one added ROADMAP.md row
+  (ENGINE-RESUME-LINE-BOUND). `server/al/resume.py` is not changed.
+  Neither test reads ROADMAP.md.
+- Run together on this tree with the row staged, both passed: loop body
+  0.372 percent against the 0.5 line; full tree frame 5.66 ms whole and
+  0.78 ms zoomed, page heap 2.1 MB, core peak 4.7 MB.
+- The gate run reported 76 percent average and 99 percent peak CPU. Load
+  as the cause is an inference: the failing values were not in the
+  findings, and main was not measured in this run.
+
+Alternatives: raise the bounds (rejected, decision 0002 budgets are
+settled); add a rerun (rejected, decision 0080).
+
+Reverses if: either test fails on a quiet machine with only this diff
+applied, or on a quiet main (then a regression row and a bisect).
