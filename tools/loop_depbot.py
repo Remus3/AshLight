@@ -32,19 +32,13 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 from loop_base import _BREAKAWAY, _DETACHED, _NO_WINDOW, atomic_write, read_json  # noqa: E402
+from same_path import same_path  # noqa: E402
 
 STATE_REL = "ops/runtime/depbot.json"
 HALT_REL = "ops/loop/control/HALT"
 WORKER_REL = "tools/dependabot_reapply.py"
 PERIOD_S = 24 * 3600
 IN_FLIGHT_MAX_S = 2 * PERIOD_S  # past this an alive pid is taken as reused
-
-
-def _same(a, b):
-    try:
-        return Path(a).resolve() == Path(b).resolve()
-    except (OSError, TypeError, ValueError):
-        return False
 
 
 def _pythonw():
@@ -90,7 +84,7 @@ def load_state(root):
 
 def _check(root, now, git, popen, pid_alive):
     root = Path(root)
-    live = _same(root, ROOT)
+    live = same_path(root, ROOT)
     if not live and (git is None or popen is None or pid_alive is None):
         return None
     if (root / HALT_REL).exists():

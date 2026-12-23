@@ -71,3 +71,27 @@ skip the tests or add a rerun (rejected, they stay the loop's gate).
 
 Reverses if: either fails on a quiet machine with only this diff, or the tree
 key test fails again on any tree; then file a regression row and bisect.
+
+## Note 2026-12-23 - SAME-PATH-ONE-FORM gate findings
+
+Decision: the two round 1 gate failures of row SAME-PATH-ONE-FORM stand with
+no code, test or budget change, as load noise (the gate ran at 77 percent CPU
+on average, 99 percent peak):
+
+- tests/test_budgets.py::test_real_loop_body_10_s_worst_case_under_half_percent
+- tests/test_budgets.py::test_full_tree_frame_cost_and_ram_ceiling
+
+Why: the diff moves one path-equality helper into tools/same_path.py and
+points the loop steps, the depbot check and the watch source loader at it.
+Nothing under server/ or web/ changes, and tests/test_budgets.py imports none
+of the changed modules. Rerun on this tree, both passed alone (loop body
+0.413 percent of one core against 0.5; whole-tree frame 5.91 ms against 8.0)
+and the whole file passed 10 of 10 (0.395 percent; 5.11 ms). Neither was run
+on main from this lane, so "passes on main" is the gate's one sample.
+
+Alternatives: raise the budgets or add a rerun (rejected, no cost is added to
+either measured path); revert to seven copies (rejected, neither test reaches
+them).
+
+Reverses if: either fails on a quiet machine with only this diff; then file a
+regression row and bisect.

@@ -25,16 +25,10 @@ if str(TOOLS) not in sys.path:
 
 import loop_base  # noqa: E402
 import roadmap  # noqa: E402
+from same_path import same_path  # noqa: E402
 
 ROW_ID = "blocked-due"
 TASK_MAX = 70
-
-
-def _same(a, b):
-    try:
-        return Path(a).resolve() == Path(b).resolve()
-    except (OSError, TypeError, ValueError):
-        return False
 
 
 def due(root, today):
@@ -53,7 +47,7 @@ def task_line(rows):
 
 def checklist(tick, root=None):
     if root is None:  # the tick's own call: only on the main checkout
-        if not _same(tick.root, ROOT):
+        if not same_path(tick.root, ROOT):
             return []
         root = tick.root
     today = _dt.datetime.fromtimestamp(tick.d.clock()).date()

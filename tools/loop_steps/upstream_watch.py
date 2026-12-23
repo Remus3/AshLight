@@ -40,20 +40,14 @@ for _p in (str(ROOT), str(TOOLS)):
 
 import upstream_watch as watch  # noqa: E402  tools/upstream_watch.py (the frame)
 import watch_file  # noqa: E402
+from same_path import same_path  # noqa: E402
 
 from server.al import webfetch  # noqa: E402
 
 
-def _same(a, b):
-    try:
-        return Path(a).resolve() == Path(b).resolve()
-    except (OSError, TypeError, ValueError):
-        return False
-
-
 def live(tick):
     """True only when the tick runs on this checkout (al_loop.ROOT)."""
-    return _same(tick.root, ROOT)
+    return same_path(tick.root, ROOT)
 
 
 def _takes_halted(fn):

@@ -42,6 +42,7 @@ for _p in (str(ROOT), str(TOOLS)):
         sys.path.insert(0, _p)
 
 import loop_base  # noqa: E402
+from same_path import same_path  # noqa: E402
 
 from server.al import hello, paths, ports  # noqa: E402
 
@@ -58,16 +59,9 @@ BELOW_NORMAL = 0x00004000  # BELOW_NORMAL_PRIORITY_CLASS
 NO_WINDOW = 0x08000000  # CREATE_NO_WINDOW
 
 
-def _same(a, b):
-    try:
-        return Path(a).resolve() == Path(b).resolve()
-    except (OSError, TypeError, ValueError):
-        return False
-
-
 def live(tick):
     """True only when the tick runs on this checkout (al_loop.ROOT)."""
-    return _same(tick.root, ROOT)
+    return same_path(tick.root, ROOT)
 
 
 def _day(tick):
