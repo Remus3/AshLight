@@ -198,3 +198,31 @@ tailer's next wait. A core given its character keeps it until the file
 changes. Reverses if: players pin by mistake in play, a hand-edited
 character must wait for a restart, or the per-pass config read breaks
 the tick budget.
+
+## Amendment 2026-12-23 (TOWN-CARD-FIX): zones entered before the name line
+
+Trigger: a relog to a new character and a core restart filed the old
+character's entered zones under the new name, because the restore gave the
+whole game run to the scanned character. Live, the new character's zones
+before its first level-up went to the old one.
+
+- The zones entered (decision 0043 point 5) are filed under a name only when
+  the log settles it. A relog (a login line after a zone of this game run),
+  the first zone (G1_1) right after a login, or a game start while another
+  character has entered zones puts them in doubt. In doubt they stay
+  unnamed, in memory only, until the current character's level-up or death
+  line, or a pin, files them.
+- A game start with one known character is not in doubt, as before. A
+  configured character never is.
+- The restore replays the run through the same rule, so each login's zones
+  go to its own character. Another player's name gets none.
+- The switch rule, act splits, run history, maps and counts are unchanged.
+- Limits: a login with no level-up or death leaves its zones unfiled; a
+  plain reconnect that writes the login line blanks the next zone until the
+  next level-up; zones already misfiled by an older version stay (Clear run
+  history empties them).
+- Alternative: keep the old character until the name line and only fix the
+  restore. Rejected: the first town visits of a new character would show the
+  old one's next zone. Blank is better than wrong.
+- Reverses if: this decision's switch rule changes, GGG adds a line naming
+  the logged-in character, or plain reconnects blank the guide often.

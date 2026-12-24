@@ -87,7 +87,7 @@ import time
 
 from . import clock
 from .text.common import CARD_LINE, _is_time
-from .text.gemunlock import card_lines as gem_card_lines
+from .text.gemunlock import unlock_card as gem_card_lines
 from .text.overlaycard import EVAL_CARD_S, overlay_card
 from .text.overlaycard import (  # noqa: F401 - OVL-ZONE-CARD card copy, re-exported
     BONUS_TEXT, BOSS_LINE, CLEAR_LINE, FIT_LINE, MOMENT_CARD_S, NEXT_TEXT,
@@ -297,7 +297,7 @@ class OverlayView:
             changed = True
         self._counts = counts
         if t == "level_up" and _is_time(now):
-            changed = self._gem_unlocked(state, now) or changed
+            changed = self.gem_unlocked(state, now) or changed
         if t == "log_opened":
             # a new game run: every zone may show its card once again
             changed = changed or bool(self.seen) or self.moment is not None
@@ -334,13 +334,13 @@ class OverlayView:
         return changed
 
     # -- the gem unlock card (TC-GEM-UNLOCK)
-    def _gem_unlocked(self, state, now):
-        """The player's level-up just unlocked build gems (the state's
+    def gem_unlocked(self, state, now):
+        """A level-up or a plan stage just opened plan gems (the state's
         gem_unlock.last stamped `now`): one card naming them all."""
         last = getattr(getattr(state, "gem_unlock", None), "last", None)
         if not isinstance(last, dict) or last.get("at") != now or not last.get("names"):
             return False
-        head, line2, line3 = gem_card_lines(last["level"], last["names"])
+        head, line2, line3 = gem_card_lines(last)
         self.gem = {"at": float(now), "head": head, "line2": line2, "line3": line3}
         return True
 

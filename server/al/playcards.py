@@ -383,7 +383,11 @@ def town_block(snap):
         if obj:
             guide += _guide_rows(obj)
         nxt = _name(zg.get("next"))
-        if nxt:
+        after = _name(zg.get("after"))
+        if nxt and after:
+            # TOWN-CARD-FIX: entered, maybe not finished
+            guide.append(_row(f"After {after}: {nxt}.", kind="next", names=(after, nxt)))
+        elif nxt:
             guide.append(_row(f"Next: {nxt}.", kind="next", names=(nxt,)))
     if not guide and not hideout:
         note = _text(_dict(snap.get("zone_note")).get("text"))

@@ -303,7 +303,7 @@ def test_gem_timing_reads_the_gems_snapshot_and_marks_the_next_one(tree):
     m = progression.build_model(build=b, tree=tree, level=30, gems=gems)
     row = m["skills"][0]
     assert row["ready"] and row["meta"] == "gem level 20, ready"
-    assert row["with"] == "with Demo Support 0 (ready), Demo Support 1 (level 33)"
+    assert row["with"] == "with Demo Support 0 (ready), Demo Support 1 (from Lv 33)"
     assert {"kind": "gem", "text": "Support at level 33: Demo Support 1"} in m["next"]
 
 
