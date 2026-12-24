@@ -156,14 +156,8 @@ guide with a Checks note.
   The Drowned City and the two tombs); the others are a row of their own.
   `checked` stays 2026-11-17: nothing was read again.
 - The two tombs are main steps, because the Cemetery's goal is "Clear both
-  tombs". The Tomb of the Consort's `next` is Hunting Grounds: with the
-  Cemetery as `next` its step read done before the tomb was entered.
-- Known limit: the tracker reads one line of zones. Entering either tomb
-  marks the Cemetery's step done, and the Tomb of the Consort entered first
-  marks the Mausoleum's done. Two zones in either order need a tracker rule,
-  not data.
-- The Red Vale's `next` stays The Grim Tangle: with The Grelwood, already
-  entered, its step would read done before the player gets there.
+  tombs". Their order and `next`, and the Red Vale's: the GUIDE-PARTS
+  amendment below.
 - Clearfell no longer calls Mud Burrow, its own next step, a "detour". It
   does not say the cave is required: no source settles that.
 - Alternatives: re-source each reworded entry from the snapshot (rejected:
@@ -172,6 +166,38 @@ guide with a Checks note.
   guide calls optional).
 - Reverses if: a reworded line proves to add a fact, or the player's log
   shows the act can be finished without a tomb.
+
+## Amendment 2026-12-24 (GUIDE-PARTS): a goal that needs other zones
+
+- An entry may carry `part_of`: the zone of its act whose goal needs it (the
+  hub). The part's `next` is that hub; the hub's `next` is its way on once
+  the goal is met. Parts are main-path zones listed after the hub; a hub is
+  no part itself, and an any-order act has none. A bad `part_of` makes the
+  file malformed (`zoneguide.part_problem`).
+- Tracker: a part entered shows the hub was entered, not that the hub's goal
+  or another part is done. The hub is done once its `next` or a later step
+  was entered. A part is done with its hub, or once another part was entered
+  after it. So the parts work in any order.
+- Town and in the zones: the next zone is the first part not entered, then
+  the hub, then (from the hub) its own `next`. A character past the hub is
+  never sent back, not even on a return to the hub; a part still names its
+  hub as its way on. The hub being entered is enough; no zone link is needed.
+- The card's line 2 is "Then back to:" when "After <part>:" is over 26
+  characters and the hub is next.
+- Zones: the two tombs (Cemetery of the Eternals: "Clear both tombs") and
+  the Red Vale (The Grelwood: "take the runes from the Red Vale to the Tree
+  of Souls here"). No new fact: both goals already said so. Every other
+  main-path goal was read; none asks for another zone and a return. The
+  Halani Gates' "later" names no zone, so it stays as it is.
+- Saved zones need no change: the file holds every entered zone by name in
+  the order of first entry, side areas too, so 0.10.0's files read right.
+- A dashboard town line over 52 characters takes two rows, "After Cemetery
+  of the Eternals:" and "Mausoleum of the Praetor."; each row stays one line
+  (design 0001 section 9 rule 6), so CAP_ROW does not move here.
+- Alternatives: naming the zones in code (rejected: data edits would break
+  it); a `next` list (rejected: it cannot say "back to the hub").
+- Reverses if: the log shows a hub's goal met without a part, or a verified
+  quest line marks the steps.
 
 ## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
 

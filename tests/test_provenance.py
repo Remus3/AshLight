@@ -226,13 +226,18 @@ OBJECTIVE_REWORD = {
         "Find the Grelwood exit; the Mud Burrow cave is a short detour.",
 }
 # The two tombs were marked optional while the Cemetery's goal says "Clear
-# both tombs". The path fields now say what that goal already said:
-# {zone objective: the baseline's path fields}.
+# both tombs", and the Red Vale came after the Grelwood whose goal needs it.
+# The path fields (next, main, part_of) now say what those goals already
+# said: {zone objective: the baseline's path fields}.
 PATH_REWORD = {
     "Beat Draven, the Eternal Praetor, at the end.":
         {"main": False, "next": "Tomb of the Consort"},
     "Beat Asinia, the Praetor's Consort, at the end.":
         {"main": False, "next": "Cemetery of the Eternals"},
+    "Hub: take the runes from the Red Vale to the Tree of Souls here.":
+        {"next": "The Red Vale"},
+    "Activate three rust obelisks, survive each wave, then beat the Rust King.":
+        {"next": "The Grim Tangle"},
 }
 
 
@@ -241,6 +246,7 @@ def _un_narrow(entry):
     and 2026-12-24: a rewording that adds no fact keeps the old pair)."""
     e = json.loads(json.dumps(entry))
     if e.get("objective") in PATH_REWORD:
+        e.pop("part_of", None)
         e.update(PATH_REWORD[e["objective"]])
     if e.get("objective") in OBJECTIVE_REWORD:
         e["objective"] = OBJECTIVE_REWORD[e["objective"]]
@@ -401,7 +407,8 @@ def test_new_or_changed_guide_entries_carry_their_own_src_and_checked(tmp_path):
     # 8 book rewords (S5 f) plus the other CARD-LINE-LIMIT-COPY2 shorts left
     # after ZONE-GUIDE-INTERLUDES-GONE removed the interlude acts, and the 4
     # LAYOUT-CLIP-FIX zones that had no other reword (2 layouts, 2 tombs)
-    assert len(narrowed) == 51
+    # and the Grelwood's path (GUIDE-PARTS)
+    assert len(narrowed) == 52
     assert all(len(s) <= 26 < len(o) for s, o in SHORT_REWORD.items())
     for key, (entry, how) in found.items():
         if how == "narrowed":

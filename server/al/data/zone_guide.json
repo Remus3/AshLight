@@ -69,7 +69,7 @@
        "text": "Flasks and an uncut support gem - from a witch's hut cauldron."
       }
      ],
-     "next": "The Red Vale",
+     "next": "The Grim Tangle",
      "src": "research:0025",
      "checked": "2026-11-17"
     },
@@ -77,7 +77,8 @@
      "objective": "Activate three rust obelisks, survive each wave, then beat the Rust King.",
      "short": "3 obelisks, then Rust King",
      "layout": "Tougher fight here: take the runes back to the Grelwood.",
-     "next": "The Grim Tangle",
+     "next": "The Grelwood",
+     "part_of": "The Grelwood",
      "src": "research:0034",
      "checked": "2026-11-17"
     },
@@ -113,7 +114,8 @@
      "objective": "Beat Draven, the Eternal Praetor, at the end.",
      "short": "Draven waits at the end",
      "layout": "Side tomb: clear to the end for the item that opens the way on.",
-     "next": "Tomb of the Consort",
+     "next": "Cemetery of the Eternals",
+     "part_of": "Cemetery of the Eternals",
      "src": "research:0034",
      "checked": "2026-11-17"
     },
@@ -121,7 +123,8 @@
      "objective": "Beat Asinia, the Praetor's Consort, at the end.",
      "short": "Asinia waits at the end",
      "layout": "Side tomb: clear to the end for the second item that opens the way on.",
-     "next": "Hunting Grounds",
+     "next": "Cemetery of the Eternals",
+     "part_of": "Cemetery of the Eternals",
      "src": "research:0034",
      "checked": "2026-11-17"
     },

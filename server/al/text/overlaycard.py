@@ -131,6 +131,7 @@ NEXT_TEXT = "Next: {zone}"
 # character entered (entered, maybe not finished)
 AFTER_LEAD = "After {zone}:"
 AFTER_LAST = "After your furthest zone:"
+BACK_LEAD = "Then back to:"  # the next zone needed the one just entered
 CLEAR_LINE = "{n} {lv} under: clear it"
 PUSH_LINE = "{n} {lv} over: move on"
 FIT_LINE = "Your level fits this zone"
@@ -188,8 +189,9 @@ def zone_lines(guide):
     after, nxt = guide.get("after"), guide.get("next")
     if guide.get("town") is True and after and nxt:
         lead = AFTER_LEAD.format(zone=after)
-        return (clip(guide["zone"]), lead if len(lead) <= CARD_LINE else AFTER_LAST,
-                clip(nxt))
+        if len(lead) > CARD_LINE:
+            lead = BACK_LEAD if guide.get("back") is True else AFTER_LAST
+        return clip(guide["zone"]), lead, clip(nxt)
     head = guide.get("short")
     if not isinstance(head, str) or not head.strip():
         return None
@@ -210,6 +212,8 @@ def zone_lines(guide):
     line2 = ""
     bonus_line = BONUS_TEXT.format(text=bonus) if bonus else ""
     next_line = NEXT_TEXT.format(zone=nxt) if nxt and _plain(nxt) not in said else ""
+    if len(next_line) > CARD_LINE:
+        next_line = nxt  # the whole name says more than a cut one
     if bonus and _plain(bonus) in said:
         bonus_line = ""
     if bonus_line and (len(bonus_line) <= CARD_LINE or not next_line):
