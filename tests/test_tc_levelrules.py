@@ -70,7 +70,7 @@ def test_level_10_gloves_keep():
     assert (t["word"], t["tone"], t["answers"]) == ("Keep", "upgrade", True)
     assert t["head"] == "Keep - 2 of 5 met, Lv 10"
     assert t["item"] == "Test Piece"
-    assert t["line"] == "Paste a build first"
+    assert t["line"] == "No build to compare"
     assert t["notes"] == [
         "Worth keeping: it meets 2 of 5 levelling thresholds for level 10.",
         "Thresholds met: life 10+, fire res 8+."]
@@ -123,7 +123,7 @@ def test_level_10_boots_have_no_speed_rule_and_none_met():
 def test_missing_level_or_unidentified_names_the_input():
     card, t = card_for(GLOVES_10, None)
     assert card["parts"]["keep"] == {"status": "no_level"}
-    assert (t["word"], t["head"], t["answers"]) == ("Not checked", "No build loaded", False)
+    assert (t["word"], t["head"], t["answers"]) == ("Can't tell", "Can't tell - no build", False)
     assert t["notes"] == ["Keep or vendor needs your character level from Client.txt."]
     card, t = card_for(UNID, 30)
     assert card["parts"]["keep"] == {"status": "unidentified"}

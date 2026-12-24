@@ -63,7 +63,7 @@ def assert_context_caps(context, names=()):
 def assert_item_caps(item, names=()):
     if item is None:
         return
-    assert item["word"] and item["glyph"] in ("[+]", "[-]", "[?]")
+    assert item["word"] and item["glyph"] in ("[+]", "[-]", "[?]", "[ ]")
     assert 1 <= len(item["sentence"]) <= pc.SENTENCE_ROWS, item
     assert all(len(r) <= pc.CAP_SENTENCE for r in item["sentence"]), item
     rows = item["compare"]["rows"]
