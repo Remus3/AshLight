@@ -433,7 +433,8 @@ def test_item_card_error_and_waystone():
     err = pc.item_view({"eval": _eval(ok=False, error="not an item", verdict=None,
                                       comparisons=[], upgrade=None)})
     assert (err["kind"], err["glyph"], err["word"]) == ("error", "[-]", "Not an item")
-    assert err["sentence"] == ["The clipboard did not hold an item."]
+    assert err["sentence"] == ["Hover an item, press Ctrl+C, let go",
+                               "of Ctrl, then press the item key."]
     assert err["compare"]["rows"] == [{"text": "", "value": ""}] * 5
     ws = {"tier": 15, "risky": [{"label": "Monsters reflect 18% of Elemental Damage",
                                  "short": "reflect"}],
@@ -560,7 +561,8 @@ def test_item_card_with_no_item_names_none_and_says_it_once():
                         "price": _price(status="error", error="not an item", item={},
                                         url=None)})
     assert (err["kind"], err["word"], err["name"]) == ("error", "Not an item", "")
-    assert err["sentence"] == ["The clipboard did not hold an item."]
+    assert err["sentence"] == ["Hover an item, press Ctrl+C, let go",
+                               "of Ctrl, then press the item key."]
     assert err["price"] == {"value": "No price for this check", "source": ""}
     assert "Unnamed item" not in str(err)
     # the empty clipboard press reads the same way

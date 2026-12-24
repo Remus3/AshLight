@@ -332,3 +332,6 @@ its code (license notes: 0006).
 - 0078 Deep dive 2026-12-22 - offline: a lane keeps the web-data setting it
   was first seeded with; no floor change; two rows
   ([0078-deep-dive-20261222.md](0078-deep-dive-20261222.md))
+- 0079 Shared DLL or SDK for PoE2 game data - none usable under the floor;
+  what one companion app was observed to do; two blocked rows
+  ([0079-shared-game-data-components.md](0079-shared-game-data-components.md))

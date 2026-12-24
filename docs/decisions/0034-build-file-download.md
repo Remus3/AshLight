@@ -94,3 +94,24 @@ no rule of the Settled line (CLAUDE.md is not edited by this row).
 - Reverses if: the word match misfires on real release notes (then a
   tighter phrase), PoB announces the export somewhere other than its
   release notes, or the operator rules the download stays regardless.
+
+## Addendum 2026-12-23 (LIVE-FILES-FIX, adjudicated ruling s83 R1): the folder is named to the player
+
+Recorded as an addendum, not an amendment: the Settled line (download
+only, never written into the planner folder) does not change.
+
+- Decision: the dashboard says where the player puts a `.build` file and
+  a loot filter (decisions 0031, 0033). The sentences live in one
+  display-only file, web/gamefolders.js, the only source that
+  tests/test_audit_buildfile.py lets name the game's folders. That test
+  holds the file to plain constants and the panels to showing them as
+  text. The download-only rule is unchanged: no write, no read, no save
+  dialog opened on a game folder.
+- Alternatives: keep "the game's planner folder" (rejected: the player
+  could not find it, verdict note 2026-12-05); a full path (rejected:
+  the Documents folder can be moved, ruling s83 R1).
+- Why: the refused tries failed at placing the file, not at a known
+  fault in it. No file made by AshLight is yet proven to load in game.
+- Reverses if: GGG moves a folder or drops the website upload, or a
+  player with the right folder still can't load the file (then the file
+  itself is researched, research 0022 and 0027).

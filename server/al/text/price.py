@@ -17,9 +17,14 @@ from .common import CARD_LINE, _dict, _dicts, _is_time, _key, _num_text, _text
 # written the item yet); core.eval_press publishes this error and asks for no
 # price check. The player copies the item and presses again: no retry.
 EMPTY_CLIPBOARD = "empty clipboard"
-EMPTY_CLIPBOARD_TEXT = ("Copy the item first", "Hover it, press Ctrl+C",
-                        "The clipboard was empty when you pressed the hotkey. Hover an "
-                        "item in game, press Ctrl+C, then press the hotkey again.")
+# LIVE-SEARCHSTR-FIX: the one order of an item press. It leads the sentence so
+# it fits region I's two rows of 36 (the card's word already names the reason).
+COPY_STEPS = "Hover an item, press Ctrl+C, let go of Ctrl, then press the item key."
+NO_AUTO_COPY = "AshLight does not copy for you."
+EMPTY_CLIPBOARD_TEXT = ("Copy the item first", "Ctrl+C first, then the key",
+                        f"{COPY_STEPS} The clipboard was empty. {NO_AUTO_COPY}")
+NOT_AN_ITEM_TEXT = ("Not an item", "Ctrl+C first, then the key",
+                    f"{COPY_STEPS} The clipboard did not hold an item. {NO_AUTO_COPY}")
 # RUN-NO-DEAD-ENDS (research 0042 F20 d): a press that held no item names no
 # item: the item text stays empty (never "Unnamed item") and the price head is
 # the plain PRICE_CHECK_HEAD.
@@ -69,9 +74,7 @@ PRICE_TEXT = {
                         "This copy of AshLight has no default contact, so poe.ninja "
                         "prices need yours, such as an email or a name. Add it under "
                         "Settings, Reading and web data, then press the hotkey again."),
-    "not an item": ("Not an item", "Copy an item in game first",
-                    "The clipboard did not hold an item. Hover an item in game, press "
-                    "Ctrl+C, then press the hotkey."),
+    "not an item": NOT_AN_ITEM_TEXT,
     EMPTY_CLIPBOARD: EMPTY_CLIPBOARD_TEXT,
     "no base type": ("Can't price this item", "Try a different item",
                      "AshLight can't make a trade search for this item. Try a different "

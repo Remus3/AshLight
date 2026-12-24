@@ -524,10 +524,11 @@ full text and win on any difference (decision 0110).
   hint), card time 20 / 60 / 200 s; clipboard writes only on the player's
   click (decision 0014, amended). Reverses if: design section 10 allows two
   cards or decision 0003 restricts clipboard writes.
-- OVL-KEY-HINT: an empty card slot shows one muted '<key>: check an item' line
+- OVL-KEY-HINT: an empty card slot shows one muted 'Ctrl+C, then <key>' line
   until a real press or 3 key-known sessions, then never again (decision 0014
-  amendment 2026-12-04). Reverses if: players miss it, the session rule
-  misfires, or it shows over a card.
+  amendments 2026-12-04 and 2026-12-23). Reverses if: players miss it or read
+  it as AshLight copying for them, the session rule misfires, or it shows over
+  a card.
 - Price check: shares the item-check hotkey; contact only in gitignored
   config/local.json (write-only, never echoed; default the issues page once
   public); prices from poe.ninja only, trade as a link (decisions 0015, 0016,

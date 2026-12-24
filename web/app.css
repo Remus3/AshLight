@@ -821,6 +821,8 @@ button.btn-32 { min-height: 2rem; padding: 0 var(--al-space-3); line-height: var
 /* the loot filter page: a plain page of its card (review BG-10); the
    card's page buttons show it (card pages in web/panels/pager.js) */
 .tool-page .small { font-size: var(--al-fs-meta); line-height: var(--al-lh-meta); margin: var(--al-space-1) 0 0; }
+/* LIVE-FILES-FIX: an answer takes the intro's place, so the card never grows */
+#filter-more:has(.card-act > [id$="-said"]:not(:empty)) > .filter-intro { display: none; }
 .tool-page .link { min-height: 1.5rem; padding: 0; font-size: var(--al-fs-meta); }
 .card-notes { margin: 0; padding-left: var(--al-space-4); overflow-wrap: anywhere; }
 .grid-card a.out { font-size: var(--al-fs-meta); line-height: var(--al-lh-meta); }

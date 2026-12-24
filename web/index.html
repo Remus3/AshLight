@@ -30,6 +30,7 @@
 <script src="/web/health.js" defer></script>
 <script src="/web/skillsplit.js" defer></script>
 <script src="/web/filtermerge.js" defer></script>
+<script src="/web/gamefolders.js" defer></script>
 <script src="/web/history.js" defer></script>
 <script src="/web/chars.js" defer></script>
 <script src="/web/pricewatch.js" defer></script>
@@ -254,9 +255,9 @@
       </div>
     </div>
     <div id="buildfile-more" class="card-page" data-page="more" data-label="Build file for the game" hidden>
-      <p class="row-meta">Save it, then move it yourself to the game's planner folder in your
-        Documents, or upload it on the game's website. AshLight writes nothing into your game
-        folders.</p>
+      <p class="row-meta">AshLight writes nothing into your game folders.</p>
+      <!-- LIVE-FILES-FIX: web/gamefolders.js's sentence, set by web/panels/build.js -->
+      <p id="buildfile-where" class="row-meta"></p>
       <p class="card-act">
         <button id="buildfile-save" type="button" class="secondary btn-28">Save .build file</button>
         <span id="buildfile-said" class="row-meta muted"></span>
@@ -334,18 +335,19 @@
          the plain download is a small link. AshLight's part of the file is
          dated and names the league of its prices. -->
     <div id="filter-more" class="card-page tool-page" data-page="filter" data-label="Loot filter add-on" hidden>
-    <p class="row-meta">Pick your filter file. AshLight adds its dated blocks at the top and hides
-      nothing. Your own file is not changed. The copy goes to your downloads. Move it to the
-      game's filter folder yourself.</p>
+    <p class="row-meta filter-intro">Pick your filter file. AshLight adds its dated blocks at the top and hides
+      nothing. Your own file is not changed. Move the copy yourself.</p>
     <div class="card-act">
       <label for="filter-merge-file" class="row-meta">Filter file</label>
       <input id="filter-merge-file" type="file" accept=".filter,text/plain">
     </div>
     <p class="card-act"><span id="filter-merge-said" class="row-meta muted"></span><span
       id="filter-said" class="row-meta muted"></span></p>
+    <!-- LIVE-FILES-FIX: web/gamefolders.js's sentence, set by web/panels/filter.js -->
+    <p id="filter-where" class="row-meta"></p>
     <p class="muted small">Or <button id="filter-download" type="button" class="link">Download ashlight.filter</button>
-      and add <code class="filter-line">Import "ashlight.filter" Optional</code> to your
-      filter.</p>
+      and add <code class="filter-line">Import "ashlight.filter" Optional</code> near
+      the top of your filter.</p>
     </div>
   </section>
 
@@ -369,8 +371,8 @@
         <!-- OVL-KEYS-WEB: web/hotkeys.js puts the bound key in each data-hotkey
              span; its own words stay while no key is bound -->
         <p id="eval-empty" class="row-meta muted">Nothing checked yet. Hover an item in game, press Ctrl+C,
-          then press <span data-hotkey="eval">the item check key</span>. AshLight reads the
-          clipboard once per press and shows the verdict here and on the overlay. The overlay
+          let go of Ctrl, then press <span data-hotkey="eval">the item check key</span>. AshLight does
+          not copy for you. It reads the clipboard once per press and shows the verdict here and on the overlay. The overlay
           card leaves after 20 seconds, or the time you set under Settings, Overlay.
           You can change the key under Settings, Keys.</p>
         <div id="eval-body" hidden>

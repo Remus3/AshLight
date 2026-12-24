@@ -414,7 +414,7 @@ const FEED_BASE = {
 };
 const OLD_CORE = { ...FEED_BASE };  // a core without "card": the eval path
 delete OLD_CORE.card;
-const HINT = { kind: "hint", head: "Alt+Shift+E: check an item", line2: "", line3: "",
+const HINT = { kind: "hint", head: "Ctrl+C, then Alt+Shift+E", line2: "", line3: "",
                verdict: "hint", expires_at: null };
 const FEED_FIXTURES = [
   FEED_BASE,

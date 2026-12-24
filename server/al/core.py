@@ -696,8 +696,8 @@ class Core:
         Path of Building stages follow on the LastEval worker as card
         updates that keep this press's time.
         RUN-METRICS-SITES (decision 0067): each press is counted as
-        `press|<outcome>` (item, unscored, build, empty or error) with its
-        milliseconds in the `press_ms` ring; never the item text."""
+        `press|<outcome>` (item, not_item, unscored, build, empty or error)
+        with its milliseconds in the `press_ms` ring; never the item text."""
         t0 = time.monotonic()
         outcome = "error"
         with self._press_lock:
@@ -717,7 +717,9 @@ class Core:
                 return doc
             self._press_hooks(text, at)
             result = self.last_eval.run(text, slot, at=at)
-            outcome = "item" if isinstance(result, dict) and result.get("ok") else "unscored"
+            res = result if isinstance(result, dict) else {}
+            outcome = ("item" if res.get("ok") else
+                       "not_item" if res.get("error") == "not an item" else "unscored")
             self._ledger_press(text)  # RUN-LEDGER-WIRE: a waystone's masked block
             doc = self.price.request(text, at=at)
             self._watch_press(text, doc, at)

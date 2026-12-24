@@ -124,3 +124,13 @@ store, so once the hint retires it never returns, across a core
 restart. It reads nothing and sends nothing. Reverses if: players miss
 the line after 3 sessions, the key-known session rule misfires in play,
 or the hint shows over a card in play.
+
+## Amendment 2026-12-23 (OVL-KEY-HINT, LIVE-SEARCHSTR-FIX)
+
+OVL-KEY-HINT (2026-12-23): the empty-slot line reads `Ctrl+C, then <key>`;
+past 26 characters `Ctrl+C, <key>`, then `Copy, <key>`; no hint for a key
+over 20 characters. When it shows and retires is unchanged. Alternatives:
+keep `<key>: check an item` (rejected: the player pressed the key with
+nothing copied, verdict note 2026-12-05); AshLight copies for the player
+(barred by the floor). Why: the key does nothing useful before the copy.
+Reverses if: players read it as AshLight copying for them.

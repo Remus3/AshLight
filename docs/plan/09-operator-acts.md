@@ -489,6 +489,10 @@ written yes.
 
 ### OA-38 One retry of the four refused in-game checks, with a note
 
+ANSWERED 2026-12-05: all four were retried and refused again, each with a
+note; the notes are in the four rows. Fixes were built 2026-12-23. The next
+in-game try is asked by those rows, not by this act.
+
 Filed 2026-12-13 (W50-AL-4, MAIN order of the Fleet Insights W50
 report). The four OA-34 tries came back refused on 2026-11-22 within
 19 s and with no note, so no cause is known. This is one physical act
