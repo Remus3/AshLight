@@ -1458,8 +1458,8 @@ def test_the_characters_card_fits_its_rows_under_the_tallest_picker(pick_measure
 # port). Each size is a srcdoc iframe, as CP-1's picker, read back by the
 # browser's own --dump-dom run.
 #
-# Two documents per size: "new" (one tab, no result: the card spans the
-# grid) and "worst" (6 tabs of 32 characters, the full note, a stale and
+# Three documents per size: "new" (one tab, no result: the card spans the
+# grid), "scored" (below) and "worst" (6 tabs of 32 characters, the full note, a stale and
 # partial unscored result with the longest template name, so the plan card
 # takes columns 2 and 3 and the editor sits in column 1, and the longest
 # status words). The worst document is measured in each card mode (tools,
@@ -1470,6 +1470,13 @@ def test_the_characters_card_fits_its_rows_under_the_tallest_picker(pick_measure
 # beside it (the engine's calc-off plan of that template) is held to the
 # same rule on every stage, plan page and part. Flow sizes check
 # horizontal scroll only (flow scrolls the page).
+#
+# KINDLER-FIT-SCORED: "scored" is the worst document with a scored, partial
+# and stale result. The engine's own name of every skill of every stage of
+# the authored plans is painted by the page in turn, and the one that takes
+# the most height at that size (the longest text on a tie) is measured in
+# the three modes. "cut" (its own run) is the same document with that name
+# repeated until it cannot fit: the check has to fail it.
 #
 # First measure (before the web/panels/kindler.css fix): at 1024x700 the
 # worst editor card was 300 to 350 px short in its one column, at 1280x760
@@ -1483,6 +1490,9 @@ KINDLER_SIZES = COCKPIT + FLOW
 KINDLER_MODES = ("tools", "rename", "confirm")
 KINDLER_LABEL = "Wanderingblademaster's long tab"[:32]  # genstore.MAX_LABEL
 KINDLER_TABS = 6  # genstore MAX_TABS: the bar at its fullest
+KINDLER_KINDS = ("new", "worst", "scored")
+KINDLER_SCORE = 999999  # DPS and EHP: six digits each, a wide case by choice
+KINDLER_CUT = 12  # times the "cut" document repeats the plan's name
 
 _KINDLER_JS = r"""
 (function () {
@@ -1501,7 +1511,8 @@ _KINDLER_JS = r"""
     });
     var line = doc.getElementById("build-line");
     line.textContent = __BUILD__; line.hidden = false;
-    var worst = kind === "worst";
+    var scored = kind === "scored" || kind === "cut";
+    var worst = kind === "worst" || scored;
     var tabs = [];
     for (var i = 0; i < (worst ? __TABS__ : 1); i++) {
       var t = { id: "t" + i, label: worst ? __LABEL__ : "Kindler", custom_label: worst,
@@ -1532,6 +1543,9 @@ _KINDLER_JS = r"""
     K.follow(__HERE__);  // the plan is read once the store answer paints the tab
     window.addEventListener("load", function () {
       try {
+        var rect = function (e) { var r = e.getBoundingClientRect();
+          return { t: r.top, b: r.bottom, l: r.left, r: r.right, w: r.width, h: r.height }; };
+        var shown = function (e) { return e.getClientRects().length > 0; };
         if (worst) {
           var full = doc.getElementById("kindler-full");
           full.textContent = K.view(store).fullText; full.hidden = false;
@@ -1541,10 +1555,36 @@ _KINDLER_JS = r"""
           });
           doc.getElementById("kindler-status").textContent = longest;
         }
+        // the page itself paints each scored line; the tallest one stays
+        var line = null;
+        if (scored) {
+          var st0 = K.state(), top = st0.model.tabs[0], el = doc.getElementById("kindler-result");
+          var paintRow = function (row) {
+            top.result = { template: row.template, scored: true, partial: true, stale: true,
+                           dps: __SCORE__, ehp: __SCORE__, at: 1, key: "k" };
+            st0.reads[top.id] = { result: { best: row, note: "partial",
+                                            needs_unique: row.needs_unique } };
+            K.show(top.id);
+            return { h: el.parentNode.getBoundingClientRect().height, text: el.textContent,
+                     row: row, seen: 0 };
+          };
+          var rows = __SCORED__;
+          rows.forEach(function (row) {
+            var got = paintRow(row);
+            if (!line || got.h > line.h ||
+                (got.h === line.h && got.text.length > line.text.length)) { line = got; }
+          });
+          var pick = line.row;
+          if (kind === "cut") {
+            pick = { template: pick.template, needs_unique: pick.needs_unique,
+                     label: new Array(__CUT__ + 1).join(pick.label + " ") };
+          }
+          line = paintRow(pick);
+          line.seen = rows.length;
+          line.stale = shown(doc.getElementById("kindler-stale")) &&
+                       shown(doc.getElementById("kindler-stale-why"));
+        }
         var de = doc.documentElement;
-        var rect = function (e) { var r = e.getBoundingClientRect();
-          return { t: r.top, b: r.bottom, l: r.left, r: r.right, w: r.width, h: r.height }; };
-        var shown = function (e) { return e.getClientRects().length > 0; };
         var fit = function (card) {
           var cs = getComputedStyle(card), cr = card.getBoundingClientRect();
           var inner = cr.bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
@@ -1618,9 +1658,9 @@ _KINDLER_JS = r"""
           K.openRename(); out.push(measure("rename"));
           K.openConfirm(); out.push(measure("confirm"));
           K.keep();
-          planned = planFit();
+          if (!scored) { planned = planFit(); }
         }
-        send({ modes: out, plan: planned });
+        send({ modes: out, plan: planned, line: line });
       } catch (e) { send({ error: String(e && e.stack || e) }); }
     });
   } catch (e) { send({ error: String(e && e.stack || e) }); }
@@ -1651,8 +1691,28 @@ def kindler_plan(template_id):
              "current": kindlerplan.current_stage(plan, KINDLER_HERE)}, KINDLER_HERE)
 
 
-def kindler_page(sizes=KINDLER_SIZES):
-    """The outer page: a "new" and a "worst" srcdoc iframe per size, each
+def kindler_scored_rows():
+    """The best rows a scored result can hold: every skill of every stage of
+    every authored template, under the engine's own scored name, with the
+    other templates that need a unique (none today)."""
+    from server.al.theorycraft import archetypes, kindler
+    templates = archetypes.resolve(archetypes.load())["templates"]
+    rows = []
+    for t in templates:
+        # resolve() marks the base checked only with the base_items cache at
+        # hand; a scored card names it, so the longer name is measured
+        named = dict(t, weapon=dict(t["weapon"], checked=True)) if t.get("weapon") else t
+        held = [{"template": o["id"], "label": o["label"]} for o in templates
+                if o is not t and archetypes.needs_unique(o)]
+        for st in t["stages"]:
+            for variant in range(len(st["skills"])):
+                rows.append({"template": t["id"], "needs_unique": held,
+                             "label": kindler.scored_label(named, st["id"], variant)})
+    return rows
+
+
+def kindler_page(sizes=KINDLER_SIZES, kinds=KINDLER_KINDS):
+    """The outer page: one srcdoc iframe per size and document kind, each
     the assembled page without its scripts, plus web/kindler.js and the
     script that opens a Kindler tab and measures its editor card."""
     html = srcpaths.index_html(encoding="utf-8")
@@ -1671,6 +1731,8 @@ def kindler_page(sizes=KINDLER_SIZES):
           .replace("__BUILD__", json.dumps(build_text))
           .replace("__TABS__", str(KINDLER_TABS)).replace("__LABEL__", json.dumps(KINDLER_LABEL))
           .replace("__TEMPLATE__", json.dumps(tid))
+          .replace("__SCORED__", json.dumps(kindler_scored_rows()))
+          .replace("__SCORE__", str(KINDLER_SCORE)).replace("__CUT__", str(KINDLER_CUT))
           .replace("__TEMPLATE_LABEL__", json.dumps(tlabel))
           .replace("__PLAN__", json.dumps(plan_answer)).replace("__HERE__", json.dumps(here)))
     head = "".join(f'<link rel="stylesheet" href="{_file_url(p)}">\n' for p in links)
@@ -1682,18 +1744,18 @@ def kindler_page(sizes=KINDLER_SIZES):
     frames = "".join(f'<iframe data-kind="{kind}" width="{w}" height="{h}" '
                      f'style="border: 0; display: block" '
                      f'srcdoc="{htmllib.escape(inner, quote=True)}"></iframe>\n'
-                     for w, h in sizes for kind in ("new", "worst"))
+                     for w, h in sizes for kind in kinds)
     return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             f"<title>kindler sizes</title>\n</head>\n<body style=\"margin: 0\">\n"
             f"<pre id=\"{KINDLER_OUT}\"></pre>\n{frames}</body>\n</html>\n")
 
 
-def measure_kindler(browser, folder, sizes=KINDLER_SIZES):
+def measure_kindler(browser, folder, sizes=KINDLER_SIZES, kinds=KINDLER_KINDS):
     """{"<w>x<h> <kind>": {mode: measures}} for every frame."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     page = folder / "kindler.html"
-    page.write_text(kindler_page(sizes), encoding="utf-8")
+    page.write_text(kindler_page(sizes, kinds), encoding="utf-8")
     cmd = [browser, "--headless=new", "--disable-gpu", "--in-process-gpu", "--no-first-run",
            "--no-default-browser-check", "--disable-extensions", "--hide-scrollbars",
            "--force-device-scale-factor=1", f"--user-data-dir={folder / 'profile'}",
@@ -1715,6 +1777,8 @@ def measure_kindler(browser, folder, sizes=KINDLER_SIZES):
             out[key] = {mm["mode"]: mm for mm in row["modes"]}
             if row.get("plan"):
                 out[key]["tools"]["plan_fit"] = row["plan"]
+            if row.get("line"):
+                out[key]["tools"]["line"] = row["line"]
     return out
 
 
@@ -1821,7 +1885,7 @@ def kindler_measures(tmp_path_factory):
 
 
 def test_the_kindler_card_was_measured_in_every_mode(kindler_measures):
-    want = {f"{size_key(w, h)} {kind}" for w, h in KINDLER_SIZES for kind in ("new", "worst")}
+    want = {f"{size_key(w, h)} {kind}" for w, h in KINDLER_SIZES for kind in KINDLER_KINDS}
     assert set(kindler_measures) == want, sorted(kindler_measures)
     for key, modes in kindler_measures.items():
         assert "error" not in modes, (key, modes)
@@ -1840,6 +1904,42 @@ def test_the_kindler_card_was_measured_in_every_mode(kindler_measures):
 def test_the_kindler_editor_card_fits_at_compact_and_full_size(kindler_measures):
     fails = kindler_failures(kindler_measures)
     assert not fails, "\n".join(fails[:40]) + "\n\n" + "\n".join(kindler_figures(kindler_measures))
+
+
+def test_the_longest_scored_kindler_line_was_measured(kindler_measures):
+    """KINDLER-FIT-SCORED: at every size the "scored" card held a scored,
+    partial and stale line, the tallest of every plan's; the fit test above
+    holds that card to the same slack."""
+    rows = kindler_scored_rows()
+    templates = json.loads((ROOT / "server" / "al" / "data" / "archetypes.json")
+                           .read_text(encoding="utf-8"))["templates"]
+    assert {r["template"] for r in rows} == {t["id"] for t in templates}
+    assert any("only)" in r["label"] for r in rows)  # a plan scored with its weapon base
+    for w, h in KINDLER_SIZES:
+        m = kindler_measures[f"{size_key(w, h)} scored"]["tools"]
+        line = m["line"]
+        assert line["seen"] == len(rows) and line["stale"] is True, (w, h, line)
+        assert line["row"]["label"] in {r["label"] for r in rows}, (w, h, line)
+        assert line["text"].startswith(line["row"]["label"] + ": 999,999 DPS, 999,999 EHP."), line
+        assert " Time ran out: not all scored." in line["text"], line
+        assert m["plan"] is not None, (w, h)  # the plan card narrows the editor
+
+
+def test_a_cut_off_scored_kindler_line_fails(tmp_path):
+    """The same card with a scored line too long for it: every cockpit size
+    and card mode is reported, so a cut line cannot pass unseen."""
+    browser = find_browser()
+    if not browser:
+        pytest.skip("headless Chrome / Edge not found")
+    measures = measure_kindler(browser, tmp_path, sizes=COCKPIT, kinds=("cut",))
+    assert set(measures) == {f"{size_key(w, h)} cut" for w, h in COCKPIT}
+    fails = kindler_failures(measures)
+    for key in measures:
+        for mode in KINDLER_MODES:
+            assert any(f.startswith(f"{key} {mode}: editor card slack -") for f in fails), (
+                key, mode, fails)
+            assert any(f.startswith(f"{key} {mode}: editor card clips ") for f in fails), (
+                key, mode, fails)
 
 
 # -- DESIGN-DN-4-PAGER-FIT: the Last item card's pager with a long item name ---
