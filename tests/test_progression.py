@@ -892,7 +892,7 @@ def test_a_long_notables_line_names_fewer():
 
 # --- a plan belongs to the character that put it in use (LEVELUP-POINT) ----------------
 
-from test_tc_gem_unlock import RELOG, _level, _pass, full, kindled  # noqa: E402,F401
+from gem_unlock_util import RELOG, _level, _pass, full, kindled  # noqa: E402,F401
 
 
 def _shown(core):
@@ -943,14 +943,14 @@ def test_a_relog_never_shows_another_characters_plan(kindled, used):  # noqa: F8
 # --- after a login the log names nobody (state.character_doubt) ------------------------
 
 def _doubt(*lines):
-    import test_town_card as tc
+    import town_card_util as tc
     st = tc._state()
     tc._feed(st, tc.OPEN, *lines)
     return st.snapshot()["character_doubt"]
 
 
 def test_a_solo_player_never_waits_after_a_login():
-    import test_town_card as tc
+    import town_card_util as tc
     up, way = tc._up(9, tc.OLD), tc._route("G1_town", "G1_2")
     assert _doubt() is False
     assert _doubt(up, *way) is False
@@ -962,7 +962,7 @@ def test_a_solo_player_never_waits_after_a_login():
 
 
 def test_a_login_that_may_be_another_character_is_in_doubt():
-    import test_town_card as tc
+    import town_card_util as tc
     up, first = tc._up(9, tc.OLD), tc._route("G1_1")
     for login in (tc.RELOG, tc.OPEN):
         # the first zone right after a login: a new character, until named
@@ -976,7 +976,7 @@ def test_a_login_that_may_be_another_character_is_in_doubt():
 
 
 def test_a_pinned_character_is_never_in_doubt():
-    import test_town_card as tc
+    import town_card_util as tc
     st = tc._state()
     st.character = tc.OLD
     st.character_fixed = True
@@ -985,7 +985,7 @@ def test_a_pinned_character_is_never_in_doubt():
 
 
 def test_a_core_restart_keeps_the_doubt(tmp_path):
-    import test_town_card as tc
+    import town_card_util as tc
     lines = [tc.OPEN, tc._up(9, tc.OLD), *tc._route("G1_town"), tc.RELOG, *tc._route("G1_1")]
     assert tc._restart(tmp_path, lines).snapshot()["character_doubt"] is True
     lines[-2:] = tc._route("G1_town")
