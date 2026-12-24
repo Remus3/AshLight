@@ -1291,7 +1291,8 @@ def test_an_older_worn_entry_never_makes_a_loss(tmp_path):
 @pytest.mark.parametrize("bad", [
     "You take 10% of Damage from hits as Chaos", "Take 100 Fire Damage when you use a Skill",
     "10% increased Mana Cost of Skills", "10% increased Effect of Curses on you",
-    "10% reduced Light Radius", "An example line with no number"])
+    "10% reduced Light Radius", "Cannot be used with Example Gems",
+    "An example line with no number"])
 def test_an_added_line_that_is_no_gain_blocks_the_upgrade(tmp_path, bad):
     r = vs(tmp_path, ring(70, bad), ring(40), "Ring 1")
     assert said(r) == ("unsure", "unread_new")
@@ -1302,6 +1303,7 @@ def test_an_added_line_that_is_no_gain_blocks_the_upgrade(tmp_path, bad):
 
 @pytest.mark.parametrize("good", [
     "15% increased Light Radius", "20% reduced Attribute Requirements", "Cannot be Poisoned",
+    "Cannot be Light Stunned",
     "10% reduced Effect of Curses on you", "10% reduced Flask Charges used",
     "Hits against you have 20% reduced Critical Damage Bonus",
     "5% chance to Blind Enemies on Hit with Attacks"])

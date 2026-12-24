@@ -247,7 +247,8 @@ _WORSE = re.compile(
 # words of a gain that would else read as unclear
 _PLAINLY_GOOD = re.compile(
     r"per (?:cursed )?enem(?:y|ies) (?:killed|hit)|cost efficiency|damage taken recouped"
-    r"|damage taken from deflected hits recouped|^cannot be \w+$|^enemies .*\btake\b.*", re.I)
+    r"|damage taken from deflected hits recouped|^cannot be (?!used|equipped|modified)[a-z ]+$"
+    r"|^enemies .*\btake\b.*", re.I)
 
 
 def _sense(key):
