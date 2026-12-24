@@ -62,8 +62,10 @@ unless named).
 - O6 card times 20 / 60 / 200 s from the layout (decision 0014): PASS
   (test_overlay_layout_in_frame, test_press_card_after_demo_item_post at
   60 s, test_sample_card_leaves_by_itself at 10 s, test_overlay_view.py)
-- O7 key hint (OVL-KEY-HINT): shows with a known key and no press, no
-  expiry, retires after the first press: PASS
+- O7 key hint (OVL-KEY-HINT): shows with a known key, no expiry, until a
+  press holds an item or a build, or 3 key-known sessions; an empty
+  clipboard or non-item press keeps it (decision 0014 amendments 2026-12-04
+  and 2026-12-23): PASS
   (test_key_hint_in_empty_slot, test_key_hint_retired_after_press,
   app/test/keyhint, test_overlay_view.py)
 - O8 overlay toggle and restart (tray, hotkey; restart at most once per

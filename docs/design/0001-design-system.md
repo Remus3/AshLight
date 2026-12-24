@@ -635,7 +635,7 @@ Red (`status-bad`) is reserved for failures and deaths. Do not use red for
 | Price check from the same press (web data on) | price line replaces the item name in that card; price-only card when no build is loaded (decision 0016) | the price row of region I and the Prices card (Build and items), listings with "about N <primary>" |
 | Empty clipboard on the press (OVL-COPY-FIRST) | status card "Copy the item first" | the same words in region I |
 | Item check from the same press | none on the overlay | Upgrade search under the item check (TC-UPGRADE) |
-| No card due, item key never pressed (OVL-KEY-HINT) | key hint line `Ctrl+C, then <key>` in the empty slot, for the first 3 game sessions | the item-check help text |
+| No card due, no press yet that held an item or a build (OVL-KEY-HINT) | key hint line `Ctrl+C, then <key>` in the empty slot, until such a press or 3 key-known game sessions; an empty clipboard or a press on something else keeps it | the item-check help text |
 | Entering a map or a guided boss zone (PLAY-ROT-VIEW) | none on the overlay (decision 0100 item 7; OVL-ROT-LINE waits for a ruling) | the Rotation holder takes region I by itself (heading `Rotation`, at most 3 rows of 52 characters); an item check under 20 s old holds it, a new check, a town, hideout or plain zone, a later Next up move or its `Item check` button gives the region back |
 
 Progressive disclosure (source 9; TD-17): the overlay holds the 2-line

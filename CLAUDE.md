@@ -525,10 +525,12 @@ full text and win on any difference (decision 0110).
   click (decision 0014, amended). Reverses if: design section 10 allows two
   cards or decision 0003 restricts clipboard writes.
 - OVL-KEY-HINT: an empty card slot shows one muted 'Ctrl+C, then <key>' line
-  until a real press or 3 key-known sessions, then never again (decision 0014
-  amendments 2026-12-04 and 2026-12-23). Reverses if: players miss it or read
-  it as AshLight copying for them, the session rule misfires, or it shows over
-  a card.
+  until a press holds an item or a build, or 3 key-known sessions; an empty
+  clipboard or non-item press keeps it (decision 0014 amendments 2026-12-04
+  and 2026-12-23). Reverses if: players miss it or read it as AshLight copying
+  for them, the session rule misfires, it shows over a card, players who knew
+  the key complain it returned, real items read as "not an item", or 3
+  sessions prove too few.
 - Price check: shares the item-check hotkey; contact only in gitignored
   config/local.json (write-only, never echoed; default the issues page once
   public); prices from poe.ninja only, trade as a link (decisions 0015, 0016,
