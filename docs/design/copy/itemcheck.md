@@ -41,12 +41,36 @@ a new or changed itemcheck template is edited here, not in design 0001.
   compared` (CARD-LINE-LIMIT-COPY)
 - mark words (one list, `WORD_KIT` in the module; what each claims: design
   0001 amendment 2026-12-23): `Upgrade`, `Sidegrade`, `Downgrade`, `Not
-  for this build`, `Not yet`, `Can't tell`, `Keep`, `Vendor`, `Not
-  checked`, `Risky`, `No risky mods`
+  for this build`, `Not yet`, `Can't tell`, `Better numbers`, `Worse
+  numbers`, `Keep`, `Vendor`, `Not checked`, `Risky`, `No risky mods`
 - a verdict code this version does not know: `Not checked`, head `Not
   checked vs <slot>`, line `See the dashboard`, dashboard `Not checked:
   AshLight has no verdict for this item.`; an unknown error: `Can't check
   this item`, `See the dashboard`, `AshLight could not check this item.`
+- settled by a printed number, not by points: head `<word> vs <slot>`, line
+  `<DPS|Armour|Evasion|ES|Spirit|Block> <new>, yours <old>`, dashboard
+  `<word>: printed <line>. Its other mods do not change that.`; better or
+  worse in everything: line `Nothing on it is worse` / `Nothing on it is
+  better`, dashboard `Upgrade: no number or mod on it is worse, and
+  some are better.` / `Downgrade: no number or mod on it is better, and some
+  are worse.`; notice `Replaces <item>, with nothing worse.`; Play's kept
+  row `with no loss`
+- only a granted skill holds the answer back (still code `unsure`): head
+  `<Better numbers|Worse numbers> vs <slot>` (over 26 the word alone), no
+  points; dashboard `<word>: <change> Skills are not scored.`, then `Your
+  build uses <name>.` when the loaded build uses the skill lost or gained,
+  then the `Compared with` words. Line, over 26 the second form, and change:
+  - worn, skill lost: `You lose <old>` / `You lose its granted skill`; `you
+    lose <old> and get <new>.` (`you lose <old>.` with no new one)
+  - worn item grants none: `Adds <new>` / `Adds a granted skill`; `you get
+    <new>.`
+  - same skill: `<name> level <drops|rises>` / `Skill level drops` / `Skill
+    level rises`; `it grants level <n> <name>, yours level <n>.`; a plan's
+    `Plan's skill level is <n>`, `it grants level <n> <name>, the plan has
+    level <n>.`; a level not read `Granted skill differs`, `<name>: one
+    level was not read.`
+  - plan: `Plan's skill: <old>` / `Plan grants another skill`; `it grants
+    <new>, the planned one grants <old>.`, never "you lose"
 - can't tell, two items (`unsure`): head `Can't tell vs <slot>` (over 26:
   `Can't tell`); the line is the reason; dashboard `Can't tell: <reason>`:
   - `New mod not scored`: `this item has a mod that is not scored. It
@@ -63,11 +87,32 @@ a new or changed itemcheck template is edited here, not in design 0001.
   - `DPS <new>, yours <old>`: `DPS alone does not decide it: <new>, yours
     <old>.`; no numbers `DPS does not settle
     it`: `the printed DPS does not settle it.`
-  - `<Armour|Evasion|ES|Spirit> <new>, yours <old>`: `its mods and <armour|
-    evasion|energy shield|Spirit> disagree: <new>, yours <old>.`; over 26 `Base numbers disagree`; no numbers `the base
+  - `<Armour|Evasion|ES|Spirit> <new>, yours <old>`: `the mods alone do
+    not decide it. <Armour|Evasion|Energy shield|Spirit>: <new>, yours
+    <old>.`; over 26 `Base numbers disagree`; no numbers `the base
     numbers and the mods point different ways.`
-  - `Off-hand counts too`: `this weapon needs both hands. Your off-hand
-    counts too.`
+  - one defence up, another down: line `<up> up, <down> down`, the
+    dashboard `one defence is higher and another lower.` and both pairs,
+    `<Armour|Evasion|Energy shield>: <new>, yours <old>.`
+  - the DPS and defence reasons add `Quality differs: <new>%, yours
+    <old>%.` when it does (the numbers are compared as printed); so do
+    a verdict from points and one from better rolls (calc off)
+  - `Off-hand counts too`: `only one of the two weapons needs both hands.
+    The off-hand counts too.`
+  - `Both hands would change`: `it can't be held with what your other hand
+    holds now.` (either hand)
+  - `Granted skill differs`: `it grants <level n skill|no skill>, yours
+    <level n skill|none>.`, a planned item `the planned one grants <...>`;
+    no names `the granted skills differ and are
+    not scored.` A swap the loaded build does not mind keeps its answer and
+    adds `It grants <new>, yours <old>. Your build does not use <skill>.`
+  - `Sockets <n>, yours <n>`: `the rune socket count is <new>, yours <old>. Empty ones
+    are not scored.`; no numbers `Rune sockets differ`, `the rune sockets
+    differ, and empty ones are not scored.` Neither is said of a worn item
+    saved before these facts were kept
+  - `Charm slots <n>, yours <n>`: `the charm slot count is <new>, yours
+    <old>. Charm slots are not scored.`; no numbers `Charm slots differ`,
+    `the charm slots differ and are not scored.`
   - any other reason `See the dashboard`: `AshLight can't compare these two
     items.`
   - every reason but the old mod one then names the other side: `Compared
@@ -99,6 +144,21 @@ a new or changed itemcheck template is edited here, not in design 0001.
     is far above your level.`)
   - `Can't tell - no item`, `Nothing to compare with`; `Can't tell: AshLight
     does not know what you wear there.`
+- the way out: the dashboard sentence of `No build to compare`, `Plan is
+  level <n>, not used` and `Nothing to compare with` ends with `Check what
+  you wear here, pick I wear this, then check this again.` Play, in the
+  same order: `No build. Check what you wear here, pick I wear this, then
+  recheck.`, `Plan too high. Check what you wear here, pick I wear this,
+  recheck.`, `Your worn item is unknown. Check it, pick I wear this, then
+  recheck.` Only while the worn gear
+  setting is on, since the button is hidden without it
+- two weapons judged by their printed DPS (calc off): head `<Verdict> vs
+  <slot>`, no points; line `DPS <new>, yours <old>`; dashboard `<Verdict>:
+  printed DPS <new>, yours <old>. Its other mods do not change
+  that. Compared with your <slot> (<name>).`, with the quality sentence before
+  the last one when it differs
+- weights fitted to the main skill (decision 0024, 2026-12-23): the
+  dashboard's scoring line starts `Weighted for <skill> (<spell|attack>).`
 - not checked (error `not judged`): `Not checked - jewel`, `Jewels are not
   judged`, `AshLight does not judge jewels.`; `Not checked - flask`, `Flasks
   are not judged`, `AshLight does not judge flasks.`, with both numbers
@@ -108,7 +168,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
   kind is not judged`, `AshLight does not judge this kind of item.`
 - the other side by its source, dashboard only: `your worn <slot>`, `your
   build's <slot>` (a planned item), `your <slot>` when it is not stated;
-  the overlay head stays `vs <slot>`
+  the overlay head stays `vs <slot>`; beside a number the other side is
+  `yours <n>`, or `plan <n>` for a planned item (DPS, defences, quality)
 - uncut gem (wave 83 ruling 7; word `Not checked`; notes: gemadvice sheet):
   head `Level <n> <kind> gem` (level unknown: `Uncut <kind> gem`), no
   item name on the overlay and Play (the head has it); the dashboard's
@@ -129,9 +190,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
     `AshLight has no gem list yet, or your build names no gems.`
   - Play rows under `Gems your build plans`: `<gem>` with `can make` or
     `check in game`, over 5 the last is `+<n> more`. No line says the player owns a gem
-- levelling notes (`LEVEL_NOTES`; cardparts/keep.py prints the last two
-  today, the rest once it gives those statuses): `No
-  levelling rule covers this item.`, `Judged on mods only; base defence is
+- levelling notes (`LEVEL_NOTES`, printed by text/levelling.py): `None
+  of its mods counts toward the levelling rule for this item.`, `Judged on mods only; base defence is
   not checked.`, `Unique: its effect is not judged.`, `Keep or vendor needs
   the item identified first.`, `Keep or vendor needs your character level
   from Client.txt.` On Play a levelling answer shows its first note as the
@@ -139,19 +199,21 @@ a new or changed itemcheck template is edited here, not in design 0001.
 - dashboard stat rows (Last item card, web/tc.js `statRowText`; CL-3):
   `<slot>: <mod text> (<points>)`, e.g. `Ring: +35 to maximum Life (+35
   points)` or `Ring: +Some stat 4 (not counted)` (`not counted` is the
-  honest word for a mod AshLight cannot weigh); the points sit in
+  honest word for a mod AshLight cannot weigh), or `(not counted for your
+  skills)` when no enabled gem of the build can use the mod (minion and
+  trap skill levels, `Allies in your Presence`); the points sit in
   brackets like the sentence's `(<+n> points)`, never run on from the mod
   text after a bare space; with no points the row is `<slot>: <mod text>`
 - keep or vendor (TC-CAMPAIGN-KEEP, decision 0057, cardparts/keep.py):
-  with no build the overlay head is `<Keep|Vendor> - <k> of <n> met, Lv
-  <lv>` or, for a missed must check, `Vendor - no <label>, Lv <lv>`; over
-  26 characters `, Lv <lv>` drops (`Vendor - no move speed`), so the head
-  never clips and a count never reads like a pass (CARD-LINE-LIMIT-COPY)
+  the levelling heads and notes with nothing to compare against are in
+  [levelling.md](levelling.md)
 - item check scoring source (TC-DELTA, decision 0024, `_calc_text`):
   when Path of Building scored the item the overlay third line is `DPS
   <+pct>%, EHP <+pct>%` (a 0 base reads `unknown`) and the dashboard adds
   `Path of Building: this item in <slot> replaces <name>. DPS <+pct>%
-  (from <old> to <new>). EHP <+pct>% (from <old> to <new>).` (`this item
+  (from <old> to <new>). EHP <+pct>% (from <old> to <new>). Both items are
+  compared at the quality they can still reach, usually 20%.` (the last
+  sentence only here: never on the overlay or Play; `this item
   goes in the empty <slot> slot.` for an empty slot; `(the better of the
   <n> slots it fits)` after the slot when it fits several; MATH-COMPARE,
   decision 0032) and each other compared slot shows `Path of Building:
@@ -172,15 +234,20 @@ a new or changed itemcheck template is edited here, not in design 0001.
   the calc" under Settings, Checks in the AshLight window.` (off;
   RUN-NO-DEAD-ENDS: the Checks row's button, never a file) or
   `Scored with your stat weights. DPS and EHP are not shown because Path
-  of Building could not be reached. Try the check again.` (failed); with
+  of Building could not be reached. Try the check again.` (failed), or
+  `Scored with your stat weights. DPS and EHP are not shown because your
+  build is planned for a much higher level.` (plan ahead, calc on or off);
+  `Scored with your stat weights. DPS and EHP show once you are within 5
+  levels of this stage's end.` (a current
+  Kindler stage that ends more than 5 levels up, calc on or off); with
   PoB scoring, uncounted mods read `Not counted (the mod has no number):
   <mods>.`
 - cached PoB weights (MATH-WEIGHTS, `CALC_CACHED_TEXT`): with the calc
   off or failing but weights Path of Building measured earlier for the
   same build, the dashboard adds `Scored with the stat weights Path of
-  Building measured for this build earlier. DPS and EHP are not shown
-  because the Path of Building calc is off.` (off) or `... because Path
-  of Building could not be reached. Try the check again.` (failed) or
+  Building measured for this build earlier. To see DPS and EHP, press "Set
+  up the calc" under Settings, Checks in the AshLight window.` (off) or
+  `... DPS and EHP are not shown because Path of Building could not be reached. Try the check again.` (failed) or
   `... because its numbers for this item don't add up. Try the check
   again.` (implausible); uncounted mods read `Not counted (Path of
   Building has not measured

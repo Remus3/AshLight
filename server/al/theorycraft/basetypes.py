@@ -30,6 +30,8 @@ FILE_NAME = "base_items.json"
 MAX_BYTES = 64 * 1024 * 1024
 MAX_WORDS = 12
 SNAPSHOT, ADVANCED, SHAPE, AS_IS = "snapshot", "advanced", "shape", "as-is"
+STORED = "stored"  # a worn item's own record of its base (item.BASE_LINE)
+QUALITY_WORDS = ("Superior", "Exceptional")
 EXPLICIT_SECTIONS = ("explicit", "desecrated", "fractured")
 _OF_RE = re.compile(r"\s+of\s+", re.I)
 _CLASS_SPLIT = re.compile(r"(?<=[a-z])(?=[A-Z])")  # iteminfo._CLASS_SPLIT
@@ -129,6 +131,19 @@ def from_names(line, names):
             if hit:
                 return hit
     return None
+
+
+def strip_quality_word(line, names=None):
+    """(base, word) of a white or unidentified name line: "Superior" (it has
+    quality) and "Exceptional" stand in front of the base type and are no
+    part of it. A base really called that ("Exceptional Idol") stays when
+    the snapshot list knows it. word: None when nothing was taken off."""
+    if not isinstance(line, str):
+        return line, None
+    word, _sep, rest = line.partition(" ")
+    if word not in QUALITY_WORDS or not rest.strip() or (names or {}).get(line.lower()):
+        return line, None
+    return rest.strip(), word
 
 
 def _strip_start(line, word):

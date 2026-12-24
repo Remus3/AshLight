@@ -7,7 +7,8 @@ the change is read as how far the worn item is behind the plan. Only Path
 of Building's numbers are used (decision 0004): the DPS and EHP percent
 changes and their decision 0024 blend; nothing is recomputed.
 
-- pairs(): the (slot, worn item text) pairs, in model.SLOTS order.
+- pairs(): the (slot, worn item text) pairs, in model.SLOTS order; none
+  while the build is planned too far above the character.
 - measure(): one base calc and one swap per pair, at most MAX_CALLS calls
   and TIME_S seconds (inside R7, decisions 0024 and 0028); a cancel (a
   press) stops it before its next call. A swap PoB marks unusable (a weapon
@@ -26,7 +27,7 @@ import json
 import time
 
 from . import delta as delta_mod
-from . import kindler, model, worngear
+from . import evaluate, kindler, model, worngear
 
 MAX_CALLS = delta_mod.MAX_PROBES
 TIME_S = 12.0  # the R7 warm press ceiling (decision 0028)
@@ -36,13 +37,17 @@ FINAL, PARTIAL, FAILED, PENDING = "final", "partial", "failed", "pending"
 WHY_CALLS, WHY_TIME, WHY_CANCEL = "calls", "time", "cancelled"
 
 
-def pairs(build, store, character):
-    """[(slot, worn item text)] for slots with a worn and a planned item."""
+def pairs(build, store, character, level=None):
+    """[(slot, worn item text)] for slots with a worn and a planned item
+    the character could wear at `level` (evaluate.plan_item: none at all
+    while the build is a plan too far ahead). Flask and charm slots are
+    left out: DPS and EHP do not move for them."""
     if build is None or store is None:
         return []
     out = []
     for slot in model.SLOTS:
-        if build.equipped(slot) is None:
+        if slot.startswith(("Flask", "Charm")) or \
+                evaluate.plan_item(build, slot, level) is None:
             continue
         entry = store.entry(character, slot)
         if entry:

@@ -14,6 +14,10 @@ download and the calc read it: the picked spec is the active spec and the
 XML's <Tree activeSpec> attribute names it, so PoB's own unmodified load
 (TreeTab:Load, SetActiveSpec) selects the same spec in the bridge with no
 new bridge command. The player's pasted XML is kept for the share code.
+BUILD-NUMBERS-TRUTH: the numbers PoB saved in that XML belong to the tree it
+was saved with, so a followed build carries none of them (`stats` is empty
+until the store takes PoB's outputs for it, BuildStore.take_outputs); back on
+PoB's own spec the saved ones return.
 Nothing is fetched and nothing is run.
 """
 
@@ -110,6 +114,21 @@ def set_active_spec(xml, number):
     return xml[:tag.start()] + text + xml[tag.end():]
 
 
+def on_other_tree(build):
+    """BUILD-NUMBERS-TRUTH: True when the build is on another tree spec than
+    the one PoB saved its numbers with."""
+    return getattr(build, "pasted_xml", None) is not None
+
+
+def same_build(a, b):
+    """True when both are one build on one tree: a level-up or new outputs
+    make a new object for the same XML."""
+    if a is b:
+        return True
+    xml = getattr(a, "raw_xml", None)
+    return xml is not None and xml == getattr(b, "raw_xml", None)
+
+
 def follow(build, level):
     """The build with its tree spec picked for `level`. A build already on
     the picked spec, or one whose XML cannot be pointed at it (checked by a
@@ -122,7 +141,9 @@ def follow(build, level):
     lvl = level if isinstance(level, int) and not isinstance(level, bool) else None
 
     def pasted(matched):
-        return dataclasses.replace(build, raw_xml=base_xml, active_spec_index=pob_index,
+        stats = model.parse(base_xml).stats if on_other_tree(build) else build.stats
+        return dataclasses.replace(build, raw_xml=base_xml, stats=stats,
+                                   active_spec_index=pob_index,
                                    pasted_xml=None, pasted_spec_index=None,
                                    spec_by_level=matched, follow_level=lvl)
 
@@ -139,6 +160,6 @@ def follow(build, level):
         return pasted(False)
     if check.active_spec_index != idx or check.specs != build.specs:
         return pasted(False)
-    return dataclasses.replace(build, raw_xml=new_xml, active_spec_index=idx,
+    return dataclasses.replace(build, raw_xml=new_xml, active_spec_index=idx, stats={},
                                pasted_xml=base_xml, pasted_spec_index=pob_index,
                                spec_by_level=True, follow_level=lvl)

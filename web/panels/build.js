@@ -174,6 +174,8 @@
     return mods.length ? g.slot + ": " + g.name + " - " + mods.join("; ") : line;
   }
 
+  var noStats = null; // the page's own sentence for a build saved with no stats
+
   function renderBuild() {
     var v = T.buildView(buildDoc, getSnap());
     $("build-view").hidden = !v.loaded;
@@ -204,7 +206,10 @@
     });
     $("build-stats").replaceChildren(dl);
     if (I && typeof I.sync === "function") { I.sync(); }
-    $("build-stats-empty").hidden = v.stats.length > 0;
+    var none = $("build-stats-empty");
+    if (noStats === null) { noStats = none.textContent; }
+    none.textContent = v.statsNote || noStats;
+    none.hidden = v.stats.length > 0;
     setLine($("build-copy-status"), "");
     $("build-copy").setAttribute("aria-label", "Copy the build code for Path of Building");
 

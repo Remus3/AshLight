@@ -135,7 +135,10 @@
                url: safeTreeUrl(doc.tree_url) || safeTreeUrl(b.tree.url),
                jewels: Object.keys(b.tree.jewels || {}).length };
     }
-    return { loaded: true, title: title, levelLine: "Planned at " + planned + ".", you: you,
+    /* BUILD-NUMBERS-TRUTH: the core says why a followed tree has no numbers;
+       without that, the page's own "no stats saved" sentence stands */
+    var statsNote = typeof doc.stats_note === "string" ? doc.stats_note : "";
+    return { loaded: true, title: title, statsNote: statsNote, levelLine: "Planned at " + planned + ".", you: you,
              stats: stats, gear: gear, skills: skills, tree: tree,
              notes: typeof b.notes === "string" ? b.notes.trim() : "",
              code: doc.code || "" };

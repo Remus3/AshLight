@@ -166,6 +166,38 @@ Level: 12
 <description>
 ```
 
+### Shapes seen in public pastes (2026-12-23)
+
+109 PoE2 item texts that players pasted into public Exiled Exchange 2 issues
+(https://api.github.com/repos/Kvan7/Exiled-Exchange-2/issues, accessed
+2026-12-23). They are other people's posts, so no text is stored here; the
+fixtures in tests/item_facts_fixtures.py are constructed in the same shapes.
+They were posted because something went wrong, so counts are not rates.
+
+- Requirements are one line: `Requires: Level 72, 149 (unmet) Str`. The mark
+  stands between the number and the attribute, after a level
+  (`Level 60 (unmet)`), and can be `(augmented)` when a modifier lowers it.
+  Without a level the attribute can be a full word
+  (`Requires: 78 (unmet) Intelligence`). Gems print a second line
+  (`Requires: Bow`).
+- Damage: `Physical Damage: 41-76 (augmented)`, one line per single element
+  with its type in brackets (`Cold Damage: 121-186 (cold)`), and one line for
+  several (`Elemental Damage: 66-125 (fire), 4-135 (lightning)`). Numbers
+  from 1,000 carry a comma.
+- `Attacks per Second`, `Armour`, `Evasion Rating`, `Energy Shield` and
+  `Spirit` are a number with an optional `(augmented)`.
+- A magic mana flask: `Recovers 155 (augmented) Mana over 3 Seconds`.
+- A modifier can print two or three lines under one advanced header.
+- Fixed lines end with ` EM-DASH Unscalable Value`, word options carry a
+  word range (`Topaz(Amethyst-Topaz)`). The saved copies had lost the dash
+  character itself, so the parser accepts any sign there.
+- White items read `Superior <base>` or `Exceptional <base>`.
+- `Unidentified` is a section of its own.
+
+Still with no real text behind them: the "You cannot use this item" line and
+where it stands, a life or hybrid flask, chaos damage on a weapon, an
+unidentified item with quality, and a hidden rune beside a modifier.
+
 ## 4. Mapping text mods to trade API stat ids
 
 - Official data: `GET https://www.pathofexile.com/api/trade2/data/stats` returns `{ "result": [ groups ] }`.

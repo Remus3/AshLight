@@ -17,9 +17,11 @@
      only, never a trade call).
    - actions: at most 2. "Details" is rendered only once #evalbox sits in
      a tab other than Play (after PLAY-LEGACY-OUT-2) and shows that tab;
-     "I wear this" only while snap.play.item.can_wear is set (TC cluster,
-     F-070) and posts /api/wear (no clipboard read: the core files the
-     last checked item).
+     "I wear this" shows on a gear check, and on one with nothing to
+     compare against too: the filed item is what the next check compares
+     with (wearable(), F-070, decision 0052). It posts /api/wear (no
+     clipboard read: the core files the last checked item) and then says
+     whether that was saved, until the next press.
    Empty (no press yet): 3 muted rows that teach the press with the bound
    item key (snap.hotkeys.eval.key; with none bound, the words "the item
    check key", never a default the client may not have bound: F-026) and
@@ -67,6 +69,13 @@
   var DETAILS_LABEL = "Details";
   var WEAR_LABEL = "I wear this";
   var WEAR_PATH = "/api/wear";
+  var WORN_OFF = "worn gear off";  // core.py WORN_OFF
+  var WORN_LABEL = "Saved as worn";
+  var WEAR_FAILED = "Not saved. Try again.";
+  // eval errors of a gear item that only lacks something to compare with
+  var NO_COMPARATOR = ["no build loaded", "plan ahead", "slot unknown"];
+  // never compared by the check, but worn: the next flask reads against it
+  var UNJUDGED_WORN = /\b(flask|charm)s?$/i;
   var EMPTY_WORD = "Nothing checked yet";
   var EMPTY_GLYPH = "[ ]";
   var EMPTY_ROWS = 3;
@@ -153,6 +162,24 @@
     return out;
   }
 
+  /* Can the last checked item be filed as worn? Gear the check compared, or
+     gear with nothing to compare against. Not an item whose mods are
+     hidden, nor one the character cannot use yet. */
+  function wearable(snap) {
+    var ev = isObj(snap) && isObj(snap.eval) ? snap.eval : null;
+    if (!ev || ev.waystone || ev.unidentified === true) { return false; }
+    if (ev.ok === true) { return ev.verdict !== "later"; }
+    var item = isObj(ev.item) ? ev.item : {};
+    return NO_COMPARATOR.indexOf(ev.error) >= 0 ||
+      (ev.error === "not judged" && UNJUDGED_WORN.test(str(item.item_class)));
+  }
+
+  /* The press a card belongs to: a later stage of it keeps the time. */
+  function pressOf(snap) {
+    var ev = isObj(snap) && isObj(snap.eval) ? snap.eval : null;
+    return ev && typeof ev.at === "number" ? ev.at : null;
+  }
+
   /* snap -> what I shows, or null before the first snapshot. */
   function model(snap) {
     if (!isObj(snap)) { return null; }
@@ -182,7 +209,8 @@
       price: asking ? { value: asking, source: "" }
         : { value: str(price.value), source: str(price.source) },
       links: safeLinks(it.links),
-      canWear: it.can_wear === true,
+      canWear: wearable(snap),
+      press: pressOf(snap),
       stage: str(it.stage)
     };
   }
@@ -222,6 +250,10 @@
   // the region's nodes, made once by wire() (or the first paint)
   var nodes = blankNodes();
   var wired = { tabs: null, api: null };
+  // the press the wear button speaks about (null: none yet)
+  var wornPress = null;
+  // the worn_gear switch is off (the core said so): nothing to offer
+  var wornOff = false;
 
   function build(doc) {
     if (nodes.doc === doc && nodes.root) { return nodes; }
@@ -308,17 +340,38 @@
 
   /* I wear this: the player's click files the last checked item as worn
      (POST /api/wear, no body text: the core uses the last check; never a
-     clipboard read). The button rests until the next state push. */
+     clipboard read). The button rests on "Saved as worn" until the next
+     press; a failed save says so and can be clicked again. With the
+     worn_gear switch off the button goes away until the page loads again.
+     An answer that comes after the next press changes nothing. */
   function wear(apiFn, button) {
     if (typeof apiFn !== "function") { return false; }
+    var press = wornPress;
+    function done(ok) {
+      if (!button || press !== wornPress) { return; }
+      button.disabled = ok;
+      setText(button, ok ? WORN_LABEL : WEAR_FAILED);
+      // the button's own text is in no live region: the header line says it
+      if (wired.tabs && typeof wired.tabs.say === "function") {
+        wired.tabs.say(nodes.doc, button.textContent);
+      }
+    }
     if (button) { button.disabled = true; }
     try {
       var p = apiFn("POST", WEAR_PATH, {});
       if (p && typeof p.then === "function") {
-        p.then(null, function () { if (button) { button.disabled = false; } });
+        p.then(function (r) {
+          var worn = isObj(r) && isObj(r.worn) ? r.worn : {};
+          if (worn.error === WORN_OFF) {  // a retry could never succeed
+            wornOff = true;
+            if (button) { button.hidden = true; }
+            return;
+          }
+          done(worn.ok === true);
+        }, function () { done(false); });
       }
     } catch (e) {
-      if (button) { button.disabled = false; }
+      done(false);
       return false;
     }
     return true;
@@ -401,8 +454,12 @@
     paintLinks(n, m.links);
     var tab = detailsTab(doc);
     show(n.details, !!tab);
-    show(n.wear, m.canWear && typeof wired.api === "function");
-    if (!m.canWear) { n.wear.disabled = false; }
+    show(n.wear, m.canWear && !wornOff && typeof wired.api === "function");
+    if (m.press !== wornPress) {  // a new press: the button starts over
+      wornPress = m.press;
+      n.wear.disabled = false;
+      setText(n.wear, WEAR_LABEL);
+    }
     show(n.root, true);
     return m;
   }
@@ -416,6 +473,8 @@
   /* Tests only: forget the nodes made for an earlier document. */
   function reset() {
     nodes = blankNodes();
+    wornPress = null;
+    wornOff = false;
     wired.tabs = null;
     wired.api = null;
   }
@@ -433,6 +492,7 @@
     DEFAULT_CARD_S: DEFAULT_CARD_S, DETAILS_LABEL: DETAILS_LABEL, WEAR_LABEL: WEAR_LABEL,
     EMPTY_WORD: EMPTY_WORD, ROW_CHARS: ROW_CHARS,
     model: model, itemKey: itemKey, cardTime: cardTime, emptyRows: emptyRows,
+    WORN_LABEL: WORN_LABEL, WEAR_FAILED: WEAR_FAILED, wearable: wearable,
     askingPrice: askingPrice, wrapRows: wrapRows, detailsTab: detailsTab,
     showDetails: showDetails, wear: wear, paint: paint, wire: wire, reset: reset, spec: spec
   };

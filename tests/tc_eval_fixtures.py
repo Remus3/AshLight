@@ -17,7 +17,7 @@ Armour: 88 (augmented)
 --------
 Requirements:
 Level: 45
-Str: 30 (unmet)
+Str: 30
 --------
 Sockets: S S
 --------
@@ -153,3 +153,8 @@ Implicits: 1
 \t</Items>
 </PathOfBuilding2>
 """
+
+# The same build and gloves for a character in the first areas (levels 4 to
+# 6): a plan judges within five levels only, an item only once it is usable.
+LOW_BUILD_XML = EVAL_BUILD_XML.replace('level="80"', 'level="6"')
+LOW_GLOVES = RARE_GLOVES.replace("Level: 45", "Level: 3")

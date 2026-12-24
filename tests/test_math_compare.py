@@ -70,7 +70,10 @@ def test_explicit_slot_still_wins():
 def test_card_names_the_replaced_item_and_the_swap_delta():
     t = eval_card_text(_card(RARE_GLOVES, model.parse(EVAL_BUILD_XML), FakeCalc()))
     assert t["calc"] == ("Path of Building: this item in Gloves replaces Old Grip. "
-                         "DPS -36% (from 100 to 64). EHP +12.7% (from 4720 to 5320).")
+                         "DPS -36% (from 100 to 64). EHP +12.7% (from 4720 to 5320). "
+                         "Both items are compared at the quality they can still reach, "
+                         "usually 20%.")
+    assert "quality" not in t["line"] + t["sentence"]
     assert t["line"] == "DPS -36%, EHP +12.7%"
     assert t["comparisons"][0]["calc"] == "Path of Building: DPS -36%, EHP +12.7%."
 
@@ -86,15 +89,11 @@ def test_card_two_rings_headline_is_the_better_slot_and_other_slot_has_its_line(
     assert "EHP " in other["calc"]
 
 
-def test_card_empty_slot_wording():
+def test_card_for_an_empty_planned_slot_compares_nothing():
     b = model.parse(EVAL_BUILD_XML.replace('\t\t\t<Slot name="Gloves" itemId="1"/>\n', ""))
     t = eval_card_text(_card(RARE_GLOVES, b, FakeCalc()))
-    assert t["calc"].startswith("Path of Building: this item goes in the empty Gloves "
-                                "slot. DPS ")
-    nameless = dict(_card(RARE_GLOVES, b, FakeCalc()))
-    nameless["comparisons"] = [dict(nameless["comparisons"][0], slot=None)]
-    nameless["slot"] = None
-    assert "goes in the empty slot. DPS " in eval_card_text(nameless)["calc"]
+    assert t["head"].startswith("Can't tell") and t["calc"] == ""
+    assert t["comparisons"] == []
 
 
 def test_card_without_calc_has_no_per_slot_pob_line():

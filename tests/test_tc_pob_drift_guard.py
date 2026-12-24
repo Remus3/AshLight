@@ -121,6 +121,8 @@ SHAPE = [
      '"(more/less)"'),
     ("Classes/Item.lua", r"function\s+ItemClass:NormaliseQuality\s*\(",
      "Item:NormaliseQuality()", "NormaliseQuality"),
+    ("Classes/Item.lua", r"function\s+ItemClass:BuildModList\s*\(",
+     "Item:BuildModList()", "item:BuildModList"),
     ("Classes/Item.lua", r"function\s+ItemClass:GetPrimarySlot\s*\(",
      "Item:GetPrimarySlot()", "GetPrimarySlot"),
     ("Classes/ItemSlotControl.lua", r"function\s+ItemSlotClass:SetSelItemId\s*\(",

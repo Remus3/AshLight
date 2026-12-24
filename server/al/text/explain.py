@@ -7,7 +7,7 @@ logic and imports these names (plug/explain.<name> is the same object).
 Pure constants and one pure helper; stdlib only.
 """
 
-from .itemcheck import MARK_WORDS, VERDICT_FALLBACK, VERDICT_WORD
+from .itemcheck import MARK_WORDS, NUMBERS_WORD, VERDICT_FALLBACK, VERDICT_WORD
 
 DAY_S = 86400.0
 
@@ -54,7 +54,8 @@ PRESS_VERDICT = "The item was checked. Verdict: {word}."
 # The unsettled words are left out: the row then keeps its own
 # words, which send the player to the item card for the reason
 PRESS_VERDICTS = tuple(w for w in MARK_WORDS
-                       if w not in (VERDICT_FALLBACK, VERDICT_WORD["unsure"]))
+                       if w not in (VERDICT_FALLBACK, VERDICT_WORD["unsure"],
+                                    *NUMBERS_WORD.values()))
 PRESS_FIX = ("Press the key again. If it keeps failing, copy this report and "
              "add it to a new issue on the AshLight issues page.")
 AGE_UNDER_5 = "under 5 min ago"
