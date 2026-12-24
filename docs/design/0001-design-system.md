@@ -766,6 +766,7 @@ Generation rules:
    - calcwhy: [`docs/design/copy/calcwhy.md`](copy/calcwhy.md)
    - confighonest: [`docs/design/copy/confighonest.md`](copy/confighonest.md)
    - worngap: [`docs/design/copy/worngap.md`](copy/worngap.md)
+   - wornplan: [`docs/design/copy/wornplan.md`](copy/wornplan.md)
    - supportrank: [`docs/design/copy/supportrank.md`](copy/supportrank.md)
    - savedsearch: [`docs/design/copy/savedsearch.md`](copy/savedsearch.md)
    - checkeditems: [`docs/design/copy/checkeditems.md`](copy/checkeditems.md)

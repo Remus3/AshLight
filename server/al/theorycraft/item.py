@@ -73,9 +73,12 @@ _TIER_RE = re.compile(r"\((?:Tier|Rank):\s*(\d+)\)")
 _PNUM = r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)"
 _MARKS = r"((?:\s*\((?:augmented|unmet)\))*)"
 UNMET = "(unmet)"
-_REQ_LEVEL_RE = re.compile(r"Level:?\s+" + _PNUM + _MARKS, re.I)
 _REQ_ATTR_RE = re.compile(
     _PNUM + _MARKS + r"\s+(Str(?:ength)?|Dex(?:terity)?|Int(?:elligence)?)" + _MARKS, re.I)
+_REQ_NAMED_RE = re.compile(  # "Str 62"
+    r"(Str(?:ength)?|Dex(?:terity)?|Int(?:elligence)?):?\s+" + _PNUM + _MARKS, re.I)
+# "Level 40" at the start of a list, also with only a comma or a space after
+_REQ_FIRST_RE = re.compile(r"Level:?\s+(\d{1,3})(?!\d)" + _MARKS + r"(?:\s*,\s*|\s+|$)", re.I)
 _FACT_RE = re.compile(r"\+?" + _PNUM + r"%?" + _MARKS)
 _DAMAGE_RE = re.compile(_PNUM + r"-" + _PNUM + _MARKS + r"(?:\s*\(([a-z]+)\))?" + _MARKS, re.I)
 _RECOVER_RE = re.compile(_PNUM + _MARKS + r"\s+(Life|Mana)", re.I)
@@ -87,6 +90,20 @@ DAMAGE_TYPES = ("physical", "fire", "cold", "lightning", "chaos", "elemental")
 _FACT_KEYS = {"armour": "armour", "evasion rating": "evasion", "evasion": "evasion",
               "energy shield": "energy_shield", "spirit": "spirit",
               "attacks per second": "attacks_per_second"}
+# Printed properties that are known and are no unread part of the item; any
+# other property of plain gear is reported (a new defence, say). A granted
+# skill is known but never scored: a caller reads properties["Grants Skill"].
+_KNOWN_KEYS = frozenset((
+    "critical hit chance", "critical strike chance", "reload time", "block chance",
+    "chance to block", "weapon range", "grants skill", "radius", "limited to", "stack size",
+    "charm slots", "requires class", "area level", "item quantity", "item rarity",
+    "monster effectiveness", "monster level", "monster rarity", "monster pack size",
+    "pack size", "revives available", "waystone tier", "waystone drop chance"))
+# help sentences the game prints under an item, and flavour text (quoted, or
+# trailing off): the only sentences of a plain item that are not reported
+_HELP_RE = re.compile(
+    r"(?:Right click to |Can be used in |Can only be equipped if |Can only hold charges "
+    r"|Used automatically when |Place (?:into|in) |Take this item to |Refill at )")
 MAX_FACT = 10 ** 6  # a printed number over this is no item's number
 MAX_UNREAD, MAX_UNREAD_TEXT = 20, 200
 PLAIN_RARITIES = ("NORMAL", "MAGIC", "RARE")  # their lines hold no flavour text
@@ -321,7 +338,7 @@ def _parse_header(text):
             section = sec
             break
     return {"kind": kind, "name": name_m.group(1) if name_m else None,
-            "tier": int(tier_m.group(1)) if tier_m else None, "section": section}
+            "tier": _first_int(tier_m.group(1)) if tier_m else None, "section": section}
 
 
 def _mod(line, header, implicit_left, at=DEFAULT_RANGE):
@@ -392,12 +409,11 @@ def _body(item, lines, state):
     """Classify the lines of one non-header section."""
     header = None
     in_reqs = False
-    in_reminder = False
+    reminder_end = 0  # the lines before this one belong to a reminder text
     section_has_mods = False
-    for raw in lines:
+    for at_line, raw in enumerate(lines):
         line = raw
-        if in_reminder:  # a reminder text over several lines
-            in_reminder = not line.endswith(")")
+        if at_line < reminder_end:
             continue
         adv = _ADV_HEADER_RE.match(line)
         if adv:
@@ -410,16 +426,20 @@ def _body(item, lines, state):
         if not line:
             continue
         low = line.lower()
+        if line.startswith("(") and line.count("(") > line.count(")"):
+            reminder_end = _reminder_end(lines, at_line)
+            if not reminder_end:  # never closed: the next lines still count
+                _unread_line(item, line)
+            continue
         if line.startswith("(") and line.endswith(")"):
             continue  # reminder text
-        if line.startswith("(") and ")" not in line:
-            in_reminder = True
-            continue
         if low.startswith(CANNOT_USE):
             item.flags["cannot_use"] = True
             continue
         if line.endswith(".") and header is None and not _has_tag(line):
-            continue  # flavour, help or description text: mods carry no full stop
+            # flavour, help or description text: mods carry no full stop
+            _unread_line(item, line)
+            continue
         flask = _FLASK_PROP_RE.match(line)
         if flask and not any(c.isdigit() for c in flask.group(2)):
             flask = None
@@ -479,13 +499,33 @@ def _body(item, lines, state):
             # next header or the end of the section
             mod = _mod(line, header, state.get("implicits", 0) > 0, at)
         if mod is None:
-            if item.rarity in PLAIN_RARITIES:
-                item.note_unread("line", line)
+            _unread_line(item, line)
             continue  # flavour or help text
         if state.get("implicits", 0) > 0 and not _TAG_RE.search(raw):
             state["implicits"] -= 1
         section_has_mods = True
         item.mods.append(mod)
+
+
+def _unread_line(item, line):
+    """Report a dropped line, but no known help or flavour text and nothing
+    of a unique: its flavour has no mark that tells it from an effect."""
+    if item.rarity in PLAIN_RARITIES and not (
+            _HELP_RE.match(line) or line.startswith('"') or line.endswith("...")):
+        item.note_unread("line", line)
+
+
+def _reminder_end(lines, start):
+    """The index after the line that closes the bracket opened on line
+    `start`, or 0 when this section (or the next header) comes first."""
+    depth = 0
+    for i in range(start, len(lines)):
+        if _ADV_HEADER_RE.match(lines[i]):
+            break
+        depth += lines[i].count("(") - lines[i].count(")")
+        if depth <= 0:
+            return i + 1
+    return 0
 
 
 def _has_tag(line):
@@ -495,7 +535,8 @@ def _has_tag(line):
 
 def _first_int(text):
     m = re.search(r"\d+", text or "")
-    return int(m.group(0)) if m else None
+    # int() refuses a text of thousands of digits
+    return int(m.group(0)) if m and len(m.group(0)) <= 9 else None
 
 
 def _printed(text):
@@ -504,19 +545,43 @@ def _printed(text):
     return n if n is not None and n <= MAX_FACT else None
 
 
+def _attributes(part):
+    """[(key, number, unmet)] of "62 Str" / "Str 62", one or several with
+    only spaces between them; [] when any of it does not parse."""
+    out, pos = [], 0
+    while pos < len(part):
+        m = _REQ_ATTR_RE.match(part, pos)
+        name, num = (m.group(3), m.group(1)) if m else (None, None)
+        if m is None:
+            m = _REQ_NAMED_RE.match(part, pos)
+            name, num = (m.group(1), m.group(2)) if m else (None, None)
+        n = _printed(num) if m else None
+        if n is None or (m.end() < len(part) and not part[m.end()].isspace()):
+            return []
+        out.append((name[:3].lower(), n, UNMET in m.group(0).lower()))
+        pos = m.end()
+        while pos < len(part) and part[pos].isspace():
+            pos += 1
+    return out
+
+
 def _requires(item, value):
-    """"Level 72, 149 (unmet) Str": every part is a fact or is unread."""
-    for part in re.split(r",\s+", value):
-        level = _REQ_LEVEL_RE.fullmatch(part)
-        attr = None if level else _REQ_ATTR_RE.fullmatch(part)
-        m = level or attr
-        n = _printed(m.group(1)) if m else None
-        if n is None:
+    """"Level 72, 149 (unmet) Str", also "Level 40,62 Str" and "Level 40
+    Str 62": every part is a fact or is unread."""
+    got = []
+    first = _REQ_FIRST_RE.match(value)
+    if first:
+        got.append(("level", int(first.group(1)), UNMET in first.group(2).lower()))
+        value = value[first.end():]
+    # a comma before three digits groups thousands ("1,012 Str")
+    for part in re.split(r",\s+|,(?!\d{3}(?!\d))", value) if value else ():
+        attrs = _attributes(part)
+        if not attrs:
             item.note_unread("requirement", part)
-            continue
-        key = "level" if level else attr.group(3)[:3].lower()
+        got += attrs
+    for key, n, unmet in got:
         item.requirements[key] = n
-        if UNMET in part.lower() and key not in item.unmet:
+        if unmet and key not in item.unmet:
             item.unmet += (key,)
 
 
@@ -531,6 +596,9 @@ def _fact(item, key, value, line):
             item.note_unread(name, line)
     elif key.endswith(" damage") and item.rarity != "GEM":
         _damage(item, key[:-len(" damage")], value, line)
+    elif item.item_class and key not in _KNOWN_KEYS:
+        # Path of Building's texts name no item class; their keys are its own
+        _unread_line(item, line)
 
 
 def _damage(item, kind, value, line):
