@@ -95,7 +95,12 @@ CALC_TESTS = {
         "test_live_reference_build_through_kindler_matches_the_bridge",
         "test_live_real_templates_score_and_repeat_byte_identical",
         # KINDLER-GEM-VARIANT
-        "test_live_every_early_attack_skill_scores_above_zero"},
+        "test_live_every_early_attack_skill_scores_above_zero",
+        # KINDLER-TRUTH
+        "test_live_a_gem_with_weapon_variants_scores_by_its_skill_id",
+        "test_live_every_stage_uses_its_act_settings_and_fitting_supports",
+        "test_live_a_support_swap_does_not_lower_the_skill_it_serves",
+        "test_live_every_support_scores_at_least_as_high_as_without_it"},
     # KINDLER-PLAN-LIVE
     "tests/test_kindler_plan_live.py": {
         "test_live_plan_ranks_item_focus_by_pob_weights_and_repeats"},
