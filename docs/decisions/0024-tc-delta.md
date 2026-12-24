@@ -166,9 +166,25 @@ Decision: weight profile from main-skill tags. With the calc off the
 default weights are fitted to the build's main skill
 (`theorycraft/profile.py`). The basis comes only from the gem tags of the
 first enabled active gem in the build's main skill group
-(mainSocketGroup), read from the cached repoe-fork gems snapshot (decision
+(mainSocketGroup) that is not a utility gem, read from the cached repoe-fork gems snapshot (decision
 0009), found by PoB's gem id, then its skill id, then its name. Never from
 the class, the ascendancy or the weapon.
+
+Refinement of ruling 5 (review, 2026-12-24): a buff, a curse or a move that
+does not hit never decides. Barrage carries the buff and spell tags and no
+attack tag, so first in a bow's main group it zeroed attack speed and added
+damage; Blink, Arctic Armour, Despair and Temporal Chains did the same. The
+next enabled active gem is looked at instead; when none is left the answer
+is `no_kind` and the defaults stay. A move with the attack tag or an element
+(Leap Slam) hits, so it still decides. So does an attack that also buffs
+(Toxic Domain, Staggering Palm, Walking Calamity), unless it is persistent
+or a warcry (the heralds, Ancestral Cry). A minion gem is never passed over,
+a minion buff or curse (Raging Spirits, Bone Offering) included: a later
+spell in the group must not weigh a minion build for casting, and no basis
+is only "unsure" where a wrong one is a firm verdict. Read over the whole
+gem table. Cost: a build whose damage comes from a passed-over gem (a
+herald, or a spell the export tags as a buff, such as Mana Tempest) keeps
+the defaults or takes the next gem's basis.
 
 - `spell`: attack speed, accuracy, physical and added weapon damage and
   the attack-only lines weigh 0; levels and increased damage of an element
@@ -181,7 +197,7 @@ the class, the ascendancy or the weapon.
   tag (Spark has the projectile tag, and PoB gives it those levels).
 - No basis, today's defaults unchanged: no build, no snapshot, no or a
   disabled main group, a gem the snapshot does not name (it is never
-  skipped for a later gem), a name whose gems differ in tags, both tags,
+  skipped for a later gem), only utility gems, a name whose gems differ in tags, both tags,
   neither tag (minion, meta and buff gems), or a minion tag.
 - The player's rows always win: a changed, added or removed row is never
   touched. An edit back to exactly the default value is not stored
@@ -198,9 +214,12 @@ Sizes. The existing default sizes stay: they are AshLight's judgement
 (decision 0004 phase 1), never measured, and this ruling does not re-size
 them. Each new row is an existing row's size times the ratio Path of
 Building v0.26.0 measured between the two lines (percent DPS per point,
-`delta.mod_weights`, 2026-12-23; 10 builds, 16 build and slot pairs: Kindler
-templates on tree 1_0 plus the public reference export, and 4 more with the
-main gem swapped, held out of the sizing). "PoB alone" means the wording is
+`delta.mod_weights`, 2026-12-23), where one was measured; sizes by analogy or
+judgement say so. 10 sizing builds gave 16 build and slot pairs: 9 stage
+builds from 4 Kindler templates on tree 1_0, plus the public reference export. 4 held-out builds
+were run (Fireball, Contagion, Gas Arrow, Rolling Slam; all from the same
+templates, 3 with the main gem swapped). An 11th sizing build (level 70 Earthquake) and 5
+more held-out ones were planned and not run. "PoB alone" means the wording is
 in the pinned ModItem.lua and not in the cached repoe-fork
 stat_translations; every other wording is in both.
 
@@ -210,26 +229,36 @@ stat_translations; every other wording is in both.
 - `+# to Level of all Fire Spell Skills` 15, `+# to Level of all Cold
   Spell Skills` 15, `+# to Level of all Lightning Spell Skills` 15, `+# to
   Level of all Chaos Spell Skills` 15, `+# to Level of all Physical Spell
-  Skills` 15: equal to all Spell Skills for the matching element in PoB
-  (ratio 1.0).
+  Skills` 15: measured equal to all Spell Skills (ratio 1.0) for lightning
+  (3 builds), fire and chaos (one held-out build each). Cold and physical
+  were not measured: no cold or physical spell was run. Theirs is by analogy.
 - `#% increased Fire Damage` 1, `#% increased Cold Damage` 1, `#%
-  increased Lightning Damage` 1, `#% increased Chaos Damage` 1: 0.94 to
-  1.0 times increased Spell Damage for a matching spell.
+  increased Lightning Damage` 1, `#% increased Chaos Damage` 1: for a
+  matching spell, lightning 0.96 to 1.0 times increased Spell Damage, fire
+  0.94 and chaos 1.0 (one held-out build each). Cold was not measured for a
+  cold spell; its size is by analogy.
 - `#% increased Critical Hit Chance for Spells` 0.5, `#% increased
   Critical Spell Damage Bonus` 0.5: equal to the general critical lines
   for a spell (ratio 1.0).
 - `Adds # to # Fire damage to Attacks` 1, `Adds # to # Cold damage to
   Attacks` 1, `Adds # to # Lightning damage to Attacks` 1, `Adds # to #
   Physical Damage to Attacks` 1.5: equal to the plain added lines for the
-  elements (ratio 1.0) and on a ring for physical; 0.6 to 1.0 for physical
-  in the weapon slot, where the plain line is local.
+  elements (ratio 1.0) and on a ring for physical. In the weapon slot, where
+  the plain line is local, physical is 0.27 (the level 90 reference bow) to
+  0.84, so 1.5 is too much there.
 - `Gain #% of Damage as Extra Fire Damage` 1, `Gain #% of Damage as
   Extra Cold Damage` 1, `Gain #% of Damage as Extra Lightning Damage`
   1, `Gain #% of Damage as Extra Chaos Damage` 2, `Gain #% of Damage as
-  Extra Physical Damage` 0.5: PoB's ratio to increased Spell Damage for spells is about 1.0 for the elements
-  (0.9 to 2.1), and chaos and physical are 2 and 0.5 times fire (medians).
-  Attacks measure about twice that; one size for both is a judgement. 1.5
-  was tried and agreed less often, in the sizing builds and the held-out ones.
+  Extra Physical Damage` 0.5: medians over the sizing spells, times
+  increased Spell Damage: fire 1.0 (0.86 to 1.46), cold 1.04 (1.0 to 1.51),
+  lightning 1.85 (0.96 to 2.1), chaos 2.0 (1.71 to 2.91), physical 0.5 (0.43
+  to 0.73). One size for the three elements undersells lightning; that, and
+  using the spell sizes for attacks too, is a judgement (for an attack fire
+  is 1.1 to 11 times increased Attack Damage, median 1.9 over the sizing
+  builds). 1.5, 3 and 0.75 were tried and agreed less often. The held-out
+  results were in view when 1 was chosen, so they influenced that one choice
+  and are not independent evidence for it; the sizing builds alone also
+  favour 1.
 
 Agreement with PoB's order, over all pairs of offence lines at a typical
 roll (the median of PoB's ModItem tiers) whose PoB effect differs by more
@@ -245,6 +274,39 @@ unless marked held out.
 - minion (no basis, unchanged): 34% and 50%.
 - Worse: the level 15 mace on the helpful lines falls (68% to 60%), because
   flat added damage on a starter weapon outweighs everything there.
+
+Evidence: `tests/tc_profile_evidence.py agree` prints these figures and the
+ones per build from the committed table of PoB's numbers
+(`tests/fixtures/tc_profile/pob_weights.json`: percent DPS per point and
+the typical rolls, no build). `measure` runs PoB again; the reference build
+is a player's public export and is not committed.
+
+Offence lines (`profile.is_offence`; review, 2026-12-24). An unread offence
+line blocks a firm verdict, so a missed one gives a false verdict and an
+extra one a needless "unsure". The rule was read against all 3017 item
+wordings of the cached modifier data and the pinned ModItem.lua: 1139
+count (908 before the review). `tests/tc_profile_evidence.py lines` lists
+every wording that does not count, those holding an offence word first.
+Exposure, broken armour (Break Armour, Armour Break Duration), Cooldown
+Recovery Rate and uses, and "Warcries Empower additional Attacks" count: they
+raise damage directly, some only for some skills. Out on purpose:
+
+- damage taken, prevented, avoided or reflected, damage reduction, armour
+  against elements, block chance, critical hits against the character; a
+  line that only uses one of these as its condition or scale ("per #% Chance
+  to Block Attack Damage", "if you've Blocked Recently") does count;
+- leech and recovery amounts ("Damage while Leeching" does count);
+- ailments on the character;
+- arrow, bolt and projectile speed, warcry, weapon swap, mark, mine
+  detonation and totem placement speed;
+- indirect lines: area of effect, stun, freeze and other build-up, maim,
+  daze, blind, charges, Rage, Onslaught, Unholy Might and other buffs, meta
+  skill energy, attributes, costs, skill, curse and
+  totem durations, minion and totem limits, triggered and granted skills;
+- keystones and one-off unique effects that name no stat (Resolute Technique,
+  Projectiles Split); ruling 12 already reads a unique as unsure;
+- the first game's "Socketed Gems are Supported by" lines, which are in the
+  export and not in this game.
 
 Limits: the minion builds keep today's defaults and agree badly (no minion
 row exists). Sizes are one number per line, while PoB's depend on the build

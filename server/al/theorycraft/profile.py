@@ -4,7 +4,8 @@
 With the calc off an item is scored by hand weights. Those knew nothing of
 the build, so attack speed scored for a caster and spell damage for a bow.
 The profile comes ONLY from the gem tags of the first enabled active gem in
-the build's main skill group (PoB's mainSocketGroup), read from the cached
+the build's main skill group (PoB's mainSocketGroup) that is not a utility
+gem (a buff, a curse, a move that does not hit), read from the cached
 repoe-fork gems snapshot (decision 0009). Never from the class, the
 ascendancy, the weapon or a guess: anything unclear keeps the defaults.
 
@@ -22,8 +23,9 @@ ascendancy, the weapon or a guess: anything unclear keeps the defaults.
 
 NEW_ROWS holds the 1.0 wordings the default table lacks. Each size is an
 existing default times the ratio Path of Building v0.26.0 measured between
-the two lines, rounded; the default sizes themselves are AshLight's
-judgement (decision 0004 phase 1). Nothing here computes damage.
+the two lines, rounded; a few are by analogy or judgement, named in the
+amendment, and the default sizes themselves are AshLight's judgement
+(decision 0004 phase 1). Nothing here computes damage.
 """
 
 import copy
@@ -50,7 +52,8 @@ _CRIT, _CRIT_BONUS = "#% increased Critical Hit Chance", "#% increased Critical 
 BOTH, POB_ONLY = "repoe-fork stat_translations and PoB ModItem.lua", "PoB ModItem.lua only"
 
 
-# PoB's median: chaos as extra is worth twice an element, physical half
+# PoB's medians: chaos as extra is worth twice fire, physical half. Lightning
+# measured 1.85 times fire; one size for the three elements is a judgement
 _EXTRA = {"chaos": 2.0, "physical": 0.5}
 
 
@@ -168,6 +171,23 @@ def _is_support_id(gem):
             or "/supportgem" in (gem.gem_id or "").lower())
 
 
+def _is_utility(row):
+    """A buff, a curse or a move that does not hit. Its spell or attack tag
+    says how it is used, not what the build deals damage with (Barrage is a
+    buff and a spell). An attack that also buffs is one only when it is
+    persistent or a warcry (the heralds). A move with the attack tag or an
+    element hits. A minion gem never is one: passing over it could weigh a
+    minion build for a later spell, and no basis is only "unsure"."""
+    tags = row["tags"]
+    if "minion" in tags:
+        return False
+    if "curse" in tags or ("buff" in tags and (
+            ATTACK not in tags or tags & {"persistent", "warcry"})):
+        return True
+    return (
+        "travel" in tags and ATTACK not in tags and not tags & set(ELEMENTS))
+
+
 def _choice(why=None, basis=None, row=None):
     tags = row["tags"] if row else frozenset()
     return {"basis": basis, "skill": row["name"][:NAME_MAX] if row else None,
@@ -184,6 +204,7 @@ def choose(build, idx):
     n, groups = build.main_skill_index, build.skills
     if not isinstance(n, int) or not 1 <= n <= len(groups) or not groups[n - 1].enabled:
         return _choice("no_group")
+    passed = None  # the first utility gem: named when nothing else decides
     for gem in groups[n - 1].gems:
         if not gem.enabled or _is_support_id(gem):
             continue
@@ -192,6 +213,9 @@ def choose(build, idx):
             return _choice("unknown_gem")  # it may be the main skill: never skipped
         if all(r["support"] for r in rows):
             continue
+        if all(_is_utility(r) for r in rows):
+            passed = passed or rows[0]
+            continue
         if len({(r["tags"], r["support"]) for r in rows}) > 1:
             return _choice("ambiguous")
         row = rows[0]
@@ -199,7 +223,7 @@ def choose(build, idx):
         if len(kinds) == 1 and "minion" not in row["tags"]:
             return _choice(None, next(iter(kinds)), row)
         return _choice("ambiguous" if kinds else "no_kind", None, row)
-    return _choice("no_gem")
+    return _choice("no_kind", None, passed) if passed else _choice("no_gem")
 
 
 # --- the rows -----------------------------------------------------------------------
@@ -251,21 +275,48 @@ def apply(doc, choice):
 
 # --- unread offence lines (ruling 12) -----------------------------------------------
 
+# checked against every wording of the cached modifier data (decision 0024
+# amendment, "Offence lines"; tests/tc_profile_evidence.py lines)
 _OFFENCE = re.compile(
-    r"damage|level of all\b.*\bskills|\b(attack|cast|skill) speed|critical"
-    r"|\bspirit\b|penetrates|accuracy|additional (arrow|projectile)", re.I)
+    r"damage|critical|penetrate|accuracy|\bspirit\b|to level of\b|culling strike"
+    r"|always hits|explode|\b(attack|cast|skill|reload|throwing) speed"
+    r"|attack(, cast)? and movement speed|additional (arrow|bolt|projectile)|aftershock"
+    r"|\bbreaks? .*\barmour|armour break|broken armour|empower|poisons you inflict"
+    r"|activate a second time|\breload a\b|load a bolt"
+    r"|cooldown (recovery|uses?\b)|to cooldown\b"
+    r"|\b(chain|fork|pierce)\b"
+    r"|(chance to|magnitudes? of|effect of|inflict|always|causes) .*"
+    r"\b(ailments|bleeding|ignite|poison|shock)\b"
+    r"|ignite magnitude|(ignite|poison|bleeding) duration|duration of .*\b(ailments|ignite)\b"
+    r"|aggravate|^poison |poisons? .*at the same time|exposure|withered|impale"
+    r"|\bintimidate|\bcrush|curse enemies|curse magnitudes|quality of all skills"
+    r"|decimating strike|flammability magnitude|\b(enemies|hits)\b.*\bresistances?\b", re.I)
+# defensive words inside a line, cut out before the look above: "increased
+# Spell Damage per #% Chance to Block Attack Damage" is still offence
+_DEFENCE_WORDS = re.compile(
+    r"chance to block (projectile )?(attack )?damage|while leeching|damage reduction"
+    r"|applies to elemental damage", re.I)
+# lines that are defence, recovery or about the character as the target
 _NOT_OFFENCE = re.compile(
-    r"damage (is |from hits is )?taken|damage reduction|\bleech|against you"
-    r"|applies to elemental damage|block|deflected|^reflects|damage from hits taken", re.I)
+    r"damage (is |from hits (is )?)?taken|damage from (blocked|deflected) hits"
+    r"|(?<!by )\byou take\b|damage blocked|blocking damage|leech|against you|hits on you"
+    r"|\b(duration|inflicted|(duration|effect|magnitude) of .*) on you\b|\bavoid\b"
+    r"|when hit\b|pierce you|^reflects|reflected to you|shock attackers|to flee"
+    r"|socketed gems are supported", re.I)
+_ENEMY_TAKES = re.compile(r"damage taken (to enemies|by chill)|withered you inflict", re.I)
 
 
 def is_offence(key):
-    """True for a stat key on the damage side: damage, skill levels, attack
-    or cast speed, critical hits, Spirit, "Gain as Extra", penetration,
-    accuracy, extra projectiles; minion and ally lines too. Lines about
-    damage taken, leech and blocking are not."""
-    return (isinstance(key, str) and bool(_OFFENCE.search(key))
-            and not _NOT_OFFENCE.search(key))
+    """True for a stat key on the damage side: damage, skill levels, attack,
+    cast, reload or throwing speed, critical hits, Spirit, "Gain as Extra",
+    penetration, accuracy, extra projectiles, chains and pierces, damaging
+    ailments, cooldowns, empowered attacks and what makes enemies take more
+    (exposure, broken armour); minion and ally lines too.
+    Damage taken, leech and block chance are not, nor are indirect lines
+    (area, stun and freeze buildup, charges, Rage, costs)."""
+    if not isinstance(key, str) or not _OFFENCE.search(_DEFENCE_WORDS.sub(" ", key)):
+        return False
+    return not _NOT_OFFENCE.search(_DEFENCE_WORDS.sub(" ", key)) or bool(_ENEMY_TAKES.search(key))
 
 
 def unread_offence(stats, weights):
