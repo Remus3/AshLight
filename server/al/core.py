@@ -2302,6 +2302,7 @@ class Core:
             "web_data": self.web_data_enabled(), "contact_set": self.effective_contact() is not None,
             "book_checked_at": sf["book_checked_at"] or sf["rates_checked_at"],
             "book_error": rates.get("last_error"),
+            "price_source": self.state.price_source,
             "calc_on": calc_on, "calc_status": self.calc_status() if calc_on else None,
             "snapshot": sf["levels"],
             "snapshot_at": zones_at,

@@ -68,6 +68,12 @@ def test_installed_copy_prices_row():
     assert on[1] == ("[-]", "Prices: not in this version")
 
 
+def test_no_prices_row_when_links_are_off_and_no_price_can_come():
+    rows = _steps(_snap(key="Alt+Shift+E", installed=True, prices_off=True))
+    assert rows == [("[ ]", "Build: copy a PoB code, press Alt+Shift+E"),
+                    ("[ ]", "Overlay: tray > Show in-game overlay")]
+
+
 def test_done_rows_and_overlay_off():
     done = _steps(_snap(key="Alt+Shift+E", build={"loaded": True},
                         checks=[("web_data", "pass"), ("overlay", "pass")]))

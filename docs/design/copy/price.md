@@ -103,8 +103,11 @@ a new or changed price template is edited here, not in design 0001.
   are off.`; before the first answer of the core `Not loaded yet.`; a failed
   save `Not saved. Try again.`; Checks, only while it is off: `Trade links`,
   `Off. To open trade searches for your items, tick Show trade links under
-  Settings, Appearance and tools.`, and in an installed copy also `Prices:
-  not in this version.`
+  Settings, Appearance and tools.`
+- Checks in a copy with no price source (an installed copy, decision 0072),
+  whatever web data says: Price book `Prices: not in this version.`, the one
+  reason; Web data `Off. Game data is not downloaded until you turn it on.` or
+  `On.`
 - price check while that switch is off (`hide_trade_links`): a poe.ninja
   price keeps its line, detail and sentence without the sentence about the
   trade site search; a price over a day old reads `Price over a day old`

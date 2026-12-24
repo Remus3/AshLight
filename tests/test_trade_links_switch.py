@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from server.al import http as al_http
-from server.al import jsonfile, ninja, playcards, settingsio, upgrade
+from server.al import diag, jsonfile, ninja, playcards, settingsio, upgrade
 from server.al.core import Core
 from server.al.plug import tradelinks
 from server.al.state import SessionState
@@ -396,10 +396,16 @@ def test_a_price_that_is_there_still_shows(core):
     assert price["value"] and price["value"] != playcards.NO_PRICE
 
 
-def test_checks_says_once_that_this_copy_has_no_prices(core):
-    core.state.price_source = False
-    row = tradelinks.rows(tradelinks.facts(core, 0.0), 0.0)
-    assert row["detail"] == tradelinks.OFF_TEXT_NO_PRICES
-    assert "Prices: not in this version." in row["detail"]
-    core.state.price_source = True
-    assert tradelinks.rows(tradelinks.facts(core, 0.0), 0.0)["detail"] == tradelinks.OFF_TEXT
+def test_checks_says_once_that_this_copy_has_no_prices(tmp_path, monkeypatch):
+    monkeypatch.setattr(ninja.RatesClient, "release_blocked", lambda self: True)
+    for web in (True, False):
+        home = tmp_path / str(web)
+        home.mkdir()
+        c = _core(home, {"web_data": web, "contact": "test-contact"})
+        try:
+            checks = {r["id"]: r["detail"] for r in diag.checks(c.diag_facts(0.0), 0.0)}
+        finally:
+            c.close()
+        assert checks["prices"] == "Prices: not in this version."
+        assert checks["trade_links"] == tradelinks.OFF_TEXT
+        assert [k for k, d in checks.items() if "rices" in d] == ["prices"]

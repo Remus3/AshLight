@@ -218,6 +218,8 @@ def setup_block(snap):
     installed = "install" in checks
     for key, label, yes in SETUP_STEPS:
         kit = "done" if done[key] else "pending"
+        if key == "prices" and snap.get("prices_off") is True:
+            continue  # TRADE-LINKS-OPT-IN: Checks holds the reason
         if key == "prices" and installed:
             kit, text = "idle", SETUP_PRICES_INSTALLED
         elif done[key]:
