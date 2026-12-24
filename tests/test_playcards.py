@@ -63,9 +63,9 @@ def test_no_key_or_a_key_the_row_cannot_hold_names_the_paste_place():
 
 def test_installed_copy_prices_row():
     rows = _steps(_snap(key="Alt+Shift+E", installed=True))
-    assert rows[1] == ("[-]", "Prices: trade links only")
+    assert rows[1] == ("[-]", "Prices: not in this version")
     on = _steps(_snap(installed=True, checks=[("web_data", "pass")]))
-    assert on[1] == ("[-]", "Prices: trade links only")
+    assert on[1] == ("[-]", "Prices: not in this version")
 
 
 def test_done_rows_and_overlay_off():

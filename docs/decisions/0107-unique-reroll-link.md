@@ -33,3 +33,8 @@ their own browser; no trade2 call (decision 0017). The dashboard shows it as
 
 GGG documents trade endpoints or bars the ?q= form (0017), the omitted-mods
 wording misleads players, or a reroll search proves to over-filter in play.
+
+## Amendment 2026-12-24 (TRADE-LINKS-OPT-IN)
+
+The reroll link shows only while "Show trade links" is on (off by default,
+decision 0017 amendment 2026-12-24). Nothing else changes.

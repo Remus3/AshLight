@@ -75,7 +75,8 @@
   function textRow(s) { return { text: s }; }
 
   function renderEval(ev) {
-    var key = ev ? ev.id : null;
+    // the trade links switch adds or drops the link of the same check
+    var key = ev ? ev.id + (ev.upgrade ? " link" : "") : null;
     if (key === evalShown) { return; }
     evalShown = key;
     var v = T.evalView(ev, clock);

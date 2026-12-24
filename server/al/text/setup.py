@@ -23,7 +23,7 @@ BUILD_PASTE = "Build: paste in Build and items"
 # the switch's own label in Settings > Reading and web data (web/index.html)
 PRICES_PLACE = "Prices: Settings > Use web data"
 # an installed copy is a release build: ninja.RELEASE_POLLING is off
-# (decision 0072), so its prices are the trade link only
-PRICES_INSTALLED = "Prices: trade links only"
+# (decision 0072); trade links are the player's own switch (decision 0017)
+PRICES_INSTALLED = "Prices: not in this version"
 # the tray item's own label (app/client/tray_menu.js)
 OVERLAY_PLACE = "Overlay: tray > Show in-game overlay"

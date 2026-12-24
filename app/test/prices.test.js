@@ -126,7 +126,7 @@ test("price section: core words, conversions per listing, state word", () => {
   assert.deepEqual(v.rows, [{ text: "10 exalted", about: "about 0.025 Divine Orb" },
                             { text: "1 divine", about: "" }]);
   assert.equal(v.when, "Checked at 14:05");
-  assert.equal(v.key, "4");
+  assert.equal(v.key, "4 done");
   const states = { searching: ["running", "[>]", "searching"],
                    waiting: ["pending", "[ ]", "waiting"],
                    off: ["idle", "[-]", "web data off"],
@@ -227,6 +227,19 @@ test("reroll link: shown only for a trade2 search URL on a link card", () => {
   }
   const err = p.priceView(Object.assign({}, card, { status: "error", error: "x" }), RATES, null);
   assert.equal(err.rerollLink, null);
+});
+
+/* TRADE-LINKS-OPT-IN: a poe.ninja price while "Show trade links" is off. */
+test("a price with no trade link: priced, the poe.ninja page only", () => {
+  const card = { id: 9, status: "price", url: LINK, reroll_url: LINK, ninja_url: NINJA, at: 1,
+    listings: [], text: { item: "Doom Grip", sentence: "x", rows: [] } };
+  const v = p.priceView(card, RATES, null);
+  assert.deepEqual(v.badge, { state: "done", glyph: "[+]", word: "priced" });
+  assert.equal(v.link, null);
+  assert.equal(v.rerollLink, null);
+  assert.equal(v.ninjaLink.href, NINJA);
+  // the switch keeps the press id, so the key carries the status: it repaints
+  assert.notEqual(v.key, p.priceView(Object.assign({}, card, { status: "link" }), RATES, null).key);
 });
 
 /* TC-UPGRADE (decision 0017 item 3): the item check's upgrade-search link. */
@@ -426,7 +439,7 @@ test("release build block: honest words, no promise", () => {
   // UX-46-P3 (P3-1): the words say what the player gets instead
   assert.equal(p.webDataView(doc).status,
     "Web data is on. This version of AshLight does not ask poe.ninja for prices. " +
-    "Item checks give a trade link you can open.");
+    "For trade links, see \"Show trade links\" under Settings, Appearance and tools.");
   assert.equal(p.ratesView(with_({ blocked: "release build" })).pill.state, "idle");
 });
 

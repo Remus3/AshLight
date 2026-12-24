@@ -190,3 +190,10 @@ while web data is off.
   next to the build ones, 20 entries prove too few, the host list must
   widen for player links (then a decision 0041 amendment), or the operator
   rules local player-made files unwanted.
+
+## Amendment 2026-12-24 (TRADE-LINKS-OPT-IN)
+
+"trade_links" (true or false, decision 0017 amendment 2026-12-24) joins the
+settings allow-list. An import applies it at once, on or off: it makes no
+request and never touches web_data. Reverses if: decision 0017's amendment
+reverses.

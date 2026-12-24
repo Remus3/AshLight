@@ -37,7 +37,8 @@ AshLight never:
   `.build` guide or a loot filter add-on, goes to your downloads and you move
   it yourself.
 - Asks for your account, password or login cookie.
-- Calls the trade site. It only builds a trade link that you open in your own
+- Calls the trade site. If you tick "Show trade links" (Settings, Appearance
+  and tools; off by default), it builds links that you open in your own
   browser.
 
 Sources: GGG developer documentation, policy section (read 2026-11-16 and
@@ -55,8 +56,8 @@ Not while you use it, unless you turn on web data, which is off by default.
 Setup downloads its packages once, when you run it. With web data on,
 AshLight fetches public game data and a build share link once when you paste
 it; only a source copy also fetches poe.ninja prices for now (an installed copy
-shows a trade link you open instead). Every request names AshLight and its
-version and carries no cookie or account id.
+can show a trade link you open instead if you turn on "Show trade links").
+Every request names AshLight and its version and carries no cookie or account id.
 
 ## Does it store my chat?
 

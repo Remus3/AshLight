@@ -49,6 +49,9 @@ def demo(tmp_path_factory):
         assert d.wait_for(lambda: hello.verify(d.port, d.token), 30), "hello proof failed"
         tailing = d.wait_for(lambda: d.call("GET", "/api/health")[1].get("tailing"), 60)
         assert tailing, "the demo core never tailed: " + " | ".join(d.seen[-20:])
+        # decision 0017 amendment 2026-12-24: trade links are off by default
+        assert ok(d, "GET", "/api/trade-links") == {"trade_links": False}
+        assert ok(d, "POST", "/api/trade-links", {"trade_links": True})["trade_links"] is True
         yield d
     finally:
         d.stop()

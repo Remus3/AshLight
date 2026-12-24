@@ -286,8 +286,11 @@ def test_core_wires_pob_weight_cache(tmp_path):
         # TC-UPGRADE-PER-SLOT: an offline trade-search link, no stat
         # filters while web data is off (decision 0037)
         from server.al import trade
-        doc = core.builds.link_for("Example Gloves", "Gloves",
-                                   [{"key": "+# to maximum Life", "weight": 1}])
+        # and only while "Show trade links" is on (decision 0017)
+        args = ("Example Gloves", "Gloves", [{"key": "+# to maximum Life", "weight": 1}])
+        assert core.builds.link_for(*args) is None
+        core.set_trade_links(True)
+        doc = core.builds.link_for(*args)
         assert trade.is_search_link(doc["url"]) and doc["filters"] == []
     finally:
         core.close()

@@ -212,8 +212,9 @@ class PlayStack:
         self.log = self.root / "Client.txt"
         self.log.write_bytes(b"")  # before the core starts (PACK incident)
         self.cfg = self.rt / "local.json"
-        self.cfg.write_text(json.dumps({"contact": fs.CONTACT} if contact else {}) + "\n",
-                            encoding="ascii")
+        # trade links on: the fullest cards (off by default, decision 0017)
+        cfg = dict({"contact": fs.CONTACT} if contact else {}, trade_links=True)
+        self.cfg.write_text(json.dumps(cfg) + "\n", encoding="ascii")
         if gamedata:
             write_world_areas(self.rt / "gamedata" / acts.FILE_NAME)
         self.notes = []

@@ -78,3 +78,40 @@ check card shows it as a click-through link (web/prices.js upgradeView, the
 same trade2 URL check as the price link); the overlay is unchanged. Tests:
 tests/test_tc_upgrade.py (exact query and URL, round trip, no network call
 on a press), app/test/prices.test.js.
+
+## Amendment 2026-12-24 (TRADE-LINKS-OPT-IN, wave 83 ruling 9)
+
+Trade links are opt-in. DECISION: one setting, "Show trade links"
+("trade_links" in config/local.json), off by default for every player, new
+or updating. Off, no snapshot or response holds a trade-site URL: the Trade
+search, the Upgrade search, the unique reroll link (decision 0107) and the
+"look for next" slot links are gone, and so is the "Trade link ready" value.
+Price amounts from poe.ninja and the trade requests from Client.txt stay, and
+so do the player's own saved searches. On gives today's output back at once.
+
+- One gate: the state (server/al/state_cards.py set_trade_links) keeps the
+  full item check and price cards and publishes them without their trade
+  URLs, so the switch needs no new press and no re-score. The build rows
+  build no link while it is off. An overlay card that has left does not come
+  back.
+- A price card that held only the trade search is no card (the overlay then
+  shows the item check). With a poe.ninja price it gets status "price"
+  (decision 0016 amendment 2026-12-24).
+- The setting is on the settings allow-list (decision 0036), so a backup
+  carries it; an import may turn it on, because it makes no request. It
+  never changes web data (decision 0013). GET / POST /api/trade-links are
+  token-gated plug routes; a config edit applies from the tick.
+- Finding it: a tick box in Settings, Appearance and tools, on the first
+  page; a Checks row while it is off; the release note and the guide.
+- The web-data opt-in sentence of an installed copy still says "Prices show
+  as a trade link you open". It lists requests, and those did not change;
+  a new wording would stop every player's updates until they acknowledge it
+  (ruling Q-21). The status line beside it names the tick box. The sentence
+  changes with the next real wording bump.
+- ZERO-CLICK: nothing to do for a player who does not trade; one click, kept
+  across restarts, for one who does.
+- ALTERNATIVES: on by default (the operator does not trade); show after the
+  first trade whisper (an inference); hide poe.ninja prices too; keep links on
+  for updating players (an inference about who trades, and two defaults).
+- WHY: solo play is the stated case; one click reverses it.
+- REVERSES IF: players report missing links, or the operator starts trading.

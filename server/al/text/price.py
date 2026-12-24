@@ -57,7 +57,9 @@ def no_item(card):
 # (26 since CARD-LINE-LIMIT-FLIP).
 LINE_FIT = CARD_LINE
 
-PRICE_STATUSES = ("link", "searching", "waiting", "done", "off", "error")
+# "price" (decision 0017 amendment 2026-12-24): a cached poe.ninja price with
+# no trade link, while "Show trade links" is off (hide_trade_links)
+PRICE_STATUSES = ("link", "price", "searching", "waiting", "done", "off", "error")
 PRICE_LISTINGS = 10
 
 
@@ -109,6 +111,10 @@ PRICE_TEXT = {
     "aged_rough": "Rough price, {hours} h ago",
     "too_old": "The poe.ninja price for it is over a day old, so AshLight does not show "
                "it.",
+    # the same with no trade link beside it ("Show trade links" off)
+    "old_only": ("Price over a day old", "",
+                 "The poe.ninja price for this item is over a day old, so AshLight "
+                 "does not show it."),
 }
 
 # DATA-PRICE-CARD-TEXT: ages are press time minus the cache's checked_at
@@ -116,6 +122,22 @@ PRICE_TEXT = {
 PRICE_AGED_S = 2 * 3600  # older than this: the card says how old
 PRICE_OLD_S = 24 * 3600  # older than this: the link only
 LEAGUE_NEW_S = 24 * 3600  # the overlay line names the league this long
+
+
+def hide_trade_links(card):
+    """The price card while "Show trade links" is off (decision 0017
+    amendment 2026-12-24), or None when nothing but the trade search was in
+    it. A cached poe.ninja price stays (status "price", no trade URL), and so
+    does the press that held no item; a trade search that could not be made
+    is not worth a card. Pure: the caller's card is not changed."""
+    card = _dict(card)
+    out = dict(card, url=None, reroll_url=None)
+    status = _key(card.get("status"))
+    if status == "link":
+        return dict(out, status="price") if ninja_text(card.get("ninja")) else None
+    if status == "error" and _key(card.get("error")) not in NO_ITEM_ERRORS:
+        return None
+    return out
 
 
 def _price_amount(value):
@@ -297,6 +319,16 @@ def price_card_text(card):
                        sentence=ninja["sentence"] + " " + PRICE_TEXT["link_too"].format(
                            league=league))
         return out
+    if status == "price":
+        raw = _dict(card.get("ninja"))
+        age = _age_s(card.get("at"), raw.get("checked_at"))
+        ninja = ninja_text(raw, card.get("at"))
+        if ninja and not (age is not None and age > PRICE_OLD_S):
+            out.update(ninja)
+            return out
+        line, detail, sentence = PRICE_TEXT["old_only"]
+        out.update(line=line, detail=detail, sentence=sentence)
+        return out
     if status == "searching":
         key = status
     elif status == "off":
@@ -304,7 +336,7 @@ def price_card_text(card):
     else:
         err = _key(card.get("error"))
         key = err if err in PRICE_TEXT else "error"
-        if key in ("link", "searching", "off", "none", "contact not set"):
+        if key in ("link", "searching", "off", "none", "contact not set", "old_only"):
             key = "error"
     line, detail, sentence = PRICE_TEXT[key]
     out.update(line=line, detail=detail, sentence=sentence)

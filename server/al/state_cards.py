@@ -13,7 +13,8 @@ from .text.buildlive import build_alert_text, upgrade_notice_text, upgrades_text
 from .text.common import _dicts
 from .text.itemcheck import dashboard_card_text
 from .text.overlaycard import EVAL_CARD_S, PRICE_CARD_S, price_until
-from .text.price import PRICE_LISTINGS, press_outcome, price_card_text
+from .text.price import (
+    PRICE_LISTINGS, hide_trade_links, press_outcome, price_card_text)
 from .theorycraft import buildlive as buildlive_mod
 
 
@@ -28,6 +29,13 @@ class CardsMixin:
         # PRICE-1-UI: the last price check (decision 0016 contract).
         self.price = None
         self._price_ids = 0
+        # TRADE-LINKS-OPT-IN (decision 0017 amendment 2026-12-24): eval and
+        # price are the cards as shown; the full ones stay here, so the
+        # switch hides and restores a card with no new press. The core sets
+        # the player's choice; a bare state shows what it is given.
+        self.trade_links = True
+        self._eval_full = None
+        self._price_full = None
         self.build_info = None
         # BUILD-LIVE (decision 0045): the checked items that are upgrades
         # now (live.LastEval.rescore)
@@ -52,6 +60,34 @@ class CardsMixin:
             "upgrades": self._upgrades_view(),
         }
 
+    def _show_eval(self):
+        """Caller holds the lock: the item check as the switch shows it."""
+        full = self._eval_full
+        if full is not None and not self.trade_links and "upgrade" in full:
+            full = dict(full, upgrade=None)
+        self.eval = full
+
+    def _show_price(self):
+        """Caller holds the lock: the price check as the switch shows it
+        (None when it held nothing but the trade search)."""
+        full = self._price_full
+        self.price = (full if full is None or self.trade_links
+                      else hide_trade_links(full))
+
+    def set_trade_links(self, on):
+        """TRADE-LINKS-OPT-IN: show or hide the trade search links of the
+        cards on show. Their times stay, so an overlay card that has left
+        does not come back. True when it changed."""
+        with self._lock:
+            on = on is True
+            if on == self.trade_links:
+                return False
+            self.trade_links = on
+            self._show_eval()
+            self._show_price()
+            self.version += 1
+            return True
+
     def set_eval(self, card, keep_time=False, at=None):
         """TC-EVAL-UI: publish the last item check (a live.compact() card).
         keep_time keeps the previous card's time (a re-score after a
@@ -60,10 +96,11 @@ class CardsMixin:
         with self._lock:
             if at is None:
                 at = self._clock()
-                if keep_time and self.eval is not None:
-                    at = self.eval["at"]
+                if keep_time and self._eval_full is not None:
+                    at = self._eval_full["at"]
             self._eval_ids += 1
-            self.eval = dict(card, id=self._eval_ids, at=at)
+            self._eval_full = dict(card, id=self._eval_ids, at=at)
+            self._show_eval()
             if not keep_time:  # OVL-CARD-SLOT: a real press, not a re-score
                 self.overlay.on_press(at, press_outcome(card))
             self.version += 1
@@ -79,11 +116,12 @@ class CardsMixin:
         with self._lock:
             if at is None:
                 at = self._clock()
-                if keep_time and self.price is not None:
-                    at = self.price["at"]
+                if keep_time and self._price_full is not None:
+                    at = self._price_full["at"]
             self._price_ids += 1
-            self.price = dict(card, id=self._price_ids, at=float(at),
-                              updated_at=float(self._clock()))
+            self._price_full = dict(card, id=self._price_ids, at=float(at),
+                                    updated_at=float(self._clock()))
+            self._show_price()
             self.version += 1
 
     def set_build_info(self, info):

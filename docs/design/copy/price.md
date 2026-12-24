@@ -94,3 +94,24 @@ a new or changed price template is edited here, not in design 0001.
   ` (opens in a new tab)`; it opens only on the player's click and the
   app requests nothing for it (beside the trade link `Search the official
   trade site for <item>`, same name rule)
+- trade links switch (TRADE-LINKS-OPT-IN, decision 0017 amendment
+  2026-12-24; web/panels/tradelinks.js, server/al/plug/tradelinks.py),
+  off by default: Settings, Appearance and tools, under the Theme choice,
+  tick box `Show trade links`; help `Adds Trade site links to item checks,
+  price checks and Look for next. They open in your browser. AshLight never
+  contacts the trade site.`; answers `Trade links are on.` and `Trade links
+  are off.`; before the first answer of the core `Not loaded yet.`; a failed
+  save `Not saved. Try again.`; Checks, only while it is off: `Trade links`,
+  `Off. To open trade searches for your items, tick Show trade links under
+  Settings, Appearance and tools.`
+- price check while that switch is off (`hide_trade_links`): a poe.ninja
+  price keeps its line, detail and sentence without the sentence about the
+  trade site search; a price over a day old reads `Price over a day old`
+  and `The poe.ninja price for this item is over a day old, so AshLight
+  does not show it.`; with no price there is no price card, so the overlay
+  shows the item check.
+- a release build's web data status ends `This version of AshLight does not
+  ask poe.ninja for prices. For trade links, see "Show trade links" under
+  Settings, Appearance and tools.`; its price moves row reads `No price
+  moves: this version does not ask poe.ninja. For trade links, see Settings,
+  Appearance and tools.`

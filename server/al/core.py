@@ -125,6 +125,8 @@ def _client_log_of(cfg):
 ACK_KEY = "web_data_ack"
 # PLAY-TD-04B-THEME-CHOICE: the local config key of the Theme choice
 THEME_KEY = "theme"
+# TRADE-LINKS-OPT-IN (decision 0017 amendment 2026-12-24): "Show trade links"
+TRADE_LINKS_KEY = "trade_links"
 
 
 class ConfigUnreadable(OSError):
@@ -301,9 +303,12 @@ class Core:
         # TC-UPGRADE-PER-SLOT: each "look for next" row carries the offline
         # upgrade-search link (decision 0017) in the trade league, with trade
         # stat ids only while web data is on (decision 0037); never a request
-        self.builds.link_for = lambda base, slot, top: upgrade.slot_link(
+        # and, like every trade link, only while "Show trade links" is on
+        self.builds.link_for = lambda base, slot, top: (upgrade.slot_link(
             base, slot, top, self.trade_league(),
             self.trade_ids.get() if self.web_data_enabled() else {})
+            if self.state.trade_links else None)
+        self.state.set_trade_links(self.trade_links_enabled())
         # MATH-SKILL-SPLIT / MATH-DEF-BREAKDOWN: PoB's calc-only outputs for
         # the loaded build, fetched in the background when the calc is on;
         # a ready table bumps the build view (no click)
@@ -901,6 +906,7 @@ class Core:
         if update:
             self._write_config(update)
             self.state.set_overlay_layout(layout.load(self.config_path))
+            self.tick_trade_links()
         if weights is not None:
             self.weights.put(weights)
             self.last_eval.rerun()  # TC-EVAL-UI: re-score at once
@@ -1476,6 +1482,29 @@ class Core:
             raise ValueError("not a theme choice")
         self._write_config({THEME_KEY: value})
         return value
+
+    # -- TRADE-LINKS-OPT-IN (decision 0017 amendment 2026-12-24)
+    def trade_links_enabled(self):
+        """The "Show trade links" setting ("trade_links" in the local
+        config): off unless it says true. It never touches web data."""
+        return self._config().get(TRADE_LINKS_KEY) is True
+
+    def set_trade_links(self, on):
+        """GET / POST /api/trade-links: store the choice, keeping every
+        other key, and apply it at once. An OSError (nothing changed) when
+        the config cannot be written. Returns the stored choice."""
+        self._write_config({TRADE_LINKS_KEY: on is True})
+        self.tick_trade_links()
+        return on is True
+
+    def tick_trade_links(self):
+        """Also a plug tick (plug/tradelinks.py): the cards on show follow
+        the setting, and the page reads the build's "look for next" rows
+        again (calc_rev). True when it changed."""
+        if not self.state.set_trade_links(self.trade_links_enabled()):
+            return False
+        self.state.bump_calc_rev()
+        return True
 
     def tick_update(self, now=None):
         """REL-UPDATE-WIRE (decision 0065), ZERO-CLICK, from tick_sources:

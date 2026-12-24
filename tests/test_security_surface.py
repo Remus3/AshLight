@@ -88,6 +88,8 @@ ROUTES = {
     # UTIL-SAVED-SEARCHES: the plug route (server/al/plug/savedsearches.py,
     # decision 0036 amendment 2026-12-02)
     ("GET", "/api/saved-searches"): (HEADER, None),
+    # TRADE-LINKS-OPT-IN: the plug route (server/al/plug/tradelinks.py, decision 0017)
+    ("GET", "/api/trade-links"): (HEADER, None),
     # PROGRESSION-VIEW: the plug route (server/al/plug/progression.py, decision 0092)
     ("GET", "/api/progression"): (HEADER, None),
     # TC-ROT-SITUATION: the plug route (server/al/plug/rotation.py, decision 0100)
@@ -119,6 +121,7 @@ ROUTES = {
     ("POST", "/api/theme"): (HEADER, 4096),  # PLAY-TD-04B-THEME-CHOICE
     ("POST", "/api/player-note"): (HEADER, 4096),  # PLAY-F-186A: text/plain
     ("POST", "/api/saved-searches"): (HEADER, 4096),  # UTIL-SAVED-SEARCHES plug route
+    ("POST", "/api/trade-links"): (HEADER, 4096),  # TRADE-LINKS-OPT-IN plug route
     # token PUT (count derived in the route table test)
     ("PUT", "/api/weights"): (HEADER, 64 * 1024),
     ("PUT", "/api/ui/layout"): (HEADER, 4096),  # UI-CARD-COLLAPSE plug route

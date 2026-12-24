@@ -57,9 +57,13 @@
   var NO_CONTACT = "contact not set";
   var RELEASE = "release build";
   var STEP_CONTACT = "add your contact for poe.ninja";
-  // UX-46-P3 (P3-1): says what the player gets instead
+  // UX-46-P3 (P3-1): says what the player gets instead; TRADE-LINKS-OPT-IN:
+  // the links are the player's choice, so the words name the tick box
   var RELEASE_TEXT = "This version of AshLight does not ask poe.ninja for prices. " +
-                     "Item checks give a trade link you can open.";
+                     "For trade links, see \"Show trade links\" under Settings, Appearance and tools.";
+  // the price moves row holds 3 lines of 47 characters
+  var RELEASE_MOVES = "No price moves: this version does not ask poe.ninja. " +
+                      "For trade links, see Settings, Appearance and tools.";
 
   function blockedOf(doc) {
     var b = doc && typeof doc.blocked === "string" ? doc.blocked : "";
@@ -345,7 +349,7 @@
       empty = blocked === NO_CONTACT
         ? "No price changes to show yet. They appear once you " + STEP_CONTACT + "."
         : blocked === RELEASE
-          ? "No price changes to show. " + RELEASE_TEXT
+          ? RELEASE_MOVES
           : "No price changes to show yet. They appear after the next hourly price update.";
     }
     return { show: on, up: up, down: down, empty: empty };
@@ -386,6 +390,8 @@
   var PRICE_BADGE = {
     // PRICE-TRADE-LINK (decision 0017): the trade search link is ready
     link: pill("done", "[+]", "link ready"),
+    // a poe.ninja price with no trade link ("Show trade links" is off)
+    price: pill("done", "[+]", "priced"),
     searching: pill("running", "[>]", "searching"),
     waiting: pill("pending", "[ ]", "waiting"),
     done: pill("done", "[+]", "priced"),
@@ -424,7 +430,8 @@
     if (!price || !price.text) { return null; }
     var t = price.text;
     var href = price.status === "link" ? tradeLink(price.url) : "";
-    var ninja = price.status === "link" ? ninjaLink(price.ninja_url) : "";
+    var ninja = price.status === "link" || price.status === "price"
+      ? ninjaLink(price.ninja_url) : "";
     var reroll = price.status === "link" ? tradeLink(price.reroll_url) : "";
     var name = t.item || "this item";
     var listings = Array.isArray(price.listings) ? price.listings : [];
@@ -433,7 +440,8 @@
       return { text: text, about: aboutText(rates, l.amount, l.currency) };
     });
     return {
-      key: String(price.id), status: price.status,
+      // the status too: the trade links switch changes the card of a press
+      key: price.id + " " + price.status, status: price.status,
       badge: (price.status === "error" &&
               (price.error === "not an item" || price.error === "no league" ||
                price.error === "no base type"))

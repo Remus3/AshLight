@@ -224,9 +224,9 @@ def _api(tmp_path, cfg):
 
 
 @pytest.fixture(params=[
-    {"web_data": True, "contact": CONTACT, "league": "Example League"},
-    {"web_data": False},
-    {"web_data": True},
+    {"web_data": True, "contact": CONTACT, "league": "Example League", "trade_links": True},
+    {"web_data": False, "trade_links": True},
+    {"web_data": True, "trade_links": True},
 ], ids=["on-with-contact", "off", "on-no-contact"])
 def api(tmp_path, request):
     server, core, net = _api(tmp_path, request.param)

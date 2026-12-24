@@ -107,8 +107,9 @@ card, write what the game showed and press Refused.
 
 ## No prices
 
-- An installed copy shows a trade link you open instead of prices; only a
-  source copy fetches poe.ninja prices for now.
+- An installed copy has no prices yet; only a source copy fetches poe.ninja
+  prices for now. For a trade link you open instead, tick "Show trade links"
+  under Settings, Appearance and tools.
 - Prices need web data. Tick "Use web data" under Settings, Reading and web
   data.
 - A contact there is optional; without it AshLight names its issues page in
