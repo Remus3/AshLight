@@ -95,6 +95,15 @@ changes the Game ToS floor.
 - 14 days of suite-gate records for this tree: 519 runs, 9.5 hours of waiting.
 - Self-fill since 2026-12-05: 42 of 58 passes merged, about 26 percent of the
   spend. The runs of a day were 8 to 62 of 120.
+- The batch gate of 2026-12-24 ran while ungated agents and other trees
+  loaded the machine: its parallel phase took 453 s (93 s in an earlier run)
+  and 103 tests went red only on the old 3 s limit for an unmarked test on a
+  worker. The new limit there is 12 s; 101 of the 103 were under it (the
+  other two took 12.86 and 13.42 s).
+- That run also shows that more suites side by side is not the fix for this
+  tree. Point 2 therefore concerns the gated suite only: it runs at normal
+  priority, and agents' own test runs stay small and below normal, so the
+  gate comes first.
 
 ## Alternatives
 
@@ -104,6 +113,10 @@ changes the Game ToS floor.
   the hours the operator works).
 - Leave the operator's list open (it had been asked in several sessions and
   the order says to stop).
+- Judge a slow test by CPU time instead of wall time. Many of the slow tests
+  wait on git, PowerShell or Node child processes, which the test's own CPU
+  time does not show, so real slowness would pass unseen. Reconsider if the
+  wider limits still red under load.
 - Copy the Path of Building spec texts as fixtures (third-party content, and
   not the form the game copies).
 
