@@ -94,6 +94,17 @@ def _planner(core, engine):
     return planner
 
 
+def _with_levels(plan, known):
+    """A copy of the plan whose gem steps say from which character level the
+    gem works: `known` is plug/gemunlock.py level_index(), None or empty
+    without the calc component, and then no step names a level."""
+    def step(g):
+        hit = (known or {}).get(g["name"].lower())
+        return dict(g, level=hit["level"], checked=True) if hit else g
+    return dict(plan, stages=[dict(st, gems=[step(g) for g in st["gems"]])
+                              for st in plan["stages"]])
+
+
 def _plan(core, engine, tab_id):
     """The "plan" answer for one tab (its last result; no Generate)."""
     doc = engine.last(tab_id)
@@ -103,6 +114,8 @@ def _plan(core, engine, tab_id):
     plan, focus = _planner(core, engine).plan(doc, busy=busy)
     if plan is None:
         return {"state": "none", "plan": None, "focus": "", "current": None}
+    feeder = getattr(core, "gem_unlock", None)
+    plan = _with_levels(plan, feeder.level_index() if feeder is not None else None)
     current = None
     if engine.store.tab(tab_id).get("follow", True):
         current = kindlerplan.current_stage(

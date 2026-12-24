@@ -164,4 +164,7 @@ def test_live_every_stage_uses_its_act_settings_and_fitting_supports(warm_bridge
                 assert all(rows.values()), (where, sk["gem"]["name"], rows)
             if st["id"] == "first_zone":
                 raw = calc.raw(kindler._Xml(xml), ["FireResist", "Spirit"])
-                assert raw["FireResist"] == 0 and raw["Spirit"] <= 1, (where, raw)
+                spirit = 100 if "minion" in t["toggles"] else 0  # the sceptre's own
+                assert raw["FireResist"] == 0 and 0 <= raw["Spirit"] - spirit <= 1, (where, raw)
+            left = calc.raw(kindler._Xml(xml), ["SpiritUnreserved"])["SpiritUnreserved"]
+            assert left >= 0, (where, left)

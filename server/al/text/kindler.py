@@ -33,6 +33,8 @@ MELEE_CLASSES = ("One Hand Mace", "Two Hand Mace", "One Hand Sword",
                  "Claw", "Spear", "Flail", "Warstaff")
 RANGED_CLASSES = ("Bow", "Crossbow")
 BOW_CLASS = "Bow"
+# A minion template's base: a sceptre, whose Spirit holds its minions
+SCEPTRE_CLASS = "Sceptre"
 
 
 def weapon_unknown(where, name):
@@ -44,9 +46,9 @@ def weapon_unknown(where, name):
             f"base_items snapshot; not composed")
 
 
-def scored_label(label, stage, weapon):
-    """The name on a scored result line: the template's label, then the
-    stage scored ("" when unknown) and the gear Path of Building's numbers
-    assume (a plain weapon base, or None)."""
-    gear = f"{weapon}, no other gear" if weapon else "no gear"
-    return f"{label} ({stage + ', ' if stage else ''}{gear})"
+def scored_label(cls, skill, stage, level, weapon):
+    """The name on a scored result line: the class and the one skill
+    scored, then the stage, its level and the gear Path of Building's
+    numbers assume (a plain weapon base, or None)."""
+    gear = f"{weapon} only" if weapon else "no gear"
+    return f"{cls} {skill} ({stage}, level {level}, {gear})"

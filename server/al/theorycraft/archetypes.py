@@ -130,13 +130,14 @@ DEFENCES = ("life", "es", "hybrid")
 ACTIONS = ("pick", "swap", "drop")
 # KINDLER-WEAPON-BASE: the toggles whose skills attack with a weapon, and
 # the base_items item classes that fit each one (repoe-fork class names,
-# server/al/text/kindler.py). Only attack weapon classes are indexed; a
-# caster weapon (wand, staff, sceptre) is no attack template's base.
+# server/al/text/kindler.py). A minion template takes a sceptre, whose
+# Spirit holds its minions; a wand or staff is no template's base.
 ATTACK_TOGGLES = ("melee", "bow")
 MELEE_CLASSES = words.MELEE_CLASSES
 RANGED_CLASSES = words.RANGED_CLASSES
-WEAPON_CLASSES = MELEE_CLASSES + RANGED_CLASSES
-TOGGLE_CLASSES = {"melee": MELEE_CLASSES, "bow": (words.BOW_CLASS,)}
+WEAPON_CLASSES = MELEE_CLASSES + RANGED_CLASSES + (words.SCEPTRE_CLASS,)
+TOGGLE_CLASSES = {"melee": MELEE_CLASSES, "bow": (words.BOW_CLASS,),
+                  "minion": (words.SCEPTRE_CLASS,)}
 TRIGGER_KINDS = ("level", "act", "zone", "area_level")
 LEVELLING, ENDGAME = "levelling", "endgame"
 STAGE_KINDS = (LEVELLING, ENDGAME)
@@ -891,8 +892,8 @@ def _route(start, order, new, tree, where, label, problems):
 
 def _check_weapon(t, bases, problems):
     """An attack template names one weapon base; with the base_items index
-    it must be a released weapon base of a class that fits each attack
-    toggle, usable at the first stage's level."""
+    a named base must be a released one of a class that fits each toggle in
+    TOGGLE_CLASSES, usable at the first stage's level."""
     tid, name = t["id"], t.get("weapon")
     attack = [x for x in t["toggles"] if x in ATTACK_TOGGLES]
     if name is None:
@@ -905,7 +906,7 @@ def _check_weapon(t, bases, problems):
     if hit is None:
         problems.append(f"{tid}: weapon {name} is not a weapon base in base_items")
         return
-    for x in attack:
+    for x in (x for x in t["toggles"] if x in TOGGLE_CLASSES):
         if hit["item_class"] not in TOGGLE_CLASSES[x]:
             problems.append(f"{tid}: weapon {name} ({hit['item_class']}) does not "
                             f"fit toggle {x}")

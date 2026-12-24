@@ -345,9 +345,12 @@ allows_unique; decision 0115.
      stage's act (0 in Act 1 to -50 in Act 6, -60 from area level 65) and
      ticks a check-box quest reward only once the stage's level reaches
      its area. Choice rewards stay at PoB's default, nothing.
-  4. A scored result names the stage and the gear it assumes: "<label>
-     (Act 1, no gear)" or "(Act 1, Wooden Club, no other gear)". After a
-     core start the stored result is named the same way.
+  4. A scored result names what was scored and what it assumes: the class,
+     the one skill, the stage, its level and the gear: "Sorceress Spark
+     (Act 2, level 31, no gear)", "Warrior Earthquake (Act 2, level 31,
+     Wooden Club only)". The line says the score is for comparing plans
+     and that gear adds more. After a core start the stored result is named
+     the same way.
   5. No template names a skill gem above the gem level its stage allows
      (crafting_level of the cached gems export), a gem with no
      crafting_level (Mace Strike is the weapon's own attack, Skeletal
@@ -362,7 +365,27 @@ allows_unique; decision 0115.
   7. An Attribute node with a notable still to come in its stage is the
      step right before a node it links to. Two came earlier than needed
      (warrior 54811 before Shockwaves, ranger 42250 before Savagery) and
-     move later in their own stage; no stage total and no score changes.
+     move later in their own stage. An Attribute node that no later node
+     links to had no use the plan can name: six are dropped (warrior 54811
+     in Act 2, five at maps), and those points stay free.
+  8. A stored summary carries "rules" (genstore.SCORE_RULES). A score with a
+     lower number or none (v0.10.0 and before) shows no numbers: "an older
+     version of AshLight scored this. Press Generate for a new score." The
+     file keeps the old fields, so an older AshLight still loads it. A
+     test holds a digest of the scoring inputs next to the number.
+  9. The witch plans with a sceptre (Rattling Sceptre, a level 1 base with
+     100 Spirit in the pinned PoB data) as her one item, scored the same
+     way. Without it her skeletons took 46 of 30 Spirit in Act 2 and 66 of
+     60 in Act 3. Planning within quest Spirit alone was rejected: from Act
+     2 on it holds one skeleton skill, which is another build.
+  10. A gem step names the level the gem works from ("from Lv 31"), from the
+     pinned gem level curve (plug/gemunlock.py). Without the calc component
+     it says nothing.
+  11. Gem attribute needs are not checked, and the Passives page says so. The
+     cached gem data has no requirement field. By PoB's own formula, as a
+     one-off estimate, the witch from Act 2 on and the ranger's endgame have
+     fewer Attribute points than their gems ask for without gear; PoB
+     scores the gems anyway.
 - Measured (pin v0.26.0): 99 class, toggle and level-band rankings, top
   pick changed in 21, at most 10 candidates. Causes: at levels
   41 to 50 Spark (139) now passes Arc (119): on tree 1_0 the two are close,
@@ -377,8 +400,7 @@ allows_unique; decision 0115.
   assumed gear per act (rejected: invented items); drop early stage numbers
   (rejected: the ranking needs them).
 - Stays approximate: no gear beyond a starter weapon; one level per stage;
-  the pin's quest list predates 1.0; the witch's skeletons need more Spirit
-  than a character without a sceptre has, and PoB scores them anyway; Acts
+  the pin's quest list predates 1.0; gem attribute needs (point 11); Acts
   5 and 6 share one stage scored with the Act 5 penalty.
 - Reverses if: a PoB pin adds a newer tree (then the routes are checked
   first), changes levelRequirement, the penalty list or the reward names;

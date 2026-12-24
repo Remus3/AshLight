@@ -396,7 +396,7 @@ def test_route_generate_and_read(tmp_path):
     # KINDLER-TRUTH: a restarted core reads the stored summary under the
     # same name, stage and gear, not under the bare template id
     label = core.kindler.last(tab)["best"]["label"]
-    assert label.startswith("Hammer warrior (")
+    assert label.startswith("Warrior ") and "level 6" in label
     core.kindler._last.clear()
     req = _Req(core, {"id": tab, "op": "read"})
     plug.post_generate(req, {}, None)

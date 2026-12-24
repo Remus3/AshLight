@@ -127,7 +127,8 @@
     busy: "Another Kindler tab is generating. Press Generate again when it is done.",
     slow: "Still generating. The result shows here when it is done.",
     stale: "Your choices changed. Press Generate to update.",
-    partial: " Time ran out, so this is the best of the builds scored so far."
+    older: "an older version of AshLight scored this. Press Generate for a new score.",
+    partial: " Time ran out: not all scored."
   };
 
   /* ACTIVE-BUILD-PICK (decision 0096): the build Play uses, per
@@ -180,6 +181,7 @@
     noPassives: "No passives added at this stage.",
     noFocus: "No item focus for this stage.",
     noApply: "not used by this skill",
+    attributes: "Gem attribute needs are not checked. Attribute passives can help.",
     applyCredit: "Path of Building says which links a skill uses.",
     failed: "Can't read the plan right now. AshLight tries again when something changes."
   };
@@ -264,9 +266,11 @@
     var best = doc && doc.best && doc.best.template === r.template ? doc.best : null;
     var label = best && typeof best.label === "string" && best.label ? best.label : r.template;
     var text;
+    // KINDLER-TRUTH: a score from older scoring rules shows no numbers
+    if (r.outdated === true) { return { text: label + ": " + WORDS.older, stale: false }; }
     if (r.scored && num(r.dps) !== null && num(r.ehp) !== null) {
       text = label + ": " + num(r.dps) + " DPS, " + num(r.ehp) +
-        " EHP. Scored by Path of Building.";
+        " EHP. Path of Building's score, to compare plans. Gear adds more.";
     } else {
       var why = doc && Object.prototype.hasOwnProperty.call(NOTES, doc.note)
         ? NOTES[doc.note] : "not scored";
@@ -379,7 +383,7 @@
      else AshLight's planned level (decision 0081 point 16); the gem's
      button carries its authored gem level (KINDLER-GEM-LEVELS). */
   function gemStep(g) {
-    var lvl = g.level === null ? "" : (g.checked ? ", usable from level " : ", planned for level ") + g.level;
+    var lvl = g.level === null ? "" : (g.checked ? ", from Lv " : ", planned for Lv ") + g.level;
     var gem = gemItem(g.name, g.gemLevel);
     if (g.action === "swap" && g.forName) {
       return [{ text: "Swap " }, { item: g.forName }, { text: " for " }, gem, { text: lvl }];
@@ -1292,7 +1296,8 @@
       return sk.supports.some(function (x) { return x.applies === false; });
     });
     var said = s.page === "items" ? FOCUS_WORDS[pv.focus] || ""
-      : s.page === "skills" && unused ? PLAN_WORDS.applyCredit : "";
+      : s.page === "skills" && unused ? PLAN_WORDS.applyCredit
+      : s.page === "passives" ? PLAN_WORDS.attributes : "";
     if (credit) { credit.hidden = !said; setText(credit, said); }
     var where = tab.id + "|" + i + "|" + s.page;
     if (s.partAt !== where) { s.partAt = where; s.part = 0; }

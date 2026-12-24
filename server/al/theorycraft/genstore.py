@@ -57,7 +57,13 @@ RESULT_NUMBERS = ("dps", "ehp")
 TAB_FIELDS = ("id", "label", "class", "league", "toggles", "template", "follow",
               "candidates", "result")
 RESULT_FIELDS = ("template", "at", "dps", "ehp", "partial", "scored", "stale", "key",
-                 "stage", "variant")
+                 "stage", "variant", "rules")
+# KINDLER-TRUTH: which scoring rules made a stored score. Raise it when a
+# rule, a template's route or its gear changes what a score means
+# (tests/test_kindler_truth.py); a stored score with a lower number, or none
+# (v0.10.0 and before), shows no numbers until the next Generate.
+SCORE_RULES = 1
+MAX_RULES = 9999
 MAX_VARIANT = 7  # decision 0096: the best row's main skill index (0-based)
 
 # Player words (design 0001: plain, no jargon)
@@ -202,9 +208,30 @@ def clean_result(raw, strict=False):
             _bad(strict)
         else:
             out["variant"] = variant
+    rules = raw.get("rules")
+    if rules is not None:
+        if isinstance(rules, bool) or not isinstance(rules, int) or not 0 < rules <= MAX_RULES:
+            _bad(strict)
+        else:
+            out["rules"] = rules
     if not out["scored"]:  # decision 0081 points 5, 12: no number with the calc off
         out["dps"] = out["ehp"] = None
     return out
+
+
+def outdated(result):
+    """True for a stored score made by older scoring rules."""
+    return bool(isinstance(result, dict) and result.get("scored")
+                and result.get("rules", 0) < SCORE_RULES)
+
+
+def shown_result(result):
+    """The result a view shows: a score from older rules loses its numbers
+    and reads outdated=True. The file keeps its fields, so an older
+    AshLight still loads them."""
+    if not outdated(result):
+        return result
+    return dict(result, scored=False, dps=None, ehp=None, partial=False, outdated=True)
 
 
 def clean_tab(raw, strict=False, tab_id=None):
@@ -316,7 +343,8 @@ class GenStore:
         tabs = []
         for t in doc["tabs"]:
             tabs.append(dict(t, label=t["label"] or default_label(_serial(t["id"])),
-                             custom_label=bool(t["label"])))
+                             custom_label=bool(t["label"]),
+                             result=shown_result(t["result"])))
         return {"tabs": tabs, "shown": doc["shown"], "max": MAX_TABS,
                 "full": len(tabs) >= MAX_TABS,
                 "full_text": FULL_TEXT if len(tabs) >= MAX_TABS else ""}
