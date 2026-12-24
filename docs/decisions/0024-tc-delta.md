@@ -397,6 +397,20 @@ Choices the rulings left open:
 - Two weapons with the same printed numbers have no DPS difference to
   weigh, so their other mods decide.
 - An unscored line alone never breaks a points tie: its size is unknown.
+- No ceiling rule ("a line too small to matter does not block"): without a
+  value per point its largest effect can't be set against a points lead,
+  and an invented rate is what this amendment removes. The calc answers it
+  (adjudicator ruling 2026-12-24). Allowed by that ruling and not built:
+  minion and trap skill levels and "Allies in your Presence" lines stop
+  blocking once every enabled gem of the build has known tags and none can
+  use them (a small gain: about 54 blocks in the constructed pairs).
+- A defence trade stays "Can't tell"; the card names both sides ("Armour
+  up, ES down").
+- A current Kindler stage is no plan ahead (decision 0096), but its gear
+  and the calc wait until its end is at most 5 levels up. The card gives
+  that as the reason with the calc on or off: setting it up would not help.
+- A magic item's base is known only with the snapshot base list. Without
+  it a better copy of a magic weapon still needs 20 percent more DPS.
 - A local critical line is out of the points like the other local lines,
   but the DPS does not hold it, so it still counts as unscored.
 - A defence that rises more than 20 percent also blocks a Sidegrade the

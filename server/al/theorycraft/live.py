@@ -211,7 +211,8 @@ class LastEval:
         with self._publish:
             r = self.last_result if isinstance(self.last_result, dict) else {}
         if r.get("reason") == "need_level" or (
-                r.get("plan_ahead") and not tc_evaluate.plan_ahead(self.builds.build, who[1])):
+                r.get("plan_ahead") and not tc_evaluate.plan_ahead(self.builds.build, who[1])) or (
+                r.get("calc_waits") and not tc_evaluate.too_high(self.builds.build, who[1])):
             self.rerun()
         else:
             self.rescore()
@@ -296,7 +297,7 @@ class LastEval:
             # compared item (a worn item alone, or beside a plan too far
             # ahead, is scored by the weights)
             pending = (calc is not None and build is not None and bool(result.get("ok"))
-                       and not result.get("plan_ahead"))
+                       and not result.get("calc_waits"))
             press.publish(name, result, pending, keep_time, at)
             if pending:
                 self._queue(press, stages, name)

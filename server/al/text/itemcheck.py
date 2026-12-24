@@ -555,6 +555,8 @@ CALC_NOTICE_TEXT = {
             "the calc\" under Settings, Checks in the AshLight window."),
     "plan_ahead": ("Scored with your stat weights. DPS and EHP are not shown because "
                    "your build is planned for a much higher level."),
+    "stage_later": ("Scored with your stat weights. DPS and EHP are not shown until you "
+                    "are within 5 levels of the end of this stage of your plan."),
     "failed": ("Scored with your stat weights. DPS and EHP are not shown because "
                "Path of Building could not be reached. Try the check again."),
     # MATH-DPS-SANITY (decision 0032): PoB answered numbers that make no

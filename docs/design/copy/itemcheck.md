@@ -202,7 +202,10 @@ a new or changed itemcheck template is edited here, not in design 0001.
   `Scored with your stat weights. DPS and EHP are not shown because Path
   of Building could not be reached. Try the check again.` (failed), or
   `Scored with your stat weights. DPS and EHP are not shown because your
-  build is planned for a much higher level.` (calc on, plan ahead); with
+  build is planned for a much higher level.` (plan ahead, calc on or off);
+  `Scored with your stat weights. DPS and EHP are not shown until you are
+  within 5 levels of the end of this stage of your plan.` (a current
+  Kindler stage that ends more than 5 levels up, calc on or off); with
   PoB scoring, uncounted mods read `Not counted (the mod has no number):
   <mods>.`
 - cached PoB weights (MATH-WEIGHTS, `CALC_CACHED_TEXT`): with the calc

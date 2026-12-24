@@ -942,9 +942,10 @@ def test_a_plan_ahead_with_the_calc_on_says_the_true_reason(tmp_path):
         raise AssertionError("no calc run against a plan ahead")
     b = build(92, Gloves=LOW)
     base = worn(tmp_path, b, Gloves=gloves(10))
-    on = eval_card_text(check(gloves(80), b, base, level=21, calc=calc))["calc"]
-    assert "planned for a much higher level" in on and "Set up the calc" not in on
-    assert "Set up the calc" in eval_card_text(check(gloves(80), b, base, level=21))["calc"]
+    for how in (calc, None):  # setting the calc up would not change it
+        text = eval_card_text(check(gloves(80), b, base, level=21, calc=how))["calc"]
+        assert "planned for a much higher level" in text and "Set up the calc" not in text
+    assert "Set up the calc" in eval_card_text(check(gloves(80), None, base))["calc"]
 
 
 def test_no_points_stand_beside_a_word_they_did_not_settle(tmp_path):

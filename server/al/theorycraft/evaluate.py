@@ -482,7 +482,7 @@ def _int(value):
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def plan_ahead(build, level):
+def too_high(build, level):
     """True when `build` is planned more than PLAN_LEVELS above the
     character: its gear is no comparator and no calc runs against it.
     False when either level is unknown."""
@@ -490,10 +490,18 @@ def plan_ahead(build, level):
     return plan is not None and mine is not None and plan - mine > PLAN_LEVELS
 
 
+def plan_ahead(build, level):
+    """too_high() for the player's words: a Kindler stage (its level is
+    where it ends) is not ahead from its `current_from` level on
+    (decision 0096, STARTER-PLAN item 7)."""
+    since = _int(getattr(build, "current_from", None))
+    return too_high(build, level) and (since is None or level < since)
+
+
 def plan_item(build, slot, level):
     """The build's planned item of a slot when it is a comparator for a
     character of `level`, else None."""
-    if build is None or plan_ahead(build, level):
+    if build is None or too_high(build, level):
         return None
     item = build.equipped(slot)
     if item is None:
@@ -509,6 +517,7 @@ class _Ref:
     def __init__(self, build, baseline, level):
         self.build, self.baseline, self.level = build, baseline, level
         self.ahead = plan_ahead(build, level)
+        self.high = too_high(build, level)
 
     def worn(self, slot):
         return self.baseline.worn(slot) if self.baseline is not None else None
@@ -753,7 +762,8 @@ def _marks(out, ref, new, known, side, block, rows=None):
 
 
 STAGE_WEIGHTS, STAGE_POB, STAGE_MODS = "weights", "pob", "mods"
-NOTICE_PLAN_AHEAD = "plan_ahead"  # the calc is on, the build too far above to measure
+NOTICE_PLAN_AHEAD = "plan_ahead"  # the build is too far above to measure
+NOTICE_STAGE_LATER = "stage_later"  # a current plan stage ends too high
 STAGE_AUGMENT = "augment"  # TC-AUGMENT-WHATIF (decision 0093)
 STAGES = (STAGE_WEIGHTS, STAGE_POB, STAGE_MODS)  # the stages of every calc press
 
@@ -832,9 +842,10 @@ def stages(item_text, build, weights=None, slot=None, calc=None, blend=None,
     no further calc call. Same arguments as evaluate()."""
     ref = _Ref(build, baseline, level)
     notice = delta_mod.NOTICE_OFF if calc is None else None
-    if ref.ahead:
-        # nothing is measured against a plan ahead, and the card says so
-        notice = delta_mod.NOTICE_OFF if calc is None else NOTICE_PLAN_AHEAD
+    if ref.high:
+        # nothing is measured against a plan that high, calc set up or not,
+        # and the card says so
+        notice = NOTICE_PLAN_AHEAD if ref.ahead else NOTICE_STAGE_LATER
         calc = cache = None
     final, (base, parsed, new, slots, known, side, block) = _evaluate(
         item_text, build, weights, slot, notice, ref)
@@ -953,6 +964,7 @@ def _evaluate(item_text, build, weights, slot, notice, ref):
            "slot": None, "slots": [], "score": None, "score_delta": None,
            "comparisons": [], "unweighted": [], "plan": None,
            "build_loaded": build is not None, "plan_ahead": ref.ahead,
+           "calc_waits": ref.high,
            "item": {"item_class": parsed.item_class, "rarity": parsed.rarity,
                     "name": parsed.name, "base": parsed.base,
                     "item_level": parsed.item_level, "flags": dict(parsed.flags),
