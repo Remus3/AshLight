@@ -149,6 +149,21 @@ def test_join_leave_trade_accepted_unknown():
     assert ev == {**ev, "type": "unknown_system_line", "body": "Some brand new system message"}
 
 
+def test_unknown_system_body_is_capped():
+    from server.al import langguard, logshapes
+    cap = parser.UNKNOWN_BODY_CAP
+    assert cap > logshapes.LONG_LINE
+    ev = _one(": " + "x" * 8000)
+    assert ev["type"] == "unknown_system_line" and len(ev["body"]) == cap
+    assert _one(": " + "y" * 100)["body"] == "y" * 100
+    # a foreign letter inside the kept prefix still trips langguard's check
+    ev = _one(": " + "a" * 10 + "\u0436" + "b" * 3000)
+    assert langguard._foreign_letters(ev["body"])
+    # a long body still classes as long
+    long_ev = _one(": " + "x" * 3000)
+    assert logshapes.classify(P + ": " + "x" * 3000, long_ev)[0] == "long"
+
+
 def test_session_connect():
     ev = _one("Connecting to instance server at 10.0.0.1:6112")
     assert ev["type"] == "session_connect" and ev["port"] == 6112

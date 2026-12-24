@@ -92,6 +92,10 @@ TRADE_TEMPLATES = ("priced", "unpriced", "exchange")
 # ignored and longer whisper bodies are never matched as trade templates.
 MAX_LINE_CHARS = 8192
 MAX_TRADE_TEXT = 1024
+# ENGINE-PARSER-UNKNOWN-BODY-CAP: an unmatched system line keeps at most this
+# many characters (cut on a character edge) in the event. It stays above
+# logshapes.LONG_LINE (512) so a longer body still classes as "long".
+UNKNOWN_BODY_CAP = 640
 
 # Substring match on the scene name - UNVERIFIED and English only (ledger:
 # scene.hideout_word); the fallback when no area id is known
@@ -217,7 +221,7 @@ def _system(body):
         return {"type": "trade_accepted"}
     if body.startswith("Trade cancelled") and TRADE_CANCELLED.match(body):
         return {"type": "trade_cancelled"}
-    return {"type": "unknown_system_line", "body": body}
+    return {"type": "unknown_system_line", "body": body[:UNKNOWN_BODY_CAP]}
 
 
 def parse_body(body):
