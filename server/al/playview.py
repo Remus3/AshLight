@@ -587,7 +587,7 @@ def _source_note(snap, src):
     """Row 2 of a Kindler plan in use: how it was scored. For an unscored
     one the calc as it is now says why, else the old result would."""
     note = src.get("note")
-    if note not in ("scored", "partial", "no_score"):
+    if note not in ("scored", "partial", "outdated", "no_score"):
         calc = _dict(_checks(snap).get("calc")).get("status")
         if _dict(snap.get("sources")).get("calc_on") is False or calc == "off":
             note = "calc_off"

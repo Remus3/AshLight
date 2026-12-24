@@ -96,3 +96,63 @@ never "nothing worn". A Kindler plan with no items therefore never makes an
 item an upgrade; the worn item judges, or the card says it can't tell
 (decision 0024 amendment of this date). This answers the second line of
 "Reverses if" above. Reverses if: that amendment does.
+
+## Amendment 2026-12-24 (STARTER-PLAN, wave 83 rulings 2 and 8)
+
+Also amends decision 0081 (who starts a Generate) and 0045 (the strip word).
+
+Decision:
+
+1. One click for a player with no build. Region B shows one button, "Use a
+   <Class> starter plan", in the paste button's place when there is no
+   pasted build, no chosen plan and no plan to switch to, the log has named
+   the class, a template fits that class, the passive tree is cached and a
+   Kindler tab is free. The click (POST /api/starter-plan, an empty body,
+   server/al/plug/starter.py) makes a Kindler tab "<Class> starter", runs one
+   Generate and puts the plan in use for the character that clicked.
+   Nothing is generated or picked without the click.
+2. While it works row 2 counts the time against the 60 s budget in 5 s
+   steps; past the budget it says so. With the calc off the plan is there
+   within the click and the line says it is not scored. A run that made
+   nothing says so and offers the click again, on the same tab. A missing
+   passive tree or 6 used tabs is named before the click, with no button
+   that would fail.
+3. A build pasted, or a plan chosen, while the run works wins.
+4. A plan belongs to the character it was made for. source.json gains an
+   optional "made" map (tab id to character name; at most 12), not the
+   Kindler tabs file, because that one is in the settings export. "Use
+   Kindler plan" is offered only for a plan made for this character, or for
+   one of unknown maker (made before this change) whose class fits. A run
+   that ends after a relog is filed under the character that clicked. The
+   published views name their character and Play shows neither while the
+   snapshot names another one.
+5. After a login that may be another character (`character_doubt`, decision
+   0092 amendment of this date) region B reads "New login" or "No build",
+   with no name, switch or starter button and one way on: "Level up once so
+   AshLight knows you." A click on any plan is refused with the same
+   reason, or it would be filed under the last character's name. The same
+   line shows while the log has named no character at all. The pin on Run
+   ends the doubt at once when the last character is the one playing.
+6. The name of the build in use has a row to itself beside a button: at
+   1024 px row 1 has room for the state word and the button only, and the
+   name was cut to "Kindler: Ki...". With no button it stays in row 1 and
+   row 2 says how the plan was scored.
+7. A plan more than 5 levels above the character reads "Plan is ahead"
+   (ruling 2), a Kindler plan too: the item check says the same.
+8. A Kindler plan is no gear. The weapon base in its XML is there for PoB's
+   scoring only and is dropped from the build the item check compares with;
+   any weapon was an upgrade over the bare club or bow of the warrior and
+   ranger plans.
+9. A generated plan of the wrong class or level names its own remedy, not
+   the paste line. A new Kindler tab starts with the class being played.
+
+Alternatives: generate by itself (rejected: 0081 and this decision need a
+click); a button that opens the Kindler tab (rejected: four more clicks); an
+offer from the last character's class while in doubt (rejected: it may be
+another character's plan); the maker in the Kindler tabs file (rejected: a
+character name would leave with a settings export).
+
+Reverses if: players read the template's verdicts as their own build's; the
+wait line misleads on a slow machine; a doubtful login keeps players from
+their plan for long (then a "This is <name>" button); or 0092's
+character_doubt goes.

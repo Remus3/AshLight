@@ -470,6 +470,24 @@ async function main() {
   await K.closeTab();
   out.lastClosed = { bar: barIds(doc), current: currentIds(doc), focus: doc.activeElement.getAttribute("id"),
     cardHidden: doc.getElementById("kindlerbox").hidden };
+  // STARTER-PLAN: a new tab starts with the class being played
+  {
+    const d = makeDoc();
+    const c = fakeCore([], {});
+    K.attach(d, { request: c.request, store: memStore(), later: () => {}, leagues: () => null });
+    await settle();
+    const sp = { starter_plan: { cls: "Sorceress", character: "A" }, character: "A" };
+    const adds = () => c.log.filter((l) => l.body && l.body.op === "add").map((l) => l.body);
+    await K.addTab();
+    K.playing(sp);
+    await K.addTab();
+    K.playing(Object.assign({}, sp, { character: "B" }));
+    await K.addTab();
+    K.playing(Object.assign({}, sp, { character_doubt: true }));
+    await K.addTab();
+    out.preselect = adds();
+  }
+
   process.stdout.write(JSON.stringify(out));
 }
 main().catch((e) => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });
@@ -600,3 +618,10 @@ def test_new_tab_shows_its_editor_and_the_last_close_returns_to_pasted(run):
     assert lc["bar"] == ["kindler-pasted", "kindler-new"]
     assert lc["current"] == ["kindler-pasted"] and lc["focus"] == "kindler-pasted"
     assert lc["cardHidden"] is True
+
+
+def test_a_new_tab_starts_with_the_class_being_played(run):
+    """Wave 83 ruling 8: preselected, never another character's class and
+    never while the login may be another character."""
+    assert run["preselect"] == [{"op": "add"}, {"op": "add", "class": "Sorceress"},
+                                {"op": "add"}, {"op": "add"}]

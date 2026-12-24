@@ -3,16 +3,19 @@ click makes a Kindler plan for the character's own class and puts it in
 use. A real build store, Kindler tabs store and engine over the invented
 fixtures of tests/kindler_fixtures.py; a fake calc counts its calls."""
 
+import json
 import threading
 
 import pytest
 
+import kindler_fixtures as fx
 import srcpaths
 import test_build_source as bs
 from server.al import playview
 from server.al.plug import starter as plug
 from server.al.text import buildsource as words
-from server.al.theorycraft import buildsource, codec, evaluate, genstore
+from server.al.theorycraft import (archetypes, buildsource, codec, evaluate, genstore,
+                                   kindler, model)
 
 NAME = bs.NAME
 
@@ -216,6 +219,22 @@ def test_a_paste_during_the_run_wins(tmp_path):
     assert core.build_source.store.get(NAME) is None
 
 
+def test_the_plans_scoring_weapon_is_no_item_to_compare_with(tmp_path):
+    """Ruling 8: a plan with no items supplies weights and progression only.
+    The bare weapon base PoB scores with never makes a drop an upgrade."""
+    path = tmp_path / "bases.json"
+    path.write_text(json.dumps(fx.bases_doc()), encoding="ascii")
+    table = archetypes.validate(fx.table_doc(fx.template()))
+    view = archetypes.resolve(table, tree=archetypes.tree_graph(fx.tree_doc()),
+                              bases=kindler._load_bases(path))
+    core = _core(tmp_path)
+    core.kindler.sources = bs.FixedSources(dict(bs._inputs(), view=view))
+    _click(core)
+    build = core.builds.build
+    assert model.parse(build.raw_xml).equipped("Weapon 1"), "PoB still scores with it"
+    assert evaluate.plan_item(build, "Weapon 1", 6) is None
+
+
 # --- whose plan it is -------------------------------------------------------------
 
 def test_a_relog_during_the_run_keeps_the_plan_with_its_character(tmp_path):
@@ -365,7 +384,8 @@ def test_a_plan_of_the_wrong_class_names_its_own_remedy():
 
 
 @pytest.mark.parametrize("note, checks, want", [
-    ("scored", [], "scored"), ("partial", [], "partial"), ("calc_off", [], "unscored"),
+    ("scored", [], "scored"), ("partial", [], "partial"),
+    ("outdated", [], "outdated"), ("calc_off", [], "unscored"),
     ("calc_off", [{"id": "calc", "status": "fail"}], "calc_missing"),
     ("no_score", [], "no_score"), ("", [], "unscored"), ("odd", [], "unscored")])
 def test_the_result_note_is_plain(note, checks, want):

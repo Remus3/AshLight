@@ -30,6 +30,7 @@ here too, so one sheet holds the whole choice.
   the switch takes the paste button's place; for a Kindler plan with no
   switch, how it was scored (NOTE_ROW):
   `Kindler plan, scored by PoB.`, `Scored by PoB, but time ran out.`,
+  `Old score. Press Generate on Build.` (scored by an older AshLight),
   `Kindler plan, not scored: calc off.`,
   `Not scored: calc is not installed.`,
   `Not scored: PoB could not score it.`, `Kindler plan, not scored.`

@@ -41,7 +41,7 @@ The snapshot gets "build_source":
 build is in use: only a plan made for this character (STARTER-PLAN, the
 store's maker), or one of unknown maker whose template fits its class; its
 own plans first, then the shown tab, then the first one. "note" says how
-the plan in use was scored ("scored", "partial", "calc_off", "no_score" or
+the plan in use was scored ("scored", "partial", "outdated", "calc_off", "no_score" or
 "" for an unscored one) and "character" whose view this is. "pasted" says the character has a pasted build file.
 "waiting" (FIX-FV-KINDLER-1) is one word of text/buildsource.py WAITING
 while the character's Kindler choice is kept but cannot be composed yet:
@@ -51,6 +51,7 @@ default). Play then keeps the pasted build, "tab" names the chosen tab,
 lands.
 """
 
+import dataclasses
 import logging
 import threading
 import time
@@ -191,7 +192,10 @@ class Picker:
             return key, None
         try:
             xml = kindler.compose_xml(template, si, variant, kindler.tree_ids(tree, template))
-            return key, model.parse(xml)
+            # STARTER-PLAN (wave 83 ruling 8): the weapon base in the XML is
+            # there for PoB's scoring only; a plan holds no gear, so it is
+            # never an item to compare with
+            return key, dataclasses.replace(model.parse(xml), gear={})
         except (kindler.TreeIdsMissing, model.BuildError, KeyError, IndexError):
             log.warning("Kindler plan stage not composed")
             return None
@@ -229,6 +233,8 @@ class Picker:
     def _note(self, tab):
         """How the plan in use was scored, one word of the result."""
         res = tab.get("result") or {}
+        if res.get("outdated"):  # scored by an older AshLight's rules
+            return "outdated"
         if res.get("scored"):
             return "partial" if res.get("partial") else "scored"
         doc = self.core.kindler.last(tab["id"]) or {}
