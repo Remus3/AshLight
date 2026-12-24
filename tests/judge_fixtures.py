@@ -3,6 +3,8 @@ JUDGE, wave 83). Invented names and rolls; the line shapes follow research
 0003, the mod wordings the audited ones. No real item, nothing fetched.
 """
 
+import dataclasses
+
 from server.al.theorycraft import evaluate as ev
 from server.al.theorycraft import model
 from server.al.theorycraft import worngear as wg
@@ -64,6 +66,16 @@ def worn(tmp_path, the_build=None, complete=True, **gear):
     base = wg.Baseline(store, CHARACTER, the_build)
     base.complete = lambda slot: complete
     return base
+
+
+def as_worn(new, slot, old, the_build=None, **kw):
+    """`new` checked against the whole text of `old` worn in `slot`: what a
+    store that keeps every fact gives back, whatever this store keeps."""
+    held = dataclasses.replace(wg.as_item(wg.entry_of(old)), text=old)
+    base = wg.Baseline(None, CHARACTER, the_build)
+    base.worn = lambda s: held if s == slot else None
+    base.complete = lambda s: s == slot
+    return check(new, the_build, base, **kw)
 
 
 def check(text, the_build=None, base=None, **kw):

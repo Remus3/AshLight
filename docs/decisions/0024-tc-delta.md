@@ -388,8 +388,17 @@ this order; the first that applies gives the answer.
    benefit on the new item blocks a downgrade, on the other item an
    upgrade, a penalty the opposite, either one a sidegrade. Lines that
    count are the damage side (`profile.is_offence`) and life, energy
-   shield, ward, resistances and movement speed, and any line that harms
-   its wearer ("increased Damage taken"), which blocks both ways.
+   shield, ward, resistances and movement speed, and any line that is no
+   plain gain: words that harm ("You take ...", "Take N Damage when"), a
+   number pointing the worse way ("increased Mana Cost", "reduced Light
+   Radius") or no number at all. Facts the points never hold block the same
+   way: a granted skill that is dropped or lower ("skill"; a swap to another
+   skill blocks only when the loaded build uses the skill at stake, and
+   always with no build or no whole gem list: adjudicator ruling),
+   fewer rune sockets with fewer empty ones ("sockets"; a filled one is
+   scored by its rune line), and unread property lines such as Runic Ward.
+   A worn entry saved before the store kept these facts makes no such
+   claim: the points decide, as before.
 
 Choices the rulings left open:
 
@@ -452,8 +461,15 @@ Choices the rulings left open:
   Building measured is taken for a plain damage line only: not for Spirit,
   regeneration, movement speed or a resistance, nor for a line with a
   condition the build does not tick.
-- Known gap: a granted skill and a dropped line that names no stat never
-  block. With the calc on, movement speed does not move the verdict.
+- "Uses" a granted skill: an enabled gem of that name in an enabled group,
+  item-granted groups included; a plan more than 5 levels ahead says
+  nothing about now. A planned item whose text names no skill or sockets is
+  unknown there. Blocking every swap made 335 of 360 wand pairs "Can't
+  tell" (44 without the rule). Reverses if: players with no build find wand
+  checks useless (then a swap never blocks without one), or a passed swap
+  loses a skill the player casts (then every swap blocks).
+- Known gap: a worn entry saved by an older version hides a lost skill,
+  socket or unread line. With the calc on, movement speed does not move the verdict.
 
 Alternatives: a caveat under a big verdict word (the word still misleads);
 refuse on any unscored line (almost no verdicts); printed DPS as points (an

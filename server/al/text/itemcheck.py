@@ -142,6 +142,8 @@ REASON_LINE = {
     "defence_conflict": "Base numbers disagree",
     "two_handed": "Off-hand counts too",
     "hands_clash": "Both hands would change",
+    "skill": "Granted skill differs",
+    "sockets": "Rune sockets differ",
 }
 REASON_UNKNOWN_LINE = "See the dashboard"
 # the first sentence fits the 2 rows of the Play card
@@ -155,8 +157,12 @@ REASON_TEXT = {
     "defence_conflict": "the base numbers and the mods point different ways.",
     "two_handed": "only one of the two weapons needs both hands. The off-hand counts too.",
     "hands_clash": "it can't be held with what your other hand holds now.",
+    "skill": "the granted skills differ and are not scored.",
+    "sockets": "the rune sockets differ, and empty ones are not scored.",
 }
 REASON_UNKNOWN_TEXT = "AshLight can't compare these two items."
+SKILL_TEXT = "it grants {new}, {other} {old}."
+SOCKETS_TEXT = "rune sockets: {new}, {other} {old}. Empty ones are not scored."
 DPS_TEXT = "DPS alone does not decide it: {new}, {other} {old}."
 TRADE_TEXT = "one defence is higher and another lower. {name}: {new}, {other} {old}."
 DEFENCE_TEXT = "the mods alone do not decide it. {name}: {new}, {other} {old}."
@@ -261,6 +267,14 @@ def _unsure_text(reason, data, comp, slot):
         line = _pair_line("DPS {new}, %s {old}" % other, new, old, line)
         if new is not None and old is not None:
             text = DPS_TEXT.format(new=_num_text(new), old=_num_text(old), other=other)
+    if reason == "skill" and (data.get("skill_new") or data.get("skill_old")):
+        new, old = (_text(data.get(k), "no skill") for k in ("skill_new", "skill_old"))
+        text = SKILL_TEXT.format(new=new, old=old, other=other)
+    if reason == "sockets":
+        new, old = _number(data.get("sockets_new")), _number(data.get("sockets_old"))
+        line = _pair_line("Sockets {new}, %s {old}" % other, new, old, line)
+        if new is not None and old is not None:
+            text = SOCKETS_TEXT.format(new=_num_text(new), old=_num_text(old), other=other)
     if reason == "defence_conflict" and _key(data.get("defence")) in DEFENCES:
         short, name = DEFENCES[data["defence"]]
         new, old = _number(data.get("def_new")), _number(data.get("def_old"))
@@ -534,12 +548,14 @@ def _compare_sentence(comp):
     if fact:
         return (f"{verdict}: printed {fact}. Its other mods do not change that."
                 + _quality_text(data, other_word(comp.get("source")))
+                + _swap_text(data, other_word(comp.get("source")))
                 + COMPARED_TEXT.format(yours=yours, name=name))
     if rolls_line(data):
         return (f"{verdict}: {ROLLS_TEXT[data['every']]}"
                 + _quality_text(data, other_word(comp.get("source")))
                 + COMPARED_TEXT.format(yours=yours, name=name))
-    quality = _quality_text(data, other_word(comp.get("source")))
+    quality = (_quality_text(data, other_word(comp.get("source")))
+               + _swap_text(data, other_word(comp.get("source"))))
     if comp.get("verdict") == "upgrade":
         return f"{verdict}: {_points(delta)} more than {yours} ({name}).{quality}"
     if comp.get("verdict") == "downgrade":
@@ -548,6 +564,17 @@ def _compare_sentence(comp):
 
 
 IDLE_ROW_TEXT = "not counted for your skills"  # no gem of the build can use it
+
+
+def _swap_text(data, other):
+    """The sentence of a verdict that a swap of granted skills did not
+    stop: the build does not use the one at stake."""
+    new, old, unused = (_text(data.get(k), "") for k in ("skill_new", "skill_old",
+                                                         "skill_unused"))
+    if not (new and old and unused):
+        return ""
+    return (" " + SKILL_TEXT[0].upper() + SKILL_TEXT[1:]).format(
+        new=new, old=old, other=other) + f" Your build does not use {unused}."
 
 
 def _stat_rows(comp):
