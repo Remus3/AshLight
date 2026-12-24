@@ -296,7 +296,7 @@ def _class_slots(item_class):
 
 # The pairs of a two-handed weapon and an off-hand that one passive allows:
 # passive node id -> (Weapon 1 classes, Weapon 2 classes; None: any but a
-# quiver). Read from the pinned Path of Building (IsItemValidForSlot); each
+# quiver, spear or wand). Read from the pinned Path of Building (IsItemValidForSlot); each
 # id names the same passive in every cached tree version that has it.
 PASSIVE_PAIRS = {
     32349: (("two hand axe", "two hand mace", "two hand sword"), None),  # Giant's Blood
@@ -306,22 +306,32 @@ PASSIVE_PAIRS = {
 }
 
 
+def _hand_class(entry):
+    c = (entry.get("class") or "").strip().lower()
+    return c if c == "focus" else c.rstrip("s")
+
+
+def _passive_pair(main_entry, off_entry, build):
+    """True when `build` allocates the passive that allows the two worn
+    entries together."""
+    main, off = _hand_class(main_entry), _hand_class(off_entry)
+    spec = build.active_spec if build is not None else None
+    for node in set(spec.nodes if spec is not None else ()) & set(PASSIVE_PAIRS):
+        mains, offs = PASSIVE_PAIRS[node]
+        if main in mains and (off in offs if offs else off not in ("quiver", "spear", "wand")):
+            return off != "sceptre" or main != "talisman" \
+                or off_entry.get("rarity") not in ("UNIQUE", "RELIC")
+    return False
+
+
 def _hands_clash(main_entry, off_entry, build=None):
     """True when the two worn entries can't be held together: a two-handed
     weapon leaves no other hand unless `build` allocates the passive that
     allows the pair, and a quiver goes with a bow only."""
-    main, off = ((e.get("class") or "").strip().lower() for e in (main_entry, off_entry))
-    main, off = (c if c == "focus" else c.rstrip("s") for c in (main, off))
-    if off == "quiver":
-        return main != "bow"
-    if _one_hand(main_entry.get("class")):
-        return False
-    spec = build.active_spec if build is not None else None
-    for node in set(spec.nodes if spec is not None else ()) & set(PASSIVE_PAIRS):
-        mains, offs = PASSIVE_PAIRS[node]
-        if main in mains and (offs is None or off in offs):
-            return off == "sceptre" and node == 61942 and off_entry.get("rarity") == "UNIQUE"
-    return True
+    if _hand_class(off_entry) == "quiver":
+        return _hand_class(main_entry) != "bow"
+    return not (_one_hand(main_entry.get("class"))
+                or _passive_pair(main_entry, off_entry, build))
 
 
 def _clean_doc(doc):
@@ -401,12 +411,18 @@ class WornGear:
                 return
             self._compared[_character(character)] = (s, mods_key(entry["mods"]))
 
-    def candidate_slots(self, character, item_class, build=None):
+    def candidate_slots(self, character, item_class, build=None, rarity=None):
         """The slots an item of `item_class` can be filed in: its class
         slots, plus Weapon 2 for a one-hand weapon when the worn Weapon 2
-        (else the build's) holds a one-hand weapon."""
+        (else the build's) holds a one-hand weapon. A wand beside a worn
+        bow, or a sceptre beside a worn talisman, goes in Weapon 2 alone
+        when the build allocates the passive that allows it."""
         slots = tuple(_class_slots(item_class))
         if slots == ("Weapon 1",) and _one_hand(item_class):
+            w1 = self.entry(character, "Weapon 1")
+            if w1 and _hand_class(w1) in ("bow", "talisman") and _passive_pair(
+                    w1, {"class": item_class, "rarity": rarity}, build):
+                return ("Weapon 2",)
             w2 = self.entry(character, "Weapon 2")
             if w2 is not None:
                 dual = _one_hand(w2.get("class"))
@@ -422,12 +438,12 @@ class WornGear:
         entry = entry_of(item)
         if entry is None:
             return None
-        cands = self.candidate_slots(character, entry["class"], build)
+        cands = self.candidate_slots(character, entry["class"], build, entry["rarity"])
         if not cands:
             return None
         want = slot_name(slot)
         if want is not None:
-            ok = want in cands or (want == "Weapon 2" and _one_hand(entry["class"]))
+            ok = want in cands or (want in HANDS and _one_hand(entry["class"]))
             return want if ok else None
         if len(cands) == 1:
             return cands[0]

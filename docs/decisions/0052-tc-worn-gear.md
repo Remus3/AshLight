@@ -144,13 +144,14 @@ Decision:
    held together: a two-hander clears Weapon 2, an off-hand clears a
    two-hander, and a quiver stays only with a bow. A pair that needs a
    passive stays when the loaded build allocates it: Giant's Blood (a
-   two-handed axe, mace or sword with anything but a quiver), Instruments of
-   Power (staff and focus), Arcane Archery (bow and wand), Lord of the Wilds
-   (talisman and a sceptre that is not unique). The rules and the node ids
-   are read from the pinned Path of Building. A passive a unique grants, or
-   one the build only plans, is not told apart. A cleared slot falls back to
-   the build's planned item. A missing worn item is honest; one the player
-   can't be holding is not.
+   two-handed axe, mace or sword with anything but a quiver, spear or wand),
+   Instruments of Power (staff and focus), Arcane Archery (bow and wand),
+   Lord of the Wilds (talisman and a sceptre that is not unique). Such a
+   wand or sceptre is then filed in Weapon 2, beside the worn bow or
+   talisman. The rules and the node ids are read from the pinned Path of
+   Building. A passive a unique grants, or one the build only plans, is not
+   told apart. A cleared slot falls back to the build's planned item. A
+   missing worn item is honest; one the player can't be holding is not.
 8. The file may hold any JSON: a value of the wrong type is dropped at load
    and never stops the core.
 
