@@ -138,9 +138,18 @@ HELMET = ("Item Class: Helmets\nRarity: Rare\nDusk Crown\nExample Helmet\n------
           "+30 to maximum Life\n")
 
 
+# the build plans a bow: an empty planned slot is no comparator, and the
+# augment stage ranks for the compared slot
+BOW_BUILD_XML = EVAL_BUILD_XML.replace(
+    '\t\t<Item id="1">', '\t\t<Item id="9">\nRarity: RARE\nPlan Arc\nExample Bow\n'
+    'Implicits: 0\n+20 to Dexterity\n\t\t</Item>\n\t\t<Item id="1">').replace(
+    '\t\t\t<Slot name="Gloves"', '\t\t\t<Slot name="Weapon 1" itemId="9"/>\n'
+    '\t\t\t<Slot name="Gloves"')
+
+
 @pytest.fixture
 def build():
-    return model.parse(EVAL_BUILD_XML)
+    return model.parse(BOW_BUILD_XML)
 
 
 def _stages(text, build, calc, index=INDEX, cancelled=None):
@@ -347,7 +356,7 @@ def core(tmp_path):
     log = tmp_path / "Client.txt"
     log.write_bytes(b"")
     c = Core(runtime=tmp_path / "rt", log_path=str(log), poll_s=0.05)
-    c.builds.load_code(codec.encode(EVAL_BUILD_XML))
+    c.builds.load_code(codec.encode(BOW_BUILD_XML))
     c.last_eval.augments = lambda: INDEX
     yield c
     c.close()

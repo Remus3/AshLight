@@ -103,16 +103,16 @@ UNSURE = [
      "Can't tell: the printed DPS does not settle it."),
     ("defence_conflict", {"defence": "armour", "def_new": 85, "def_old": 40},
      "Armour 85, yours 40",
-     "Can't tell: its mods and armour disagree: 85, yours 40."),
+     "Can't tell: the mods alone do not decide it. Armour: 85, yours 40."),
     ("defence_conflict", {"defence": "es", "def_new": 40, "def_old": 85}, "ES 40, yours 85",
-     "Can't tell: its mods and energy shield disagree: 40, yours 85."),
+     "Can't tell: the mods alone do not decide it. Energy shield: 40, yours 85."),
     ("defence_conflict", {"defence": "evasion", "def_new": 123456, "def_old": 123456},
      "Base numbers disagree",
-     "Can't tell: its mods and evasion disagree: 123456, yours 123456."),
+     "Can't tell: the mods alone do not decide it. Evasion: 123456, yours 123456."),
     ("defence_conflict", {}, "Base numbers disagree",
      "Can't tell: the base numbers and the mods point different ways."),
     ("two_handed", {}, "Off-hand counts too",
-     "Can't tell: this weapon needs both hands. Your off-hand counts too."),
+     "Can't tell: only one of the two weapons needs both hands. The off-hand counts too."),
     ("from the future", {}, "See the dashboard",
      "Can't tell: AshLight can't compare these two items."),
     (None, None, "See the dashboard", "Can't tell: AshLight can't compare these two items."),
@@ -358,8 +358,8 @@ def test_todays_unusable_weapon_is_not_for_this_build():
                                   "from the future", None])
 def test_only_upgrade_makes_an_upgrade_notice(code):
     result = card(code, "unique", {"would": "upgrade"})
-    assert buildlive.notice(result, {"text": "", "was": None, "at": 1}, 21, None) is None
-    assert buildlive.notice(card("upgrade"), {"text": "", "was": None, "at": 1}, 21, None)
+    assert buildlive.notice(result, {"text": "", "was": None, "at": 1}, None) is None
+    assert buildlive.notice(card("upgrade"), {"text": "", "was": None, "at": 1}, None)
 
 
 def test_play_gives_the_levelling_reason():

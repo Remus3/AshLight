@@ -175,15 +175,11 @@ def test_calc_not_called_without_build_or_slot():
     assert calc.calls == []
 
 
-def test_empty_slot_probes_on_the_checked_item():
+def test_an_empty_planned_slot_is_no_comparator_and_starts_no_calc():
     calc = FakeCalc()
     b = _build(EVAL_BUILD_XML.replace(GLOVES_SLOT, ""))
     r = tc_evaluate.evaluate(RARE_GLOVES, b, calc=calc)
-    c = r["comparisons"][0]
-    assert c["empty"] and r["calc"]["source"] == "pob"
-    assert c["ehp"]["delta"] > 0
-    assert any(call.get("Gloves", "").startswith(RARE_GLOVES.rstrip("\n")) and
-               call["Gloves"] != RARE_GLOVES for call in calc.calls)
+    assert (r["ok"], r["error"]) == (False, "slot unknown") and calc.calls == []
 
 
 # -- TC-UPGRADE gets the weights --------------------------------------------

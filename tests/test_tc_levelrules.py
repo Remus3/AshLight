@@ -126,8 +126,8 @@ def test_missing_level_or_unidentified_names_the_input():
     assert (t["word"], t["head"], t["answers"]) == ("Can't tell", "Can't tell - no build", False)
     assert t["notes"] == ["Keep or vendor needs your character level from Client.txt."]
     card, t = card_for(UNID, 30)
-    assert card["parts"]["keep"] == {"status": "unidentified"}
-    assert t["notes"] == ["Keep or vendor needs the item identified first."]
+    assert card["error"] == "unidentified" and "keep" not in card["parts"]
+    assert t["notes"] == []
     assert t["answers"] is False
 
 
@@ -161,7 +161,8 @@ def test_press_with_and_without_build(tmp_path):
         assert ev["error"] == "no build loaded"
         assert ev["parts"]["keep"]["status"] == "keep"
         assert ev["text"]["head"] == "Keep - 3 of 5 met, Lv 30"
-        core.builds.load_code(codec.encode(EVAL_BUILD_XML))
+        core.builds.load_code(codec.encode(
+            EVAL_BUILD_XML.replace('level="80"', 'level="30"')))
         ev = core.state.snapshot()["eval"]
         assert ev["ok"] and "keep" not in ev["parts"]
         assert not ev["text"]["head"].startswith(("Keep", "Vendor"))

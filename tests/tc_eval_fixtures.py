@@ -17,7 +17,7 @@ Armour: 88 (augmented)
 --------
 Requirements:
 Level: 45
-Str: 30 (unmet)
+Str: 30
 --------
 Sockets: S S
 --------

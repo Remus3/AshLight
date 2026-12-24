@@ -21,6 +21,7 @@ from tc_fixtures import FULL_XML, MINIMAL_XML
 
 ROOT = Path(__file__).resolve().parents[1]
 RANGER = codec.encode(EVAL_BUILD_XML)   # Ranger, level 80
+RANGER_30 = codec.encode(EVAL_BUILD_XML.replace('level="80"', 'level="30"'))
 WARRIOR = codec.encode(MINIMAL_XML)     # Warrior
 MONK = codec.encode(FULL_XML)           # Monk
 
@@ -134,10 +135,10 @@ def test_core_tick_follows_the_log_character(tmp_path):
                                  "Build tab, or copy the code in Path of Building and "
                                  "press the item key.")
         assert alert["short"] == "No build for Sable"
-        core.builds.load_code(RANGER)
+        core.builds.load_code(RANGER_30)
         snap = core.state.snapshot()
         assert snap["build"]["character"] == "Sable" and snap["build_alert"] is None
-        core.eval_press(ADVANCED_RING)
+        core.eval_press(ADVANCED_RING.replace("Level 40", "Level 20"))
         assert core.state.snapshot()["eval"]["verdict"] == "upgrade"
         # a game restart and another character's first level-up
         core.state.apply(opened(10.0))
@@ -145,7 +146,7 @@ def test_core_tick_follows_the_log_character(tmp_path):
         assert core.tick_build() == "switch"
         snap = core.state.snapshot()
         assert snap["build"]["loaded"] is False and snap["build"]["character"] == "Quill"
-        assert snap["eval"]["error"] == "no build loaded"  # the card follows
+        assert snap["eval"]["error"] == "not yet"  # the card follows: level 12, needs 20
         assert snap["upgrades"]["items"] == [] and snap["upgrades"]["checked"] == 0
         # back to Sable: her build and her checked items come back
         core.state.apply(opened(20.0))
@@ -292,9 +293,9 @@ def test_rescore_raises_new_upgrade_after_weights_change(tmp_path):
     try:
         core.state.apply(lvl("Sable", "Ranger", 30))
         core.tick_build()
-        core.builds.load_code(RANGER)
+        core.builds.load_code(RANGER_30)
         core.weights.put({"weights": {}})
-        core.eval_press(ADVANCED_RING)
+        core.eval_press(ADVANCED_RING.replace("Level 40", "Level 30"))
         snap = core.state.snapshot()
         assert snap["eval"]["verdict"] != "upgrade"
         assert snap["upgrades"]["items"] == []
@@ -307,9 +308,8 @@ def test_rescore_raises_new_upgrade_after_weights_change(tmp_path):
         assert n["new"] is True and n["slot"] in ("Ring 1", "Ring 2")
         assert n["replaces"] in ("Weak Loop", "Strong Loop")
         assert n["head"] == f"New upgrade for {n['slot']}: Storm Loop"
-        assert n["line"].startswith(f"Replaces {n['replaces']}, +")
-        # Sable is level 30; the ring needs level 40
-        assert n["fit"] == "Needs level 40; you are level 30."
+        assert n["line"].startswith(f"Beats your build's {n['replaces']}, +")
+        assert n["fit"] == "Judged for your Ranger build."
         # another re-score with nothing new: still an upgrade, no longer new
         core.last_eval.rerun()
         up = core.state.snapshot()["upgrades"]
@@ -335,13 +335,13 @@ def test_candidates_are_bounded_and_deduplicated():
 
 
 def test_notice_words():
-    n = {"name": None, "base": "Example Ring", "slot": "Ring 1", "empty": True,
+    n = {"name": None, "base": "Example Ring", "slot": "Ring 1", "empty": False,
          "replaces": None, "score_delta": 2.5, "source": "pob_cached", "new": False,
-         "fit": {"ok": True, "kind": "build", "build_class": "Deadeye"}}
+         "against": "plan", "build_class": "Deadeye"}
     t = state_mod.upgrade_notice_text(n)
     assert t == {"head": "Upgrade for Ring 1: Example Ring",
-                 "line": "Goes in your empty Ring 1 slot, +2.5%.",
-                 "fit": "Fits your Deadeye build."}
+                 "line": "Beats your build's item, +2.5%.",
+                 "fit": "Judged for your Deadeye build."}
     assert state_mod.upgrades_text({"items": [n, n]}) == (
         "2 items you checked are upgrades now.")
 

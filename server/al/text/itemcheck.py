@@ -18,7 +18,7 @@ import math
 import re
 
 from ..theorycraft import cardparts
-from .buildlive import build_alert_text
+from .buildlive import build_alert_text, printed_dps
 from .common import CARD_LINE, _dict, _dicts, _key, _num_text, _points, _signed, _signed_points, _text
 from .price import EMPTY_CLIPBOARD, EMPTY_CLIPBOARD_TEXT, NOT_AN_ITEM_TEXT, no_item
 from .waystone import waystone_text
@@ -104,6 +104,11 @@ EVAL_ERROR_TEXT = {
 }
 # the Play card's 2 rows have no room for the paste sentence above
 NO_BUILD_PLAY = "No build loaded yet. Paste a PoB code under Build and items."
+NO_BUILD_PLAY_WORN = "Paste a PoB code, or check the item you wear and pick I wear this."
+# the way out of a gear check with nothing to compare against, said only
+# while the "I wear this" button can file the item
+WEAR_TEXT = "Check the item you wear there, then pick I wear this."
+WEAR_ERRORS = ("no build loaded", "plan ahead", "slot unknown")
 # error code: the mark word ("build loaded" and "share link not loaded" get
 # theirs from cardparts/buildload.py)
 ERROR_WORD = {
@@ -143,16 +148,17 @@ REASON_TEXT = {
     "base_missing": "one of the items shows no base numbers to compare.",
     "dps_mixed": "the printed DPS does not settle it.",
     "defence_conflict": "the base numbers and the mods point different ways.",
-    "two_handed": "this weapon needs both hands. Your off-hand counts too.",
+    "two_handed": "only one of the two weapons needs both hands. The off-hand counts too.",
 }
 REASON_UNKNOWN_TEXT = "AshLight can't compare these two items."
 DPS_TEXT = "DPS alone does not decide it: {new}, yours {old}."
-DEFENCE_TEXT = "its mods and {name} disagree: {new}, yours {old}."
+DEFENCE_TEXT = "the mods alone do not decide it. {name}: {new}, yours {old}."
+QUALITY_TEXT = " Quality differs: {new}%, yours {old}%."
 UNREAD_TEXT = " Not scored: {stat}."
 COMPARED_TEXT = " Compared with {yours} ({name})."
 # defence code: (short for the overlay, name in a sentence)
-DEFENCES = {"armour": ("Armour", "armour"), "evasion": ("Evasion", "evasion"),
-            "es": ("ES", "energy shield"), "spirit": ("Spirit", "Spirit")}
+DEFENCES = {"armour": ("Armour", "Armour"), "evasion": ("Evasion", "Evasion"),
+            "es": ("ES", "Energy shield"), "spirit": ("Spirit", "Spirit")}
 # attribute reason: (attribute, head, overlay line)
 NEED_ATTR = {
     "need_str": ("str", "Not yet - needs more Str", "Strength too low"),
@@ -252,9 +258,18 @@ def _unsure_text(reason, data, comp, slot):
         line = _pair_line(short + " {new}, yours {old}", new, old, line)
         if new is not None and old is not None:
             text = DEFENCE_TEXT.format(name=name, new=_num_text(new), old=_num_text(old))
+    if reason in ("dps_mixed", "defence_conflict"):
+        text += _quality_text(data)
     if reason != "unread_old" and _dict(comp.get("equipped")):
         text += COMPARED_TEXT.format(yours=_your(comp, slot), name=_equipped_name(comp))
     return line, f"{VERDICT_WORD['unsure']}: {text}"
+
+
+def _quality_text(data):
+    new, old = _number(data.get("quality_new")), _number(data.get("quality_old"))
+    if new is None or old is None or new == old:
+        return ""
+    return QUALITY_TEXT.format(new=_num_text(new), old=_num_text(old))
 
 
 def _later_text(reason, data):
@@ -307,6 +322,10 @@ def _error_text(card):
             got = (got[0], line if len(line) <= LINE_FIT else got[1],
                    f"Can't tell: your plan is level {plan} and you are level {level}. "
                    "Its gear is not compared.")
+    if code in WEAR_ERRORS and card.get("can_file") is True:
+        text = (got[2] + " " + WEAR_TEXT if code != "slot unknown"
+                else f"{VERDICT_WORD['unsure']}: " + WEAR_TEXT[0].lower() + WEAR_TEXT[1:])
+        got = got[:2] + (text,)
     return got
 
 
@@ -466,7 +485,7 @@ def _compare_sentence(comp):
     code = _key(comp.get("verdict"))
     verdict = VERDICT_WORD.get(code, VERDICT_FALLBACK)
     slot = _text(comp.get("slot"), "that slot")
-    if _weapon_skill(comp)[0]:
+    if _weapon_skill(comp)[0] and code != "later":
         where = slot if comp.get("empty") else f"{slot} ({_equipped_name(comp)})"
         return f"{WEAPON_TYPE_HEAD}: your main skill can't use this weapon type in {where}."
     data = _dict(comp.get("reason_data"))
@@ -482,6 +501,11 @@ def _compare_sentence(comp):
     if comp.get("empty"):
         return f"{verdict}: your build has nothing in {slot} ({_signed_points(delta)})."
     name, yours = _equipped_name(comp), _your(comp, slot)
+    dps = printed_dps(data)
+    if dps:
+        mods = "no worse" if code == "upgrade" else "no better"
+        return (f"{verdict}: printed {dps}. Its other mods are {mods}."
+                + _quality_text(data) + COMPARED_TEXT.format(yours=yours, name=name))
     if comp.get("verdict") == "upgrade":
         return f"{verdict}: {_points(delta)} more than {yours} ({name})."
     if comp.get("verdict") == "downgrade":
@@ -573,7 +597,17 @@ def _calc_text(card, best, n_slots=1):
                 f"{_num_text(ehp.get('old'))} to {_num_text(ehp.get('new'))}).", line)
     if calc.get("source") == "pob_cached":
         return CALC_CACHED_TEXT.get(_key(calc.get("notice")), CALC_CACHED_TEXT["off"]), None
-    return CALC_NOTICE_TEXT.get(_key(calc.get("notice")), ""), None
+    return _weighted_for(card) + CALC_NOTICE_TEXT.get(_key(calc.get("notice")), ""), None
+
+
+def _weighted_for(card):
+    """"Weighted for Spark (spell). ": what the default weights were fitted
+    to (theorycraft/profile.py); "" when they were not."""
+    basis = _dict(card.get("weighted_for"))
+    skill = _text(basis.get("skill"), "")
+    if _key(basis.get("basis")) not in ("spell", "attack") or not skill or not skill.isascii():
+        return ""
+    return f"Weighted for {skill} ({basis['basis']}). "
 
 
 def eval_card_text(card, alert=None):
@@ -688,13 +722,15 @@ def _eval_lines(card):
         out["calc"] = _calc_text(card, best, len(comps))[0]
         out["head"], out["line"], out["sentence"] = _reason_text(card, code, best, slot)
         return out
-    out["head"] = _delta_head(verdict, card.get("score_delta"), slot, best.get("empty"))
+    dps = printed_dps(card.get("reason_data"))
+    out["head"] = (f"{verdict} vs {slot}" if dps else
+                   _delta_head(verdict, card.get("score_delta"), slot, best.get("empty")))
     counted = [stat_delta_text(s.get("key"), s.get("delta"))
                for s in _dicts(best.get("stats")) if s.get("weighted")]
     out["line"] = counted[0] if counted else "No counted stat changes"
     out["calc"], calc_line = _calc_text(card, best, len(comps))
-    if calc_line:
-        out["line"] = calc_line
+    if calc_line or dps:
+        out["line"] = calc_line or dps
     out["sentence"] = _compare_sentence(best) if best else f"{verdict}."
     return out
 

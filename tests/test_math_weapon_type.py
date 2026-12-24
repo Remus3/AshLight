@@ -124,14 +124,14 @@ def _unusable_calc(slots=("Weapon 1", "Weapon 2")):
     return calc
 
 
-def test_evaluate_gives_a_downgrade_with_the_weapon_type_notice():
+def test_evaluate_says_unusable_with_the_weapon_type_notice():
     b = model.parse(_weapons_xml("Example Wand"))  # dual wield: both hands
     r = tc_evaluate.evaluate(ONE_HAND, b, calc=_unusable_calc())
-    assert r["ok"] and r["verdict"] == "downgrade"
+    assert r["ok"] and (r["verdict"], r["reason"]) == ("unusable", "weapon_type")
     assert r["calc"] == {"source": "pob", "notice": "weapon_type"}
     assert [c["slot"] for c in r["comparisons"]] == ["Weapon 1", "Weapon 2"]
     for c in r["comparisons"]:
-        assert c["verdict"] == "downgrade"
+        assert c["verdict"] == "unusable"
         assert c["weapon_unusable"] == {"skill": "Ice Shot"}
         assert "dps" not in c and "ehp" not in c  # no -100 % number
 
@@ -141,7 +141,7 @@ def test_evaluate_prefers_a_hand_the_skill_can_use():
     r = tc_evaluate.evaluate(ONE_HAND, b, calc=_unusable_calc(slots=("Weapon 1",)))
     assert r["slot"] == "Weapon 2" and r["calc"] == {"source": "pob", "notice": None}
     w1 = next(c for c in r["comparisons"] if c["slot"] == "Weapon 1")
-    assert w1["weapon_unusable"] and w1["verdict"] == "downgrade"
+    assert w1["weapon_unusable"] and w1["verdict"] == "unusable"
 
 
 # -- card text -------------------------------------------------------------
@@ -200,5 +200,5 @@ def test_live_bow_build_cannot_use_a_wand(warm_bridge):
     assert got["weapon_unusable"]["reason"] == MAIN_HAND
     assert got["weapon_unusable"]["skill"]
     r = tc_evaluate.evaluate(WAND, build, calc=calc, slot="Weapon 1")
-    assert r["verdict"] == "downgrade"
+    assert r["verdict"] == "unusable"
     assert r["calc"] == {"source": "pob", "notice": "weapon_type"}
