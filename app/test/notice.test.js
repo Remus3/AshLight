@@ -1,7 +1,7 @@
 /* PLAY-TD-14-NOTICE: region N (web/notice.js). One notice at a time from
    snap.play.notices through ALSlots.noticePick, at most 1 action, a
-   "+N more" text count, the head row only in the compact class (kinds 6
-   and 7 hidden there), Setup's action shows Settings, the language note's
+   "+N more" text count, the 2 body rows in every size class
+   (LAYOUT-CLIP-FIX), Setup's action shows Settings, the language note's
    Hide reuses the checks.js stored key, one polite live region, no toast,
    no ALTabs.notify, and at most one amber cue (F-159). */
 "use strict";
@@ -121,13 +121,12 @@ test("the model shows the first notice of ALSlots.noticePick and counts the rest
   assert.equal(N.model(snapOf([TIP, SETUP, LANG]), "full", null).word, "Language");
 });
 
-test("compact keeps the head row only and never shows kinds 6 and 7", () => {
+test("every size class shows the notice's sentence and every kind", () => {
   const m = N.model(snapOf([SETUP, TIP]), "compact", null);
   assert.equal(m.word, "Setup");
-  assert.deepEqual(m.rows, []);
-  assert.equal(m.more, 0, "the tip is not counted where it cannot show");
-  const tipOnly = N.model(snapOf([TIP, { kind: 7, word: "Keys", title: "F2" }]), "compact", null);
-  assert.equal(tipOnly.empty, true);
+  assert.deepEqual(m.rows, SETUP.rows);
+  assert.equal(m.more, 1);
+  assert.deepEqual(N.model(snapOf([TIP]), "compact", null).rows, TIP.rows);
   // full shows 2 body rows at most
   assert.equal(N.model(snapOf([SETUP]), "full", null).rows.length, 2);
   // the flow class reads as full
@@ -222,14 +221,13 @@ test("full: head row with glyph, word, title, +N more and 1 button, then 2 rows"
   assert.equal(byClass(box, "notice-row").length, 2);
 });
 
-test("compact: the head row only", () => {
+test("compact: the head row's parts, then the 2 body rows", () => {
   const doc = fresh("compact");
   N.paint(doc, snapOf([SETUP, TIP]));
   const box = doc.slot;
   assert.deepEqual(box.children.map((n) => n.className.split(" ")[0]),
-    ["notice-word", "notice-title", "notice-act"], "the head row's parts only");
-  assert.equal(byClass(box, "notice-row").length, 0);
-  assert.equal(byClass(box, "notice-more").length, 0);
+    ["notice-word", "notice-title", "notice-more", "notice-act", "notice-row", "notice-row"]);
+  assert.doesNotMatch(CSS, /\.notice-row[^{}]*\{[^}]*display: none/, "no class hides the sentence");
 });
 
 test("Setup: N steps left shows Settings; Open Checks opens the Checks fold", () => {
@@ -299,12 +297,13 @@ test("an unread stored key holds the language note back until it is known", () =
 test("tick repaints only when the size class changed", () => {
   const doc = fresh("full");
   N.paint(doc, snapOf([SETUP]));
-  assert.equal(byClass(doc.slot, "notice-row").length, 2);
+  const row = byClass(doc.slot, "notice-row")[0];
   N.tick(doc);
-  assert.equal(byClass(doc.slot, "notice-row").length, 2);
+  assert.equal(byClass(doc.slot, "notice-row")[0], row);
   doc.defaultView = { getComputedStyle: () => ({ getPropertyValue: () => "compact" }) };
   N.tick(doc);
-  assert.equal(byClass(doc.slot, "notice-row").length, 0);
+  assert.notEqual(byClass(doc.slot, "notice-row")[0], row);
+  assert.equal(byClass(doc.slot, "notice-row").length, 2, "the sentence stays");
 });
 
 test("no timer, toast, sound, network, clipboard or ALTabs.notify; ASCII and LF", () => {

@@ -159,14 +159,40 @@ def skip_problem(doc):
     return None
 
 
+def part_problem(doc):
+    """Why a guide document's `part_of` fields are bad, else None. A part is
+    a main-path zone, listed after the zone of the same act whose goal needs
+    it; that zone is its `next` and is no part itself. An any-order act has
+    no parts."""
+    if not isinstance(doc, dict):
+        return None
+    table = doc.get("acts") if isinstance(doc.get("acts"), dict) else {}
+    for key, act in table.items():
+        zones = _zones(act)
+        order = list(zones)
+        for zone, z in zones.items():
+            if not isinstance(z, dict) or "part_of" not in z:
+                continue
+            hub = z["part_of"]
+            h = zones.get(hub) if isinstance(hub, str) else None
+            if (not isinstance(h, dict) or "part_of" in h or act.get("any_order") is True
+                    or not all(_clean(e.get("objective")) and e.get("main") is not False
+                               for e in (z, h))
+                    or order.index(hub) > order.index(zone)):
+                return f"{key} {zone}: part_of is not an earlier main-path zone"
+            if z.get("next") != hub:
+                return f"{key} {zone}: next is not its part_of zone"
+    return None
+
+
 def guide_problem(doc):
-    """The first bad `short` or `skip` field of a guide document, else None."""
-    return short_problem(doc) or skip_problem(doc)
+    """The first bad `short`, `skip` or `part_of` field, else None."""
+    return short_problem(doc) or skip_problem(doc) or part_problem(doc)
 
 
 def load(path=PATH):
     """The guide document ({} when missing, oversized or malformed; a bad
-    `short` or `skip` field makes it malformed)."""
+    `short`, `skip` or `part_of` field makes it malformed)."""
     doc = jsonfile.read_json(path, max_bytes=MAX_GUIDE_BYTES, encoding="ascii",
                              kind=dict, default={})
     return {} if guide_problem(doc) else doc
@@ -174,7 +200,7 @@ def load(path=PATH):
 
 def check_guide(path):
     """The hot reload check: valid JSON within MAX_GUIDE_BYTES, every
-    short within MAX_SHORT and every skip well formed; raises ValueError
+    short within MAX_SHORT, every skip and part_of well formed; raises ValueError
     so a bad edit keeps the last good guide and shows a Checks note."""
     doc = hotreload.check_json(MAX_GUIDE_BYTES, encoding="ascii")(path)
     problem = guide_problem(doc)
@@ -449,13 +475,26 @@ def act_rewards(doc, key):
     return out
 
 
+def _parts(zones, hub, visits, key):
+    """(entered, left) of the zones of act `key` the goal of `hub` needs
+    (`part_of`), in any order: the entered ones by first entry, the others
+    in file order."""
+    parts = [n for n, z in zones.items() if isinstance(z, dict) and z.get("part_of") == hub]
+    if not parts:
+        return [], []
+    seen = visits.acts.get(key, ()) if visits is not None else ()
+    return [n for n in seen if n in parts], [n for n in parts if n not in seen]
+
+
 def _steps(doc, key, visits):
     """Main-path steps of an act, in file order: zones with an objective
     (not `"main": false`). A step is done once its `next` zone or any
     later step's zone was entered. A step whose `next` is a hub town
     (`"town": true`) counts once its own zone was entered; the act's last
     step counts once its next zone (in another act) was entered. An act
-    with `"any_order": true` gets no later-step rule."""
+    with `"any_order": true` gets no later-step rule. A part (`part_of`) says
+    its hub was entered, never that the hub's goal or another part is done;
+    it is done with its hub, or once another part was entered after it."""
     act = _act_table(doc, key) or {}
     zones = _zones(act)
     out = []
@@ -480,10 +519,15 @@ def _steps(doc, key, visits):
     # (also when the core started mid-campaign and missed the early ones)
     later = False
     for step in reversed(out):
+        hub = zones[step["zone"]].get("part_of")
+        if hub:
+            step["done"] = later or step["zone"] in _parts(zones, hub, visits, key)[0][:-1]
+            continue
         if later:
             step["done"] = True
-        later = later or step["done"] or (visits is not None
-                                          and visits.has(key, step["zone"]))
+        later = later or step["done"] or (
+            visits is not None and (visits.has(key, step["zone"])
+                                    or bool(_parts(zones, step["zone"], visits, key)[0])))
     return out
 
 
@@ -506,7 +550,8 @@ def town_next(doc, graph, key, town, visits):
     visits, an any-order act, a later act under way, nothing left, or a
     main-path zone before it never entered (the path branches at a town, or
     AshLight missed the visit) unless the snapshot shows an entered zone is
-    the way there."""
+    the way there. When the furthest zone's goal needs parts, next is the
+    first part not entered, then that zone again."""
     act = _act_table(doc, key) or {}
     if visits is None or act.get("any_order") is True:
         return None, None
@@ -515,11 +560,16 @@ def town_next(doc, graph, key, town, visits):
         return None, None
     zones = _zones(act)
     path = [n for n, z in zones.items() if isinstance(z, dict)
-            and _clean(z.get("objective")) and z.get("main") is not False]
-    entered = [n == town or visits.has(key, n) for n in path]
+            and _clean(z.get("objective")) and z.get("main") is not False
+            and not z.get("part_of")]
+    entered = [n == town or visits.has(key, n) or bool(_parts(zones, n, visits, key)[0])
+               for n in path]
     if not any(entered):
         return None, None
     last = len(entered) - 1 - entered[::-1].index(True)
+    seen, left = _parts(zones, path[last], visits, key)
+    if seen or left:
+        return (seen[-1] if seen else path[last]), (left[0] if left else path[last])
     if last + 1 < len(path):
         nxt = path[last + 1]
     else:
@@ -672,6 +722,14 @@ def view(doc, graph, area_id, zone, in_hideout, level, area_level, visits,
     if town:
         entry = _town_entry(entry, default, *town_next(doc, graph, info["key"],
                                                        zone.strip(), visits))
+    elif visits is not None:
+        # a zone whose goal needs parts, or a part: the first part not
+        # entered, unless the character is past the hub; else its own `next`
+        hub = z.get("part_of") or zone.strip()
+        left = _parts(_zones(act), hub, visits, info["key"])[1]
+        if left and not any(s["done"] for s in _steps(doc, info["key"], visits)
+                            if s["zone"] == hub):
+            entry["next"] = left[0]
     waypoint = None
     if node is not None:
         if node["waypoint"] or node["town"]:
@@ -686,6 +744,8 @@ def view(doc, graph, area_id, zone, in_hideout, level, area_level, visits,
             "town": town,
             "objective": entry["objective"], "optional": entry["optional"],
             "layout": entry["layout"], "next": entry["next"], "after": entry["after"],
+            "back": bool(entry["after"] and entry["next"] and entry["next"]
+                         == _zones(act)[entry["after"]].get("part_of")),
             "waypoint": waypoint, "advice": adv,
             "quest": quest_view(doc, info["key"], visits) if tracked else None,
             "quest_note": None if tracked else UNTRACKED_TEXT,

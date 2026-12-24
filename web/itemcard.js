@@ -6,8 +6,9 @@
    so nothing moves while the card fills (F-059 staged fill and the F-060
    keep-or-vendor sentence arrive as data in the same rows):
    - head: the verdict word with its glyph at 28 px / 700 ("[+] Upgrade",
-     "[-] Not an item"), then the item name at 20 px (ellipsis, full text
-     in title). The head is the region's one polite, atomic live region.
+     "[-] Not an item"), then the item name on its own row at 16 px / 600
+     (ellipsis, full text in title; LAYOUT-CLIP-FIX: beside a long verdict
+     it had no room). The head is the region's one polite, atomic live region.
    - sentence: 2 rows (the reason first).
    - compare: the label ("vs <worn item> (+1 other slot)") and 5 rows.
    - price row: the value (20 px) and its source (14 px, muted).
@@ -241,14 +242,14 @@
     n.head.setAttribute("role", "status");
     n.head.setAttribute("aria-live", "polite");
     n.head.setAttribute("aria-atomic", "true");
-    var word = el(doc, "span", "ic-word", "ic-word");
+    var word = el(doc, "span", "ic-word one-line", "ic-word");
     n.glyph = el(doc, "span", "glyph");
     n.glyph.setAttribute("aria-hidden", "true");
     n.wordText = doc.createTextNode("");
     word.appendChild(n.glyph);
     word.appendChild(doc.createTextNode(" "));
     word.appendChild(n.wordText);
-    n.name = el(doc, "span", "ic-name row-title one-line", "ic-name");
+    n.name = el(doc, "span", "ic-name row-body one-line", "ic-name");
     n.head.appendChild(word);
     n.head.appendChild(n.name);
     n.root.appendChild(n.head);

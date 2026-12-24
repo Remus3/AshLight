@@ -629,10 +629,10 @@ test("registers as region t, retires t-trades, and leaves the legacy helpers alo
   assert.deepEqual(R.names(), ["feed"]);
 });
 
-test("feed.css: nothing moves, rows are 32 px, the head 26 px", () => {
+test("feed.css: nothing moves, rows are 32 px (28 compact), the head 26 px", () => {
   const body = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/animation|transition/.test(body));
-  assert.ok(/\.feed-row \{[^}]*min-height: 2rem/.test(body));
+  assert.ok(/\.feed-row \{[^}]*min-height: var\(--feed-row, 2rem\)/.test(body));
   assert.ok(/\.feed-head \{[^}]*min-height: var\(--al-lh-title\)/.test(body));
   assert.ok(/^[\x00-\x7f]*$/.test(CSS) && CSS.indexOf("\r") < 0);
   // 2 + 6 + 6 + 26 + 5 x 32 = 200 of the 204 track
