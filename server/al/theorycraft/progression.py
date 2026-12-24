@@ -580,10 +580,10 @@ def _near(nodes, nid):
 
 
 def _passive_step(tree, plan, due_ids):
-    """The Kindler passive line: the passive this level's point is planned
-    for and the nearest notable or keystone ahead in the plan's own order
-    that it leads to; an aim it does not lead to is never named. None with
-    no name to say."""
+    """(name, toward) of the Kindler passive line: the passive this level's
+    point is planned for and the nearest notable or keystone ahead in the
+    plan's own order that it leads to (None: none); an aim it does not lead
+    to is never named. None with no name to say."""
     nodes = tree.nodes if tree is not None else {}
     names = _due_names(tree, due_ids[:1])
     if not names:
@@ -594,7 +594,7 @@ def _passive_step(tree, plan, due_ids):
     aim = next((n for i, n in enumerate(order[at + 1:], at + 2) if _is_aim(nodes.get(n))
                 and _leads(nodes, have, order[at:i], n)), None)
     toward = _due_names(tree, [aim])
-    return words.passive_line(names[0], toward[0] if toward else None, PASSIVE_CHARS)
+    return names[0], toward[0] if toward else None
 
 
 def _notables(tree, main):
@@ -953,10 +953,10 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
                      | set(n for n, s in asc.items() if s == "d"))
     new = [n for n in all_due if n not in prev_due] if isinstance(prev, dict) else []
     steps = []
-    if source == "kindler":
-        line_text = _passive_step(tree, plan, due_ids)
-        if line_text:
-            steps.append((ORDER_PASSIVE, {"kind": "passive", "text": line_text}))
+    take = _passive_step(tree, plan, due_ids) if source == "kindler" else None
+    if take:
+        steps.append((ORDER_PASSIVE, {"kind": "passive",
+                                      "text": words.passive_line(*take, PASSIVE_CHARS)}))
     elif source == "pob" and next_band:
         steps.append((ORDER_PASSIVE, {"kind": "passive", "text": words.NEXT_BAND.format(
             n=next_band, passives=words.plural(next_band, "passive", "passives"))}))
@@ -988,6 +988,8 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
         "points": _points(source, planned, asc, level, build, spec, guide_books if in_use else None)
         if source != "none" else [],
         "next": strip,
+        # the names of the passive step, for the overlay's level-up card
+        "take": {"name": take[0], "toward": take[1]} if take else None,
         "counts": {"have": sum(1 for s in main.values() if s == "h"),
                    "due": sum(1 for s in main.values() if s == "d"),
                    "later": sum(1 for s in main.values() if s == "l"),
@@ -1053,6 +1055,7 @@ def summary(model):
     return {"key": model["key"], "source": model["source"], "in_use": model["in_use"],
             "source_line": model["source_line"], "level": model["level"],
             "note": model["note"], "next": [dict(s) for s in model["next"]],
+            "take": dict(model["take"]) if model["take"] else None,
             "empty": model["empty"], "notables": model["notables"],
             "tree_label": model["tree_label"],
             "counts": dict(model["counts"]), "new": len(model["new"]),

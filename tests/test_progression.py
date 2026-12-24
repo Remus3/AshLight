@@ -742,20 +742,36 @@ def test_the_real_templates_name_only_an_aim_the_passive_leads_to():
         plan = kindlerplan.build_plan(tpl, tree=t)
         order = progression._kindler_order(plan)
         for i in range(len(order)):
-            text = progression._passive_step(t, plan, order[i:i + 3])
-            assert "(" not in text
-            if ", toward " not in text:
+            name, aim = progression._passive_step(t, plan, order[i:i + 3])
+            assert name == progression._due_names(t, order[i:i + 1])[0]
+            if aim is None:
                 continue
-            aim = text.split(", toward ")[1][:-1]
             seen, todo = {order[i]}, [order[i]]
             while todo:
                 for o in adj[todo.pop()]:
                     if o in order[i:] and o not in seen:
                         seen.add(o)
                         todo.append(o)
-            assert aim in [t.nodes[n].name for n in seen - {order[i]}], (tpl["id"], i + 2, text)
+            assert aim in [t.nodes[n].name for n in seen - {order[i]}], (tpl["id"], i + 2, name, aim)
             checked += 1
     assert checked > 50
+
+
+def test_the_model_and_the_summary_carry_the_passive_steps_names(tree):
+    """LEVELUP-OVERLAY-LINE: the overlay's level-up card reads the name and
+    the aim apart, uncut by the sentence; only a Kindler plan has them."""
+    for level, take in ((2, {"name": "Attribute", "toward": "Demo Peak"}),
+                        (11, {"name": "Demo Tail", "toward": None}), (12, None), (None, None)):
+        m = _line_model(ROUTE, level)
+        assert m["take"] == take and progression.summary(m)["take"] == take
+    names = [("K" * 60, "s"), ("L" * 60, "n")]
+    m = _line_model(names, 2)
+    assert m["take"] == {"name": "K" * 60, "toward": "L" * 60}
+    assert "toward" not in m["next"][0]["text"]
+    for pob in (_one_tree(tree, ROUTE, 5),
+                progression.build_model(build=pf.build(tree), tree=tree, level=30)):
+        assert pob["source"] == "pob" and pob["take"] is None
+        assert progression.summary(pob)["take"] is None
 
 
 def _one_tree(tree, names, level):
@@ -1006,3 +1022,26 @@ def test_the_full_core_marks_the_old_plan_doubtful_until_a_name(kindled):  # noq
     _pass(core)
     snap = core.state.snapshot()
     assert snap["character_doubt"] is False and snap["progression"]["in_use"] is True
+
+
+def test_the_full_core_puts_the_plans_passive_on_the_level_up_card(kindled):  # noqa: F811
+    """LEVELUP-OVERLAY-LINE through the real tick: the level-up line comes
+    before the new model, the next pass fills the same card."""
+    core = kindled
+    t = core.kindler.sources.inputs()["tree"]
+    core.progression._tree = lambda build: t           # this core has no export
+    core.say(RELOG, _level(3, "Newcomer"))
+    _pass(core)
+    assert core.use()[0] == 200
+    _pass(core)
+    core.say(_level(4, "Newcomer"))
+    before = core.state.snapshot()
+    # level 3's model names level 3's passive: nothing to say yet
+    assert before["progression"]["level"] == 3 and before["progression"]["take"]["name"]
+    assert before["card"] is None or before["card"]["kind"] != "gem"
+    _pass(core)
+    snap = core.state.snapshot()
+    take, card = snap["progression"]["take"], snap["card"]
+    assert snap["progression"]["level"] == 4 and take != before["progression"]["take"]
+    assert (card["kind"], card["head"]) == ("gem", "Level 4")
+    assert card["line2"] == "Passive: " + take["name"]

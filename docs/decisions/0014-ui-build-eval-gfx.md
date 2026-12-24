@@ -190,3 +190,49 @@ can). Why: worse, unknown and unusable shared words, so a player could sell
 a good item on a card that only lacked a fact.
 
 Reverses if: players read "Can't tell" as a failure of AshLight.
+
+## Amendment 2026-12-24 (LEVELUP-OVERLAY-LINE): one card per level-up
+
+Decision (adjudicator ruling, session 83):
+
+- A level-up makes at most one overlay card. It holds the gem holder's place
+  in CARD_HOLDERS (after press, sample, open trade and the zone or act card)
+  and keeps its kind, so the overlay page is unchanged. No queue, rotation,
+  replay or combat rule. A level-up brings no town card; they only meet when
+  the player enters town while the card is up.
+- Lines, at most 26 characters each. Both parts: `Level <n>` /
+  `Passive: <name>` / `Gem: <name>` or `<k> plan gems`. Passive only:
+  `Level <n>` / `Passive: <name>` / `toward <notable>`, or a blank third
+  line. Gems only, as before: `Plan gem at level <n>` / `<name>` / a second
+  name or `and <k> more`. Neither: no card. A name too long for its prefix
+  drops the prefix, then is clipped.
+- The passive only for a Kindler plan in use, never for a pasted build. Gems
+  only when the unlock data has levels. While character_doubt is set: no
+  card.
+- Time: the "Keep a card for" setting, counted from the level-up line. A
+  part that arrives late fills the same card without restarting the clock; a
+  newer level-up replaces it.
+- A press card wins and drops the level card for good, as before. A zone or
+  act card covers it for its 12 seconds, then it returns with its original
+  expiry. An open trade card: it waits while the clock runs. A new game run,
+  or parts.moment off: no card.
+
+Settled in the build, where the ruling is silent:
+
+- One gem whose cut AshLight only infers reads `Check: <name>`, not
+  `Gem: <name>`, so the hedge of decision 0094 stays.
+- The card of a new Kindler stage (decision 0095, `New plan stage: 1 gem`)
+  is not a level-up card. It keeps its own words and, as before, the newer
+  of the two takes the holder's place.
+- A level-up is the player's own by its name, not by the counters, which a
+  resume restores. The card belongs to that character and shows for no
+  other.
+
+Alternatives: two cards in turn; passive only; hold until the next town;
+above the zone card; return after a press card. Why: one slot and one
+trigger give one card, and the dashboard keeps the full text (Recent row and
+Next up).
+
+Reverses if: players miss the news in play, a press often removes it unread,
+three lines are too short for real names, or it gets in the way during
+fights.
