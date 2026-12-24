@@ -229,18 +229,18 @@ test("pager: a section over 448 px pages; Prev / Next only on a press; ends do n
   const bar = doc.ids.checks.children.find((c) => /rail-pager/.test(c.className));
   assert.ok(bar && !bar.hidden);
   const [count, prev, next] = bar.children;
-  assert.equal(count.textContent, "Page 1 of 3");
+  assert.equal(count.textContent, "Section page 1 of 3");
   assert.equal(prev.getAttribute("aria-disabled"), "true");
   assert.equal(prev.getAttribute("aria-label"), "Previous page of checks");
   prev.click();
-  assert.equal(count.textContent, "Page 1 of 3");
+  assert.equal(count.textContent, "Section page 1 of 3");
   next.click();
   assert.deepEqual(off(), ["true", null, "true"]);
   next.click();
   assert.deepEqual(off(), ["true", "true", null]);
   assert.equal(next.getAttribute("aria-disabled"), "true");
   next.click();
-  assert.equal(count.textContent, "Page 3 of 3");
+  assert.equal(count.textContent, "Section page 3 of 3");
   assert.equal(bar.children[2], next, "the pressed button is never re-created");
   // shown pages hold at most 448 px
   const pages = R._state.pages.checks;
@@ -251,7 +251,7 @@ test("pager: a section over 448 px pages; Prev / Next only on a press; ends do n
   doc.ids["checks-b2"].scrollHeight = 100;
   doc.ids["checks-b2"].offsetHeight = 100;
   R.repage(doc, "checks");
-  assert.equal(count.textContent, "Page 2 of 2");
+  assert.equal(count.textContent, "Section page 2 of 2");
   assert.deepEqual(off(), ["true", null, null]);
   // a section that fits shows no pager
   doc.ids["rail-reading"].click();

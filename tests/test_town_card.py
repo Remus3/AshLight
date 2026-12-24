@@ -7,92 +7,15 @@ import json
 
 import pytest
 
-from server.al import parser, playcards, resume, underlevel, zoneguide
-from server.al.state import SessionState
+from town_card_util import (ALT, AREAS, GRAPH, OLD, OPEN, RELOG, SHIPPED, T0, _feed, _go,
+                            _restart, _route, _state, _up)
+from server.al import playcards, resume, underlevel, zoneguide
 from server.al.text.common import CARD_LINE
 from server.al.text.overlaycard import zone_lines
 from server.al.theorycraft import datacredit
 
-SHIPPED = zoneguide.load()
-T0 = 70000.0
-OPEN = "2026/11/16 20:00:00 ***** LOG FILE OPENING *****"
 
-# area id: (name, level, linked area ids); a town id holds "_town"
-AREAS = {
-    "G1_1": ("The Riverbank", 1, ["G1_town"]),
-    "G1_town": ("Clearfell Encampment", 15, ["G1_1", "G1_2", "G2_1"]),
-    "G1_2": ("Clearfell", 2, ["G1_town", "G1_3", "G1_4"]),
-    "G1_3": ("Mud Burrow", 3, ["G1_2"]),
-    "G1_4": ("The Grelwood", 4, ["G1_2", "G1_5", "G1_6"]),
-    "G1_5": ("The Red Vale", 5, ["G1_4"]),
-    "G1_6": ("The Grim Tangle", 6, ["G1_4", "G1_7"]),
-    "G1_7": ("Cemetery of the Eternals", 7, ["G1_6"]),
-    "G1_12": ("Freythorn", 11, []),
-    "G1_15": ("Ogham Manor", 15, []),
-    "G2_1": ("Vastiri Outskirts", 16, ["G1_town", "G2_town"]),
-    "G2_town": ("The Ardura Caravan", 32, ["G2_1", "G2_10_1", "G2_3", "G2_2", "G2_13",
-                                           "G2_4_1", "G2_5_1", "G2_6", "G2_8"]),
-    "G2_10_1": ("Mawdun Quarry", 17, ["G2_town", "G2_10_2"]),
-    "G2_10_2": ("Mawdun Mine", 18, ["G2_10_1"]),
-    "G2_3": ("The Halani Gates", 20, ["G2_town", "G2_2"]),
-    "G2_2": ("Traitor's Passage", 19, ["G2_town", "G2_3"]),
-    "G2_13": ("Trial of the Sekhemas", 22, ["G2_town"]),
-    "G2_4_1": ("Keth", 21, ["G2_town", "G2_4_2"]),
-    "G2_4_2": ("The Lost City", 22, ["G2_4_1", "G2_4_3"]),
-    "G2_4_3": ("Buried Shrines", 23, ["G2_4_2"]),
-    "G2_5_1": ("Mastodon Badlands", 21, ["G2_town"]),
-    "G2_6": ("Valley of the Titans", 21, ["G2_town", "G2_7"]),
-    "G2_7": ("The Titan Grotto", 22, ["G2_6"]),
-    "G2_8": ("Deshar", 28, ["G2_town"]),
-    "G3_1": ("Sandswept Marsh", 33, ["G2_town", "G3_town"]),
-    "G3_town": ("Ziggurat Encampment", 44, ["G3_1", "G3_3"]),
-    "G3_3": ("Jungle Ruins", 34, ["G3_town", "G3_4"]),
-    "G3_4": ("The Venom Crypts", 35, ["G3_3"]),
-    "G4_town": ("Kingsmarch", 53, []),
-    "G4_1_1": ("Isle of Kin", 46, ["G4_town"]),
-    "G5_1": ("Oriath Harbour", 54, ["G5_town"]),
-    "G5_town": ("The Hideaway", 60, ["G5_1", "G5_2"]),
-    "G5_2": ("Slums of Theopolis", 54, ["G5_town"]),
-    "G5_16": ("Square of the Saviour", 60, ["G6_town"]),
-    "G6_town": ("All That Remains", 64, ["G5_16", "G6_1"]),
-    "G6_1": ("Corrupted Expanse", 61, ["G6_town"]),
-}
-GRAPH = zoneguide.graph_from_doc({
-    k: {"name": n, "connections": links, "is_town": "_town" in k, "has_waypoint": True}
-    for k, (n, _lv, links) in AREAS.items()})
 CARAVAN_21 = ("G2_1", "G2_town", "G2_10_1", "G2_10_2", "G2_3", "G2_2", "G2_4_1")
-
-
-def _up(level, name="Emberwright"):
-    return (f"2026/11/16 20:00:01 900 1a2b3c4d [INFO Client 4242] : {name} (Witch) "
-            f"is now level {level}")
-
-
-def _go(area_id, level=None, name=None):
-    row = AREAS.get(area_id, (name, level, ()))
-    return [f"2026/11/16 20:00:04 1200 2b3c4d5e [DEBUG Client 4242] Generating level "
-            f"{level or row[1]} area \"{area_id}\" with seed 1234567",
-            f"2026/11/16 20:00:05 1300 2b3c4d5e [INFO Client 4242] [SCENE] Set Source "
-            f"[{name or row[0]}]"]
-
-
-def _route(*ids):
-    return [line for i in ids for line in _go(i)]
-
-
-def _state(graph=GRAPH):
-    st = SessionState(clock=lambda: T0)
-    st.set_zone_guide(guide=SHIPPED, graph=graph)
-    return st
-
-
-def _feed(st, *lines):
-    for line in lines:
-        ev = parser.parse_line(line)
-        assert ev is not None, line
-        ev["recv_ts"] = T0
-        st.apply(ev)
-    return st.snapshot()
 
 
 def _in_town(ids, town, level=21, graph=GRAPH):
@@ -185,9 +108,10 @@ def test_a_side_area_never_moves_the_next_zone():
 
 
 def test_a_skipped_zone_shows_a_next_only_when_the_way_is_known():
-    # Mud Burrow skipped: the Red Vale is reached through the Grelwood
+    # Mud Burrow skipped: the Cemetery is reached through the Grim Tangle
     path = ("G1_1", "G1_town", "G1_2", "G1_4")
-    assert _next(path, "G1_town") == "The Red Vale"
+    path += ("G1_5", "G1_6")
+    assert _next(path, "G1_town") == "Cemetery of the Eternals"
     assert _next(path, "G1_town", graph={}) is None
     # Titans first: Keth is still open, so Deshar would be a guess
     path = ("G2_1", "G2_town", "G2_10_1", "G2_10_2", "G2_3", "G2_2", "G2_6", "G2_7")
@@ -284,21 +208,45 @@ def test_a_fighting_zone_keeps_its_authored_next():
     assert snap["zone_guide"]["next"] == "Mawdun Mine"
 
 
-def test_town_lines_fit_for_every_furthest_and_next_zone():
-    """Every pair of the shipped main paths: the card names the next zone
-    whole and the dashboard row is never cut."""
+def _pairs():
+    """Every (after, next) a town can show: each main path walked in file
+    order and, for a zone with parts, in the other order too."""
+    out = set()
     for key, act in SHIPPED["acts"].items():
         path = [n for n, z in act["zones"].items()
                 if z.get("objective") and z.get("main") is not False]
-        for after, nxt in zip(path, path[1:]):
-            g = {"kind": "campaign", "town": True, "short": "", "zone": "Clearfell Encampment",
-                 "after": after, "next": nxt}
-            head, line2, line3 = zone_lines(g)
-            assert head == "Clearfell Encampment" and line3 == nxt
-            assert line2 in (f"After {after}:", "After your furthest zone:")
-            assert all(len(t) <= CARD_LINE for t in (head, line2, line3)), (key, nxt)
-            rows = playcards.town_block({"in_town": True, "zone_guide": g})["rows"]
-            assert [r["text"] for r in rows] == [f"After {after}: {nxt}."]
+        out |= set(zip(path, path[1:]))
+        parts = [n for n in path if act["zones"][n].get("part_of")]
+        for order in (path, [n for n in path if n not in parts] + parts[::-1]):
+            for n in range(1, len(order) + 1):
+                v = zoneguide.Visits({key: order[:n]})
+                out.add(zoneguide.town_next(SHIPPED, GRAPH, key, "", v))
+    return {(a, n) for a, n in out if a and n}
+
+
+def test_town_lines_fit_for_every_furthest_and_next_zone():
+    """The card and the dashboard rows name both zones whole: a pair too
+    long for one row takes two."""
+    pairs = _pairs()
+    assert ("Cemetery of the Eternals", "Mausoleum of the Praetor") in pairs
+    split = 0
+    zones = {n: z for act in SHIPPED["acts"].values() for n, z in act["zones"].items()}
+    for after, nxt in pairs:
+        back = zones[after].get("part_of") == nxt
+        g = {"kind": "campaign", "town": True, "short": "", "zone": "Clearfell Encampment",
+             "after": after, "next": nxt, "back": back}
+        head, line2, line3 = zone_lines(g)
+        assert head == "Clearfell Encampment" and line3 == nxt
+        lead = f"After {after}:"
+        assert line2 == (lead if len(lead) <= CARD_LINE else
+                         "Then back to:" if back else "After your furthest zone:")
+        assert all(len(t) <= CARD_LINE for t in (head, line2, line3)), nxt
+        rows = playcards.town_block({"in_town": True, "zone_guide": g})["rows"]
+        assert " ".join(r["text"] for r in rows) == f"After {after}: {nxt}."
+        assert all(len(r["text"]) <= playcards.CAP_ROW for r in rows)
+        split += len(rows) == 2
+        assert len(rows) == 1 or rows[0]["text"] == f"After {after}:"
+    assert split
 
 
 def test_a_visit_in_the_middle_of_a_zone_says_after_it():
@@ -344,21 +292,7 @@ def test_snapshot_sweep_of_every_safe_area():
 
 # -- whose zones: a relog and a restart (decision 0038 amendment 2026-12-23) --
 
-RELOG = ("2026/11/16 20:00:06 1400 2b3c4d5e [INFO Client 4242] Async connecting to "
-         "fra01.login.pathofexile2.com:20481")
-OLD = "Emberwright"
-ALT = "Birchling"
 OLD_PATH = ("G1_1", "G1_town", "G1_2", "G1_3", "G1_4", "G1_5", "G1_6")
-
-
-def _restart(tmp_path, lines, saved=None):
-    """A core start on this log: the saved visits, then the resume scan."""
-    log = tmp_path / "Client.txt"
-    log.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    st = _state()
-    st.load_visits(saved or {})
-    st.restore(resume.state_fields(resume.scan(log), now=T0))
-    return st
 
 
 def _zones_of(st, name):
@@ -489,3 +423,131 @@ def test_a_second_relog_drops_the_first_ones_zones():
     assert st.snapshot()["zone_guide"]["next"] is None
     _feed(st, _up(2, ALT))
     assert _zones_of(st, ALT) == _names(("G1_town",))
+
+
+# -- a goal that needs other zones ("part_of", decision 0043) --
+
+CEM, MAUS, TOMB, GROUNDS = "G1_7", "G1_8", "G1_9", "G1_11"
+TO_CEM = OLD_PATH + (CEM,)
+
+
+def _guide(ids, town="G1_town"):
+    return _in_town(ids, town)["zone_guide"]
+
+
+def _after(ids):
+    g = _guide(ids)
+    return g["after"], g["next"]
+
+
+def _done(ids):
+    return {s["zone"]: s["done"] for s in _guide(ids)["quest"]["steps"]}
+
+
+def _name(i):
+    return AREAS[i][0]
+
+
+@pytest.mark.parametrize("first, second", ((MAUS, TOMB), (TOMB, MAUS)))
+def test_the_two_tombs_in_either_order(first, second):
+    a, b, cem = _name(first), _name(second), _name(CEM)
+    assert _after(TO_CEM) == (cem, _name(MAUS))
+    assert _after(TO_CEM + (first,)) == (a, b)
+    assert _after(TO_CEM + (first, second)) == (b, cem)
+    assert _after(TO_CEM + (first, second, GROUNDS)) == (_name(GROUNDS), "Ogham Farmlands")
+    d = _done(TO_CEM + (first,))
+    assert (d[cem], d[a], d[b]) == (False, False, False) and d["The Grim Tangle"]
+    d = _done(TO_CEM + (first, second))
+    assert (d[cem], d[a], d[b]) == (False, True, False)
+    d = _done(TO_CEM + (first, second, GROUNDS))
+    assert (d[cem], d[a], d[b]) == (True, True, True)
+
+
+@pytest.mark.parametrize("ids", (TO_CEM + (GROUNDS,), TO_CEM + (TOMB, GROUNDS), (GROUNDS,)))
+def test_a_player_past_the_tombs_is_not_sent_back(ids):
+    assert _after(ids) == (_name(GROUNDS), "Ogham Farmlands") or ids == (GROUNDS,)
+    d = _done(ids)
+    assert d[_name(CEM)] and d[_name(MAUS)] and d[_name(TOMB)]
+
+
+def test_in_the_zones_themselves_next_follows_the_parts():
+    st = _state()
+    seen = []
+    _feed(st, OPEN, _up(9), *_route(*OLD_PATH))
+    for i in (CEM, TOMB, CEM, MAUS, CEM):
+        seen.append(_feed(st, *_go(i))["zone_guide"]["next"])
+    assert seen == [_name(i) for i in (MAUS, MAUS, MAUS, CEM, GROUNDS)]
+
+
+def test_the_red_vale_is_a_part_of_the_grelwood():
+    """The Grelwood's goal: take the runes from the Red Vale back to it."""
+    path = OLD_PATH[:5]  # up to the Grelwood
+    assert _after(path) == ("The Grelwood", "The Red Vale")
+    assert _after(path + ("G1_5",)) == ("The Red Vale", "The Grelwood")
+    assert _done(path + ("G1_5",))["The Grelwood"] is False
+    assert _after(path + ("G1_5", "G1_6")) == ("The Grim Tangle", _name(CEM))
+    assert _done(path + ("G1_5", "G1_6"))["The Grelwood"] is True
+
+
+@pytest.mark.parametrize("tombs, want", (
+    ((TOMB,), (TOMB, MAUS)), ((MAUS,), (MAUS, TOMB)), ((MAUS, TOMB), (TOMB, CEM))))
+def test_tombs_over_a_restart_and_a_character_switch(tmp_path, tombs, want):
+    want = tuple(_name(i) for i in want)
+    lines = [OPEN, _up(9, OLD), *_route(*TO_CEM, *tombs, "G1_town")]
+    live = _state()
+    _feed(live, *lines)
+    saved = json.loads(json.dumps(live.visits_doc()[1]))
+    for st in (live, _restart(tmp_path, lines, saved), _restart(tmp_path, lines)):
+        g = st.snapshot()["zone_guide"]
+        assert (g["after"], g["next"]) == want
+    # an alt's own zones, then back
+    _feed(live, RELOG, *_route("G1_1", "G1_town"), _up(2, ALT))
+    assert live.snapshot()["zone_guide"]["next"] == "Clearfell"
+    _feed(live, RELOG, *_route("G1_town"), _up(10, OLD))
+    g = live.snapshot()["zone_guide"]
+    assert (g["after"], g["next"]) == want
+
+
+@pytest.mark.parametrize("zones, want", (
+    (TO_CEM, (CEM, MAUS)), (TO_CEM + (TOMB,), (TOMB, MAUS)),
+    (TO_CEM + (MAUS, TOMB), (TOMB, CEM)), (TO_CEM + (MAUS, TOMB, GROUNDS), None)))
+def test_zones_saved_by_0_10_0_read_the_same(tmp_path, zones, want):
+    """0.10.0 saved every entered zone by name, the tombs too, when they were
+    side areas; the file has no version of the guide in it."""
+    path = tmp_path / zoneguide.FILE_NAME
+    path.write_text(json.dumps({"schema": 1, "characters": {OLD: {"G1": _names(zones)}}}),
+                    encoding="ascii")
+    lines = [_up(9, OLD), OPEN, *_route("G1_town")]
+    g = _restart(tmp_path, lines, zoneguide.read_visits(path)).snapshot()["zone_guide"]
+    assert (g["after"], g["next"]) == (tuple(_name(i) for i in want) if want
+                                       else (_name(GROUNDS), "Ogham Farmlands"))
+
+
+def test_a_bad_part_makes_the_guide_malformed():
+    assert zoneguide.guide_problem(SHIPPED) is None
+    for part, hub in (("Mausoleum of the Praetor", "Nowhere"), ("Mausoleum of the Praetor", 7),
+                      ("Cemetery of the Eternals", "Mausoleum of the Praetor"),
+                      ("Freythorn", "Hunting Grounds")):
+        doc = json.loads(json.dumps(SHIPPED))
+        doc["acts"]["G1"]["zones"][part]["part_of"] = hub
+        assert part in zoneguide.guide_problem(doc), (part, hub)
+
+
+def test_back_in_a_zone_whose_goal_is_met_next_is_its_way_on():
+    """Past the Cemetery with a tomb never on file: no tomb is asked for."""
+    st = _state()
+    _feed(st, OPEN, _up(11), *_route(*TO_CEM, TOMB, GROUNDS))
+    assert _feed(st, *_go(CEM))["zone_guide"]["next"] == _name(GROUNDS)
+    assert _feed(st, *_go(TOMB))["zone_guide"]["next"] == _name(CEM)
+    assert _feed(st, *_go("G1_4"))["zone_guide"]["next"] == "The Grim Tangle"
+
+
+def test_the_card_says_when_the_way_is_back_and_never_cuts_a_zone_name():
+    s = _in_town(TO_CEM + (TOMB, MAUS), "G1_town")
+    assert _words(s) == ["Clearfell Encampment", "Then back to:", _name(CEM)]
+    s = _in_town(TO_CEM + (TOMB,), "G1_town")
+    assert _words(s) == ["Clearfell Encampment", "After Tomb of the Consort:", _name(MAUS)]
+    st = _state()
+    _feed(st, OPEN, _up(9), *_route(*TO_CEM, TOMB, CEM))
+    s = _feed(st, *_go(MAUS))
+    assert _name(CEM) in _words(s) and not any("..." in w for w in _words(s))

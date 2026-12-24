@@ -14,6 +14,9 @@
 //                                                    every region, legacy
 //                                                    groups hidden
 //   {"cmd": "metrics", "rows": [{"key", "text", "px", "weight"}]}
+//   {"cmd": "probe", "url", "sizes": [[w, h], ...], "fn", "arg"}   fn is the
+//                                                    source of an in-page
+//                                                    (async) function
 //   {"cmd": "quit"}
 // Node's global WebSocket (Node 22+) is the only client; no npm package.
 // The page is a loopback test core; nothing is sent to the game.
@@ -517,6 +520,15 @@ async function run(cmd) {
   if (cmd.cmd === "metrics") {
     await resize(1280, 760);
     return { name: "metrics", rows: await call(metrics, cmd.rows) };
+  }
+  if (cmd.cmd === "probe") { // LAYOUT-CLIP-FIX: tests/test_layout_clip.py
+    const live = await load(cmd.url);
+    const sizes = {};
+    for (const [w, h] of cmd.sizes) {
+      await resize(w, h);
+      sizes[`${w}x${h}`] = await evaluate(`(${cmd.fn})(${JSON.stringify(cmd.arg)})`);
+    }
+    return { name: "probe", live, sizes, missing };
   }
   return { error: `unknown command ${cmd.cmd}` };
 }

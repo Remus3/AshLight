@@ -35,13 +35,11 @@ import html as htmllib
 import json
 import math
 import os
-import queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from collections import Counter
 from pathlib import Path
@@ -59,13 +57,14 @@ import srcpaths  # noqa: E402
 import synth_client  # noqa: E402
 import fullstack_mocks as fs  # noqa: E402
 from ci_timing import ci_scale  # noqa: E402
+from play_fit_util import (COCKPIT, Driver, I_SLACK_MIN, SCRIPT, SLACK_MIN,  # noqa: E402
+                           find_browser, parse_key, size_class, size_key)
 from server.al import VERSION, buildinfo, http as al_http, runs  # noqa: E402
 
 # SUITE-CALC-TIMING-CUT: one worker group, so the module-scoped browser sweep
 # is built once per run, not once on every worker that draws a test
 pytestmark = [pytest.mark.server, pytest.mark.xdist_group("play-fit")]
 
-SCRIPT = ROOT / "app" / "test" / "cdp" / "play_fit.mjs"
 PENDING_DIR = ROOT / "tests" / "play_fit_pending"
 REGIONS = ("g", "c", "t", "n", "b", "i", "u")
 REGION_MARKERS = ("g", "c-zone", "c-setup", "t", "n", "b", "i", "u")
@@ -73,16 +72,15 @@ TAB_MARKERS = ("tab-build", "tab-run", "tab-settings")
 MARKERS = REGION_MARKERS + TAB_MARKERS
 C_SETUP_STATES = frozenset({"a", "d", "e"})  # setup, idle, error (plan 03 3.4)
 
-COCKPIT = ((1280, 760), (1920, 950), (1264, 821), (1024, 700), (1920, 875))
 FLOW = ((1366, 650), (320, 640))
 SIZES = COCKPIT + FLOW
 # plan 03 3.2 / 3.8 track tables at s = 1 (px); C and I take the extra height
 TRACKS = {"full": {"g": 100, "c": 228, "t": 204, "n": 96, "b": 68, "i": 360, "u": 100},
-          "compact": {"g": 100, "c": 212, "t": 204, "n": 52, "b": 68, "i": 348, "u": 52}}
+          # LAYOUT-CLIP-FIX (decision 0075 amendment): the notice keeps its
+          # sentence in the compact class; T and C give the height
+          "compact": {"g": 100, "c": 208, "t": 180, "n": 80, "b": 68, "i": 348, "u": 52}}
 FRAME_H = {"full": 760, "compact": 700}
 GROWS = ("c", "i")
-SLACK_MIN = {1: 2, 1.25: 3}           # G4
-I_SLACK_MIN = {"full": 16, "compact": 6}
 WORD_CAPS = {"g": 20, "c": 52, "t": 50, "n": 22, "b": 16, "i": 60, "u": 24}  # G5
 WORDS_MAX = 250
 # plain campaign zone, first run; b is back to 150 since PLAY-FIT-B-WORDS
@@ -171,23 +169,6 @@ def tab_scope(panel_id):
 
 
 # -- sizes ----------------------------------------------------------------------
-
-def size_class(w, h):
-    """(class, s) by the scale rule of plan 03 3.1 at a 16 px default."""
-    steps = [s for s in (1, 1.25, 1.5, 2) if w >= 1024 * s and h >= 700 * s]
-    if not steps:
-        return "flow", 1
-    s = max(steps)
-    return ("full" if w >= 1200 * s and h >= 760 * s else "compact"), s
-
-
-def size_key(w, h):
-    return f"{w}x{h}"
-
-
-def parse_key(key):
-    w, h = key.split("x")
-    return int(w), int(h)
 
 
 def expected_height(region, w, h):
@@ -406,74 +387,6 @@ def over_px(m):
 
 
 # -- the sweep ----------------------------------------------------------------------
-
-_BROWSERS = (r"Google\Chrome\Application\chrome.exe",
-             r"Microsoft\Edge\Application\msedge.exe")
-
-
-def find_browser():
-    """A private copy of the dashboard console test's browser finder."""
-    env = os.environ.get("AL_CHROME", "").strip().strip('"')
-    if env and Path(env).is_file():
-        return env
-    for var in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
-        base = os.environ.get(var)
-        for rel in _BROWSERS if base else ():
-            p = Path(base) / rel
-            if p.is_file():
-                return str(p)
-    for name in ("chrome", "google-chrome", "chromium", "msedge"):
-        hit = shutil.which(name)
-        if hit:
-            return hit
-    return None
-
-
-class Driver:
-    """The play_fit.mjs process: one JSON command in, one JSON line out."""
-
-    def __init__(self, node, browser, profile):
-        self.proc = subprocess.Popen(
-            [node, str(SCRIPT), browser, str(profile)], stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
-        self.lines = queue.Queue()
-        self.err = []
-        threading.Thread(target=self._pump, args=(self.proc.stdout, self.lines.put),
-                         daemon=True).start()
-        threading.Thread(target=self._pump, args=(self.proc.stderr, self.err.append),
-                         daemon=True).start()
-        self._read(ci_scale(60))
-
-    @staticmethod
-    def _pump(stream, put):
-        for line in stream:
-            put(line)
-
-    def _read(self, timeout):
-        try:
-            line = self.lines.get(timeout=timeout)
-        except queue.Empty:
-            raise RuntimeError(f"play_fit.mjs gave no answer in {timeout} s; "
-                               f"stderr: {''.join(self.err)[-1500:]}") from None
-        doc = json.loads(line)
-        if "error" in doc:
-            raise RuntimeError(f"play_fit.mjs: {doc['error']}")
-        return doc
-
-    def call(self, cmd, timeout=90):
-        self.proc.stdin.write(json.dumps(cmd) + "\n")
-        self.proc.stdin.flush()
-        return self._read(ci_scale(timeout))  # decision 0080: 3x under AL_CI=1
-
-    def close(self):
-        try:
-            if self.proc.poll() is None:
-                self.proc.stdin.write(json.dumps({"cmd": "quit"}) + "\n")
-                self.proc.stdin.flush()
-                self.proc.wait(timeout=15)
-        except (OSError, ValueError, subprocess.TimeoutExpired):
-            self.proc.kill()
-            self.proc.wait(timeout=15)
 
 
 METRIC_ROWS = (  # plan 03 3.4 character budgets: (key, px, weight)

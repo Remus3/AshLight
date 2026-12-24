@@ -181,7 +181,7 @@
     var br = many ? bar(doc, sid) : state.bars[sid];
     if (!br) { return; }
     br.node.hidden = !many;
-    var text = many ? "Page " + (p + 1) + " of " + pages.length : "";
+    var text = many ? "Section page " + (p + 1) + " of " + pages.length : "";
     if (br.count.textContent !== text) { br.count.textContent = text; }
     setAttr(br.prev, "aria-disabled", p === 0);
     setAttr(br.next, "aria-disabled", p >= pages.length - 1);
