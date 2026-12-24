@@ -15,7 +15,8 @@ from server.al import playcards
 from server.al.state import eval_card_text
 from server.al.theorycraft import evaluate as ev
 from server.al.theorycraft import item as item_parser
-from server.al.theorycraft import live, printed, worngap
+from server.al.text.buildlive import upgrade_notice_text
+from server.al.theorycraft import buildlive, live, printed, worngap
 from server.al.theorycraft import weights as wm
 from server.al.theorycraft import worngear as wg
 
@@ -107,7 +108,7 @@ def test_crit_the_dps_does_not_hold_blocks(tmp_path):
 
 def test_dps_inside_the_band_does_not_settle_it(tmp_path):
     a = weapon("Bows", "Crude Bow", 20, 30, 1.2)
-    b = weapon("Bows", "Crude Bow", 22, 32, 1.2)
+    b = weapon("Bows", "Other Bow", 22, 32, 1.2)
     assert said(vs(tmp_path, b, a, "Weapon 1")) == ("unsure", "dps_mixed")
 
 
@@ -161,10 +162,9 @@ def test_a_lost_energy_shield_blocks_an_upgrade_only(tmp_path, life, way):
         assert r["reason_data"] == {"defence": "es", "def_new": 40, "def_old": 85}
 
 
-def test_a_gained_defence_blocks_a_downgrade_and_a_sidegrade(tmp_path):
-    for life in (5, 40):
-        r = vs(tmp_path, gloves(life, printed="Armour: 90"), gloves(40), "Gloves")
-        assert said(r) == ("unsure", "defence_conflict"), life
+def test_a_gained_defence_blocks_a_downgrade(tmp_path):
+    r = vs(tmp_path, gloves(5, printed="Armour: 90"), gloves(40), "Gloves")
+    assert said(r) == ("unsure", "defence_conflict")
     assert said(vs(tmp_path, gloves(80, printed="Armour: 90"), gloves(40), "Gloves")) == (
         "upgrade", None)
 
@@ -186,6 +186,169 @@ def test_quality_is_named_when_a_printed_number_counted(tmp_path):
     assert (r["reason_data"].get("quality_new"), r["reason_data"].get("quality_old")) == (20, 0)
 
 
+# -- one item better in everything, and a defence tie (adjudicator ruling 2026-12-24) --
+
+BOW = ("Bows", "Crude Bow")
+REGEN = "%s Life Regeneration per second"
+
+
+def both_ways(tmp_path, better, other, slot):
+    return (said(vs(tmp_path, better, other, slot)), said(vs(tmp_path, other, better, slot)))
+
+
+UP_DOWN = (("upgrade", None), ("downgrade", None))
+
+
+def test_a_better_copy_of_a_weapon_needs_no_20_percent(tmp_path):
+    old = weapon(*BOW, 20, 30, 1.2, "+4% to Critical Hit Chance")
+    new = weapon(*BOW, 22, 32, 1.2, "+5% to Critical Hit Chance")
+    assert both_ways(tmp_path, new, old, "Weapon 1") == UP_DOWN
+
+
+def test_a_better_copy_with_an_unscored_line_is_settled(tmp_path):
+    new, old = gloves(41, REGEN % 6.1), gloves(40, REGEN % 4.2)
+    assert both_ways(tmp_path, new, old, "Gloves") == UP_DOWN
+    # and with a line the other one lacks
+    assert both_ways(tmp_path, new, gloves(40), "Gloves") == UP_DOWN
+
+
+def test_a_copy_that_is_better_by_nothing_much_is_a_sidegrade(tmp_path):
+    new, old = gloves(40, printed="Armour: 1001"), gloves(40, printed="Armour: 1000")
+    assert both_ways(tmp_path, new, old, "Gloves") == (("sidegrade", None),) * 2
+
+
+@pytest.mark.parametrize("new,old", [
+    # one thing worse, of each kind a line or number can be
+    (gloves(40, REGEN % 6.1), gloves(40, REGEN % 4.2, "+3 to maximum Runic Ward")),
+    (gloves(40, REGEN % 6.1, printed="Armour: 45"), gloves(40, REGEN % 4.2)),
+    (gloves(40, REGEN % 6.1, "10% reduced Movement Speed"), gloves(40, REGEN % 4.2)),
+    (gloves(40, REGEN % 6.1, "5% increased Effect of Curses on you"), gloves(40, REGEN % 4.2)),
+    (gloves(40, REGEN % 6.1), gloves(40, REGEN % 4.2, "Example line with no number")),
+    (gloves(40, REGEN % 6.1, "Regenerate 2 Life every 9 seconds"),
+     gloves(40, REGEN % 4.2, "Regenerate 2 Life every 12 seconds")),
+    (gloves(40, REGEN % 6.1, base="Other Gloves"),
+     gloves(40, REGEN % 4.2, "3% increased Light Radius")),
+])
+def test_one_worse_thing_is_not_better_in_everything(tmp_path, new, old):
+    p, q = (ev._Side(item_parser.parse(t)) for t in (new, old))
+    assert 1 not in ev._ways(p, q, "Gloves")
+
+
+def test_a_damage_type_that_falls_is_not_better_in_everything(tmp_path):
+    def bow(phys, fire):
+        return item(*BOW, "Physical Damage: %s\nFire Damage: %s\nAttacks per Second: 1.2"
+                    % (phys, fire), "Item Level: 20")
+    assert said(vs(tmp_path, bow("20-30", "9-15"), bow("22-32", "5-7"), "Weapon 1")) == (
+        "unsure", "dps_mixed")
+
+
+def test_a_granted_skill_must_be_the_same_on_both():
+    def side(skill):
+        head = ("Grants Skill: %s" % skill,) if skill else ()
+        return ev._Side(item_parser.parse(item("Wands", "Volatile Wand", *head, "Item Level: 20",
+                                               "+9 to maximum Life")))
+    bolt = side("Level 5 Example Bolt")
+    assert ev._ways(bolt, bolt, "Weapon 1") == ev._ways(side(""), side(""), "Weapon 1") == (1, -1)
+    assert ev._ways(bolt, side("Level 4 Example Bolt"), "Weapon 1") == ()
+    assert ev._ways(bolt, side(""), "Weapon 1") == ()
+
+
+def test_two_bases_compare_only_where_the_base_hides_nothing(tmp_path):
+    def two(cls, *props):
+        return tuple(item(cls, base, *props, "Item Level: 20", "+%d to maximum Life" % life)
+                     for base, life in (("Example One", 41), ("Example Two", 40)))
+    for cls, ways in (("Rings", (1,)), ("Belts", (1,)), ("Quivers", (1,)), ("Amulets", ()),
+                      ("Shields", ()), ("Body Armours", ())):
+        p, q = (ev._Side(item_parser.parse(t)) for t in two(cls, "Armour: 9"))
+        assert ev._ways(p, q, ev.slots_for_class(cls)[0]) == ways, cls
+    p = ev._Side(item_parser.parse(two("Belts", "Charm Slots: 2")[0]))
+    q = ev._Side(item_parser.parse(two("Belts", "Charm Slots: 1")[1]))
+    assert ev._ways(p, q, "Belt") == ()
+
+
+@pytest.mark.parametrize("bad", [
+    "4% increased Damage taken", "10% of Damage from Hits is taken as Chaos Damage",
+    "Cannot Evade", "10% increased Flask Charges used", "8% increased Duration of Curses",
+    "Reflects 3 Physical Damage to you"])
+def test_a_line_where_more_is_worse_is_never_better(bad):
+    p, q = (ev._Side(item_parser.parse(t)) for t in (ring(41, bad), ring(40)))
+    assert ev._ways(p, q, "Ring 1") == ()
+
+
+def test_off_hands_of_two_kinds_are_not_compared(tmp_path):
+    focus = item("Foci", "Example Focus", "Energy Shield: 30", "Item Level: 20",
+                 "+9 to maximum Life")
+    quiver = item("Quivers", "Example Quiver", "Item Level: 20", "+5 to maximum Life")
+    for a, b in ((focus, quiver), (quiver, focus)):
+        assert vs(tmp_path, a, b, "Weapon 2")["verdict"] == "unsure"
+
+
+@pytest.mark.parametrize("main,want", [
+    (item("Staves", "Voltaic Staff", "Item Level: 20", "+9 to maximum Life"), "unsure"),
+    (wand("+9 to maximum Life"), "upgrade")])
+def test_a_planned_off_hand_beside_a_worn_two_hander(tmp_path, main, want):
+    focus = item("Foci", "Example Focus", "Energy Shield: 90", "Item Level: 20",
+                 "+80 to maximum Life")
+    b = build(21, Weapon_2=planned("Example Focus", "Energy Shield: 80", "+9 to maximum Life"))
+    r = check(focus, b, worn(tmp_path, b, Weapon_1=main), level=21)
+    assert r["verdict"] == want and r["reason"] == (None if want == "upgrade" else "hands_clash")
+
+
+def test_a_minion_build_gets_no_answer_from_damage_alone(tmp_path):
+    doc = ev.without_offence(wm.defaults())
+    new, old = weapon(*BOW, 22, 32, 1.2), weapon(*BOW, 20, 30, 1.2)
+    assert vs(tmp_path, new, old, "Weapon 1", weights=doc)["verdict"] == "unsure"
+    assert said(vs(tmp_path, weapon(*BOW, 22, 32, 1.2, REGEN % 5), old, "Weapon 1",
+                   weights=doc)) == ("upgrade", None)
+
+
+def test_a_defence_tie_goes_to_the_higher_defence(tmp_path):
+    new = gloves(40, printed="Armour: 90", base="Other Gloves")
+    r = vs(tmp_path, new, gloves(40), "Gloves")
+    assert said(r) == ("upgrade", None)
+    assert r["reason_data"] == {"defence": "armour", "def_new": 90, "def_old": 50}
+    assert said(vs(tmp_path, gloves(40), new, "Gloves")) == ("downgrade", None)
+
+
+@pytest.mark.parametrize("new,old", [
+    # another defence falls, by however little
+    (gloves(40, printed="Armour: 90\nEvasion Rating: 48", base="Other Gloves"),
+     gloves(40, printed="Armour: 50\nEvasion Rating: 50")),
+    # the points lean the other way inside the band
+    (gloves(100, printed="Armour: 90", base="Other Gloves"), gloves(101)),
+    # an unscored line points the other way
+    (gloves(40, printed="Armour: 90", base="Other Gloves"), gloves(40, REGEN % 4.2)),
+])
+def test_a_defence_tie_with_anything_against_it_stays_unsure(tmp_path, new, old):
+    assert vs(tmp_path, new, old, "Gloves")["verdict"] == "unsure"
+
+
+def test_body_armour_of_two_bases_is_no_tie(tmp_path):
+    def body(base, armour):
+        return item("Body Armours", base, "Armour: %d" % armour, "Item Level: 20",
+                    "+40 to maximum Life")
+    assert said(vs(tmp_path, body("Heavy Example", 90), body("Light Example", 50),
+                   "Body Armour")) == ("unsure", "defence_conflict")
+
+
+def test_an_answer_without_points_says_what_settled_it(tmp_path):
+    tie = vs(tmp_path, gloves(40, printed="Armour: 90"), gloves(40), "Gloves")
+    out = eval_card_text(tie)
+    assert (out["head"], out["line"]) == ("Upgrade vs Gloves", "Armour 90, yours 50")
+    assert out["sentence"].startswith("Upgrade: printed Armour 90, yours 50. ")
+    regen = vs(tmp_path, gloves(40, REGEN % 6.1), gloves(40, REGEN % 4.2), "Gloves")
+    out = eval_card_text(regen)
+    assert (out["head"], out["line"]) == ("Upgrade vs Gloves", "Nothing on it is worse")
+    assert out["sentence"].startswith("Upgrade: some of it is better and nothing on it is worse. ")
+    back = eval_card_text(vs(tmp_path, gloves(40, REGEN % 4.2), gloves(40, REGEN % 6.1),
+                             "Gloves"))
+    assert back["line"] == "Nothing on it is better"
+    for r, want in ((tie, "Armour 90, yours 50"), (regen, "nothing on it is worse")):
+        n = buildlive.notice(r, {}, None)
+        assert upgrade_notice_text(n)["line"].endswith(", %s." % want)
+        assert "point" not in playcards._gain(n)
+
+
 # -- ruling 12: unscored lines ----------------------------------------------------
 
 def test_audit_volatile_wand_is_no_downgrade(tmp_path):
@@ -204,8 +367,13 @@ UNSCORED = "12% increased Chaos Damage"
     (ring(60, UNSCORED), ring(5), ("upgrade", None)),
     (ring(60), ring(5, UNSCORED), ("unsure", "unread_old")),
     (ring(5), ring(60, UNSCORED), ("downgrade", None)),
-    (ring(40, UNSCORED), ring(40), ("unsure", "unread_new")),
-    (ring(40), ring(40, UNSCORED), ("unsure", "unread_old")),
+    # an extra line and nothing worse settles it, beside a worse one it can't
+    (ring(40, UNSCORED), ring(40), ("upgrade", None)),
+    (ring(40, UNSCORED), ring(40, "15% increased Light Radius"),
+     ("unsure", "unread_new")),
+    (ring(40), ring(40, UNSCORED), ("downgrade", None)),
+    (ring(40, "15% increased Light Radius"), ring(40, UNSCORED),
+     ("unsure", "unread_old")),
     (ring(40, UNSCORED), ring(40, "8% increased Projectile Damage"), ("unsure", "unread_both")),
     # a penalty works the other way round
     (ring(60, "12% reduced Chaos Damage"), ring(5), ("unsure", "unread_new")),
@@ -540,7 +708,6 @@ def test_no_notice_while_the_plan_is_ahead(tmp_path):
 
 
 def test_a_dps_upgrade_is_said_in_dps_everywhere(tmp_path):
-    from server.al.text.buildlive import upgrade_notice_text
     st, last = last_eval(tmp_path, Weapon_1=SPEAR_42)
     last.run(SPEAR_94)
     out = eval_card_text(st.eval)
@@ -736,8 +903,52 @@ def test_live_every_compared_slot_and_the_plan_carry_their_reason(tmp_path):
     st, last = last_eval(tmp_path, b, Ring_1=ring(5), Ring_2=ring(60))
     r = last.run(ring(40))
     assert r["verdict"] == "upgrade" and r["plan"]["reason"] == "unread_old"
-    last.run(ring(5, UNSCORED))
+    last.run(ring(4, UNSCORED))
     card, _out = live_words(st)
     assert {c["slot"] for c in card["comparisons"]} == {"Ring 1", "Ring 2"}
     for c in card["comparisons"]:
         assert c["reason"] == "unread_new" and c["reason_data"]["stat"] and c["source"] == "worn"
+
+
+# -- the review of 2026-12-24 -----------------------------------------------------
+
+def test_a_two_element_resistance_line_scores_both(tmp_path):
+    two = "+13% to Fire and Chaos Resistances"
+    parsed = item_parser.parse(ring(5, two, "+5% to Fire Resistance"))
+    assert ev.stats_of(parsed) == {"+# to maximum Life": 5, "+#% to Fire Resistance": 18,
+                                   "+#% to Chaos Resistance": 13}
+    r = vs(tmp_path, ring(60), ring(20, two, "15% increased Light Radius"), "Ring 1")
+    assert r["reason"] not in ("unread_old", "unread_both")
+
+
+def test_a_plan_ahead_with_the_calc_on_says_the_true_reason(tmp_path):
+    def calc(*_a, **_k):
+        raise AssertionError("no calc run against a plan ahead")
+    b = build(92, Gloves=LOW)
+    base = worn(tmp_path, b, Gloves=gloves(10))
+    on = eval_card_text(check(gloves(80), b, base, level=21, calc=calc))["calc"]
+    assert "planned for a much higher level" in on and "Set up the calc" not in on
+    assert "Set up the calc" in eval_card_text(check(gloves(80), b, base, level=21))["calc"]
+
+
+def test_no_points_stand_beside_a_word_they_did_not_settle(tmp_path):
+    # the DPS says upgrade while the points lean the other way inside the band
+    new = weapon("Spears", "Example Spear", 50, 62, 1.68, "+100 to maximum Life")
+    old = weapon("Spears", "Other Spear", 20, 30, 1.68, "+101 to maximum Life")
+    r = vs(tmp_path, new, old, "Weapon 1")
+    assert r["verdict"] == "upgrade" and r["score_delta"] < 0 and not ev.by_points(r)
+    n = buildlive.notice(r, {}, None)
+    assert n["score_delta"] is None
+    small = dict(n, name="Small", dps_new=None, dps_old=None, score_delta=9)
+    view = playcards.kept_view({"build": {"loaded": True}, "upgrades": {"items": [small, n]}})
+    assert [k["gain"] for k in view["rows"]] == ["DPS 94.1 vs 42", "+9 points"]
+
+
+def test_a_character_switch_drops_the_old_list_before_the_level_is_known(tmp_path):
+    st, last = last_eval(tmp_path, Gloves=gloves(10))
+    last.run(gloves(80))
+    assert st.upgrades["items"]
+    st.character, st.level = "Another", None
+    assert last.level_changed() is True
+    assert st.upgrades["items"] == [] and st.upgrades["character"] == "Another"
+    assert last.level_changed() is False

@@ -114,6 +114,8 @@ UNSURE = [
      "Can't tell: the base numbers and the mods point different ways."),
     ("two_handed", {}, "Off-hand counts too",
      "Can't tell: only one of the two weapons needs both hands. The off-hand counts too."),
+    ("hands_clash", {}, "Your weapon must change",
+     "Can't tell: it does not go with the weapon you wear, so both hands would change."),
     ("from the future", {}, "See the dashboard",
      "Can't tell: AshLight can't compare these two items."),
     (None, None, "See the dashboard", "Can't tell: AshLight can't compare these two items."),

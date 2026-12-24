@@ -200,10 +200,12 @@ class LastEval:
     def level_changed(self):
         """A level-up changes what the character can use and which plan
         gear counts: re-score the checked items, and the card too when its
-        answer hung on the level. Called each core tick; True when it
+        answer hung on the level. Another character has another list, its
+        level known or not. Called each core tick; True when it
         re-scored."""
         who = self._who()
-        if who == self._seen or who[1] is None:
+        seen = self._seen or (None, None)
+        if who == seen or (who[1] is None and who[0] == seen[0]):
             return False
         with self._publish:
             r = self.last_result if isinstance(self.last_result, dict) else {}
@@ -280,6 +282,7 @@ class LastEval:
                                     augments=self.augments if calc is not None else None,
                                     cancelled=lambda: not self.current(gen))
         press = _Press(self, text, slot, gen, basis)
+        pending = False
         if not self.staged:
             result = None
             for _name, result in stages:
@@ -309,7 +312,8 @@ class LastEval:
                 # TC-WORN-BASELINE: wear_last() files it in the slot it was
                 # compared against (memory only)
                 store.note_compared(self._who()[0], result.get("slot"), text)
-            self.rescore(fresh=False)
+            if not pending:  # else after the last stage, with its answer
+                self.rescore(fresh=False)
         return result
 
     def _note_unknown(self, result):
@@ -400,7 +404,10 @@ class LastEval:
                 # a "weights" stage after the first is a calc error's
                 # fallback, the last one
                 pending = tc_evaluate.pending_after(name, result)
-                if not press.publish(name, result, pending, True, None) or not pending:
+                if not press.publish(name, result, pending, True, None):
+                    return
+                if not pending:
+                    self.rescore(fresh=False)
                     return
                 last = name
         except Exception as exc:  # noqa: BLE001 - the card must not stay pending
@@ -413,7 +420,8 @@ class LastEval:
             if isinstance(aug, dict) and aug.get("state") == augment_mod.STATE_PENDING:
                 result["augment"] = {"state": augment_mod.STATE_FAILED,
                                      "slot": result.get("slot")}
-            press.publish(last, result, False, True, None)
+            if press.publish(last, result, False, True, None):
+                self.rescore(fresh=False)
         finally:
             stages.close()
 
@@ -450,17 +458,23 @@ class LastEval:
         upgrades now (`new`: not an upgrade before this re-score). Uses the
         stat weights, or the weights Path of Building measured for this
         build earlier (MATH-WEIGHTS cache); no new calc run, so a build swap
-        stays quick. `fresh` False (a press) keeps every verdict as it was."""
+        stays quick. `fresh` False (a press) keeps every verdict as it was,
+        and the item on the card keeps the card's Path of Building answer."""
         character, level = self._seen = self._who()
         build = self.builds.build
         weights, _basis = self._weights(build)
         baseline = self.baseline(build)
+        with self._publish:
+            card = self.last_result if isinstance(self.last_result, dict) else {}
+        if fresh or (card.get("calc") or {}).get("source") != delta_mod.SOURCE_POB:
+            card = None
         with self._lock:
             rows = self.candidates.rows(character)
+            shown = self._input
         items = []
         for entry in rows:
             try:
-                res = tc_evaluate.evaluate(entry["text"], build, weights, slot=entry["slot"],
+                res = card if card and shown == (entry["text"], entry["slot"]) else tc_evaluate.evaluate(entry["text"], build, weights, slot=entry["slot"],
                                            calc=None, cache=self.pob_weights,
                                            baseline=baseline, level=level)
             except Exception:  # noqa: BLE001 - one bad row never stops the list
@@ -515,8 +529,8 @@ class LastEval:
                 snap = self.rates()
             except Exception:  # noqa: BLE001 - the item check must still publish
                 snap = None
-        if result.get("reason"):  # not a trusted comparison: no worth either
-            delta = None
+        if not tc_evaluate.by_points(result):
+            delta = None  # not a trusted comparison, or not one of points
         else:
             delta = result.get("score_delta") if result.get("ok") else result.get("score")
         return value_mod.value_of(note, delta, snap)

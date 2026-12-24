@@ -47,6 +47,12 @@ a new or changed itemcheck template is edited here, not in design 0001.
   checked vs <slot>`, line `See the dashboard`, dashboard `Not checked:
   AshLight has no verdict for this item.`; an unknown error: `Can't check
   this item`, `See the dashboard`, `AshLight could not check this item.`
+- settled by a printed number, not by points: head `<word> vs <slot>`, line
+  `<DPS|Armour|Evasion|ES|Spirit> <new>, yours <old>`, dashboard
+  `<word>: printed <line>. Its other mods do not change that.`; better or
+  worse in everything: line `Nothing on it is worse` / `Nothing on it is
+  better`, dashboard `Upgrade: some of it is better and nothing on it is
+  worse.` / `Downgrade: some of it is worse and nothing on it is better.`
 - can't tell, two items (`unsure`): head `Can't tell vs <slot>` (over 26:
   `Can't tell`); the line is the reason; dashboard `Can't tell: <reason>`:
   - `New mod not scored`: `this item has a mod that is not scored. It
@@ -71,6 +77,9 @@ a new or changed itemcheck template is edited here, not in design 0001.
     <old>%.` when it does (the numbers are compared as printed)
   - `Off-hand counts too`: `only one of the two weapons needs both hands.
     The off-hand counts too.`
+  - `Your weapon must change`: `it does not go with the weapon you wear,
+    so both hands would change.` (a planned off-hand beside a worn
+    two-hander)
   - any other reason `See the dashboard`: `AshLight can't compare these two
     items.`
   - every reason but the old mod one then names the other side: `Compared
@@ -191,7 +200,9 @@ a new or changed itemcheck template is edited here, not in design 0001.
   the calc" under Settings, Checks in the AshLight window.` (off;
   RUN-NO-DEAD-ENDS: the Checks row's button, never a file) or
   `Scored with your stat weights. DPS and EHP are not shown because Path
-  of Building could not be reached. Try the check again.` (failed); with
+  of Building could not be reached. Try the check again.` (failed), or
+  `Scored with your stat weights. DPS and EHP are not shown because your
+  build is planned for a much higher level.` (calc on, plan ahead); with
   PoB scoring, uncounted mods read `Not counted (the mod has no number):
   <mods>.`
 - cached PoB weights (MATH-WEIGHTS, `CALC_CACHED_TEXT`): with the calc

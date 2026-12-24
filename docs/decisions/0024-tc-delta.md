@@ -273,22 +273,43 @@ this order; the first that applies gives the answer.
    (`PLAN_LEVELS`), only when its own level requirement is reached, and
    never an empty slot: "nothing planned" is not "nothing worn". Too far:
    error "plan ahead", no calc run against that plan, no upgrade notice.
-   No comparator: error "slot unknown". An unknown log level gates nothing.
+   No comparator: error "no build loaded", "plan ahead" or "slot unknown". An unknown log level gates nothing.
 4. An item the character can't use (its level requirement above the log
    level, an attribute the item marks "(unmet)", or the game's own line)
    reads "later" with what it would be, or error "not yet" with nothing to
    compare. Attributes are never inferred. A level-up re-scores the
    checked items by itself (`plug/evallevel.py`).
 5. With the calc on, a valid Path of Building result decides; a weapon its
-   main skill can't use reads "unusable".
-6. With the calc off, a unique on either side reads "unsure".
+   main skill can't use reads "unusable". A planned item in one hand that
+   can't go with the worn one in the other reads "hands_clash", calc on or
+   off.
+6. With the calc off, a unique on either side reads "unsure", an item
+   against itself included.
+   Two kinds of item in one slot (a quiver and a focus) read
+   "base_missing".
+6b. Better in everything (adjudicator ruling 2026-12-24, amends rulings 3
+   and 12). Two items that differ in nothing but what they print are
+   compared number by number and line by line, light radius included. When
+   one is equal or better throughout, no hidden line or number can turn
+   the answer round, so the DPS band and rules 7 and 8 do not apply:
+   Upgrade or Downgrade when the points, a printed number or a line that
+   counts moved by more than the sidegrade percent, else Sidegrade.
+   "Nothing but what they print": one base, or one class of helmet,
+   gloves, boots, belt, ring and quiver; the same granted skill at the same
+   level, or none stated on both. Any differing line that is reduced, has
+   a minus sign, no number, or words where more may be worse (taken, used,
+   on you, duration, reflect, cannot) stops the rule, and so do points
+   that say the opposite.
 7. Printed numbers gate and are never points (`theorycraft/printed.py`).
    Two attack weapons of one class: the DPS (range midpoints times attacks
    per second) must move 20 percent and the other mods must not disagree,
    else "dps_mixed". A defence or Spirit that moves more than 20 percent
    the other way blocks the verdict ("defence_conflict"). A weapon or
    sceptre with no numbers on one side, or armour of two bases with none,
-   reads "base_missing". One two-hander against one one-hander reads
+   reads "base_missing". When the points are about the same, two armour
+   pieces with no defence lower and one over 20 percent higher follow that
+   defence, unless the points or an unscored line lean the other way; body
+   armour, shields and foci only on one base. One two-hander against one one-hander reads
    "two_handed".
 8. A line with no weight that could reverse the answer blocks it: a
    benefit on the new item blocks a downgrade, on the other item an
@@ -300,16 +321,24 @@ Choices the rulings left open:
 
 - Unscored lines are compared as differences: the same line with the same
   roll on both items changes nothing. So an item against itself is a
-  Sidegrade whatever it carries.
+  Sidegrade whatever it carries, unless it is a unique (rule 6).
+- "+N% to Fire and Chaos Resistances" gives N to both resistances.
+- A verdict a printed number or better rolls settled shows that, never its
+  points: they can lean the other way inside the band. Such an upgrade
+  has no points per currency and ranks by its printed DPS (20 percent or
+  more first, then upgrades by points, then the rest).
+- An amulet needs one base: some amulet bases grant a skill. The worn store
+  keeps no granted skill, so a wand, staff, sceptre, shield or spear that
+  states one is never "better in everything" than a worn item.
 - A line whose direction is unclear ("Enemies deal ...", "... instead")
   blocks both ways.
 - Two weapons with the same printed numbers have no DPS difference to
   weigh, so their other mods decide.
-- A better copy of the same weapon under 20 percent more DPS reads
-  "dps_mixed": the ruling's band, taken word for word.
+- An unscored line alone never breaks a points tie: its size is unknown.
 - A local critical line is out of the points like the other local lines,
   but the DPS does not hold it, so it still counts as unscored.
-- A defence that rises more than 20 percent also blocks a Sidegrade.
+- A defence that rises more than 20 percent also blocks a Sidegrade the
+  tie rule above does not settle.
 - "two_handed" applies in both directions and never reads the stored
   off-hand: an old worn file may hold a pair no hands can.
 - Several slots: upgrade, then unsure, sidegrade, downgrade, unusable, so a
@@ -335,7 +364,9 @@ mods applied would be one more thing to get wrong).
 Why: a blocked verdict costs a look, a wrong one costs the item. The
 answers are pure text work on the press's first stage; its budgets stand.
 
-Reverses if: most calc-off checks end "unsure" in play (then score the
+Reverses if: an item better in everything proves worse in play or by Path
+of Building, or a base hides a drawback its text does not state; most
+calc-off checks end "unsure" in play (then score the
 commonest blocking lines, which the card names), printed DPS verdicts
 contradict Path of Building often, players with a close plan are gated by
 the 5 levels, or the log level lags level-ups.

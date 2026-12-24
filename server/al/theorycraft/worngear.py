@@ -555,6 +555,18 @@ class Baseline:
             return SOURCE_PLAN
         return None
 
+    def hands_clash(self, slot, item):
+        """True when `item` in one hand can't go with the item worn in the
+        other (a focus beside a worn two-handed staff)."""
+        if self.store is None or slot not in HANDS:
+            return False
+        mine = entry_of(item)
+        other = self.store.entry(self.character, HANDS[1 - HANDS.index(slot)])
+        if mine is None or other is None:
+            return False
+        pair = (mine, other) if slot == HANDS[0] else (other, mine)
+        return _hands_clash(*pair, self.build)
+
     def has_any(self, slots):
         """True when any of `slots` has a worn or planned item."""
         return any(self.source(s) is not None for s in slots or ())

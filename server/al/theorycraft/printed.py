@@ -104,7 +104,7 @@ def defences(parsed):
     return {k: v or 0 for k, v in got.items()}
 
 
-def _same_base(new, old):
+def same_base(new, old):
     a, b = (" ".join((p.base or "").lower().split()) for p in (new, old))
     return bool(a) and a == b
 
@@ -157,6 +157,63 @@ class Gate:
         return {"defence": name, "def_new": _shown(new), "def_old": _shown(old)}
 
 
+def numbers(parsed, slot):
+    """{name: value} of every printed number that can make the item better,
+    or None when one is missing."""
+    k = kind(parsed, slot)
+    out = {}
+    if k == ATTACK:
+        n = dps(parsed)
+        if n is None:
+            return None
+        out.update(dps=n, attacks=parsed.attacks_per_second)
+        for d in parsed.damage:
+            out[d["type"]] = out.get(d["type"], 0) + (d["min"] + d["max"]) / 2
+    elif k in (ARMOUR, FOCUS):
+        out = defences(parsed)
+        if out is None:
+            return None
+    if parsed.spirit is not None:
+        out["spirit"] = parsed.spirit
+    elif k == SCEPTRE:
+        return None
+    return out
+
+
+# classes whose base sets nothing the text leaves out, so two bases compare
+# by their lines and numbers. An amulet base can grant a skill; a body
+# armour, shield or weapon base sets a movement penalty, block or crit
+_ANY_BASE = ("helmet", "glove", "boot", "belt", "ring", "quiver")
+
+
+def comparable(new, old):
+    """True when two items differ in nothing but what they print: one base,
+    or one class of _ANY_BASE; the same granted skill at the same level;
+    and for two bases, charm slots on both or on neither."""
+    a, b = ({k.lower(): v for k, v in p.properties.items()} for p in (new, old))
+    if a.get("grants skill") != b.get("grants skill"):
+        return False
+    if same_base(new, old):
+        return True
+    return (_class(new) == _class(old) and _class(new) in _ANY_BASE
+            and a.get("charm slots") == b.get("charm slots"))
+
+
+def tie_way(new, old, slot, gate):
+    """1 / -1 for two armour pieces when a defence moved over the band and
+    no defence, nor Spirit, points the other way; else 0. The base of a
+    body armour or shield also sets what no line prints (its movement
+    penalty, its block), so those need one base."""
+    if not gate.moved or not {kind(new, slot), kind(old, slot)} <= {ARMOUR, FOCUS}:
+        return 0
+    if not (_class(new) == _class(old) and _class(new) in ("helmet", "glove", "boot")
+            or same_base(new, old)):
+        return 0
+    a, b = numbers(new, slot), numbers(old, slot)
+    ways = {(v > 0) - (v < 0) for v in (a.get(k, 0) - b.get(k, 0) for k in set(a) | set(b))}
+    return 0 if {1, -1} <= ways else 1 if 1 in ways else -1
+
+
 def _moved(new, old):
     rows = []
     for name in new:
@@ -191,10 +248,14 @@ def compare(new, old, slot):
             return Gate(refuse=BASE_MISSING)
         return Gate(moved=_moved({"spirit": new.spirit}, {"spirit": old.spirit}),
                     quality=_quality(new, old), _held=(_LOCAL_SPIRIT,))
+    if a != b and not {a, b} <= {ARMOUR, FOCUS}:
+        # a quiver, focus and wand are no copies of one thing: what each
+        # base gives (block, energy shield, a skill) is on one side only
+        return Gate(refuse=BASE_MISSING)
     if ARMOUR in (a, b) or a == b == FOCUS:
         x, y = defences(new), defences(old)
         if x is None or y is None:
-            if ARMOUR in (a, b) and not _same_base(new, old):
+            if ARMOUR in (a, b) and not same_base(new, old):
                 return Gate(refuse=BASE_MISSING)
             return Gate()
         return Gate(moved=_moved(x, y), quality=_quality(new, old), _held=(_LOCAL_DEFENCE,))
