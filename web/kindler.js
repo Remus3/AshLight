@@ -239,6 +239,9 @@
     return (r < 0 ? "-" : "") + String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }
 
+  /* A score above 0 never reads as 0. */
+  function dpsText(n) { return n > 0 && n < 1 ? "under 1" : num(n); }
+
   /* The card's result line: tab (a view tab) and read (the last
      /api/kindler-generate read answer for it, or null). {text, stale}. */
   /* KINDLER-NO-UNIQUES (decision 0115 point 6): the builds left out for a
@@ -270,7 +273,7 @@
     // KINDLER-TRUTH: a score from older scoring rules shows no numbers
     if (r.outdated === true) { return { text: label + ": " + WORDS.older, stale: false }; }
     if (r.scored && num(r.dps) !== null && num(r.ehp) !== null) {
-      text = label + ": " + num(r.dps) + " DPS, " + num(r.ehp) +
+      text = label + ": " + dpsText(r.dps) + " DPS, " + num(r.ehp) +
         " EHP. Path of Building's score, to compare plans. Gear adds more.";
     } else {
       var why = doc && Object.prototype.hasOwnProperty.call(NOTES, doc.note)
@@ -330,7 +333,8 @@
       return {
         id: str(st.id), label: str(st.label) || "Stage", trigger: obj(st.trigger) || {},
         level: int(st.level),
-        spiritWeapon: str(st.spirit_weapon), attributesShort: st.attributes_short === true,
+        spiritWeapon: str(st.spirit_weapon), spiritUnknown: str(st.spirit_unknown),
+        attributesShort: st.attributes_short === true,
         skills: arr(st.skills).map(function (sk) {
           var g = gemOf(sk);
           g.supports = arr(sk && sk.supports).map(function (x) {
@@ -397,6 +401,11 @@
   /* KINDLER-TRUTH: the sceptre a minion plan needs ("" for the others). */
   function weaponLine(st) {
     return st.spiritWeapon ? "Hold a " + st.spiritWeapon + ". Its Spirit is for your minions." : "";
+  }
+
+  /* KINDLER-TRUTH: a granted skill whose Spirit cost no source gives. */
+  function spiritLine(st) {
+    return st.spiritUnknown ? st.spiritUnknown + " may need Spirit too. Its cost is not counted." : "";
   }
 
   /* The muted line under a plan page. */
@@ -1177,6 +1186,9 @@
       rows.push({ li: li, list: "ul", cls: "kindler-list", rows: sk.supports.length > 2 ? 2 : 1 });
     });
     if (weaponLine(st)) { rows.push(para(weaponLine(st), "row-meta")); }
+    if (spiritLine(st)) { // two rows in the narrowest card
+      rows.push({ para: spiritLine(st), cls: "row-meta", rows: 2 });
+    }
     rows.push(head("Gem changes"));
     if (!st.gems.length) { rows.push(para(PLAN_WORDS.noGems, "row-meta muted")); }
     var sups = {};
@@ -1618,7 +1630,7 @@
     setField: function (f) { return setField(S, f); },
     generate: function () { return generate(S); },
     PLAN_PAGES: PLAN_PAGES, FOCUS_WORDS: FOCUS_WORDS, PLAN_WORDS: PLAN_WORDS,
-    planView: planView, triggerText: triggerText, gemStep: gemStep, weaponLine: weaponLine, creditText: creditText, ordinal: ordinal,
+    planView: planView, triggerText: triggerText, gemStep: gemStep, weaponLine: weaponLine, spiritLine: spiritLine, dpsText: dpsText, creditText: creditText, ordinal: ordinal,
     hereOf: hereOf,
     follow: function (snap) { if (S) { followPlay(S, snap); } },
     useSource: function (snap) { if (S) { useSource(S, snap); } },

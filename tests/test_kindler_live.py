@@ -197,8 +197,12 @@ def test_live_a_support_swap_does_not_lower_the_skill_it_serves(warm_bridge):
 
 
 # (template, stage, skill, support): a support PoB scores lower with than
-# without that stays by decision; each names its ROADMAP row.
-SUPPORT_EXCEPTIONS = {}
+# without that stays by decision; each names its ROADMAP row. Meat Shield I
+# makes minions deal and take 35 percent less damage; the score has no
+# minion life in it (row KINDLER-MEAT-SHIELD).
+SUPPORT_EXCEPTIONS = {
+    ("witch_skeletons", stage, "Skeletal Arsonist", "Meat Shield I")
+    for stage in ("act1", "act2", "act3", "act4", "interludes", "maps", "endgame")}
 
 
 @LIVE_CALC
@@ -225,4 +229,4 @@ def test_live_every_support_scores_at_least_as_high_as_without_it(warm_bridge, t
                 if have < without:
                     lower[(tid, st["id"], sk["gem"]["name"], sup["name"])] = (have, without)
     allowed = {k for k in SUPPORT_EXCEPTIONS if k[0] == tid}
-    assert set(lower) == allowed, lower
+    assert set(lower) == allowed, "\n".join(f"{k}: {v}" for k, v in sorted(lower.items()))

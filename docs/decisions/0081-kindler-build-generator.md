@@ -377,9 +377,10 @@ allows_unique; decision 0115.
      100 Spirit in the pinned PoB data) as her one item, scored the same
      way. Without it her skeletons took 46 of 30 Spirit in Act 2 and 66 of
      60 in Act 3. Path of Building at the pin now leaves Spirit at every
-     stage; the least is 32 of 160 in Act 3 (128 reserved). It reserves nothing for the Demon Magus
-     the ascendancy grants: its data marks the skill as reserving but gives
-     no amount, and neither does the tree export, so that cost is unknown.
+     stage; the least is 32 of 160 in Act 3 (128 reserved). It reserves
+     nothing for the Demon Magus the ascendancy grants: its data marks the
+     skill as reserving but gives no amount, and neither does the tree
+     export, so that cost is unknown and the Skills page says so.
      The Skills page names the sceptre at every stage. Planning within quest
      Spirit alone was rejected: from Act 2 on it holds one skeleton skill,
      which is another build.
@@ -424,7 +425,14 @@ allows_unique; decision 0115.
   for Tornado Shot (10). The 48 is not comparable: Path of Building scores
   Rain of Arrows as one enemy hit every 0.12 s without a pause, whatever
   the arrow count or attack speed, about 7.5 hits per attack. At one hit
-  per attack it scores about 6 (row KINDLER-RANGER-RAIN).
+  per attack it scores about 6 (row KINDLER-RANGER-RAIN). The same
+  assumption makes it the ranger's best Act 2 skill (31 against 15 for
+  Lightning Arrow, about 4 at one hit per attack); no other skill of the
+  four plans is scored that way (row KINDLER-RAIN-OVERLAP).
+- Meat Shield I on the witch's Skeletal Arsonist is the one support that
+  scores lower with it (Act 4: 24 with, 38 without): minions deal and take
+  35 percent less damage, and the score has no minion life in it (row
+  KINDLER-MEAT-SHIELD).
 - Alternatives: move the pin instead (rejected: pin ruling 2026-12-23, and
   it would fix point 1 only); PoB's gem level guess for the character
   (rejected: it is a GUI default, not applied to a loaded gem); compose

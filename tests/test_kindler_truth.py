@@ -435,6 +435,19 @@ def test_the_plan_names_the_sceptre_its_minions_need():
         assert {st["spirit_weapon"] for st in kindlerplan.build_plan(t)["stages"]} == {want}
 
 
+def test_the_plan_names_a_granted_skill_of_unknown_spirit_cost():
+    for t in archetypes.resolve(TABLE)["templates"]:
+        got = {st["id"]: st["spirit_unknown"] for st in kindlerplan.build_plan(t)["stages"]}
+        early = ("first_zone", "act1")
+        assert got == {i: "Demon Magus" if t["class"] == "Witch" and i not in early else ""
+                       for i in got}
+    if not treedata.default_path().is_file():
+        pytest.skip("no cached tree export")
+    raw = json.loads(treedata.default_path().read_bytes())["nodes"]
+    for nid, skill in kindlerplan.SPIRIT_UNKNOWN.items():
+        assert any("Grants Skill" in s and skill in s for s in raw[str(nid)]["stats"])
+
+
 # --- gems the player can have -------------------------------------------
 
 def _in_use(st):
