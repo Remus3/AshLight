@@ -11,8 +11,8 @@ import pytest
 
 import kindler_fixtures as fx
 from server.al.plug import kindler as plug
-from server.al.theorycraft import (archetypes, calcwire, delta, genstore, kindler, kindlerplan,
-                                   treedata)
+from server.al.theorycraft import (archetypes, attrpick, calcwire, delta, genstore, kindler,
+                                   kindlerplan, treedata)
 
 PIN = "b" * 40
 
@@ -164,6 +164,115 @@ def test_plan_passives_in_order_with_points_budget_and_ascendancy():
 def test_plan_without_tree_names_nodes_none():
     plan = kindlerplan.build_plan(_template(_inputs(tree=False)))
     assert plan["stages"][0]["passives"][0] == {"id": 101, "name": None}
+
+
+# --- KINDLER-ATTRIBUTE-PICK: which attribute an Attribute passive takes -----
+
+SPLITS = {"SkillGemHammerSwing": (0, 100, 0), "SkillGemGroundCrack": (0, 0, 100),
+          "SupportGemBrute": (0, 100, 0), "SupportGemEcho": (100, 0, 0)}
+
+
+def _attr_inputs(nodes=(101, 102, 103, 105, 106), splits=SPLITS, start=(15, 7, 7), stats=None,
+                 template=None, bases=None):
+    """The fixture plan with `nodes` as Attribute passives, gems that state
+    their attribute split and a class that states its start attributes."""
+    doc = fx.tree_doc()
+    for n in nodes:
+        doc["nodes"][str(n)].update(name="Attribute", isGenericAttribute=True,
+                                    stats=["+5 to any [Attributes|Attribute]"])
+    for n, lines in (stats or {}).items():
+        doc["nodes"][str(n)]["stats"] = lines
+    if start:
+        doc["classes"][0].update(zip(("base_str", "base_dex", "base_int"), start))
+    gems = fx.gems_doc()
+    for key, split in splits.items():
+        gems["Metadata/Items/Gems/" + key]["requirement_weights"] = dict(
+            zip(("strength", "dexterity", "intelligence"), split))
+    data, graph = treedata.parse(doc), archetypes.tree_graph(doc)
+    view = archetypes.resolve(
+        archetypes.validate(fx.table_doc(*([template] if template else []))), tree=graph,
+        gems=archetypes.gem_index(gems),
+        bases=archetypes.base_index(bases if bases is not None else fx.bases_doc()))
+    return view["templates"][0], data
+
+
+def _picks(*args, **kw):
+    template, tree = _attr_inputs(*args, **kw)
+    stages = kindlerplan.build_plan(template, tree=tree)["stages"]
+    return ([[n.get("attribute") for n in st["passives"]] for st in stages],
+            [st["attribute_need"] for st in stages])
+
+
+def test_each_attribute_passive_names_the_attribute_the_gems_lack():
+    """Early: Hammer Swing at gem level 3 (level 6) asks 14 Dex, the class
+    has 7, so two nodes go to Dex; the third goes to the next stage's lack.
+    Mid: Ground Crack at gem level 4 (level 10) asks 21 Int. Maps takes no
+    passive and its Hammer Swing still lacks Dex."""
+    picks, need = _picks()
+    assert picks == [["Dex", "Dex", "Int"], [None, "Int", "Int"], []]
+    assert need == ["met", "met", "short"]
+    template, tree = _attr_inputs()
+    node = kindlerplan.build_plan(template, tree=tree)["stages"][0]["passives"][0]
+    assert node == {"id": 101, "name": "Attribute", "attribute": "Dex"}
+
+
+def test_an_unknown_requirement_names_no_attribute():
+    """Echo Strike states no split: the mid stage names none, and no earlier
+    node is picked for it."""
+    known = {k: v for k, v in SPLITS.items() if k != "SupportGemEcho"}
+    picks, need = _picks(splits=known)
+    assert picks == [["Dex", "Dex", None], [None, None, None], []]
+    assert need == ["met", "", "short"]
+    # a weapon, a class or a tree that states nothing: no pick at all
+    bases = fx.bases_doc()
+    del bases["Metadata/Items/Weapons/TwoHandMaceA"]["requirements"]
+    for kw in ({"bases": bases}, {"bases": {}}, {"start": None}):
+        picks, need = _picks(**kw)
+        assert need == ["", "", ""] and not any(a for st in picks for a in st), kw
+    template, _tree = _attr_inputs()
+    assert [s["attribute_need"] for s in kindlerplan.build_plan(template)["stages"]] == [""] * 3
+
+
+def test_a_gem_whose_entries_disagree_has_no_known_split():
+    split = dict(zip(("strength", "dexterity", "intelligence"), (0, 100, 0)))
+    one = {"display_name": "Slam", "requirement_weights": split}
+    assert archetypes.gem_index({"a": one, "b": one})["slam"]["weights"] == (0, 100, 0)
+    for other in ({"display_name": "Slam"},
+                  dict(one, requirement_weights=dict(split, strength=50)),
+                  dict(one, requirement_weights={"dexterity": 100})):
+        assert "weights" not in archetypes.gem_index({"a": one, "b": other})["slam"]
+
+
+def test_attributes_the_route_and_the_weapon_give_or_ask_are_counted():
+    # +25 Dexterity on a taken passive covers Hammer Swing's early need
+    picks, _need = _picks(nodes=(102, 103), stats={101: ["+25 to [Dexterity]"]})
+    assert picks[0] == [None, "Int", "Int"]
+    bases = fx.bases_doc()
+    bases["Metadata/Items/Weapons/TwoHandMaceA"]["requirements"]["strength"] = 40
+    assert _picks(bases=bases)[0][0] == ["Str"] * 3
+    for line, flat, more in (
+            ("+5 to [Strength|Strength] and [Intelligence|Intelligence]", [5, 0, 5], [0, 0, 0]),
+            ("+3 to all [Attributes]", [3, 3, 3], [0, 0, 0]),
+            ("6% increased [Intelligence]", [0, 0, 0], [0, 0, 6]),
+            ("+1 to maximum Life per 4 Strength", [0, 0, 0], [0, 0, 0])):
+        assert attrpick._fixed([treedata.Node(id=1, stats=(line,))]) == (flat, more), line
+
+
+def test_an_endgame_tree_keeps_the_picks_it_shares_with_levelling():
+    template, tree = _attr_inputs(template=fx.endgame_template())
+    stages = kindlerplan.build_plan(template, tree=tree)["stages"]
+    levelling = {n["id"]: n.get("attribute") for st in stages[:3] for n in st["passives"]}
+    end = {n["id"]: n.get("attribute") for n in stages[3]["passives"]}
+    assert end == {n: levelling[n] for n in (101, 105, 106, 102)}
+    # the respec lists name the same picks: 103 goes, a new Attribute comes
+    assert stages[3]["respec"]["refund"][0] == {"id": 103, "name": "Attribute",
+                                                "attribute": levelling[103]}
+    end_only = fx.endgame_template()
+    end_only["stages"][1]["passives"] = [104]
+    template, tree = _attr_inputs(template=end_only)
+    last = kindlerplan.build_plan(template, tree=tree)["stages"][3]
+    assert [(n["id"], n["attribute"]) for n in last["respec"]["take"]] == [
+        (n["id"], n["attribute"]) for n in last["passives"] if n["id"] in (105, 106)]
 
 
 def test_support_applicability_comes_only_from_fit():

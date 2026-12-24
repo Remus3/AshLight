@@ -24,8 +24,8 @@ import pytest
 
 from server.al import acts, paths
 from server.al.plug import kindler as plug
-from server.al.theorycraft import (archetypes, datacredit, gemadvice, gemdetail, genstore,
-                                   kindler, kindlerplan, pobtext, treedata)
+from server.al.theorycraft import (archetypes, attrpick, datacredit, gemadvice, gemdetail,
+                                   genstore, kindler, kindlerplan, pobtext, treedata)
 
 TABLE = archetypes.load(archetypes.PATH)
 STAGES = [(t, st) for t in TABLE["templates"] for st in t["stages"]]
@@ -49,6 +49,9 @@ def _pob(rel):
 
 def _where(t, st):
     return f"{t['id']} {st['id']}"
+
+
+TABLE_STAGE = {_where(t, st): st for t, st in STAGES}
 
 
 # --- the tree version ---------------------------------------------------
@@ -424,6 +427,42 @@ def test_a_stage_short_of_attributes_says_so():
     assert "witch_skeletons act2" in want and "witch_skeletons act1" not in want
     plan = kindlerplan.build_plan(archetypes.resolve(TABLE)["templates"][0])
     assert plan["stages"][0]["attributes_short"] is False
+
+
+def test_the_requirement_formula_is_the_pinned_pobs():
+    """KINDLER-ATTRIBUTE-PICK: attrpick holds Path of Building's own gem
+    requirement formula and its 5 per support gem."""
+    text = _pob("Modules/CalcTools.lua")
+    start = text.index("function calcLib.getGemStatRequirement(level, multi, isSupport)")
+    body = " ".join(text[start:text.index("\nend\n", start)].split())
+    assert "round( ( 5 + ( level - 3 ) * 1.7 ) * ( multi / 100 ) ^ 0.9 ) + 4" in body
+    assert "return req < 8 and 0 or req" in body
+    assert f"(reqSource[attr]/{attrpick.SUPPORT_NEED})" in _pob("Modules/CalcPerform.lua")
+    assert [attrpick.gem_need(lv, 100) for lv in (0, 3, 6, 31, 90)] == [0, 9, 14, 57, 157]
+    assert attrpick.gem_need(90, 0) == 0
+
+
+def test_the_real_plans_name_only_attributes_their_gems_ask_for():
+    """On the cached exports every requirement is known, every gem a stage
+    picks up is one it uses (so none is left uncounted), and a stage still
+    short after its picks is one marked attributes_short."""
+    _cached("gems.json"), _cached("base_items.json")
+    inputs = kindler.Sources().inputs()
+    if inputs["tree"] is None:
+        pytest.skip("no cached tree export")
+    for t in inputs["view"]["templates"]:
+        asked = {attrpick.ATTRS[i] for st in t["stages"] for sk in st["skills"]
+                 for g in [sk["gem"]] + sk["supports"] for i, w in enumerate(g["weights"]) if w}
+        plan = kindlerplan.build_plan(t, tree=inputs["tree"])
+        for st, raw in zip(plan["stages"], t["stages"]):
+            where = _where(t, raw)
+            assert st["attribute_need"] in (attrpick.MET, attrpick.SHORT), where
+            assert st["attribute_need"] == attrpick.MET or st["attributes_short"], where
+            named = {n["attribute"] for n in st["passives"] if "attribute" in n}
+            assert named <= asked, where
+            assert {n["name"] for n in st["passives"] if "attribute" in n} <= {"Attribute"}
+            used = {name for name, _support in _in_use(TABLE_STAGE[where])}
+            assert {g["name"] for g in st["gems"] if g["action"] != "drop"} <= used, where
 
 
 def test_the_plan_names_the_sceptre_its_minions_need():

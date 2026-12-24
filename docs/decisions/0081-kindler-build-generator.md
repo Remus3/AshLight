@@ -463,3 +463,43 @@ allows_unique; decision 0115.
   first), changes levelRequirement, the penalty list or the reward names;
   the crafting_level field leaves the export; a permitted source places a
   trial elsewhere; or players read the gear note as gear advice.
+
+## Amendment 2026-12-24 (KINDLER-ATTRIBUTE-PICK, replaces point 11 above)
+
+- Decision: the plan names Str, Dex or Int on each Attribute passive its
+  gems or weapon need (theorycraft/attrpick.py), on the Passives page. The
+  scoring does not change.
+- Inputs: the cached gems export states each gem's attribute split
+  (requirement_weights), not a finished number. The number comes from Path
+  of Building's own requirement formula at the planned gem level, and 5 per
+  support gem; a test compares both with the pinned checkout. The weapon's
+  numbers are the base_items export's. The class start values and the fixed
+  attribute lines of the route are the tree export's. Gear is not counted.
+- Rule: a stage needs the highest single requirement per attribute. Each
+  node, in plan order, goes to its own stage's largest shortfall (Str, Dex,
+  Int on a tie), then to the first later levelling stage that lacks
+  something. An endgame node shared with levelling keeps its pick. A node
+  nothing needs stays "Attribute".
+- Unknown: a gem with no split, or with entries that disagree, a weapon the
+  export does not state, or no class or tree data. That stage names none,
+  no earlier node is picked for it, and the page says "not checked".
+- The Skills page's "may need more attributes" line follows the worked-out
+  need, so both pages agree; the authored attributes_short mark counts only
+  while the need is unknown. They differ at one stage: the witch's Act 3
+  carries the mark, which leaves out her 6% increased Intelligence passive.
+- Alternatives: only the split, without the formula (rejected: it cannot say
+  when a need is met or which of two attributes is short); only a stage's
+  own lack (rejected: the witch takes no Attribute node in Act 2, where she
+  is short, and three in Act 1); reading the choice from Path of Building
+  (rejected: it scores the gems whatever the attributes, and the plan must
+  work with the calc off).
+- Not covered: Play's "Take next: Attribute" line and the level-up overlay
+  card's "Passive: Attribute" line stay unnamed, and the popover rule of
+  decision 0083 stands (no requirement computed there). Why: the row asks
+  for the plan to name the pick; both lines would need the pick carried into
+  the progression payload and new card wording. Alternative: pass it through
+  now (rejected for this row). Reverses if: players spend the point wrongly
+  from the card or Play, or a row asks for the pick there.
+- Reverses if: Path of Building changes the formula or the support cost, the
+  export states finished requirement numbers (then those are used), or a
+  picked attribute leaves a planned gem unusable in game.

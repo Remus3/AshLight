@@ -298,6 +298,17 @@ async function main() {
     none: K.weaponLine({ spiritWeapon: "" }) + K.spiritLine({ spiritUnknown: "" }),
     unknown: K.spiritLine(witch.stages[0]), dps: [0, 0.36, 0.99, 1, 1234.5].map(K.dpsText) };
 
+  // KINDLER-ATTRIBUTE-PICK: the named attribute and the line under the page
+  const attrs = K.planView({ plan: { stages: [
+    { attribute_need: "short", passives: [{ id: 1, name: "Attribute", attribute: "Dex" }, { id: 2, name: "Attribute" },
+      { id: 3, name: "Attribute", attribute: "Luck" }] },
+    { attribute_need: "short", attributes_short: true, passives: [{ id: 2, name: "Attribute" }] },
+    { attribute_need: "met", attributes_short: true }, { attribute_need: "", attributes_short: true }, {},
+    { attribute_need: "met", passives: [{ id: 1, name: "Attribute", attribute: "Int" }, { id: 2, name: "Life" }] },
+    { attribute_need: "met", passives: [{ id: 1, name: "Attribute", attribute: "Int" }, { id: 2, name: "Attribute" }] }] } });
+  out.attrs = { names: attrs.stages[0].passives, short: attrs.stages.map((st) => st.attributesShort),
+    said: attrs.stages.map((st) => K.creditText("passives", st, "")) };
+
   // 4. the guidance moves: the plan is read again and the stage follows by itself
   core.here = FX.here2;
   K.follow(Object.assign({ zone: "Vastiri Outskirts" }, FX.here2));
@@ -639,6 +650,20 @@ def test_a_long_stage_pages_in_card_parts(run):
     assert run["parts"]["room"] == 2  # one row kept for the note under the page
 
 
+def test_the_passives_page_names_the_attribute_to_pick(run):
+    """KINDLER-ATTRIBUTE-PICK: "not checked" shows only for an unknown need."""
+    a = run["attrs"]
+    assert a["names"] == ["Attribute: Dex", "Attribute", "Attribute"]
+    unknown = "Attribute needs are not checked. Attribute passives can help."
+    assert a["said"] == ["The named picks help, but this stage still needs more.",
+                         "This stage may need more attributes than this plan gives.",
+                         "No more attributes needed, not counting gear.", unknown, unknown,
+                         "Named picks are enough, not counting gear.",
+                         "Named picks are enough, not counting gear. Others: your choice."]
+    # the Skills page never disagrees: a known need wins over the authored mark
+    assert a["short"] == [True, True, False, True, False, False, False]
+
+
 def test_the_skills_page_names_the_sceptre_and_the_attribute_gap(run):
     w = run["witch"]
     assert w["weapon"] == "Bone Sceptre" and w["short"] is True
@@ -646,4 +671,4 @@ def test_the_skills_page_names_the_sceptre_and_the_attribute_gap(run):
     assert w["none"] == ""
     assert w["unknown"] == "Demon Magus may need Spirit too. Its cost is not counted."
     assert w["dps"] == ["0", "under 1", "under 1", "1", "1,235"]
-    assert w["said"].startswith("These gems may need more attributes than this plan gives.")
+    assert w["said"].startswith("This stage may need more attributes than this plan gives.")

@@ -99,11 +99,22 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
   A swap or pick step ends `, from Lv <n>` when the gem's level is known,
   or `, planned for Lv <n>`. A plan with a sceptre has the row `Hold a
   <base>. Its Spirit is for your minions.`, and from the stage that grants
-  it `Demon Magus may need Spirit too. Its cost is not counted.` A stage marked attributes_short
-  has the credit `These gems may need more attributes than this plan
+  it `Demon Magus may need Spirit too. Its cost is not counted.` A stage whose worked-out need
+  is short (or, while the need is unknown, one marked attributes_short)
+  has the credit `This stage may need more attributes than this plan
   gives.` before the other one.
-- Passives page: credit `Gem attribute needs are not checked. Attribute
-  passives can help.`; `<n> passive to take, in this order.` or `<n>
+- Passives page: an Attribute passive the plan's gems or weapon need reads
+  `Attribute: Str`, `Attribute: Dex` or `Attribute: Int`, any other one
+  `Attribute` (KINDLER-ATTRIBUTE-PICK). Credit, one of: `Named picks are
+  enough, not counting gear.` (picks named, needs met); `No more
+  attributes needed, not counting gear.` (none named, needs met), either
+  one adding ` Others: your choice.` when an unnamed one is left; `The
+  named picks help, but this stage still needs more.` (picks named, still
+  short); `This stage may need more attributes than this plan gives.`
+  (none named, still short); `Attribute needs are not checked. Attribute
+  passives can help.` (a requirement is unknown). The Skills page credit
+  follows the same need, and the attributes_short mark only while the need
+  is unknown. Then `<n> passive to take, in this order.` or `<n>
   passives to take, in this order.`; ` <p> of <b> points planned so far.`;
   `No passives added at this stage.`; head `Ascendancy`; `After your <first
   to eighth> Ascendancy trial:` or `After an Ascendancy trial:`; unknown

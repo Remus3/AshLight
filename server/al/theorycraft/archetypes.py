@@ -101,7 +101,7 @@ from pathlib import Path
 
 from .. import hotreload
 from ..text import kindler as words
-from . import datacredit, gemdetail, model, pobtext, treedata
+from . import attrpick, datacredit, gemdetail, model, pobtext, treedata
 
 PATH = Path(__file__).resolve().parent.parent / "data" / "archetypes.json"
 GEMS_FILE = "gems.json"
@@ -565,8 +565,10 @@ def gem_index(doc):
     """{lower gem name: {"name", "level"}} from a repoe-fork style gems
     document (an object of entries with a display name, directly or under
     base_item / active_skill, and a level from requirements or the lowest
-    per_level requirement). Unreadable entries are skipped."""
-    out = {}
+    per_level requirement). Unreadable entries are skipped.
+    KINDLER-ATTRIBUTE-PICK: a gem whose every entry states the same attribute
+    split (requirement_weights) also has "weights": (Str, Dex, Int)."""
+    out, weights = {}, {}
     for entry in doc.values() if isinstance(doc, dict) else ():
         if not isinstance(entry, dict):
             continue
@@ -574,11 +576,15 @@ def gem_index(doc):
         if name is None:
             continue
         key = name.lower()
+        weights.setdefault(key, set()).add(attrpick.triple(entry.get("requirement_weights")))
         level = _gem_level(entry)
         old = out.get(key)
         if old is None or (level is not None and (old["level"] is None
                                                   or level < old["level"])):
             out[key] = {"name": name, "level": level}
+    for key, seen in weights.items():
+        if len(seen) == 1 and None not in seen:
+            out[key]["weights"] = next(iter(seen))
     return out
 
 
@@ -599,11 +605,12 @@ def gems_path(environ=None):
 
 
 def base_index(doc):
-    """{lower base name: {"name", "item_class", "level"}} of the released
-    weapon bases (item class in WEAPON_CLASSES) of a parsed repoe-fork
-    base_items document; level is the base's own required level (None when
-    the entry names none; the lowest one when a name repeats). Unreadable
-    entries are skipped."""
+    """{lower base name: {"name", "item_class", "level", "needs"}} of the
+    released weapon bases (item class in WEAPON_CLASSES) of a parsed
+    repoe-fork base_items document; level is the base's own required level
+    (None when the entry names none; the lowest one when a name repeats),
+    needs its required (Str, Dex, Int) or None when it does not state them.
+    Unreadable entries are skipped."""
     out = {}
     for entry in doc.values() if isinstance(doc, dict) else ():
         if not isinstance(entry, dict) or entry.get("release_state") != "released":
@@ -619,7 +626,8 @@ def base_index(doc):
         old = out.get(name.lower())
         if old is None or (level is not None and (old["level"] is None
                                                   or level < old["level"])):
-            out[name.lower()] = {"name": name, "item_class": cls, "level": level}
+            out[name.lower()] = {"name": name, "item_class": cls, "level": level,
+                                 "needs": attrpick.triple(req)}
     return out
 
 
@@ -654,7 +662,10 @@ def _gem(name, gems, notes, where, authored=None):
             notes.append(f"{where}: gem {name} is not in the gems snapshot")
         return {"name": name, "level": authored, "checked": False}
     level = hit["level"] if hit["level"] is not None else authored
-    return {"name": hit["name"], "level": level, "checked": True}
+    out = {"name": hit["name"], "level": level, "checked": True}
+    if "weights" in hit:
+        out["weights"] = hit["weights"]
+    return out
 
 
 def gem_level_confirmed(details, name, gem_level, char_level):
@@ -730,8 +741,9 @@ def _known(ids, tree, notes, where):
 
 def _weapon(name, bases, notes, where):
     """{"name", "item_class", "level", "checked"} of an authored weapon
-    base, or None when the template names none. checked only when the
-    base_items index names it; never guessed."""
+    base (a checked one also has "needs", base_index's), or None when the
+    template names none. checked only when the base_items index names it;
+    never guessed."""
     if name is None:
         return None
     hit = bases.get(name.lower()) if bases is not None else None
@@ -740,7 +752,7 @@ def _weapon(name, bases, notes, where):
             notes.append(words.weapon_unknown(where, name))
         return {"name": name, "item_class": None, "level": None, "checked": False}
     return {"name": hit["name"], "item_class": hit["item_class"],
-            "level": hit["level"], "checked": True}
+            "level": hit["level"], "needs": hit["needs"], "checked": True}
 
 
 def skill_id(name, weapon, variants):

@@ -26,8 +26,8 @@ NO_IDS = "This build's passives don't match the saved tree data. Paste the build
 # the next-up strip (at most 3 steps, in this order of kinds)
 # a Kindler plan's own order: the one passive this level's point is planned
 # for (a level brings one point) and, when that passive leads to it, the
-# plan's next notable or keystone. An Attribute passive stays "Attribute":
-# no word says which one, no template states it.
+# plan's next notable or keystone. An Attribute passive stays "Attribute"
+# here; the Kindler Passives page names the pick (KINDLER-ATTRIBUTE-PICK).
 TAKE_NEXT = "Take next: {name}."
 TAKE_NEXT_TOWARD = "Take next: {name}, toward {toward}."
 NEXT_BAND = "Next tree: {n} more {passives}"

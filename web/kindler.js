@@ -181,11 +181,16 @@
     noPassives: "No passives added at this stage.",
     noFocus: "No item focus for this stage.",
     noApply: "not used by this skill",
-    attributes: "Gem attribute needs are not checked. Attribute passives can help.",
-    attributesShort: "These gems may need more attributes than this plan gives.",
+    attributes: "Attribute needs are not checked. Attribute passives can help.",
+    attributesPick: "Named picks are enough, not counting gear.",
+    attributesOpen: " Others: your choice.",
+    attributesPickShort: "The named picks help, but this stage still needs more.",
+    attributesMet: "No more attributes needed, not counting gear.",
+    attributesShort: "This stage may need more attributes than this plan gives.",
     applyCredit: "Path of Building says which links a skill uses.",
     failed: "Can't read the plan right now. AshLight tries again when something changes."
   };
+  var ATTRS = ["Str", "Dex", "Int"];
   var PART_ROWS = 10; // rows a card part holds (design A card, 22 to 24 px rows)
 
   /* -- pure helpers -------------------------------------------------- */
@@ -318,7 +323,9 @@
     n = obj(n) || {};
     var id = int(n.id);
     var name = str(n.name);
-    return name ? name : (id !== null ? "Unnamed passive" : "");
+    // KINDLER-ATTRIBUTE-PICK: which attribute an Attribute passive takes
+    var pick = ATTRS.indexOf(n.attribute) >= 0 ? ": " + n.attribute : "";
+    return name ? name + pick : (id !== null ? "Unnamed passive" : "");
   }
 
   function named(g) { return !!g.name; }
@@ -334,7 +341,15 @@
         id: str(st.id), label: str(st.label) || "Stage", trigger: obj(st.trigger) || {},
         level: int(st.level),
         spiritWeapon: str(st.spirit_weapon), spiritUnknown: str(st.spirit_unknown),
-        attributesShort: st.attributes_short === true,
+        // the worked-out need when there is one, else the authored estimate
+        attributesShort: st.attribute_need ? st.attribute_need === "short" : st.attributes_short === true,
+        attributeNeed: st.attribute_need === "met" || st.attribute_need === "short" ? st.attribute_need : "",
+        attributePicks: arr(st.passives).some(function (n) {
+          return !!obj(n) && ATTRS.indexOf(n.attribute) >= 0;
+        }),
+        attributeOpen: arr(st.passives).some(function (n) {
+          return !!obj(n) && n.name === "Attribute" && ATTRS.indexOf(n.attribute) < 0;
+        }),
         skills: arr(st.skills).map(function (sk) {
           var g = gemOf(sk);
           g.supports = arr(sk && sk.supports).map(function (x) {
@@ -408,10 +423,22 @@
     return st.spiritUnknown ? st.spiritUnknown + " may need Spirit too. Its cost is not counted." : "";
   }
 
+  /* KINDLER-ATTRIBUTE-PICK: the line under the Passives page. "not checked"
+     only when the core could not work the need out. */
+  function attributeLine(st) {
+    if (st.attributeNeed === "short") {
+      return st.attributePicks ? PLAN_WORDS.attributesPickShort : PLAN_WORDS.attributesShort;
+    }
+    var line = st.attributePicks ? PLAN_WORDS.attributesPick
+      : (st.attributeNeed === "met" ? PLAN_WORDS.attributesMet : "");
+    if (!line) { return PLAN_WORDS.attributes; }
+    return line + (st.attributeOpen ? PLAN_WORDS.attributesOpen : "");
+  }
+
   /* The muted line under a plan page. */
   function creditText(page, st, focus) {
     if (page === "items") { return FOCUS_WORDS[focus] || ""; }
-    if (page === "passives") { return PLAN_WORDS.attributes; }
+    if (page === "passives") { return attributeLine(st); }
     if (page !== "skills") { return ""; }
     var unused = st.skills.some(function (sk) {
       return sk.supports.some(function (x) { return x.applies === false; });
