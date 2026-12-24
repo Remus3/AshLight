@@ -1006,3 +1006,170 @@ def test_a_defence_trade_names_both_sides(tmp_path):
     out = eval_card_text(live.compact(r))
     assert out["line"] == "Armour up, ES down"
     assert "Energy shield: 0, yours 60. Armour: 90, yours 0." in out["sentence"]
+
+
+# -- the review of 686ee276: signs, quality, ties, facts, idle lines ----------------
+
+def sides(new, old):
+    return tuple(ev._Side(item_parser.parse(t)) for t in (new, old))
+
+
+@pytest.mark.parametrize("line,other", [
+    ("-25% to Fire Resistance", "+25% to Fire Resistance"),
+    ("10% reduced Movement Speed", "10% increased Movement Speed"),
+    ("4% reduced Damage taken", "4% increased Damage taken"),
+])
+def test_a_sign_or_direction_is_never_read_as_the_same_line(line, other):
+    for a, b in ((line, other), (other, line)):
+        assert ev._ways(*sides(ring(41, a), ring(40, b)), "Ring 1") == ()
+        assert ev._ways(*sides(ring(40, a), ring(40, b)), "Ring 1") == ()
+    assert ev._ways(*sides(ring(41, line), ring(40, line)), "Ring 1") == (1,)
+
+
+def test_signed_numbers_of_one_line_are_compared_as_signed():
+    a, b = sides(ring(40, "-10% to Fire Resistance"), ring(40, "-20% to Fire Resistance"))
+    assert ev._ways(a, b, "Ring 1") == ()  # a minus sign stops the rule
+    assert ev._line_diffs(a, a) == []
+
+
+QUALITY_20 = "Quality: +20%\nArmour: %d"
+
+
+def test_quality_alone_never_decides(tmp_path):
+    # one roll, at 20 percent and at none: 60 = 50 * 1.2
+    high, low = gloves(40, printed=QUALITY_20 % 60), gloves(40)
+    for a, b in ((high, low), (low, high)):
+        r = vs(tmp_path, a, b, "Gloves")
+        assert said(r) not in UP_DOWN
+        assert {r["reason_data"]["quality_new"], r["reason_data"]["quality_old"]} == {0, 20}
+        assert "Quality differs:" in eval_card_text(r)["sentence"]
+
+
+def test_a_better_roll_wins_through_a_lower_quality():
+    p, q = sides(gloves(41), gloves(40, printed=QUALITY_20 % 60))
+    # better at the quality both can reach, lower as it is now: no firm answer
+    assert ev._ways(p, q, "Gloves") == ()
+    p, q = sides(gloves(41, printed="Armour: 61"), gloves(40, printed=QUALITY_20 % 60))
+    assert ev._ways(p, q, "Gloves") == (1,)
+
+
+def test_quality_of_unknown_effect_must_not_be_the_winners():
+    def one(life, quality):
+        return item("Wands", "Volatile Wand", *(("Quality: +%d%%" % quality,) if quality else ()),
+                    "Item Level: 20", "+%d to maximum Life" % life)
+    assert ev._ways(*sides(one(41, 20), one(40, 0)), "Weapon 1") == ()
+    assert ev._ways(*sides(one(41, 0), one(40, 20)), "Weapon 1") == (1,)
+
+
+def test_a_corrupted_item_stays_at_its_quality():
+    parsed = item_parser.parse(gloves(40) + "--------\nCorrupted\n")
+    assert printed.fixed(parsed) and printed._reach(parsed) == 0
+    assert printed._reach(item_parser.parse(gloves(40))) == 20
+    # not changeable any more, so better rolls alone are not better in everything
+    p, q = sides(gloves(41) + "--------\nCorrupted\n", gloves(40))
+    assert ev._ways(p, q, "Gloves") == ()
+    assert ev._ways(q, p, "Gloves") == ()
+    assert ev._ways(*sides(gloves(41), gloves(40) + "--------\nCorrupted\n"),
+                    "Gloves") == (1,)
+
+
+def test_a_defence_tie_made_by_quality_is_no_tie(tmp_path):
+    # 78 at 20 percent is 65 at none: 30 percent over 60 now, 8 at one quality
+    r = vs(tmp_path, gloves(40, printed=QUALITY_20 % 78, base="Other Gloves"),
+           gloves(40, "15% increased Light Radius", printed="Armour: 60"), "Gloves")
+    assert said(r) == ("unsure", "defence_conflict")
+
+
+def test_a_defence_tie_names_the_quality(tmp_path):
+    r = vs(tmp_path, gloves(40, printed="Quality: +10%\nArmour: 150"), gloves(40), "Gloves")
+    assert said(r) == ("upgrade", None)
+    sentence = eval_card_text(r)["sentence"]
+    assert "Armour 150, yours 50" in sentence and "Quality differs: 10%, yours 0%." in sentence
+
+
+def test_a_defence_tie_never_hides_a_lost_line(tmp_path):
+    new = gloves(60, printed="Armour: 90", base="Other Gloves")
+    old = gloves(40, "+20% to Fire Resistance")
+    for a, b in ((new, old), (old, new)):
+        assert vs(tmp_path, a, b, "Gloves")["verdict"] not in ("upgrade", "downgrade")
+    # a weightless line lost counts too
+    lost = gloves(40, "15% increased Light Radius")
+    r = vs(tmp_path, gloves(40, printed="Armour: 90", base="Other Gloves"), lost, "Gloves")
+    assert said(r) == ("unsure", "defence_conflict")
+
+
+def test_an_upgrade_its_mods_won_keeps_its_points(tmp_path):
+    new = weapon(*BOW, 21, 30, 1.2, "+80 to maximum Life")
+    old = weapon(*BOW, 20, 30, 1.2, "+10 to maximum Life")
+    r = vs(tmp_path, new, old, "Weapon 1")
+    assert said(r) == ("upgrade", None)
+    assert ev.by_points(r) and "dps_new" not in r["reason_data"]
+    assert buildlive.notice(r, {}, None)["score_delta"] == r["score_delta"] > 0
+    assert "points more than" in eval_card_text(r)["sentence"]
+
+
+def test_fewer_rune_sockets_are_worse():
+    def one(life, sockets):
+        return gloves(life, printed="Armour: 50" + (
+            "\n--------\nSockets: %s" % sockets if sockets else ""))
+    assert ev._ways(*sides(one(41, "S S"), one(40, "S")), "Gloves") == (1,)
+    assert ev._ways(*sides(one(41, ""), one(40, "S")), "Gloves") == ()
+    assert ev._ways(*sides(one(40, "S"), one(40, "")), "Gloves") == (1,)
+
+
+def test_a_worn_entry_with_unknown_facts_gets_no_firm_answer(tmp_path):
+    new = weapon(*BOW, 22, 32, 1.2)
+    old = weapon(*BOW, 20, 30, 1.2)
+    assert said(check(new, base=worn(tmp_path, Weapon_1=old))) == ("upgrade", None)
+    assert said(check(new, base=worn(tmp_path, complete=False, Weapon_1=old))) == (
+        "unsure", "dps_mixed")
+    tie = gloves(40, printed="Armour: 90")
+    assert said(check(tie, base=worn(tmp_path, complete=False, Gloves=gloves(40)))) == (
+        "unsure", "defence_conflict")
+    base = worn(tmp_path, Gloves=gloves(40))
+    base.complete = None  # a store that does not know
+    assert said(check(tie, base=base)) == ("unsure", "defence_conflict")
+
+
+@pytest.mark.parametrize("line", [
+    "4% increased Damage taken", "10% increased Physical Damage taken"])
+def test_a_line_that_harms_blocks_the_upgrade(tmp_path, line):
+    assert vs(tmp_path, ring(60, line), ring(5), "Ring 1")["verdict"] == "unsure"
+
+
+def test_a_measured_zero_judges_plain_damage_lines_only():
+    known = ev._cached_known({
+        "#% increased Fire Damage": 0, "# Life Regeneration per second": 0, "+# to Spirit": 0,
+        "#% increased Movement Speed": 0, "#% increased Damage while Shocked": 0,
+        "+# to maximum Life": 0.4})
+    assert known == {"#% increased fire damage", "+# to maximum life", ev._PRINTED_DPS}
+
+
+def test_two_element_resistances_keep_their_potential():
+    from server.al.theorycraft import potential
+    got = potential.split_key("+#% to Fire and Chaos Resistances")
+    assert got == ["+#% to Fire Resistance", "+#% to Chaos Resistance"]
+    assert potential.split_key("+# to maximum Life") == ["+# to maximum Life"]
+
+
+MINION_LEVELS = "+2 to Level of all Minion Skills"
+ALLY_LINE = "Allies in your Presence deal 20% increased Damage"
+OWN_ALLY_LINE = "You and Allies in your Presence deal 20% increased Damage"
+
+
+def test_a_line_no_gem_can_use_does_not_block(tmp_path):
+    idle = dict(wm.defaults(), idle=["minion", "allies", "trap"])
+    for line in (MINION_LEVELS, ALLY_LINE):
+        assert vs(tmp_path, ring(60), ring(5, line), "Ring 1")["verdict"] == "unsure"
+        r = vs(tmp_path, ring(60), ring(5, line), "Ring 1", weights=idle)
+        assert said(r) == ("upgrade", None), line
+        row = next(s for s in r["comparisons"][0]["stats"] if s.get("idle"))
+        assert row["weighted"] is False
+        assert "not counted for your skills" in json.dumps(eval_card_text(r))
+    # what only looks like one still blocks
+    for line in (OWN_ALLY_LINE, "Minions deal 20% increased Damage"):
+        assert vs(tmp_path, ring(60), ring(5, line), "Ring 1",
+                  weights=idle)["verdict"] == "unsure", line
+    # and an item better in everything still counts it
+    p, q = sides(ring(41), ring(40, MINION_LEVELS))
+    assert ev._ways(p, q, "Ring 1") == ()

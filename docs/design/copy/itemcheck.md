@@ -76,7 +76,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
   - one defence up, another down: line `<up> up, <down> down`, the
     dashboard adds `<Armour|Evasion|Energy shield>: <new>, yours <old>.`
   - the DPS and defence reasons add `Quality differs: <new>%, yours
-    <old>%.` when it does (the numbers are compared as printed)
+    <old>%.` when it does (the numbers are compared as printed); so do
+    a verdict from points and one from better rolls (calc off)
   - `Off-hand counts too`: `only one of the two weapons needs both hands.
     The off-hand counts too.`
   - `Your weapon must change`: `it does not go with the weapon you wear,
@@ -167,7 +168,9 @@ a new or changed itemcheck template is edited here, not in design 0001.
 - dashboard stat rows (Last item card, web/tc.js `statRowText`; CL-3):
   `<slot>: <mod text> (<points>)`, e.g. `Ring: +35 to maximum Life (+35
   points)` or `Ring: +Some stat 4 (not counted)` (`not counted` is the
-  honest word for a mod AshLight cannot weigh); the points sit in
+  honest word for a mod AshLight cannot weigh), or `(not counted for your
+  skills)` when no enabled gem of the build can use the mod (minion and
+  trap skill levels, `Allies in your Presence`); the points sit in
   brackets like the sentence's `(<+n> points)`, never run on from the mod
   text after a bare space; with no points the row is `<slot>: <mod text>`
 - keep or vendor (TC-CAMPAIGN-KEEP, decision 0057, cardparts/keep.py):
