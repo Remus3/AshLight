@@ -61,8 +61,8 @@ def test_filter_words_say_what_it_does_and_that_nothing_is_written():
     # PLAY-TD-19C-BUILD-GRID (review BG-3): the loot filter page's words
     assert "AshLight adds its dated blocks at the top and hides nothing." in text
     assert "Your own file is not changed." in text
-    assert "The copy goes to your downloads." in text
-    assert "Move it to the game's filter folder yourself." in text
+    # LIVE-FILES-FIX: the folder itself is web/gamefolders.js's sentence
+    assert "Move the copy yourself." in text and 'id="filter-where"' in m.group(0)
     # the Build file page keeps the promise for the planner folder
     assert "AshLight writes nothing into your game folders." in _flat(HTML)
 

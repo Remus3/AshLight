@@ -82,8 +82,9 @@
         a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
         tell(text.indexOf("\nShow\n") >= 0
-          ? "Sent to your browser's downloads. Move it to the game's filter folder."
-          : "Sent to your browser's downloads, but your build has no gear bases, so it " +
+          ? "Sent to your downloads. Move it to the folder named below. Its name must be " +
+            "ashlight.filter."
+          : "Sent to your downloads, but your build has no gear bases, so it " +
             "highlights nothing yet.");
       }).catch(function () {
         tell("Can't reach AshLight - is it running?");
@@ -123,6 +124,7 @@
   }
 
   function wire() {
+    setLine($("filter-where"), window.ALGameFolders.FILTER);
     $("filter-download").addEventListener("click", downloadFilter);
     $("filter-merge-file").addEventListener("change", mergeFilter);
   }

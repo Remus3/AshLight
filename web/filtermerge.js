@@ -61,8 +61,8 @@
   }
 
   function savedText(name) {
-    return "Saved " + name + " to your downloads. Your own filter is unchanged. Move the " +
-      "new file to the game's filter folder.";
+    return "Sent " + name + " to your downloads. Your own filter is unchanged. Move the " +
+      "new file to the folder named below.";
   }
 
   /* One merge for the picked file. env: {fetch, token, save(blob, name),

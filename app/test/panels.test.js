@@ -229,7 +229,7 @@ function fakePage(opts) {
   const reg = R.create({ warn: (t) => { throw new Error(t); } });
   reg.host = host;
   const sandbox = {
-    ALApp: reg, ALTc: TC, console,
+    ALApp: reg, ALTc: TC, ALGameFolders: web.load("gamefolders.js"), console,
     document: { createDocumentFragment: () => node(""), createElement: () => node(""), body: node("body"),
       activeElement: null },
     navigator: { clipboard: {

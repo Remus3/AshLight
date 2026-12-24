@@ -66,6 +66,41 @@ key under Settings, Keys. No restart is needed. The same goes for
 the overlay key. Remember to press Ctrl+C on the item in the game first: if
 the clipboard is empty, the card says "Copy the item first".
 
+## The game does not list my loot filter
+
+AshLight sends the file to your downloads and never puts it in a game folder,
+so you move it yourself.
+
+1. In the game, use its own open-folder button for item filters. Move the
+   file into the folder that opens.
+2. No button? Open your Documents folder, then `My Games\Path of Exile 2`.
+   Windows can keep Documents inside OneDrive, so open it from File Explorer.
+3. Put the file straight into that folder: not in a subfolder, and not in
+   `onlinefilters`.
+
+If you added AshLight's blocks to your own filter, the new file's name ends in
+`-ashlight`. Look for that name in the game.
+
+`ashlight.filter` is an add-on for your own filter. Add this line near the top
+of your filter: `Import "ashlight.filter" Optional`. Then pick your own filter
+in the game. If your downloads already had that file, the new one may have a
+number in its name, such as `ashlight (1).filter`. Rename it to
+`ashlight.filter`, and let it replace any older copy in the game's folder.
+
+## How to use the .build file in the game
+
+There are two ways:
+
+- Move it yourself: open your Documents folder, then
+  `My Games\Path of Exile 2\BuildPlanner`.
+- Upload the file on Grinding Gear Games' website.
+
+If you can't find that folder, use the website.
+
+AshLight has not yet confirmed that the game loads its filter or `.build`
+files. If one does not work, go to Settings, Checks. In the "Tried in game"
+card, write what the game showed and press Refused.
+
 ## No prices
 
 - An installed copy shows a trade link you open instead of prices; only a

@@ -320,8 +320,7 @@
         a.click();
         a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-        tell("Saved to your browser's downloads. Move it to the game's planner folder " +
-          "in your Documents.");
+        tell("Sent to your downloads. Move or upload it as above.");
       }).catch(function () {
         tell("Can't reach AshLight - is it running?");
       });
@@ -523,6 +522,7 @@
   }
 
   function wire() {
+    setLine($("buildfile-where"), window.ALGameFolders.BUILD);
     $("build-paste").addEventListener("paste", function () { setTimeout(pasteBuild, 0); });
     $("build-paste").addEventListener("change", pasteBuild);
     $("link-offer").addEventListener("click", linkOffer);
