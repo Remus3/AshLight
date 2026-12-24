@@ -102,10 +102,12 @@ CALC_TESTS = {
         "test_live_a_gem_with_weapon_variants_scores_by_its_skill_id",
         "test_live_every_stage_uses_its_act_settings_and_fitting_supports",
         "test_live_a_support_swap_does_not_lower_the_skill_it_serves",
-        "test_live_every_support_scores_at_least_as_high_as_without_it"},
+        "test_live_every_support_scores_at_least_as_high_as_without_it",
+        "test_live_sweep_every_support_at_every_stage"},  # AL_KINDLER_LIVE=1 only
     # KINDLER-PLAN-LIVE
     "tests/test_kindler_plan_live.py": {
-        "test_live_plan_ranks_item_focus_by_pob_weights_and_repeats"},
+        "test_live_plan_ranks_item_focus_by_pob_weights",
+        "test_live_plan_repeats_identically"},
 }
 TIMING_WHOLE = {"tests/test_budgets.py", "tests/test_soak.py", "tests/test_math_perf.py"}
 # mixed files: only these tests carry the timing mark, the rest of the file not

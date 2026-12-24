@@ -32,9 +32,9 @@ def _plan_once(sources, calc, result):
     return plan, word, counted.n
 
 
-@LIVE_CALC
-@pytest.mark.slow  # a Generate plus up to 25 PoB calculations (TEST-SLOW-BUDGET)
-def test_live_plan_ranks_item_focus_by_pob_weights_and_repeats(warm_bridge):
+@pytest.fixture(scope="module")
+def first_plan(warm_bridge):
+    """(sources, calc, result, plan, word, calculations used) of one run."""
     sources = kindler.Sources()
     inputs = sources.inputs()
     if inputs["tree"] is None or not inputs["view"]["templates"]:
@@ -46,6 +46,13 @@ def test_live_plan_ranks_item_focus_by_pob_weights_and_repeats(warm_bridge):
     plan, word, used = _plan_once(sources, calc, result)
     if word == kindlerplan.FOCUS_NO_BASE:
         pytest.skip("base_items snapshot absent (no carrier base)")
+    return sources, calc, result, plan, word, used
+
+
+@LIVE_CALC
+@pytest.mark.slow  # up to 25 PoB calculations (TEST-SLOW-BUDGET)
+def test_live_plan_ranks_item_focus_by_pob_weights(first_plan):
+    _sources, _calc, _result, plan, word, used = first_plan
     assert word == kindlerplan.FOCUS_POB, word
     assert 0 < used <= delta.MAX_PROBES + 1, used
     ranked = 0
@@ -59,5 +66,11 @@ def test_live_plan_ranks_item_focus_by_pob_weights_and_repeats(warm_bridge):
             else:
                 assert row["slot"] in kindlerplan.WEAPON_SLOTS
     assert ranked, plan
+
+
+@LIVE_CALC
+@pytest.mark.slow  # up to 25 PoB calculations (TEST-SLOW-BUDGET)
+def test_live_plan_repeats_identically(first_plan):
+    sources, calc, result, plan, word, _used = first_plan
     again, word2, _ = _plan_once(sources, calc, result)
     assert word2 == word and again == plan
