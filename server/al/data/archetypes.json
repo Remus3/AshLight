@@ -13,7 +13,7 @@
    "weapon": "Wooden Club",
    "constraints": {"no_uniques": true},
    "src": "AshLight-authored. Node ids from snapshot:skilltree (GGG tree export), gem names and the weapon base from snapshot:base_items, support fit from PoB-PoE2 gem data at the pinned commit.",
-   "checked": "2026-12-11",
+   "checked": "2026-12-23",
    "stages": [
     {
      "id": "first_zone",
@@ -25,19 +25,19 @@
      "level": 3,
      "skills": [
       {
-       "name": "Mace Strike",
+       "name": "Boneshatter",
        "sockets": 0,
        "supports": []
       }
      ],
      "gems": [
       {
-       "name": "Mace Strike",
+       "name": "Boneshatter",
        "action": "pick"
       }
      ],
      "gem_levels": {
-      "Mace Strike": 2
+      "Boneshatter": 2
      },
      "passives": [
       3936,
@@ -52,7 +52,7 @@
       ]
      },
      "src": "AshLight-authored. Zone id G1_1 from snapshot:world_areas; the plan level is an AshLight pick.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "act1",
@@ -64,7 +64,7 @@
      "level": 15,
      "skills": [
       {
-       "name": "Mace Strike",
+       "name": "Boneshatter",
        "sockets": 1,
        "supports": [
         "Brutality I"
@@ -74,7 +74,7 @@
        "name": "Rolling Slam",
        "sockets": 1,
        "supports": [
-        "Stun I"
+        "Concentrated Area"
        ]
       }
      ],
@@ -88,15 +88,15 @@
        "action": "pick"
       },
       {
-       "name": "Stun I",
+       "name": "Concentrated Area",
        "action": "pick"
       }
      ],
      "gem_levels": {
-      "Mace Strike": 5,
+      "Boneshatter": 5,
       "Brutality I": 1,
       "Rolling Slam": 5,
-      "Stun I": 1
+      "Concentrated Area": 1
      },
      "passives": [
       1207,
@@ -160,7 +160,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 15 is the top Act 1 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "act2",
@@ -189,12 +189,7 @@
      ],
      "gems": [
       {
-       "name": "Boneshatter",
-       "action": "swap",
-       "for": "Mace Strike"
-      },
-      {
-       "name": "Concentrated Area",
+       "name": "Stun I",
        "action": "pick"
       }
      ],
@@ -223,7 +218,13 @@
       41646,
       14091
      ],
-     "ascendancy": null,
+     "ascendancy": {
+      "trial": 1,
+      "nodes": [
+       51690,
+       12000
+      ]
+     },
      "focus": {
       "Weapon 1": [
        "physical damage",
@@ -270,8 +271,8 @@
        "resistances"
       ]
      },
-     "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas. Trial 1: the Trial of the Sekhemas (G2_13, area level 22).",
+     "checked": "2026-12-23"
     },
     {
      "id": "act3",
@@ -341,10 +342,10 @@
       28556
      ],
      "ascendancy": {
-      "trial": 1,
+      "trial": 2,
       "nodes": [
-       51690,
-       12000
+       29323,
+       24807
       ]
      },
      "focus": {
@@ -393,8 +394,8 @@
        "resistances"
       ]
      },
-     "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas. Trial 2: the Trial of Chaos (G3_10, area level 38).",
+     "checked": "2026-12-23"
     },
     {
      "id": "act4",
@@ -450,13 +451,7 @@
       37450,
       43383
      ],
-     "ascendancy": {
-      "trial": 2,
-      "nodes": [
-       29323,
-       24807
-      ]
-     },
+     "ascendancy": null,
      "focus": {
       "Weapon 1": [
        "physical damage",
@@ -504,7 +499,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 53 is the top Act 4 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "interludes",
@@ -612,7 +607,7 @@
       ]
      },
      "src": "AshLight-authored. Act 5 and Act 6 zones are area level 54 and up in snapshot:world_areas; the band runs to 64.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "maps",
@@ -733,7 +728,7 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "endgame",
@@ -851,7 +846,7 @@
       ]
      },
      "src": "AshLight-authored endgame tree (decision 0115). Node ids from snapshot:skilltree; area level 80 and plan level 90 are AshLight picks; scored by PoB only, never optimised.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     }
    ]
   },
@@ -866,7 +861,7 @@
    "defence": "es",
    "constraints": {"no_uniques": true},
    "src": "AshLight-authored. Node ids from snapshot:skilltree (GGG tree export), gem names from snapshot:base_items, support fit from PoB-PoE2 gem data at the pinned commit.",
-   "checked": "2026-12-11",
+   "checked": "2026-12-23",
    "stages": [
     {
      "id": "first_zone",
@@ -906,7 +901,7 @@
       ]
      },
      "src": "AshLight-authored. Zone id G1_1 from snapshot:world_areas; the plan level is an AshLight pick.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "act1",
@@ -1017,7 +1012,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 15 is the top Act 1 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "act2",
@@ -1081,134 +1076,6 @@
       26596,
       17254
      ],
-     "ascendancy": null,
-     "focus": {
-      "Weapon 1": [
-       "spell damage",
-       "lightning damage",
-       "cast speed",
-       "level of lightning spell skills"
-      ],
-      "Weapon 2": [
-       "energy shield",
-       "spell damage",
-       "resistances"
-      ],
-      "Body Armour": [
-       "energy shield",
-       "maximum life"
-      ],
-      "Helmet": [
-       "energy shield",
-       "resistances"
-      ],
-      "Gloves": [
-       "energy shield",
-       "resistances"
-      ],
-      "Boots": [
-       "movement speed",
-       "energy shield",
-       "resistances"
-      ],
-      "Amulet": [
-       "level of lightning spell skills",
-       "intelligence",
-       "energy shield"
-      ],
-      "Ring 1": [
-       "resistances",
-       "maximum mana",
-       "cast speed"
-      ],
-      "Ring 2": [
-       "resistances",
-       "maximum mana",
-       "cast speed"
-      ],
-      "Belt": [
-       "maximum life",
-       "resistances"
-      ]
-     },
-     "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
-    },
-    {
-     "id": "act3",
-     "label": "Act 3",
-     "trigger": {
-      "kind": "act",
-      "act": 3
-     },
-     "level": 45,
-     "skills": [
-      {
-       "name": "Spark",
-       "sockets": 3,
-       "supports": [
-        "Pierce I",
-        "Elemental Penetration",
-        "Lightning Mastery"
-       ]
-      },
-      {
-       "name": "Arc",
-       "sockets": 2,
-       "supports": [
-        "Chain I",
-        "Rapid Casting I"
-       ]
-      },
-      {
-       "name": "Orb of Storms",
-       "sockets": 1,
-       "supports": [
-        "Controlled Destruction"
-       ]
-      }
-     ],
-     "gems": [
-      {
-       "name": "Orb of Storms",
-       "action": "pick"
-      },
-      {
-       "name": "Lightning Mastery",
-       "action": "pick"
-      },
-      {
-       "name": "Controlled Destruction",
-       "action": "pick"
-      }
-     ],
-     "gem_levels": {
-      "Spark": 11,
-      "Pierce I": 1,
-      "Elemental Penetration": 1,
-      "Lightning Mastery": 1,
-      "Arc": 11,
-      "Chain I": 1,
-      "Rapid Casting I": 1,
-      "Orb of Storms": 11,
-      "Controlled Destruction": 1
-     },
-     "passives": [
-      1826,
-      39037,
-      11672,
-      48030,
-      62436,
-      3215,
-      41372,
-      6715,
-      116,
-      57710,
-      53975,
-      33254,
-      55104,
-      19125
-     ],
      "ascendancy": {
       "trial": 1,
       "nodes": [
@@ -1265,17 +1132,17 @@
        "resistances"
       ]
      },
-     "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas. Trial 1: the Trial of the Sekhemas (G2_13, area level 22).",
+     "checked": "2026-12-23"
     },
     {
-     "id": "act4",
-     "label": "Act 4",
+     "id": "act3",
+     "label": "Act 3",
      "trigger": {
       "kind": "act",
-      "act": 4
+      "act": 3
      },
-     "level": 53,
+     "level": 45,
      "skills": [
       {
        "name": "Spark",
@@ -1283,16 +1150,15 @@
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Mastery"
+        "Lightning Attunement"
        ]
       },
       {
        "name": "Arc",
-       "sockets": 3,
+       "sockets": 2,
        "supports": [
         "Chain I",
-        "Rapid Casting I",
-        "Arcane Surge"
+        "Rapid Casting I"
        ]
       },
       {
@@ -1305,31 +1171,44 @@
      ],
      "gems": [
       {
-       "name": "Arcane Surge",
+       "name": "Orb of Storms",
+       "action": "pick"
+      },
+      {
+       "name": "Lightning Attunement",
+       "action": "pick"
+      },
+      {
+       "name": "Controlled Destruction",
        "action": "pick"
       }
      ],
      "gem_levels": {
-      "Spark": 13,
+      "Spark": 11,
       "Pierce I": 1,
       "Elemental Penetration": 1,
-      "Lightning Mastery": 1,
-      "Arc": 13,
+      "Lightning Attunement": 1,
+      "Arc": 11,
       "Chain I": 1,
       "Rapid Casting I": 1,
-      "Arcane Surge": 1,
-      "Orb of Storms": 13,
+      "Orb of Storms": 11,
       "Controlled Destruction": 1
      },
      "passives": [
-      8616,
-      46819,
-      3472,
-      26682,
-      10398,
-      14543,
-      49512,
-      21560
+      1826,
+      39037,
+      11672,
+      48030,
+      62436,
+      3215,
+      41372,
+      6715,
+      116,
+      57710,
+      53975,
+      33254,
+      55104,
+      19125
      ],
      "ascendancy": {
       "trial": 2,
@@ -1387,8 +1266,124 @@
        "resistances"
       ]
      },
+     "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas. Trial 2: the Trial of Chaos (G3_10, area level 38).",
+     "checked": "2026-12-23"
+    },
+    {
+     "id": "act4",
+     "label": "Act 4",
+     "trigger": {
+      "kind": "act",
+      "act": 4
+     },
+     "level": 53,
+     "skills": [
+      {
+       "name": "Spark",
+       "sockets": 3,
+       "supports": [
+        "Pierce I",
+        "Elemental Penetration",
+        "Lightning Attunement"
+       ]
+      },
+      {
+       "name": "Arc",
+       "sockets": 3,
+       "supports": [
+        "Chain I",
+        "Rapid Casting I",
+        "Arcane Surge"
+       ]
+      },
+      {
+       "name": "Orb of Storms",
+       "sockets": 1,
+       "supports": [
+        "Controlled Destruction"
+       ]
+      }
+     ],
+     "gems": [
+      {
+       "name": "Arcane Surge",
+       "action": "pick"
+      }
+     ],
+     "gem_levels": {
+      "Spark": 13,
+      "Pierce I": 1,
+      "Elemental Penetration": 1,
+      "Lightning Attunement": 1,
+      "Arc": 13,
+      "Chain I": 1,
+      "Rapid Casting I": 1,
+      "Arcane Surge": 1,
+      "Orb of Storms": 13,
+      "Controlled Destruction": 1
+     },
+     "passives": [
+      8616,
+      46819,
+      3472,
+      26682,
+      10398,
+      14543,
+      49512,
+      21560
+     ],
+     "ascendancy": null,
+     "focus": {
+      "Weapon 1": [
+       "spell damage",
+       "lightning damage",
+       "cast speed",
+       "level of lightning spell skills"
+      ],
+      "Weapon 2": [
+       "energy shield",
+       "spell damage",
+       "resistances"
+      ],
+      "Body Armour": [
+       "energy shield",
+       "maximum life"
+      ],
+      "Helmet": [
+       "energy shield",
+       "resistances"
+      ],
+      "Gloves": [
+       "energy shield",
+       "resistances"
+      ],
+      "Boots": [
+       "movement speed",
+       "energy shield",
+       "resistances"
+      ],
+      "Amulet": [
+       "level of lightning spell skills",
+       "intelligence",
+       "energy shield"
+      ],
+      "Ring 1": [
+       "resistances",
+       "maximum mana",
+       "cast speed"
+      ],
+      "Ring 2": [
+       "resistances",
+       "maximum mana",
+       "cast speed"
+      ],
+      "Belt": [
+       "maximum life",
+       "resistances"
+      ]
+     },
      "src": "AshLight-authored. Plan level 53 is the top Act 4 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "interludes",
@@ -1428,6 +1423,11 @@
       }
      ],
      "gems": [
+      {
+       "name": "Lightning Mastery",
+       "action": "swap",
+       "for": "Lightning Attunement"
+      },
       {
        "name": "Multishot I",
        "action": "pick"
@@ -1508,7 +1508,7 @@
       ]
      },
      "src": "AshLight-authored. Act 5 and Act 6 zones are area level 54 and up in snapshot:world_areas; the band runs to 64.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "maps",
@@ -1641,7 +1641,7 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "endgame",
@@ -1771,7 +1771,7 @@
       ]
      },
      "src": "AshLight-authored endgame tree (decision 0115). Node ids from snapshot:skilltree; area level 80 and plan level 90 are AshLight picks; scored by PoB only, never optimised.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     }
    ]
   },
@@ -1786,7 +1786,7 @@
    "defence": "hybrid",
    "constraints": {"no_uniques": true},
    "src": "AshLight-authored. Node ids from snapshot:skilltree (GGG tree export), gem names from snapshot:base_items, support fit from PoB-PoE2 gem data at the pinned commit.",
-   "checked": "2026-12-11",
+   "checked": "2026-12-23",
    "stages": [
     {
      "id": "first_zone",
@@ -1798,19 +1798,19 @@
      "level": 3,
      "skills": [
       {
-       "name": "Skeletal Warrior",
+       "name": "Unearth",
        "sockets": 0,
        "supports": []
       }
      ],
      "gems": [
       {
-       "name": "Skeletal Warrior",
+       "name": "Unearth",
        "action": "pick"
       }
      ],
      "gem_levels": {
-      "Skeletal Warrior": 2
+      "Unearth": 2
      },
      "passives": [
       44871,
@@ -1825,7 +1825,7 @@
       ]
      },
      "src": "AshLight-authored. Zone id G1_1 from snapshot:world_areas; the plan level is an AshLight pick.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "act1",
@@ -1837,10 +1837,10 @@
      "level": 15,
      "skills": [
       {
-       "name": "Skeletal Warrior",
+       "name": "Unearth",
        "sockets": 1,
        "supports": [
-        "Minion Mastery"
+        "Concentrated Area"
        ]
       },
       {
@@ -1857,7 +1857,7 @@
        "action": "pick"
       },
       {
-       "name": "Minion Mastery",
+       "name": "Concentrated Area",
        "action": "pick"
       },
       {
@@ -1866,8 +1866,8 @@
       }
      ],
      "gem_levels": {
-      "Skeletal Warrior": 5,
-      "Minion Mastery": 1,
+      "Unearth": 5,
+      "Concentrated Area": 1,
       "Skeletal Arsonist": 5,
       "Meat Shield I": 1
      },
@@ -1936,7 +1936,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 15 is the top Act 1 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "act2",
@@ -1948,11 +1948,11 @@
      "level": 31,
      "skills": [
       {
-       "name": "Skeletal Warrior",
+       "name": "Skeletal Sniper",
        "sockets": 2,
        "supports": [
-        "Minion Mastery",
-        "Feeding Frenzy I"
+        "Rapid Attacks I",
+        "Heavy Projectiles I"
        ]
       },
       {
@@ -1966,7 +1966,17 @@
      ],
      "gems": [
       {
-       "name": "Feeding Frenzy I",
+       "name": "Skeletal Sniper",
+       "action": "swap",
+       "for": "Unearth"
+      },
+      {
+       "name": "Rapid Attacks I",
+       "action": "swap",
+       "for": "Concentrated Area"
+      },
+      {
+       "name": "Heavy Projectiles I",
        "action": "pick"
       },
       {
@@ -1975,9 +1985,9 @@
       }
      ],
      "gem_levels": {
-      "Skeletal Warrior": 9,
-      "Minion Mastery": 1,
-      "Feeding Frenzy I": 1,
+      "Skeletal Sniper": 9,
+      "Rapid Attacks I": 1,
+      "Heavy Projectiles I": 1,
       "Skeletal Arsonist": 9,
       "Meat Shield I": 1,
       "Elemental Army": 1
@@ -1999,134 +2009,6 @@
       55180,
       45530,
       17394
-     ],
-     "ascendancy": null,
-     "focus": {
-      "Weapon 1": [
-       "level of minion skills",
-       "spirit",
-       "minion damage"
-      ],
-      "Weapon 2": [
-       "energy shield",
-       "maximum life",
-       "resistances"
-      ],
-      "Body Armour": [
-       "maximum life",
-       "energy shield",
-       "spirit"
-      ],
-      "Helmet": [
-       "maximum life",
-       "energy shield",
-       "resistances"
-      ],
-      "Gloves": [
-       "maximum life",
-       "energy shield",
-       "resistances"
-      ],
-      "Boots": [
-       "movement speed",
-       "maximum life",
-       "resistances"
-      ],
-      "Amulet": [
-       "spirit",
-       "level of minion skills",
-       "maximum life"
-      ],
-      "Ring 1": [
-       "maximum life",
-       "resistances"
-      ],
-      "Ring 2": [
-       "maximum life",
-       "resistances"
-      ],
-      "Belt": [
-       "maximum life",
-       "resistances"
-      ]
-     },
-     "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
-    },
-    {
-     "id": "act3",
-     "label": "Act 3",
-     "trigger": {
-      "kind": "act",
-      "act": 3
-     },
-     "level": 45,
-     "skills": [
-      {
-       "name": "Skeletal Warrior",
-       "sockets": 3,
-       "supports": [
-        "Minion Mastery",
-        "Feeding Frenzy I",
-        "Hulking Minions"
-       ]
-      },
-      {
-       "name": "Skeletal Arsonist",
-       "sockets": 2,
-       "supports": [
-        "Meat Shield I",
-        "Elemental Army"
-       ]
-      },
-      {
-       "name": "Skeletal Frost Mage",
-       "sockets": 1,
-       "supports": [
-        "Muster"
-       ]
-      }
-     ],
-     "gems": [
-      {
-       "name": "Skeletal Frost Mage",
-       "action": "pick"
-      },
-      {
-       "name": "Hulking Minions",
-       "action": "pick"
-      },
-      {
-       "name": "Muster",
-       "action": "pick"
-      }
-     ],
-     "gem_levels": {
-      "Skeletal Warrior": 11,
-      "Minion Mastery": 1,
-      "Feeding Frenzy I": 1,
-      "Hulking Minions": 1,
-      "Skeletal Arsonist": 11,
-      "Meat Shield I": 1,
-      "Elemental Army": 1,
-      "Skeletal Frost Mage": 11,
-      "Muster": 1
-     },
-     "passives": [
-      49088,
-      63009,
-      37593,
-      63739,
-      47155,
-      35896,
-      55668,
-      25557,
-      24165,
-      4328,
-      3463,
-      26885,
-      59775,
-      20782
      ],
      "ascendancy": {
       "trial": 1,
@@ -2184,34 +2066,33 @@
        "resistances"
       ]
      },
-     "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas. Trial 1: the Trial of the Sekhemas (G2_13, area level 22).",
+     "checked": "2026-12-23"
     },
     {
-     "id": "act4",
-     "label": "Act 4",
+     "id": "act3",
+     "label": "Act 3",
      "trigger": {
       "kind": "act",
-      "act": 4
+      "act": 3
      },
-     "level": 53,
+     "level": 45,
      "skills": [
       {
-       "name": "Skeletal Warrior",
+       "name": "Skeletal Sniper",
        "sockets": 3,
        "supports": [
-        "Minion Mastery",
+        "Rapid Attacks I",
         "Feeding Frenzy I",
         "Hulking Minions"
        ]
       },
       {
        "name": "Skeletal Arsonist",
-       "sockets": 3,
+       "sockets": 2,
        "supports": [
         "Meat Shield I",
-        "Elemental Army",
-        "Infernal Legion I"
+        "Elemental Army"
        ]
       },
       {
@@ -2224,31 +2105,49 @@
      ],
      "gems": [
       {
-       "name": "Infernal Legion I",
+       "name": "Skeletal Frost Mage",
+       "action": "pick"
+      },
+      {
+       "name": "Feeding Frenzy I",
+       "action": "swap",
+       "for": "Heavy Projectiles I"
+      },
+      {
+       "name": "Hulking Minions",
+       "action": "pick"
+      },
+      {
+       "name": "Muster",
        "action": "pick"
       }
      ],
      "gem_levels": {
-      "Skeletal Warrior": 13,
-      "Minion Mastery": 1,
+      "Skeletal Sniper": 11,
+      "Rapid Attacks I": 1,
       "Feeding Frenzy I": 1,
       "Hulking Minions": 1,
-      "Skeletal Arsonist": 13,
+      "Skeletal Arsonist": 11,
       "Meat Shield I": 1,
       "Elemental Army": 1,
-      "Infernal Legion I": 1,
-      "Skeletal Frost Mage": 13,
+      "Skeletal Frost Mage": 11,
       "Muster": 1
      },
      "passives": [
-      52191,
-      44628,
-      20820,
-      40166,
-      32399,
-      8908,
-      13711,
-      22613
+      49088,
+      63009,
+      37593,
+      63739,
+      47155,
+      35896,
+      55668,
+      25557,
+      24165,
+      4328,
+      3463,
+      26885,
+      59775,
+      20782
      ],
      "ascendancy": {
       "trial": 2,
@@ -2306,8 +2205,124 @@
        "resistances"
       ]
      },
+     "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas. Trial 2: the Trial of Chaos (G3_10, area level 38).",
+     "checked": "2026-12-23"
+    },
+    {
+     "id": "act4",
+     "label": "Act 4",
+     "trigger": {
+      "kind": "act",
+      "act": 4
+     },
+     "level": 53,
+     "skills": [
+      {
+       "name": "Skeletal Sniper",
+       "sockets": 3,
+       "supports": [
+        "Rapid Attacks I",
+        "Feeding Frenzy I",
+        "Hulking Minions"
+       ]
+      },
+      {
+       "name": "Skeletal Arsonist",
+       "sockets": 3,
+       "supports": [
+        "Meat Shield I",
+        "Elemental Army",
+        "Infernal Legion I"
+       ]
+      },
+      {
+       "name": "Skeletal Frost Mage",
+       "sockets": 1,
+       "supports": [
+        "Muster"
+       ]
+      }
+     ],
+     "gems": [
+      {
+       "name": "Infernal Legion I",
+       "action": "pick"
+      }
+     ],
+     "gem_levels": {
+      "Skeletal Sniper": 13,
+      "Rapid Attacks I": 1,
+      "Feeding Frenzy I": 1,
+      "Hulking Minions": 1,
+      "Skeletal Arsonist": 13,
+      "Meat Shield I": 1,
+      "Elemental Army": 1,
+      "Infernal Legion I": 1,
+      "Skeletal Frost Mage": 13,
+      "Muster": 1
+     },
+     "passives": [
+      52191,
+      44628,
+      20820,
+      40166,
+      32399,
+      8908,
+      13711,
+      22613
+     ],
+     "ascendancy": null,
+     "focus": {
+      "Weapon 1": [
+       "level of minion skills",
+       "spirit",
+       "minion damage"
+      ],
+      "Weapon 2": [
+       "energy shield",
+       "maximum life",
+       "resistances"
+      ],
+      "Body Armour": [
+       "maximum life",
+       "energy shield",
+       "spirit"
+      ],
+      "Helmet": [
+       "maximum life",
+       "energy shield",
+       "resistances"
+      ],
+      "Gloves": [
+       "maximum life",
+       "energy shield",
+       "resistances"
+      ],
+      "Boots": [
+       "movement speed",
+       "maximum life",
+       "resistances"
+      ],
+      "Amulet": [
+       "spirit",
+       "level of minion skills",
+       "maximum life"
+      ],
+      "Ring 1": [
+       "maximum life",
+       "resistances"
+      ],
+      "Ring 2": [
+       "maximum life",
+       "resistances"
+      ],
+      "Belt": [
+       "maximum life",
+       "resistances"
+      ]
+     },
      "src": "AshLight-authored. Plan level 53 is the top Act 4 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "interludes",
@@ -2320,7 +2335,7 @@
      "level": 56,
      "skills": [
       {
-       "name": "Skeletal Warrior",
+       "name": "Skeletal Sniper",
        "sockets": 3,
        "supports": [
         "Minion Mastery",
@@ -2348,12 +2363,17 @@
      ],
      "gems": [
       {
+       "name": "Minion Mastery",
+       "action": "swap",
+       "for": "Rapid Attacks I"
+      },
+      {
        "name": "Bidding I",
        "action": "pick"
       }
      ],
      "gem_levels": {
-      "Skeletal Warrior": 13,
+      "Skeletal Sniper": 13,
       "Minion Mastery": 1,
       "Feeding Frenzy I": 1,
       "Hulking Minions": 1,
@@ -2427,7 +2447,7 @@
       ]
      },
      "src": "AshLight-authored. Act 5 and Act 6 zones are area level 54 and up in snapshot:world_areas; the band runs to 64.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "maps",
@@ -2440,7 +2460,7 @@
      "level": 70,
      "skills": [
       {
-       "name": "Skeletal Warrior",
+       "name": "Skeletal Sniper",
        "sockets": 4,
        "supports": [
         "Minion Mastery",
@@ -2474,7 +2494,7 @@
       }
      ],
      "gem_levels": {
-      "Skeletal Warrior": 16,
+      "Skeletal Sniper": 16,
       "Minion Mastery": 1,
       "Feeding Frenzy I": 1,
       "Hulking Minions": 1,
@@ -2560,7 +2580,7 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "endgame",
@@ -2574,7 +2594,7 @@
      "level": 90,
      "skills": [
       {
-       "name": "Skeletal Warrior",
+       "name": "Skeletal Sniper",
        "sockets": 4,
        "supports": [
         "Minion Mastery",
@@ -2603,7 +2623,7 @@
      ],
      "gems": [],
      "gem_levels": {
-      "Skeletal Warrior": 20,
+      "Skeletal Sniper": 20,
       "Minion Mastery": 1,
       "Feeding Frenzy I": 1,
       "Hulking Minions": 1,
@@ -2690,7 +2710,7 @@
       ]
      },
      "src": "AshLight-authored endgame tree (decision 0115). Node ids from snapshot:skilltree; area level 80 and plan level 90 are AshLight picks; scored by PoB only, never optimised.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     }
    ]
   },
@@ -2706,7 +2726,7 @@
    "weapon": "Crude Bow",
    "constraints": {"no_uniques": true},
    "src": "AshLight-authored. Node ids from snapshot:skilltree (GGG tree export), gem names and the weapon base from snapshot:base_items, support fit from PoB-PoE2 gem data at the pinned commit.",
-   "checked": "2026-12-11",
+   "checked": "2026-12-23",
    "stages": [
     {
      "id": "first_zone",
@@ -2746,7 +2766,7 @@
       ]
      },
      "src": "AshLight-authored. Zone id G1_1 from snapshot:world_areas; the plan level is an AshLight pick.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "act1",
@@ -2765,7 +2785,7 @@
        ]
       },
       {
-       "name": "Rain of Arrows",
+       "name": "Lightning Rod",
        "sockets": 1,
        "supports": [
         "Concentrated Area"
@@ -2774,7 +2794,7 @@
      ],
      "gems": [
       {
-       "name": "Rain of Arrows",
+       "name": "Lightning Rod",
        "action": "pick"
       },
       {
@@ -2789,7 +2809,7 @@
      "gem_levels": {
       "Lightning Arrow": 5,
       "Pierce I": 1,
-      "Rain of Arrows": 5,
+      "Lightning Rod": 5,
       "Concentrated Area": 1
      },
      "passives": [
@@ -2858,7 +2878,7 @@
       ]
      },
      "src": "AshLight-authored. Plan level 15 is the top Act 1 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "act2",
@@ -2887,6 +2907,11 @@
       }
      ],
      "gems": [
+      {
+       "name": "Rain of Arrows",
+       "action": "swap",
+       "for": "Lightning Rod"
+      },
       {
        "name": "Elemental Penetration",
        "action": "pick"
@@ -2921,123 +2946,6 @@
       49657,
       63526,
       28370
-     ],
-     "ascendancy": null,
-     "focus": {
-      "Weapon 1": [
-       "added lightning damage",
-       "attack speed",
-       "level of projectile skills",
-       "physical damage"
-      ],
-      "Weapon 2": [
-       "number of arrows",
-       "maximum life"
-      ],
-      "Body Armour": [
-       "maximum life",
-       "evasion"
-      ],
-      "Helmet": [
-       "maximum life",
-       "evasion",
-       "resistances"
-      ],
-      "Gloves": [
-       "attack speed",
-       "added lightning damage",
-       "resistances"
-      ],
-      "Boots": [
-       "movement speed",
-       "maximum life",
-       "resistances"
-      ],
-      "Amulet": [
-       "level of projectile skills",
-       "dexterity",
-       "maximum life"
-      ],
-      "Ring 1": [
-       "added lightning damage",
-       "resistances",
-       "accuracy"
-      ],
-      "Ring 2": [
-       "added lightning damage",
-       "resistances",
-       "accuracy"
-      ],
-      "Belt": [
-       "maximum life",
-       "resistances"
-      ]
-     },
-     "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
-    },
-    {
-     "id": "act3",
-     "label": "Act 3",
-     "trigger": {
-      "kind": "act",
-      "act": 3
-     },
-     "level": 45,
-     "skills": [
-      {
-       "name": "Lightning Arrow",
-       "sockets": 3,
-       "supports": [
-        "Pierce I",
-        "Elemental Penetration",
-        "Lightning Mastery"
-       ]
-      },
-      {
-       "name": "Tornado Shot",
-       "sockets": 2,
-       "supports": [
-        "Concentrated Area",
-        "Rapid Attacks I"
-       ]
-      }
-     ],
-     "gems": [
-      {
-       "name": "Tornado Shot",
-       "action": "swap",
-       "for": "Rain of Arrows"
-      },
-      {
-       "name": "Lightning Mastery",
-       "action": "pick"
-      }
-     ],
-     "gem_levels": {
-      "Lightning Arrow": 11,
-      "Pierce I": 1,
-      "Elemental Penetration": 1,
-      "Lightning Mastery": 1,
-      "Tornado Shot": 11,
-      "Concentrated Area": 1,
-      "Rapid Attacks I": 1
-     },
-     "passives": [
-      7628,
-      26520,
-      37190,
-      35855,
-      43578,
-      41210,
-      28556,
-      59881,
-      44605,
-      38779,
-      44836,
-      47150,
-      56910,
-      4844
      ],
      "ascendancy": {
       "trial": 1,
@@ -3096,17 +3004,17 @@
        "resistances"
       ]
      },
-     "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "src": "AshLight-authored. Plan level 31 is the top Act 2 area level in snapshot:world_areas. Trial 1: the Trial of the Sekhemas (G2_13, area level 22).",
+     "checked": "2026-12-23"
     },
     {
-     "id": "act4",
-     "label": "Act 4",
+     "id": "act3",
+     "label": "Act 3",
      "trigger": {
       "kind": "act",
-      "act": 4
+      "act": 3
      },
-     "level": 53,
+     "level": 45,
      "skills": [
       {
        "name": "Lightning Arrow",
@@ -3114,44 +3022,53 @@
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Mastery"
+        "Lightning Attunement"
        ]
       },
       {
        "name": "Tornado Shot",
-       "sockets": 3,
+       "sockets": 2,
        "supports": [
         "Concentrated Area",
-        "Rapid Attacks I",
-        "Projectile Acceleration"
+        "Rapid Attacks I"
        ]
       }
      ],
      "gems": [
       {
-       "name": "Projectile Acceleration",
+       "name": "Tornado Shot",
+       "action": "swap",
+       "for": "Rain of Arrows"
+      },
+      {
+       "name": "Lightning Attunement",
        "action": "pick"
       }
      ],
      "gem_levels": {
-      "Lightning Arrow": 13,
+      "Lightning Arrow": 11,
       "Pierce I": 1,
       "Elemental Penetration": 1,
-      "Lightning Mastery": 1,
-      "Tornado Shot": 13,
+      "Lightning Attunement": 1,
+      "Tornado Shot": 11,
       "Concentrated Area": 1,
-      "Rapid Attacks I": 1,
-      "Projectile Acceleration": 1
+      "Rapid Attacks I": 1
      },
      "passives": [
-      58013,
-      50795,
-      42250,
-      61312,
-      56841,
-      13341,
-      63255,
-      16484
+      7628,
+      26520,
+      37190,
+      35855,
+      43578,
+      41210,
+      28556,
+      59881,
+      44605,
+      38779,
+      44836,
+      47150,
+      56910,
+      4844
      ],
      "ascendancy": {
       "trial": 2,
@@ -3210,8 +3127,116 @@
        "resistances"
       ]
      },
+     "src": "AshLight-authored. Plan level 45 is the top Act 3 area level in snapshot:world_areas. Trial 2: the Trial of Chaos (G3_10, area level 38).",
+     "checked": "2026-12-23"
+    },
+    {
+     "id": "act4",
+     "label": "Act 4",
+     "trigger": {
+      "kind": "act",
+      "act": 4
+     },
+     "level": 53,
+     "skills": [
+      {
+       "name": "Lightning Arrow",
+       "sockets": 3,
+       "supports": [
+        "Pierce I",
+        "Elemental Penetration",
+        "Lightning Attunement"
+       ]
+      },
+      {
+       "name": "Tornado Shot",
+       "sockets": 3,
+       "supports": [
+        "Concentrated Area",
+        "Rapid Attacks I",
+        "Projectile Acceleration"
+       ]
+      }
+     ],
+     "gems": [
+      {
+       "name": "Projectile Acceleration",
+       "action": "pick"
+      }
+     ],
+     "gem_levels": {
+      "Lightning Arrow": 13,
+      "Pierce I": 1,
+      "Elemental Penetration": 1,
+      "Lightning Attunement": 1,
+      "Tornado Shot": 13,
+      "Concentrated Area": 1,
+      "Rapid Attacks I": 1,
+      "Projectile Acceleration": 1
+     },
+     "passives": [
+      58013,
+      50795,
+      42250,
+      61312,
+      56841,
+      13341,
+      63255,
+      16484
+     ],
+     "ascendancy": null,
+     "focus": {
+      "Weapon 1": [
+       "added lightning damage",
+       "attack speed",
+       "level of projectile skills",
+       "physical damage"
+      ],
+      "Weapon 2": [
+       "number of arrows",
+       "maximum life"
+      ],
+      "Body Armour": [
+       "maximum life",
+       "evasion"
+      ],
+      "Helmet": [
+       "maximum life",
+       "evasion",
+       "resistances"
+      ],
+      "Gloves": [
+       "attack speed",
+       "added lightning damage",
+       "resistances"
+      ],
+      "Boots": [
+       "movement speed",
+       "maximum life",
+       "resistances"
+      ],
+      "Amulet": [
+       "level of projectile skills",
+       "dexterity",
+       "maximum life"
+      ],
+      "Ring 1": [
+       "added lightning damage",
+       "resistances",
+       "accuracy"
+      ],
+      "Ring 2": [
+       "added lightning damage",
+       "resistances",
+       "accuracy"
+      ],
+      "Belt": [
+       "maximum life",
+       "resistances"
+      ]
+     },
      "src": "AshLight-authored. Plan level 53 is the top Act 4 area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "interludes",
@@ -3244,6 +3269,11 @@
       }
      ],
      "gems": [
+      {
+       "name": "Lightning Mastery",
+       "action": "swap",
+       "for": "Lightning Attunement"
+      },
       {
        "name": "Multishot I",
        "action": "pick"
@@ -3323,7 +3353,7 @@
       ]
      },
      "src": "AshLight-authored. Act 5 and Act 6 zones are area level 54 and up in snapshot:world_areas; the band runs to 64.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "maps",
@@ -3448,7 +3478,7 @@
       ]
      },
      "src": "AshLight-authored. Area level 65 is the lowest common map area level in snapshot:world_areas.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     },
     {
      "id": "endgame",
@@ -3570,7 +3600,7 @@
       ]
      },
      "src": "AshLight-authored endgame tree (decision 0115). Node ids from snapshot:skilltree; area level 80 and plan level 90 are AshLight picks; scored by PoB only, never optimised.",
-     "checked": "2026-12-11"
+     "checked": "2026-12-23"
     }
    ]
   }

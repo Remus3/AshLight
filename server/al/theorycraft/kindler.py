@@ -24,8 +24,13 @@ one tab of the Kindler store (theorycraft.genstore). The engine:
    ascendancy by the cached GGG tree export's own class index and
    ascendancy id (never guessed; no export means nothing is composed), the
    stage's plan level, the passive prefix and ascendancy nodes of every
-   stage up to it, the stage's skills with their supports by gem name, gem
-   level FULL_GEM_LEVEL (PoB clamps to the gem's own range) and quality 0.
+   stage up to it on PoB's tree TREE_VERSION, the stage's skills with their
+   supports by gem name at quality 0, and a Config set. KINDLER-TRUTH
+   (decision 0081 amendment 2026-12-23): each gem has the gem level the
+   stage authors (gem_levels), else the highest one a character of the
+   stage's level can use (gem_level_at); the Config holds PoB's own
+   elemental resistance penalty of the stage's act and ticks only the
+   quest rewards of areas up to the stage's level (config_inputs).
    The one item composed is the template's authored weapon base
    (KINDLER-WEAPON-BASE), a plain normal item in WEAPON_SLOT, and only when
    the cached base_items snapshot names it as a weapon base (checked by
@@ -73,7 +78,32 @@ from . import archetypes, delta, genstore, pobtext, treedata
 MAX_CANDIDATES = genstore.MAX_CANDIDATES  # decision 0081 point 3
 BUDGET_S = 60.0
 CACHE_MAX = 16
-FULL_GEM_LEVEL = 20
+# KINDLER-TRUTH (decision 0081 amendment 2026-12-23). Every value here is
+# checked against the pinned PoB checkout by tests/test_kindler_truth.py.
+# The tree the authored routes (archetypes.json) and the cached export are
+# on. PoB loads its oldest tree, 0_1, for a Spec without a treeVersion.
+TREE_VERSION = "1_0"
+# The character level a skill gem of level 1, 2, ... 20 needs: PoB's
+# levelRequirement (src/Data/Skills), one progression for the plan's gems.
+GEM_LEVEL_NEEDS = (0, 3, 6, 10, 14, 18, 22, 26, 31, 36,
+                   41, 46, 52, 58, 64, 66, 72, 78, 84, 90)
+# The first area level of acts 1 to 6 and of the endgame (snapshot:
+# world_areas), and PoB's "Elemental Resistance penalty" for each.
+ACT_STARTS = (1, 16, 33, 46, 54, 61, 65)
+ACT_PENALTIES = (0, -10, -20, -30, -40, -50, -60)
+# PoB's quest reward check boxes, on by default: (Config name, area level).
+# Its reward lists with a choice default to nothing and are left alone.
+QUEST_REWARDS = (
+    ("questAct 1ClearfellBeira", 2),
+    ("questAct 1FreythornKing In The Mists", 11),
+    ("questAct 1Ogham ManorCandlemass", 15),
+    ("questAct 2Spires of DesharSisters of Garukhan Shrine", 30),
+    ("questAct 3Azak BogIgnagduk", 36),
+    ("questAct 3Jiquani's MachinariumBlackjaw", 37),
+    ("questAct 4Eye of HinekoraSilent Hall", 51),
+    ("questInterlude 2Khari CrossingMolten Shrine", 61),
+    ("questInterlude 3Kriar VillageLythara", 61),
+)
 BAND_SIZE = 10
 BAND_ALL = "all"
 DEFENCE = {"life": "life", "energy_shield": "es", "hybrid": "hybrid"}
@@ -319,11 +349,46 @@ def tree_ids(tree, template):
     return idx, asc_id
 
 
-def _gem(name, skill_id=None):
-    """One Gem line by name; with a checked skill id (KINDLER-GEM-VARIANT)
-    PoB loads that exact variant (its own skillId attribute)."""
+def gem_level_at(level):
+    """The highest skill gem level a character of `level` can use
+    (GEM_LEVEL_NEEDS), at least 1."""
+    return max(1, sum(1 for need in GEM_LEVEL_NEEDS if need <= level))
+
+
+def stage_act(stage):
+    """1 to 6 for the campaign acts, 7 for the endgame: the act of an act
+    stage's trigger, else the act whose areas hold the stage's level."""
+    trig = stage["trigger"]
+    if trig["kind"] == "act":
+        return min(trig["act"], len(ACT_STARTS))
+    return max(1, sum(1 for start in ACT_STARTS if start <= stage["level"]))
+
+
+def config_inputs(stage):
+    """[(PoB Config name, value)] of a stage: the resistance penalty of its
+    act, and each check-box quest reward on or off. A reward counts from
+    the stage whose level reaches its area's; a one-zone stage has none."""
+    top = 0 if stage["trigger"]["kind"] == "zone" else stage["level"]
+    return [("resistancePenalty", ACT_PENALTIES[stage_act(stage) - 1])] + [
+        (name, area_level <= top) for name, area_level in QUEST_REWARDS]
+
+
+def _config(stage):
+    lines = ['\t<Config activeConfigSet="1">', '\t\t<ConfigSet id="1" title="Default">']
+    for name, value in config_inputs(stage):
+        kind, text = ("boolean", str(value).lower()) if isinstance(value, bool) \
+            else ("number", str(value))
+        lines.append(f'\t\t\t<Input name={quoteattr(name)} {kind}="{text}"/>')
+    return lines + ["\t\t</ConfigSet>", "\t</Config>"]
+
+
+def _gem(gem, level, skill_id=None):
+    """One Gem line by name at `gem`'s authored gem level, else `level`;
+    with a checked skill id (KINDLER-GEM-VARIANT) PoB loads that exact
+    variant (its own skillId attribute)."""
     sid = f" skillId={quoteattr(skill_id)}" if skill_id else ""
-    return (f'\t\t\t\t<Gem nameSpec={quoteattr(name)}{sid} level="{FULL_GEM_LEVEL}" '
+    return (f'\t\t\t\t<Gem nameSpec={quoteattr(gem["name"])}{sid} '
+            f'level="{gem.get("gem_level") or level}" '
             f'quality="0" enabled="true" count="1"/>')
 
 
@@ -350,7 +415,7 @@ def compose_xml(template, stage, variant, ids):
     """PoB XML of one candidate: `stage` is the stage index, `variant` the
     main skill index, `ids` tree_ids(). Passives and ascendancy nodes of
     every stage up to `stage`, in authored order; the template's checked
-    weapon base in WEAPON_SLOT. An endgame stage (KINDLER-ENDGAME-STAGE,
+    weapon base in WEAPON_SLOT; the stage's Config (config_inputs). An endgame stage (KINDLER-ENDGAME-STAGE,
     decision 0115 point 1) is a whole own tree: only its own passives and
     ascendancy nodes."""
     class_idx, asc_id = ids
@@ -370,14 +435,14 @@ def compose_xml(template, stage, variant, ids):
         full = "true" if i == variant else "false"
         lines.append(f'\t\t\t<Skill enabled="true" includeInFullDPS="{full}" '
                      'mainActiveSkill="1" mainActiveSkillCalcs="1" label="">')
-        lines.append(_gem(sk["gem"]["name"], sk["gem"].get("skill_id")))
-        lines.extend(_gem(s["name"]) for s in sk["supports"])
+        lines.append(_gem(sk["gem"], gem_level_at(st["level"]), sk["gem"].get("skill_id")))
+        lines.extend(_gem(s, 1) for s in sk["supports"])  # a support has one level
         lines.append("\t\t\t</Skill>")
     lines += ["\t\t</SkillSet>", "\t</Skills>", '\t<Tree activeSpec="1">',
-              f'\t\t<Spec classInternalId="{class_idx}" '
+              f'\t\t<Spec treeVersion="{TREE_VERSION}" classInternalId="{class_idx}" '
               f'ascendancyInternalId={quoteattr(asc_id)} secondaryAscendClassId="0" '
               f'masteryEffects="" nodes="{",".join(str(n) for n in nodes)}"/>',
-              "\t</Tree>"] + _items(template) + ["</PathOfBuilding2>", ""]
+              "\t</Tree>"] + _items(template) + _config(st) + ["</PathOfBuilding2>", ""]
     return "\n".join(lines)
 
 
@@ -419,11 +484,23 @@ def rank(scored):
     return out
 
 
+def scored_label(template, stage_id):
+    """The template's label with the stage scored and the gear its numbers
+    assume: the checked weapon base alone, else no gear
+    (words.scored_label). A stage that left the table is not named."""
+    stage = next((st["label"] for st in template["stages"] if st["id"] == stage_id), "")
+    weapon = template.get("weapon")
+    checked = isinstance(weapon, dict) and weapon.get("checked")
+    return words.scored_label(template["label"], stage,
+                              weapon["name"] if checked else None)
+
+
 def _entry(cand, numbers=None):
     t = cand["template"]
     row = {"template": t["id"], "label": t["label"], "variant": cand["variant"],
            "skill": cand["skill"], "stage": t["stages"][cand["stage"]]["id"]}
     if numbers is not None:
+        row["label"] = scored_label(t, row["stage"])
         row.update(dps=_num(numbers["dps"]), ehp=_num(numbers["ehp"]))
     return row
 
@@ -531,7 +608,8 @@ def from_summary(summ, templates):
     stage = summ.get("stage")
     if not any(st["id"] == stage for st in t["stages"]):
         stage = t["stages"][-1]["id"] if t["stages"] else None
-    row = {"template": t["id"], "label": t["label"], "variant": summ.get("variant") or 0,
+    label = scored_label(t, summ.get("stage")) if summ.get("scored") else t["label"]
+    row = {"template": t["id"], "label": label, "variant": summ.get("variant") or 0,
            "skill": None, "stage": stage}
     return {"key": summ.get("key") or "", "band": None, "scored": bool(summ.get("scored")),
             "partial": bool(summ.get("partial")), "candidates": [row], "best": row,
