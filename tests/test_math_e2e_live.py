@@ -29,7 +29,8 @@ from tc_live_util import (BUDGET, CALC_GROUP_B, LIVE_CALC, LIVE_REF, keep_warm, 
 
 from server.al.core import Core
 from server.al.http import serve
-from server.al.theorycraft import augment, bridge, codec, delta
+from server.al.theorycraft import augment, bridge, calcwire, codec, delta, evaluate, model, worngear
+from server.al.theorycraft import item as item_parser
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "m" * 48
@@ -313,3 +314,31 @@ def test_killed_calc_falls_back_then_recovers(live):
     assert snap["eval"]["calc"]["notice"] == delta.NOTICE_FAILED
     again, _ = _press(live, items.AMULET_SIDEGRADE, "recovered")
     assert again["calc"] == {"source": "pob", "notice": None}, again["calc"]
+
+
+# the numbers the game prints; PoB works out its own from the base
+WORN_PRINTED = ("Physical Damage: 49-91 (augmented)\n"
+                "Elemental Damage: 6-12 (fire), 1-9 (lightning)\nAttacks per Second: 1.15\n")
+
+
+@LIVE_CALC
+@pytest.mark.parametrize("name", ["bow_downgrade", "body_upgrade"])
+def test_pob_reads_the_stored_worn_item_like_the_games_own_text(warm_bridge, name):
+    """Decision 0052 amendment 2026-12-23: the text rebuilt from the worn
+    store (printed numbers, no item name) gives PoB's numbers of the copied
+    text. Before, PoB refused every worn rare: its base was not on the line
+    after a name."""
+    _ref, xml = reference()
+    text = items.ITEMS[name]
+    if name.startswith("bow"):
+        text = text.replace("--------\n", "--------\n" + WORN_PRINTED, 1)
+    parsed = item_parser.parse(text)
+    entry = worngear.entry_of(text)
+    assert entry["printed"]
+    slot = evaluate.slots_for_class(parsed.item_class)[0]
+    build = model.parse(xml)
+    calc = calcwire.make_calc(lambda: warm_bridge)
+    want = calc(build, {slot: text})
+    got = calc(build, {slot: worngear.item_text(entry)})
+    for key in ("dps", "ehp"):
+        assert got[key] == pytest.approx(want[key], rel=1e-3), key

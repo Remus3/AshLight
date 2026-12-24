@@ -6,6 +6,9 @@ no clipboard, no network, no game process, every file under tmp_path.
 
 import json
 
+import item_facts_fixtures as facts
+import pytest
+
 from server.al import jsonfile, paths
 from server.al.theorycraft import evaluate as ev
 from server.al.theorycraft import item as item_parser
@@ -104,7 +107,8 @@ def test_file_holds_no_item_name_and_no_raw_text(tmp_path):
             assert marker not in text
     doc = json.loads(raw)
     hero = doc["characters"]["Hero"]["slots"]
-    assert set(hero["Gloves"]) == {"class", "rarity", "base", "mods", "n"}
+    assert set(hero["Gloves"]) == {"class", "rarity", "base", "mods", "n", "printed"}
+    assert all(isinstance(v, (int, float)) for v in hero["Gloves"]["printed"].values())
     assert hero["Gloves"]["base"] == "Example Gloves"
     assert hero["Weapon 1"]["base"] == "Example Quarterstaff"
     assert hero["Boots"]["base"] == "Example Boots"  # magic: the parser's base only
@@ -356,3 +360,270 @@ def test_store_never_touches_files_outside_its_path(tmp_path):
     left = sorted(p.name for p in tmp_path.rglob("*") if p.is_file())
     assert left == [wg.FILE_NAME, wg.FILE_NAME + ".bak"]
     assert all(p.parent == sub for p in tmp_path.rglob("*") if p.is_file())
+
+
+# -- the printed numbers (wave 83 ruling 3)
+
+FACTS = ("damage", "attacks_per_second", "armour", "evasion", "energy_shield", "spirit",
+         "flask_recovery", "quality")
+
+
+def _facts(text):
+    p = item_parser.parse(text)
+    return {k: getattr(p, k) for k in FACTS}
+
+
+@pytest.mark.parametrize("name,slot", [
+    ("SPEAR", "Weapon 1"), ("BOW_MULTI", "Weapon 1"), ("ROBE", "Body Armour"),
+    ("SCEPTRE", "Weapon 1"), ("MANA_FLASK", "Flask 2")])
+def test_the_store_keeps_the_printed_numbers(tmp_path, name, slot):
+    text = getattr(facts, name)
+    s = _store(tmp_path)
+    filed = s.wear("Hero", text)
+    assert filed is not None
+    if slot != "Flask 2":
+        assert filed == slot
+    again = _store(tmp_path)  # after a restart
+    assert _facts(again.item("Hero", filed).text) == _facts(text)
+    raw = (tmp_path / wg.FILE_NAME).read_text(encoding="ascii")
+    for word in ("Test", "Requires", "augmented", "Sockets", "Item Level", "Grants"):
+        assert word not in raw
+
+
+def test_an_old_entry_without_numbers_still_loads(tmp_path):
+    old = {"class": "Spears", "rarity": "RARE", "base": "Example Spear", "n": 3,
+           "mods": [{"text": "+5 to Strength", "section": "explicit"}]}
+    jsonfile.write_json(tmp_path / wg.FILE_NAME, {
+        "schema": 1, "characters": {"Hero": {"n": 3, "slots": {"Weapon 1": old}}}})
+    s = _store(tmp_path)
+    p = item_parser.parse(s.item("Hero", "Weapon 1").text)
+    assert p.damage == () and p.attacks_per_second is None and p.unread == []
+    assert [m.text for m in p.mods] == ["+5 to Strength"]
+    assert "printed" not in s.worn("Hero")["Weapon 1"]
+    # the next wear writes the numbers of the new item only
+    s.wear("Hero", facts.ROBE)
+    slots = _store(tmp_path).worn("Hero")
+    assert "printed" not in slots["Weapon 1"] and slots["Body Armour"]["printed"]["armour"] == 1647
+
+
+def test_stored_numbers_are_numbers_only_and_bounded():
+    junk = {"damage": [{"type": "physical", "min": 1, "max": 5, "name": "Test Thorn"}] * 50,
+            "attacks_per_second": "fast", "armour": True, "evasion": -4, "spirit": 10 ** 9,
+            "energy_shield": float("nan"), "quality": 20, "note": "Test Thorn",
+            "flask_recovery": {"life": 5, "seconds": "x", "who": "Test Thorn"}}
+    got = wg.clean_printed(junk)
+    assert got == {"quality": 20, "flask_recovery": {"life": 5}}  # too many ranges: none
+    junk["damage"] = junk["damage"][:2]
+    assert wg.clean_printed(junk)["damage"] == [{"type": "physical", "min": 1, "max": 5}] * 2
+    for bad in ({"type": "Test Thorn", "min": 1, "max": 2}, {"type": "fire", "min": 3, "max": 2},
+                {"type": "fire", "min": 1}, "x"):
+        # one bad range drops the whole weapon damage, never half of it
+        assert "damage" not in wg.clean_printed({"damage": [junk["damage"][0], bad]})
+    for bad in (None, [], "x", {}):
+        assert wg.clean_printed(bad) == {}
+
+
+def test_worn_copies_are_independent(tmp_path):
+    s = _store(tmp_path)
+    s.wear("Hero", facts.SPEAR)
+    s.worn("Hero")["Weapon 1"]["printed"]["damage"].clear()
+    assert len(s.worn("Hero")["Weapon 1"]["printed"]["damage"]) == 2
+
+
+def test_the_rebuilt_text_has_both_name_lines_of_a_rare_or_unique():
+    """Path of Building reads a rare's or unique's base from the line after
+    its name; with one line only it refused the worn item, so no worn
+    compare ever had PoB numbers. The name line is a fixed word."""
+    for text in (facts.SPEAR, UNIQUE_STAFF):
+        before = item_parser.parse(text)
+        lines = wg.item_text(wg.entry_of(text)).split("\n")
+        assert lines[2:4] == [wg.NAME_LINE, before.base]
+        after = item_parser.parse("\n".join(lines))
+        assert (after.name, after.base) == (wg.NAME_LINE, before.base)
+        assert wg.as_item(wg.entry_of(text)).name is None
+    magic = wg.item_text(wg.entry_of(MAGIC_BOOTS))
+    assert wg.NAME_LINE not in magic and "\nExample Boots\n" in magic
+
+
+# -- review of 7a62654d
+
+@pytest.mark.parametrize("big", [int("9" * 401), -int("9" * 401), 1e300, float("nan"),
+                                 float("inf"), float("-inf")])
+def test_absurd_stored_numbers_never_stop_the_load(tmp_path, big):
+    entry = {"class": "Bows", "rarity": "RARE", "base": "Short Bow", "n": big,
+             "mods": [{"text": "+5 to Strength", "section": "explicit"}],
+             "printed": {**{k: big for k, _line in wg.PRINTED},
+                         "damage": [{"type": "fire", "min": big, "max": big}],
+                         "flask_recovery": {"life": big, "mana": 5, "seconds": big}}}
+    p = tmp_path / "worn_gear.json"
+    p.write_text(json.dumps({"schema": big, "characters": {
+        "Tester": {"n": big, "slots": {"Weapon 1": entry}}}}), encoding="utf-8")
+    worn = wg.WornGear(p).worn("Tester")["Weapon 1"]
+    assert worn["printed"] == {"flask_recovery": {"mana": 5}}
+
+
+def _held(item_class, tag="a"):
+    return ("Item Class: %s\nRarity: Rare\nTest %s\nTest Base\n--------\nItem Level: 40\n"
+            "--------\n+5 to Strength\n" % (item_class, tag))
+
+
+@pytest.mark.parametrize("first,second,left", [
+    ("Shields", "Two Hand Maces", {"Weapon 1": "Two Hand Maces"}),
+    ("Two Hand Maces", "Shields", {"Weapon 2": "Shields"}),
+    ("Foci", "Staves", {"Weapon 1": "Staves"}),
+    ("Quivers", "Bows", {"Weapon 1": "Bows", "Weapon 2": "Quivers"}),
+    ("Bows", "Quivers", {"Weapon 1": "Bows", "Weapon 2": "Quivers"}),
+    ("Quivers", "Crossbows", {"Weapon 1": "Crossbows"}),
+    ("Crossbows", "Quivers", {"Weapon 2": "Quivers"}),
+    ("Quivers", "One Hand Maces", {"Weapon 1": "One Hand Maces"}),
+    ("Bows", "Shields", {"Weapon 2": "Shields"}),
+    ("Wands", "Foci", {"Weapon 1": "Wands", "Weapon 2": "Foci"}),
+])
+def test_a_filed_weapon_clears_the_hand_it_cannot_share(tmp_path, first, second, left):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held("Rings"))
+    assert w.wear("Tester", _held(first)) and w.wear("Tester", _held(second))
+    for store in (w, wg.WornGear(tmp_path / "worn_gear.json")):
+        got = {s: e["class"] for s, e in store.worn("Tester").items()}
+        assert got.pop("Ring 1") == "Rings"
+        assert got == left
+
+
+def test_an_unidentified_item_is_never_filed(tmp_path):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held("Gloves"))
+    before = w.worn("Tester")
+    text = "Item Class: Gloves\nRarity: Rare\nStocky Mitts\n--------\nUnidentified\n"
+    assert w.wear("Tester", text) is None
+    assert w.wear("Tester", text, slot="Gloves") is None
+    assert w.worn("Tester") == before
+
+
+# -- the file may hold any JSON: nothing in it stops the core
+
+ODD = [None, True, 0, -1, 1.5, float("nan"), 10 ** 400, "", "x", "\ud800", "a\nb", [], [[]],
+       [None, 1, "x", {}], {}, {"x": 1}, {"text": 1}, [{"text": "+5 to Strength", "section": []}]]
+
+
+def _shapes(odd):
+    """The good document with every value, one at a time, replaced by `odd`."""
+    good = {"schema": 1, "characters": {"Tester": {"n": 1, "slots": {"Weapon 1": {
+        "class": "Bows", "rarity": "RARE", "base": "Short Bow", "n": 1,
+        "mods": [{"text": "+5 to Strength", "section": "explicit"}],
+        "printed": {"quality": 20, "armour": 1, "damage": [{"type": "fire", "min": 1, "max": 2}],
+                    "flask_recovery": {"life": 5, "mana": 5, "seconds": 3}}}}}}}
+
+    def paths(node, at=()):
+        yield at
+        items = (node.items() if isinstance(node, dict)
+                 else enumerate(node) if isinstance(node, list) else ())
+        for k, v in items:
+            yield from paths(v, at + (k,))
+
+    for path in paths(good):
+        doc = json.loads(json.dumps(good))
+        if not path:
+            yield path, odd
+            continue
+        node = doc
+        for k in path[:-1]:
+            node = node[k]
+        node[path[-1]] = odd
+        yield path, doc
+
+
+@pytest.mark.parametrize("odd", ODD, ids=range(len(ODD)))
+def test_no_shape_of_the_file_raises(tmp_path, monkeypatch, odd):
+    monkeypatch.setattr(jsonfile.os, "fsync", lambda fd: None)  # hundreds of saves
+    p = tmp_path / "worn_gear.json"
+    bad = []
+    for path, doc in _shapes(odd):
+        jsonfile.bak_path(p).unlink(missing_ok=True)
+        p.write_text(json.dumps(doc), encoding="utf-8")
+        try:
+            w = wg.WornGear(p)
+            for name in w.characters():
+                for slot in w.worn(name):
+                    item_parser.parse(w.item(name, slot).text)
+            w.wear("Other", _held("Rings"))  # the next save holds all of it
+        except Exception as e:  # noqa: BLE001 - the test names every shape
+            bad.append((path, type(e).__name__))
+    assert bad == []
+
+
+def _planned(*nodes):
+    spec = model.TreeSpec(nodes=(1, 2) + nodes)
+    return model.Build(raw_xml="", specs=(spec,), active_spec_index=0)
+
+
+GIANTS, INSTRUMENTS, ARCHERY, WILDS = 32349, 20701, 55208, 61942
+
+
+@pytest.mark.parametrize("main,off,node,both", [
+    ("Two Hand Maces", "Shields", GIANTS, True),
+    ("Two Hand Axes", "Foci", GIANTS, True),
+    ("Two Hand Swords", "One Hand Maces", GIANTS, True),
+    ("Two Hand Maces", "Quivers", GIANTS, False),
+    ("Crossbows", "Shields", GIANTS, False),
+    ("Quarterstaves", "Shields", GIANTS, False),
+    ("Staves", "Foci", INSTRUMENTS, True),
+    ("Staves", "Shields", INSTRUMENTS, False),
+    ("Quarterstaves", "Foci", INSTRUMENTS, False),
+    ("Bows", "Wands", ARCHERY, True),
+    ("Bows", "Quivers", ARCHERY, True),
+    ("Bows", "Shields", ARCHERY, False),
+    ("Talismans", "Sceptres", WILDS, True),
+    ("Talismans", "Foci", WILDS, False),
+    ("Two Hand Maces", "Shields", WILDS, False),
+])
+def test_a_passive_of_the_build_keeps_its_pair(tmp_path, main, off, node, both):
+    for i, order in enumerate((((main, "Weapon 1"), (off, "Weapon 2")),
+                               ((off, "Weapon 2"), (main, "Weapon 1")))):
+        w = wg.WornGear(tmp_path / f"{i}.json")
+        for cls, slot in order:
+            assert w.wear("Tester", _held(cls), slot=slot, build=_planned(node)) == slot
+        assert len(w.worn("Tester")) == (2 if both else 1)
+    if both and off != "Quivers":  # without the passive the first one clears
+        w = wg.WornGear(tmp_path / "plain.json")
+        w.wear("Tester", _held(off), slot="Weapon 2", build=_planned())
+        w.wear("Tester", _held(main), build=_planned())
+        assert list(w.worn("Tester")) == ["Weapon 1"]
+
+
+def test_a_unique_sceptre_never_goes_with_a_talisman(tmp_path):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held("Sceptres").replace("Rare", "Unique"), slot="Weapon 2")
+    w.wear("Tester", _held("Talismans"), build=_planned(WILDS))
+    assert list(w.worn("Tester")) == ["Weapon 1"]
+
+
+@pytest.mark.parametrize("main,off,node", [("Bows", "Wands", ARCHERY),
+                                           ("Talismans", "Sceptres", WILDS)])
+def test_the_passives_off_hand_is_filed_beside_the_worn_weapon(tmp_path, main, off, node):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    b = _planned(node)
+    w.wear("Tester", _held(main), build=b)
+    first, second = _held(off), _held(off, "b").replace("+5", "+9")
+    w.note_compared("Tester", "Weapon 1", first)  # the check's headline was the other hand
+    assert w.wear("Tester", first, build=b) == "Weapon 2"
+    assert w.wear("Tester", second, build=b) == "Weapon 2"  # a new one replaces the old one
+    assert w.worn("Tester")["Weapon 1"]["class"] == main
+    assert w.wear("Tester", second, slot="Weapon 1", build=b) == "Weapon 1"  # asked for
+    w.wear("Tester", _held(main), build=b)
+    assert w.wear("Tester", first, build=_planned()) == "Weapon 1"  # no such passive
+
+
+def test_a_unique_sceptre_replaces_the_talisman(tmp_path):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held("Talismans"), build=_planned(WILDS))
+    for rarity in ("Unique", "Relic"):
+        text = _held("Sceptres").replace("Rare", rarity)
+        assert w.choose_slot("Tester", text, build=_planned(WILDS)) == "Weapon 1"
+
+
+@pytest.mark.parametrize("off", ["Spears", "Wands"])
+def test_giants_blood_does_not_allow_every_off_hand(tmp_path, off):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held(off), slot="Weapon 2")
+    w.wear("Tester", _held("Two Hand Maces"), build=_planned(GIANTS))
+    assert list(w.worn("Tester")) == ["Weapon 1"]
