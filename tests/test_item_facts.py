@@ -4,6 +4,7 @@ CONSTRUCTED texts only (item_facts_fixtures.py); no clipboard, no network.
 """
 
 import json
+import time
 
 import item_facts_fixtures as F
 import pytest
@@ -279,3 +280,49 @@ def test_a_number_of_thousands_of_digits_does_not_raise():
                  f'{{ Prefix Modifier "Test" (Tier: {big}) }}\n+30 to maximum Life\n')
     assert p.item_level is None and p.quality is None and p.mods[0].tier is None
     assert kinds(p) == ["quality"]
+
+
+# -- hostile clipboard text: the work grows with the text, not its square
+
+class _Counted:
+    """A pattern that counts its match() calls."""
+
+    def __init__(self, pattern):
+        self.pattern, self.calls = pattern, 0
+
+    def match(self, *args):
+        self.calls += 1
+        return self.pattern.match(*args)
+
+
+@pytest.mark.parametrize("line", ["(", "(x", "(a (b) c", "x)", "+5 to Strength (rune)"])
+def test_brackets_are_matched_in_one_pass(monkeypatch, line):
+    counted = _Counted(it._ADV_HEADER_RE)
+    monkeypatch.setattr(it, "_ADV_HEADER_RE", counted)
+    n = 1500
+    it.parse(GEAR % "\n".join([line] * n))
+    assert counted.calls <= 3 * n
+
+
+@pytest.mark.parametrize("blank", [" ", "\t", chr(0xA0)])
+def test_a_long_blank_run_in_a_header_is_cheap(blank):
+    # processor time, not the clock: it was over 10 s, and is a few ms
+    start = time.process_time()
+    p = it.parse(GEAR % ('{ Prefix Modifier "Test' + blank * 60000 + 'Name" (Tier: 3) }\n'
+                         "+12 to Strength"))
+    assert time.process_time() - start < 3
+    assert (p.mods[0].kind, p.mods[0].tier, p.mods[0].name) == ("prefix", 3, "Test Name")
+
+
+def test_nested_and_neighbouring_reminders():
+    p = it.parse(GEAR % "+30 to maximum Life\n(a\n(b\nc)\nd)\n+12 to Strength\n(open\n(e\nf)\n"
+                        "+9 to Dexterity")
+    assert [m.text for m in p.mods] == ["+30 to maximum Life", "+12 to Strength",
+                                        "+9 to Dexterity"]
+    assert p.unread == [{"kind": "line", "text": "(open"}]
+
+
+def test_waystone_monster_counts_are_known():
+    p = it.parse("Item Class: Waystones\nRarity: Normal\nTest Waystone\n--------\n"
+                 "Magic Monsters: +20% (augmented)\nRare Monsters: +10% (augmented)\n")
+    assert p.unread == [] and len(p.properties) == 2

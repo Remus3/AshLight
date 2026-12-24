@@ -140,14 +140,19 @@ Decision:
 6. The plan's note under a worn compare (cardparts/worn.py) covers every
    verdict code of wave 83: unsure, later and unusable each add one line in
    words, and the worn compare keeps its own verdict and head.
-7. Filing a weapon clears the worn item its other hand can't hold with it:
-   a two-hander clears Weapon 2, an off-hand clears a two-hander, and a
-   quiver stays only with a bow. The pinned Path of Building accepts four
-   more pairs, each only with a passive or a unique: bow and wand, staff and
-   focus, talisman and sceptre, and a two-handed axe, mace or sword in one
-   hand. The store knows no passives, so those pairs clear too, and the
-   cleared slot falls back to the build's planned item. A missing worn item
-   is honest; one the player can't be holding is not.
+7. Filing a hand item clears the other hand's item when the two can't be
+   held together: a two-hander clears Weapon 2, an off-hand clears a
+   two-hander, and a quiver stays only with a bow. A pair that needs a
+   passive stays when the loaded build allocates it: Giant's Blood (a
+   two-handed axe, mace or sword with anything but a quiver), Instruments of
+   Power (staff and focus), Arcane Archery (bow and wand), Lord of the Wilds
+   (talisman and a sceptre that is not unique). The rules and the node ids
+   are read from the pinned Path of Building. A passive a unique grants, or
+   one the build only plans, is not told apart. A cleared slot falls back to
+   the build's planned item. A missing worn item is honest; one the player
+   can't be holding is not.
+8. The file may hold any JSON: a value of the wrong type is dropped at load
+   and never stops the core.
 
 Alternatives: store the DPS alone (the page could not say which part
 differs, and a later rule may need the parts); store the raw property lines

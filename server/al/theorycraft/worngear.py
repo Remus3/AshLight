@@ -114,7 +114,7 @@ def _count(value):
 def clean_mods(mods):
     """Bounded [{"text", "section"}] from parsed Mods or stored dicts."""
     out = []
-    for m in mods or ():
+    for m in mods if isinstance(mods, (list, tuple)) else ():
         if isinstance(m, dict):
             text, section = m.get("text"), m.get("section")
         elif isinstance(m, item_parser.Mod):
@@ -124,7 +124,7 @@ def clean_mods(mods):
         text = _text(text, MAX_TEXT)
         if not text:
             continue
-        section = section if section in _TAGGED else _EXPLICIT
+        section = section if isinstance(section, str) and section in _TAGGED else _EXPLICIT
         out.append({"text": text, "section": section})
         if len(out) >= MAX_MODS:
             break
@@ -294,17 +294,34 @@ def _class_slots(item_class):
     return evaluate.slots_for_class(item_class)
 
 
-def _hands_clash(main_class, off_class):
-    """True when the two classes can't be held together. A two-handed
-    weapon leaves no other hand and a quiver goes with a bow only. The other
-    pairs the pinned Path of Building accepts (bow and wand, staff and
-    focus, talisman and sceptre, a two-handed axe, mace or sword in one
-    hand) each need a passive or a unique; the store knows neither, so they
-    clash here (decision 0052)."""
-    main, off = ((c or "").strip().lower().rstrip("s") for c in (main_class, off_class))
+# The pairs of a two-handed weapon and an off-hand that one passive allows:
+# passive node id -> (Weapon 1 classes, Weapon 2 classes; None: any but a
+# quiver). Read from the pinned Path of Building (IsItemValidForSlot); each
+# id names the same passive in every cached tree version that has it.
+PASSIVE_PAIRS = {
+    32349: (("two hand axe", "two hand mace", "two hand sword"), None),  # Giant's Blood
+    20701: (("staff", "stave"), ("focus", "foci")),  # Instruments of Power
+    55208: (("bow",), ("wand",)),  # Arcane Archery
+    61942: (("talisman",), ("sceptre",)),  # Lord of the Wilds: no unique sceptre
+}
+
+
+def _hands_clash(main_entry, off_entry, build=None):
+    """True when the two worn entries can't be held together: a two-handed
+    weapon leaves no other hand unless `build` allocates the passive that
+    allows the pair, and a quiver goes with a bow only."""
+    main, off = ((e.get("class") or "").strip().lower() for e in (main_entry, off_entry))
+    main, off = (c if c == "focus" else c.rstrip("s") for c in (main, off))
     if off == "quiver":
         return main != "bow"
-    return not _one_hand(main_class)
+    if _one_hand(main_entry.get("class")):
+        return False
+    spec = build.active_spec if build is not None else None
+    for node in set(spec.nodes if spec is not None else ()) & set(PASSIVE_PAIRS):
+        mains, offs = PASSIVE_PAIRS[node]
+        if main in mains and (offs is None or off in offs):
+            return off == "sceptre" and node == 61942 and off_entry.get("rarity") == "UNIQUE"
+    return True
 
 
 def _clean_doc(doc):
@@ -433,7 +450,8 @@ class WornGear:
         """File `item` (item text or a ParsedItem) as the worn item of its
         slot for `character` and save. Returns the slot, or None when the
         item is not gear or is not identified (nothing changes then). A
-        weapon also clears the worn item its other hand can't hold with it."""
+        weapon also clears the worn item its other hand can't hold with it
+        (`build`: its passives may allow the pair)."""
         item = _parsed(item)
         if item is None or not item.identified:
             return None
@@ -447,8 +465,8 @@ class WornGear:
             rows["n"] = _count(rows.get("n")) + 1
             entry["n"] = rows["n"]
             rows["slots"][s] = entry
-            hands = [(rows["slots"].get(h) or {}).get("class") for h in HANDS]
-            if s in HANDS and all(hands) and _hands_clash(*hands):
+            hands = [rows["slots"].get(h) for h in HANDS]
+            if s in HANDS and all(hands) and _hands_clash(*hands, build=build):
                 del rows["slots"][HANDS[1 - HANDS.index(s)]]
             self._by[name] = rows
             while len(self._by) > MAX_CHARACTERS:

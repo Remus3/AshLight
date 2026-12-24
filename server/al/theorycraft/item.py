@@ -98,6 +98,7 @@ _KNOWN_KEYS = frozenset((
     "chance to block", "weapon range", "grants skill", "radius", "limited to", "stack size",
     "charm slots", "requires class", "area level", "item quantity", "item rarity",
     "monster effectiveness", "monster level", "monster rarity", "monster pack size",
+    "magic monsters", "rare monsters",
     "pack size", "revives available", "waystone tier", "waystone drop chance"))
 # help sentences the game prints under an item, and flavour text (quoted, or
 # trailing off): the only sentences of a plain item that are not reported
@@ -324,6 +325,7 @@ def _is_marker(line):
 
 def _parse_header(text):
     """(type words, name, tier, tags) from an advanced `{ ... }` body."""
+    text = " ".join(text.split())  # the split below is quadratic on a blank run
     parts = [p.strip() for p in re.split(r"\s+" + EM_DASH + r"\s+|\s+-\s+", text)]
     first = parts[0] if parts else ""
     tier_m = _TIER_RE.search(first)
@@ -409,6 +411,7 @@ def _body(item, lines, state):
     """Classify the lines of one non-header section."""
     header = None
     in_reqs = False
+    reminder_ends = None  # _reminder_ends(lines), once a line needs it
     reminder_end = 0  # the lines before this one belong to a reminder text
     section_has_mods = False
     for at_line, raw in enumerate(lines):
@@ -427,7 +430,9 @@ def _body(item, lines, state):
             continue
         low = line.lower()
         if line.startswith("(") and line.count("(") > line.count(")"):
-            reminder_end = _reminder_end(lines, at_line)
+            if reminder_ends is None:
+                reminder_ends = _reminder_ends(lines)
+            reminder_end = reminder_ends.get(at_line, 0)
             if not reminder_end:  # never closed: the next lines still count
                 _unread_line(item, line)
             continue
@@ -515,17 +520,20 @@ def _unread_line(item, line):
         item.note_unread("line", line)
 
 
-def _reminder_end(lines, start):
-    """The index after the line that closes the bracket opened on line
-    `start`, or 0 when this section (or the next header) comes first."""
-    depth = 0
-    for i in range(start, len(lines)):
-        if _ADV_HEADER_RE.match(lines[i]):
-            break
-        depth += lines[i].count("(") - lines[i].count(")")
-        if depth <= 0:
-            return i + 1
-    return 0
+def _reminder_ends(lines):
+    """{index of a line: the index after the line that closes its bracket};
+    a line whose bracket stays open up to the next header or the section's
+    end is not in it. One pass: a clipboard text can be 64 KB of "("."""
+    ends, still_open, depth = {}, [], 0
+    for i, line in enumerate(lines):
+        if _ADV_HEADER_RE.match(line):
+            still_open = []
+            continue
+        still_open.append((i, depth))
+        depth += line.count("(") - line.count(")")
+        while still_open and depth <= still_open[-1][1]:
+            ends[still_open.pop()[0]] = i + 1
+    return ends
 
 
 def _has_tag(line):
