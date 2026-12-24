@@ -409,15 +409,28 @@ allows_unique; decision 0115.
      live test compares both. Lightning Mastery for Lightning Attunement at
      Acts 5 and 6 failed (Spark 102 against 108, Lightning Arrow 16 against
      20) and is dropped: Attunement stays to the endgame.
-- Measured (pin v0.26.0, points 1 to 14, before Multishot I left): 99
-  class, toggle and level rankings. The top pick differs from the one before this amendment
-  in 33 and the order in 76; at most 10 candidates; the slowest Generate
-  took 7.2 s of its 60 s. Causes: levels 5, 25, 35 and others now score the
-  stage the player sees (point 12); level 20 gems are gone; at Act 3 Spark
-  (139) passes Arc (119) on tree 1_0; Mace Strike, Skeletal Warrior and the
-  Act 1 Rain of Arrows left the templates; the witch's Sniper passes her
-  Frost Mage from Acts 5 and 6 on. The numbers compare candidates; they do
-  not say a build is the best one.
+- Measured (pin v0.26.0, points 1 to 14 and without Multishot I, 70 stage
+  and skill scores). Method: each stage and skill is scored once by PoB;
+  generate() then ranks those scores, at the commit before this amendment
+  with its own scores and now with these. The cases are any class and each
+  of the four classes at no level and at levels 5, 15 to 95 (55), and any
+  class with each of the four style choices set to yes (44), 99 in all. A
+  top pick differs when its template or skill differs; an order differs
+  when the list of template and skill pairs does.
+- Result: the top pick differs in 45 of 99 and the order in 82. The style
+  cases have the same top pick as any class alone, so without them it is
+  25 of 55: Witch 10, any class 5, Sorceress 5, Warrior 3, Ranger 2. The
+  template of the top pick never changes, only its skill or stage. At most
+  10 candidates; the slowest Generate took 7.2 s of its 60 s on a first
+  run and 3.1 s when measured last.
+- Causes: levels 5, 25, 35 and others now score the stage the player sees
+  (point 12); level 20 gems are gone; at Act 3 Spark (139) passes Arc (119)
+  on tree 1_0; without Multishot I Spark also leads in Acts 5 and 6 (207
+  against 188) and early maps (337 against 317), and Arc in the endgame
+  (1,213 against 797); Mace Strike, Skeletal Warrior and the Act 1 Rain of
+  Arrows left the templates; the witch's Sniper passes her Frost Mage from
+  Acts 5 and 6 on. The numbers compare candidates; they do not say a build
+  is the best one.
 - Multishot I left Spark and Lightning Arrow: it halved their one-target
   score, and groups are not measured. A live test scores every authored
   support with and without it.
