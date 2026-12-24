@@ -131,12 +131,23 @@ Decision:
 5. "I wear this" shows on any gear check, also on one with nothing to
    compare against (no build loaded, plan ahead, slot unknown), and on
    flasks and charms, which are worn but never judged. It does not show on
-   an unidentified item, an item the character cannot use yet, a jewel, a
-   waystone, or a price with no item check. The button then says "Saved as
+   an unidentified item, a jewel, a waystone, or a price with no item check.
+   It hides for an item the character cannot use yet from the moment the
+   core sends the codes "later" and "not yet" (package B, same wave); this
+   package alone still offers it there. The store itself refuses an
+   unidentified item, whoever asks. The button then says "Saved as
    worn" or "Not saved. Try again." until the next press.
 6. The plan's note under a worn compare (cardparts/worn.py) covers every
    verdict code of wave 83: unsure, later and unusable each add one line in
    words, and the worn compare keeps its own verdict and head.
+7. Filing a weapon clears the worn item its other hand can't hold with it:
+   a two-hander clears Weapon 2, an off-hand clears a two-hander, and a
+   quiver stays only with a bow. The pinned Path of Building accepts four
+   more pairs, each only with a passive or a unique: bow and wand, staff and
+   focus, talisman and sceptre, and a two-handed axe, mace or sword in one
+   hand. The store knows no passives, so those pairs clear too, and the
+   cleared slot falls back to the build's planned item. A missing worn item
+   is honest; one the player can't be holding is not.
 
 Alternatives: store the DPS alone (the page could not say which part
 differs, and a later rule may need the parts); store the raw property lines
