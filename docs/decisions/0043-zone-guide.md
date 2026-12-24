@@ -172,3 +172,32 @@ books read 'A book of 2 points' (kind other), with no passive or weapon-set
 claim. Reverses if: the operator pastes the reward or zone text (OA-37), an
 allowed source settles the kind of point, or a skipped area proves to need a
 guide in play.
+
+## Amendment 2026-12-23 (TOWN-CARD-FIX): towns
+
+- No level advice in a town or hideout. `underlevel.is_quiet` is the one
+  check for the under-level line and the guide's advice (point 4). The area
+  id decides: "_town", or "hideout" except a `Map...` id (the snapshot lists
+  monsters in MapHideoutShoreline_Claimable). The zone name is read only
+  without an id, and the snapshot's town flag also counts.
+- In a town `next` is the main-path zone after the furthest one the
+  character entered (`zoneguide.town_next`), the tracker's rule of point 5.
+  It is None when not known: no visits, an any-order act, a later act under
+  way, nothing left, or an earlier main-path zone never entered. That last
+  case still names the zone when the snapshot links it to an entered zone
+  and to no town, so there is one way in.
+- A town's authored words name its first next zone. Once `next` is another
+  zone, `short` is "Next: <zone>", an objective that points at the old zone
+  gives way to the act default and such a layout line is left out; with no
+  known next zone, words pointing at one are left out. A town card whose
+  short names the next zone is headed by the town's name; a zone name too
+  long for "Next: <zone>" stands alone on line 3 under "Next zone:".
+- The tracker knows entered, not finished: a player back in town in the
+  middle of a zone sees the zone after it (design review F1, kept).
+- Outside a town `next` stays the authored way on, visited or not.
+- Alternatives: the first main-path zone not entered (rejected: it names the
+  Trial of the Sekhemas for good when the player passes it by, against the
+  tracker's rule); always the zone after the furthest one (rejected: act 2
+  branches at the caravan, so it would name Deshar with Keth still open).
+- Reverses if: a branch is named too early in play, the blank next zone in
+  act 2 leaves players stuck, or a verified quest line gives the step.
