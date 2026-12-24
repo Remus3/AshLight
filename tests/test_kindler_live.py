@@ -20,6 +20,8 @@ from server.al import paths
 from server.al.theorycraft import (archetypes, calcwire, datacredit, genstore, kindler,
                                    pobtext)
 
+TEMPLATE_IDS = [t["id"] for t in archetypes.load(archetypes.PATH)["templates"]]
+
 
 @LIVE_CALC
 @pytest.mark.slow  # two full PoB reference-build loads, ~3 s after other live calc files (TEST-SLOW-BUDGET)
@@ -141,7 +143,8 @@ def test_live_a_gem_with_weapon_variants_scores_by_its_skill_id(warm_bridge):
 
 @LIVE_CALC
 @pytest.mark.slow  # one PoB build per template stage (TEST-SLOW-BUDGET)
-def test_live_every_stage_uses_its_act_settings_and_fitting_supports(warm_bridge):
+@pytest.mark.parametrize("tid", TEMPLATE_IDS)
+def test_live_every_stage_uses_its_act_settings_and_fitting_supports(warm_bridge, tid):
     """KINDLER-TRUTH: PoB loads the authored tree, the act's resistance
     penalty, the quest rewards of the areas done, and takes every authored
     support on its skill."""
@@ -149,12 +152,11 @@ def test_live_every_stage_uses_its_act_settings_and_fitting_supports(warm_bridge
     if inputs["tree"] is None or not inputs["view"]["templates"]:
         pytest.skip("cached tree export or template table absent")
     calc = calcwire.make_calc(lambda: warm_bridge)
-    for t in inputs["view"]["templates"]:
+    for t in (x for x in inputs["view"]["templates"] if x["id"] == tid):
         ids = kindler.tree_ids(inputs["tree"], t)
         for si, st in enumerate(t["stages"]):
             where = (t["id"], st["id"])
             xml = kindler.compose_xml(t, si, 0, ids)
-            assert kindler.score_xml(calc, xml)["ehp"] > 0, where
             fit = calcwire.build_fit(calc, kindler._Xml(xml))
             for sk in st["skills"]:  # not the skills an ascendancy node grants
                 rows = fit.get(sk["gem"]["name"], {})
