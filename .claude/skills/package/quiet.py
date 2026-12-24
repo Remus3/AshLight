@@ -5,7 +5,8 @@
 
 Waits while an AshLight run holds the suite gate, then runs the command at
 below-normal priority (its children inherit that) and returns its exit code.
-Exit 3 = the gate stayed busy or could not be read; nothing was started.
+Exit 3 = the gate stayed busy or could not be read, 127 = no such command;
+nothing was started.
 Never wrap a fleet_suite_gate.py command in it: the gate queues by itself.
 """
 
@@ -29,6 +30,8 @@ def holder():
     """The label of this tree's run that holds the gate, or None."""
     d, mine = gate.gate_dir(), gate.tree_name(str(ROOT))
     for row in gate.gate_state(d, gate.live_slots(d))["holders"]:
+        if row["tree"] == "?":  # its record is still being written: read it again
+            return "a run without a readable name"
         if row["tree"] == mine:
             return row["label"] or "a gated run"
     return None
@@ -78,10 +81,15 @@ def main(argv=None):
     if argv[:1] != ["--"] or len(argv) < 2:
         print(__doc__)
         return 2
+    # which() takes bash and npm.cmd from PATH; Windows alone tries System32 first
+    exe = shutil.which(argv[1])
+    if exe is None:
+        print(f"quiet: command not found: {argv[1]}; put NAME=value settings in "
+              "front of quiet.py", file=sys.stderr)
+        return 127
     if not enter(wait_s):
         return 3
-    # which() takes bash and npm.cmd from PATH; Windows alone tries System32 first
-    return subprocess.run([shutil.which(argv[1]) or argv[1], *argv[2:]]).returncode
+    return subprocess.run([exe, *argv[2:]]).returncode
 
 
 if __name__ == "__main__":

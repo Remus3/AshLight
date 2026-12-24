@@ -3,14 +3,17 @@
 checkout, so the loop parks any item that touches them (decision 0055).
 
     claim.py [--branch NAME] <repo-relative path> ...
+    claim.py --renew [--branch NAME] [<path> ...]
     claim.py --release [--branch NAME] [<path> ...]
 
 A claim belongs to a branch (default: the one checked out here). --release
 drops the paths that branch claimed; with paths, only those, and also an entry
-that was written by hand. A path another branch claimed stays.
+written by hand that no branch claimed. A path another branch claimed stays.
+Claiming an entry written by hand also records its writer as "(hand)", who
+keeps it until `--release --branch "(hand)" <path>`.
 
-"time" moves only when a path is new, so a held path never keeps the file
-alive. A file the loop calls stale (48 h) is replaced, a claim older than that
+"time" moves only for a new path or --renew, which restarts the 48 h of that
+branch's own claims, so a held path never keeps the file alive. A file the loop calls stale (48 h) is replaced, a claim older than that
 ends at the next claim, and a missing file is started; the last release of a
 file with no wave number removes it. Everything runs under the kit's watch
 lock. Exit 0, or 2 on a bad path or an unreadable file (nothing changed).
@@ -34,6 +37,7 @@ import loop_merge  # noqa: E402
 HOLD_REL = loop_merge.WAVE_OWNED_REL
 MAX_S = loop_merge.WAVE_HOLD_MAX_S
 WAIT_S = 30.0
+HAND = "(hand)"  # the unknown writer of an entry no branch recorded
 
 
 def iso(now):
@@ -84,6 +88,18 @@ def _drop(doc, branch, path):
     return True
 
 
+def _new(now):
+    return {"wave": None, "prefixes": [], "time": iso(now), "claims": {}}
+
+
+def _expire(doc, now):
+    """End each branch's claims older than 48 h; "(hand)" has no known age."""
+    for name, held in list(doc["claims"].items()):
+        for p, stamp in list(held.items()):
+            if name != HAND and now - (loop_merge.epoch_of(stamp) or 0) > MAX_S:
+                _drop(doc, name, p)
+
+
 def claim(root, branch, paths, now):
     """([(path, True when it was already held)], a note or "")."""
     doc, seen = _read(root, now)
@@ -91,26 +107,38 @@ def claim(root, branch, paths, now):
     if doc is None or seen["stale"]:
         if doc is not None:
             note = f"replaced a stale hold file ({seen['why']})"
-        doc = {"wave": None, "prefixes": [], "time": iso(now)}
+        doc = _new(now)
     claims = doc.setdefault("claims", {})
-    for name, held in list(claims.items()):
-        for p, stamp in list(held.items()):
-            if now - (loop_merge.epoch_of(stamp) or 0) > MAX_S:
-                _drop(doc, name, p)
+    _expire(doc, now)
     rows = []
     for p in paths:
         old = bool(loop_merge.held_names([p], [h.rstrip("/") for h in doc["prefixes"]]))
         rows.append((p, old))
-        recorded = any(p in held for held in claims.values())
         if p not in doc["prefixes"]:
             doc["prefixes"].append(p)
-            recorded = True
-        if recorded:  # an entry written by hand stays its writer's
-            claims.setdefault(branch, {}).setdefault(p, iso(now))
+        elif not any(p in held for held in claims.values()):
+            claims.setdefault(HAND, {})[p] = iso(now)
+        claims.setdefault(branch, {}).setdefault(p, iso(now))
         if not old:
             doc["time"] = iso(now)
     _write(root, doc)
     return rows, note
+
+
+def renew(root, branch, paths, now):
+    """Restart the 48 h of this branch's claims; (renewed, not its own)."""
+    doc, seen = _read(root, now)
+    mine = (doc or {}).get("claims", {}).get(branch, {})
+    done = [p for p in paths or mine if p in mine]
+    if done:
+        if seen["stale"]:  # the loop dropped the rest already
+            doc = _new(now)
+            doc["prefixes"] = list(done)
+        doc["claims"].setdefault(branch, {}).update(dict.fromkeys(done, iso(now)))
+        _expire(doc, now)
+        doc["time"] = iso(now)
+        _write(root, doc)
+    return done, [p for p in paths if p not in mine]
 
 
 def release(root, branch, paths, now):
@@ -137,9 +165,11 @@ def main(argv=None):
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="*")
     ap.add_argument("--branch")
-    ap.add_argument("--release", action="store_true")
+    how = ap.add_mutually_exclusive_group()
+    how.add_argument("--release", action="store_true")
+    how.add_argument("--renew", action="store_true")
     ns = ap.parse_args(argv)
-    if not ns.paths and not ns.release:
+    if not (ns.paths or ns.release or ns.renew):
         ap.error("name the paths to claim")
     import fleet_headless
     import fleet_watch
@@ -154,7 +184,10 @@ def main(argv=None):
             with fleet_watch.watch_lock((root / HOLD_REL).with_suffix(".lock")):
                 if ns.release:
                     gone, kept = release(root, branch, paths, time.time())
-                    lines = [f"released: {p}" for p in gone] + [f"stays: {p}" for p in kept]
+                    lines = [f"released: {p}" for p in gone] + [f"stays (held by another): {p}" for p in kept]
+                elif ns.renew:
+                    done, other = renew(root, branch, paths, time.time())
+                    lines = [f"renewed: {p}" for p in done] + [f"not yours: {p}" for p in other]
                 else:
                     rows, note = claim(root, branch, paths, time.time())
                     lines = [note] if note else []

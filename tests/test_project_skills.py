@@ -5,6 +5,7 @@ hand; tests/test_shots.py and the live calc tests cover the tools they call."""
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -122,6 +123,51 @@ def test_release_drops_only_the_callers_own_paths(tmp_path):
     assert _doc(p)["prefixes"] == ["web"]
 
 
+def test_a_hand_written_entry_outlives_one_branchs_release(tmp_path):
+    claim = _load("package/claim.py")
+    p, _ = _hold(tmp_path, ["x.py", "solo.py"], 1)
+    for branch in ("one", "two"):
+        assert claim.claim(tmp_path, branch, ["x.py"], NOW)[0] == [("x.py", True)]
+    assert {b for b, held in _doc(p)["claims"].items() if "x.py" in held} == {
+        "one", "two", claim.HAND}
+    assert claim.release(tmp_path, "one", ["x.py"], NOW) == ([], ["x.py"])
+    assert claim.release(tmp_path, "two", [], NOW) == ([], ["x.py"])
+    assert "x.py" in _doc(p)["prefixes"]
+    # the hand hold has no age of its own: only the file's age or a release ends it
+    claim.claim(tmp_path, "one", ["b.py"], NOW + 40 * HOUR)
+    claim.claim(tmp_path, "one", ["c.py"], NOW + 60 * HOUR)
+    assert "x.py" in _doc(p)["prefixes"]
+    assert claim.release(tmp_path, claim.HAND, ["x.py"], NOW) == (["x.py"], [])
+    assert _doc(p)["prefixes"] == ["solo.py", "b.py", "c.py"]
+
+
+def test_renew_moves_only_the_callers_own_claims(tmp_path):
+    claim = _load("package/claim.py")
+    p, _ = _hold(tmp_path, ["web"], 1)
+    claim.claim(tmp_path, "one", ["a.py", "a2.py"], NOW)
+    claim.claim(tmp_path, "two", ["b.py"], NOW + 10 * HOUR)
+    later = NOW + 40 * HOUR
+    assert claim.renew(tmp_path, "one", ["a.py", "b.py"], later) == (["a.py"], ["b.py"])
+    doc = _doc(p)
+    assert doc["claims"] == {"one": {"a.py": claim.iso(later), "a2.py": claim.iso(NOW)},
+                             "two": {"b.py": claim.iso(NOW + 10 * HOUR)}}
+    assert doc["time"] == claim.iso(later) and doc["prefixes"] == ["web", "a.py", "a2.py", "b.py"]
+    claim.claim(tmp_path, "one", ["c.py"], NOW + 70 * HOUR)
+    assert _doc(p)["prefixes"] == ["web", "a.py", "c.py"]
+
+
+def test_renew_ends_nothing_new_and_revives_no_stale_file(tmp_path):
+    claim = _load("package/claim.py")
+    p, old = _hold(tmp_path, ["web"], 1)
+    assert claim.renew(tmp_path, "one", [], NOW) == ([], [])
+    assert _doc(p)["time"] == old
+    claim.claim(tmp_path, "one", ["a.py"], NOW)
+    claim.claim(tmp_path, "two", ["b.py"], NOW)
+    late = NOW + 60 * HOUR
+    assert claim.renew(tmp_path, "one", [], late) == (["a.py"], [])
+    assert _doc(p)["prefixes"] == ["a.py"] and _doc(p)["wave"] is None
+
+
 def test_claim_refuses_a_path_outside_the_repo():
     claim = _load("package/claim.py")
     assert claim.clean("server\\al\\core.py") == "server/al/core.py"
@@ -161,7 +207,29 @@ def test_quiet_starts_nothing_when_the_gate_cannot_be_read(monkeypatch):
     def broken(*_):
         raise OSError("gate folder")
     monkeypatch.setattr(quiet.gate, "gate_state", broken)
-    assert quiet.main(["--", "no-such-command"]) == 3
+    assert quiet.main(["--", sys.executable, "-c", "raise SystemExit(9)"]) == 3
+
+
+def test_quiet_names_a_missing_command(monkeypatch, capsys):
+    quiet = _load("package/quiet.py")
+    monkeypatch.setattr(quiet, "enter", lambda *_: True)  # never the live gate
+    assert quiet.main(["--", "no-such-command"]) == 127
+    assert "no-such-command" in capsys.readouterr().err
+
+
+def test_quiet_takes_a_half_written_slot_for_busy(tmp_path, monkeypatch):
+    quiet = _load("package/quiet.py")
+    monkeypatch.setattr(quiet.gate, "gate_dir", lambda *_: tmp_path)
+    assert quiet.holder() is None
+    slot = tmp_path / "slot-0.lock"
+    slot.write_text('{"cmd": "x", "tr', encoding="ascii")
+    assert quiet.holder()
+    waits = []
+
+    def written(s):
+        waits.append(s)
+        slot.unlink()
+    assert quiet.wait_free(60, sleep=written) and len(waits) == 1
 
 
 def test_quiet_knows_its_tree_by_the_gates_own_name(monkeypatch):

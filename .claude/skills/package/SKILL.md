@@ -23,7 +23,8 @@ python .claude/skills/package/claim.py <path> ...
 It prints `already held` for a path another package claimed first: read that
 package's branch before you edit the file, or leave the file to it. A missing
 or stale hold file is started new. The claim belongs to your branch and ends
-when the integrator releases it after the merge; if you drop the work, run
+when the integrator releases it after the merge, or after 48 h: work that runs
+longer renews it with `claim.py --renew` before then. If you drop the work, run
 `python .claude/skills/package/claim.py --release` yourself.
 
 **Progress**, at the start and after each step (pct 100 and `done` at the end):

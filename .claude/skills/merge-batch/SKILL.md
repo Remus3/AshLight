@@ -50,7 +50,8 @@ claims hook refuses an owner id held in a shell variable). `<OWNER>` is
    repeat step 3.
 6. **Release** the claims of each branch that landed, never a deferred one's:
    `python .claude/skills/package/claim.py --release --branch <branch>`.
-   Name the paths too when the package held them by hand.
+   When the package had also written its hold by hand, end that one too:
+   the same command with `--branch "(hand)" <its paths>`.
 
 Report the merge commits, the suite counts, anything deferred with its
 failing test, and the tree the suite passed on (`git rev-parse main^{tree}`),
