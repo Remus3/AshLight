@@ -4,7 +4,8 @@ itself a finding.
 A local source: no request. It reads the rescue log that
 tools/suite_confirm.py writes, under the tree root it is given (ctx["root"];
 else this checkout, only when ctx["live"] is true). A test rescued LIMIT
-times within WINDOW_S gives one finding of kind timingrescue: row
+times within WINDOW_S (B1, in FIRST_TIME, at its first rescue, because such a
+red counts for decision 0060's split) gives one finding of kind timingrescue: row
 TIMING-RESCUE-<TEST>-<YYYYMMDD>. A test is reported once per WINDOW_S (its
 last report time is kept in this source's own data). Filing, and the HALT
 check, is tools/watch_file.py's. Python stdlib only.
@@ -23,6 +24,7 @@ for _p in (str(ROOT), str(ROOT / "tools")):
 NAME = "gate-rescue"
 KIND = "timingrescue"
 LIMIT = 5
+FIRST_TIME = ("tests/test_budgets.py::test_real_loop_body_10_s_worst_case_under_half_percent",)
 WINDOW_S = 7 * 86400
 LEDGER_REL = Path("ops/loop/control/gate_rescues.jsonl")
 
@@ -69,7 +71,7 @@ def check(state, now, fetch, ctx):
             if isinstance(v, (int, float)) and now - v < WINDOW_S}
     found = []
     for node, n in sorted(rescues(root, now).items()):
-        if n < LIMIT or node in told:
+        if n < (1 if node in FIRST_TIME else LIMIT) or node in told:
             continue
         told[node] = now
         tok = token_of(node)

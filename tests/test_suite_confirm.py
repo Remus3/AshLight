@@ -19,14 +19,28 @@ import suite_run  # noqa: E402
 import watch_rows  # noqa: E402
 from watch_sources import gate_rescue  # noqa: E402
 
-ID = "tests/test_budgets.py::test_real_loop_body"
+ID = "tests/test_budgets.py::test_real_loop_body_10_s_worst_case_under_half_percent"
 GREEN = ("parallel", False, 0, "9 passed in 1.00s\n")
 NOW = dt.datetime(2026, 12, 24, 12, 0, tzinfo=dt.timezone.utc)
 
 
-def _red(ids=(ID,), errors=0):
+STMT = "assert share < 0.005 * fleet_test_guard.load_factor() + clock.step / wall, ("
+
+
+def _section(node, stmt=STMT, left="0.0092", exc="AssertionError", more=""):
+    """One failure as pytest prints it."""
+    path, name = node.split("::", 1)
+    return (f"____________ {name} ____________\n\n    def {name.split('[')[0]}():\n"
+            f">       {stmt}\nE       AssertionError: a message\n"
+            f"E       assert {left} < 0.005\n{more}\n"
+            f"{path.replace('/', chr(92))}:445: {exc}\n")
+
+
+def _red(ids=(ID,), errors=0, sections=None):
     lines = [f"FAILED {i} - AssertionError: slow" for i in ids]
-    return ("=========== short test summary info ===========\n" + "\n".join(lines)
+    body = "".join(_section(i) for i in ids) if sections is None else sections
+    return ("=========== FAILURES ===========\n" + body
+            + "=========== short test summary info ===========\n" + "\n".join(lines)
             + f"\n{len(ids)} failed, 3 passed{f', {errors} error' if errors else ''} in 2.00s\n")
 
 
@@ -113,6 +127,81 @@ def test_an_unwritable_log_stays_red(tmp_path):
     assert _confirm(tmp_path)[0] is False
 
 
+E2E = "tests/test_math_e2e_live.py::test_augment_stage_within_press_budget"
+PRESS = 'assert took <= BUDGET["press_s"], took'
+ITEM = "tests/test_math_e2e_live.py::test_item_check_deltas_come_from_pob[body_upgrade]"
+LEG = "tests/test_fullstack.py::test_fullstack_calc_on_leg"
+CEILING = ("____________ test_real_loop_body_10_s_worst_case_under_half_percent ____________\n"
+           "slow-test budget: the call took 32.10 s, over the 30.00 s ceiling for a "
+           "slow-marked test; make it faster (TEST-SLOW-BUDGET)\n")
+
+
+@pytest.mark.parametrize("node,section", [
+    (ID, _section(ID)),
+    (ID, CEILING),
+    (E2E, _section(E2E, PRESS, "16.05"))])
+def test_proven_time_limits_are_recognised(node, section):
+    assert sc.time_limit(node, _red([node], sections=section))
+
+
+@pytest.mark.parametrize("section", [
+    # tonight's real case: PoB's EHP differs, in a test that carries the timing mark
+    _section(E2E, 'assert best["ehp"]["old"] == pytest.approx(out["TotalEHP"], rel=1e-3)',
+             "31661.47"),
+    _section(E2E, 'assert result["verdict"] == verdict, (name, best)', "'downgrade'"),
+    _section(E2E, PRESS, "None"),                           # no measured time
+    _section(E2E, PRESS, "16.05", exc="TypeError"),
+    _section(E2E, PRESS, "16.05", exc="BridgeError"),
+    _section(E2E, PRESS, "16.05", more="During handling of the above exception, another"
+                                       " exception occurred:\n"),
+    _section(E2E, 'assert took <= BUDGET["press_s"] or broken', "16.05"),
+    _section(E2E.replace("e2e_live", "other"), PRESS, "16.05"),   # raised elsewhere
+    "",                                                     # no section at all
+    _section(E2E, PRESS, "16.05") * 2])                     # which one is it
+def test_a_wrong_value_a_crash_or_an_unknown_reason_stays_red(tmp_path, section):
+    text = _red([E2E], sections=section)
+    assert sc.time_limit(E2E, text) is None
+    ok, made, out, led = _confirm(tmp_path, results=[GREEN, _phase(text)],
+                                  runs=[(0, f"PASSED {E2E}\n")] * 3)
+    assert ok is False and made == [] and not led.exists() and "time limit" in out
+
+
+@pytest.mark.parametrize("node,section", [
+    # alone it counts as the first press and gets 30 s instead of 12 s
+    (ITEM, _section(ITEM, 'assert took <= BUDGET["first_press_s" if first else "press_s"], took',
+                    "16.05")),
+    # a wait that ran out can be a deadlock as well as load
+    (LEG, _section(LEG, 'assert st.core.last_eval.wait(BUDGET["first_press_s"])', "False",
+                   more="E        +  where False = wait(30.0)\n"))])
+def test_an_order_dependent_budget_and_a_wait_get_no_second_look(node, section):
+    assert sc.time_limit(node, _red([node], sections=section)) is None
+
+
+def test_every_rescued_test_gets_its_own_line(tmp_path):
+    text = _red([ID, E2E], sections=_section(ID) + _section(E2E, PRESS, "16.05"))
+    ok, _made, out, _led = _confirm(tmp_path, results=[GREEN, _phase(text)],
+                                    runs=[(0, f"PASSED {ID}\nPASSED {E2E}\n")] * 3)
+    assert ok and [ln.split()[-1] for ln in out.splitlines()] == [ID, E2E]
+    assert all(ln.startswith("suite_confirm: passed alone") for ln in out.splitlines())
+
+
+def test_one_functional_red_beside_time_reds_stays_red(tmp_path):
+    text = _red([ID, E2E], sections=_section(ID) + _section(
+        E2E, 'assert best["ehp"]["old"] == pytest.approx(out["TotalEHP"], rel=1e-3)', "1.0"))
+    assert _confirm(tmp_path, results=[GREEN, _phase(text)])[:2] == (False, [])
+
+
+def test_the_time_limit_table_matches_the_tests_and_names_no_memory_bound():
+    for key, stmts in sc.TIME_LIMITS.items():
+        path, _, func = key.partition("::")
+        text = (ROOT / path).read_text(encoding="utf-8")
+        assert f"def {func}(" in text, key
+        for stmt in stmts:
+            assert stmt in text, (key, stmt)
+            assert not any(w in stmt for w in ("_mb", "MB", "heap", "peak", "growth",
+                                               ".wait(", " if ")), stmt
+
+
 def _suite(monkeypatch, tmp_path, env):
     """suite_run.run with a red timing phase; (exit code, confirm calls)."""
     calls = []
@@ -140,25 +229,34 @@ def test_only_the_loop_gate_asks_for_a_second_look(monkeypatch, tmp_path):
     assert _suite(monkeypatch, tmp_path, {sc.CONFIRM_ENV: "1", "AL_CI": "1"}) == (1, [])
 
 
-def test_the_loop_gate_sets_the_flag_and_a_release_never_does(monkeypatch):
+def test_only_the_loops_own_gate_sets_the_flag(monkeypatch, tmp_path):
+    """A hand-run preflight and a dependency bump run the plain suite."""
     import al_loop
+    import dependabot_reapply
+    import loop_preflight
     seen = []
 
     def fake(argv, **kw):
         seen.append(kw["env"].get(sc.CONFIRM_ENV))
         return subprocess.CompletedProcess(argv, 0, "", "")
 
-    monkeypatch.delenv(sc.CONFIRM_ENV, raising=False)
+    (tmp_path / "ops" / "loop").mkdir(parents=True)
+    (tmp_path / "ops" / "loop" / "gates.txt").write_text(
+        "python tools/suite_run.py\nnpm test\n")
+    monkeypatch.setenv(sc.CONFIRM_ENV, "1")  # a leftover value is not a request
     monkeypatch.setattr(al_loop.subprocess, "run", fake)
-    al_loop._run_gate(["python", "tools/suite_run.py"], ROOT)
-    al_loop._run_gate(["npm", "test"], ROOT)
+    assert al_loop.Deps(root=tmp_path).gates(tmp_path)[0] is True
     assert seen == ["1", None]
+    seen.clear()
+    loop_preflight.run_gates(tmp_path)
+    dependabot_reapply.default_gates(tmp_path)
+    assert seen == [None] * 4
     for path in (ROOT / "tools").glob("rel*.py"):
         assert sc.CONFIRM_ENV not in path.read_text(encoding="utf-8"), path.name
 
 
 @pytest.mark.slow
-def test_a_real_red_run_and_real_reruns(tmp_path):
+def test_a_real_red_run_and_real_reruns(tmp_path, monkeypatch):
     """Real pytest output and real git: red once, then green alone."""
     repo = tmp_path / "repo"
     (repo / "tests").mkdir(parents=True)
@@ -168,7 +266,9 @@ def test_a_real_red_run_and_real_reruns(tmp_path):
         "import pathlib, pytest\n\npytestmark = pytest.mark.timing\n\ndef test_t():\n"
         f"    p = pathlib.Path({str(count)!r})\n"
         "    n = int(p.read_text()) if p.exists() else 0\n"
-        "    p.write_text(str(n + 1))\n    assert n > 0, 'late'\n")
+        "    p.write_text(str(n + 1))\n    took = 9.5 if n == 0 else 0.1\n"
+        "    assert took <= LIMIT, took\n\nLIMIT = 1.0\n")
+    monkeypatch.setitem(sc.TIME_LIMITS, "tests/test_t.py::test_t", ("assert took <= LIMIT, took",))
 
     def git(*a):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t",
@@ -190,13 +290,59 @@ def test_a_real_red_run_and_real_reruns(tmp_path):
     assert ok is True, out.getvalue()
     assert count.read_text() == "4"
     line = json.loads((repo / sc.LEDGER_REL).read_text())
-    assert line["test"] == "tests/test_t.py::test_t"
+    assert line["test"] == "tests/test_t.py::test_t" and "9.5" in line["why"]
 
 
-def _ledger(root, ages):
+@pytest.mark.slow
+def test_a_real_wrong_value_that_passes_alone_stays_red(tmp_path):
+    """A planted functional failure in a timing test: red once, green after."""
+    (tmp_path / "tests").mkdir()
+    count = tmp_path / "count"
+    node = "tests/test_math_e2e_live.py::test_augment_stage_within_press_budget"
+    (tmp_path / "tests" / "test_math_e2e_live.py").write_text(
+        "import pathlib\n\ndef test_augment_stage_within_press_budget():\n"
+        f"    p = pathlib.Path({str(count)!r})\n    seen = p.exists()\n"
+        "    p.write_text('x')\n    ehp = 32253.27 if seen else 31661.47\n"
+        "    assert ehp == 32253.27\n    took = 1.0\n"
+        '    assert took <= 12.0, took\n')
+    (tmp_path / "pytest.ini").write_text("[pytest]\n")
+
+    def pytest_run(*a):
+        return subprocess.run([sys.executable, "-m", "pytest", "-q", *a], cwd=tmp_path,
+                              capture_output=True, text=True)
+
+    red = pytest_run()
+    assert red.returncode == 1 and pytest_run(node).returncode == 0
+    out = io.StringIO()
+    assert sc.confirm(tmp_path, [GREEN, _phase(red.stdout)], {}, "T", out,
+                      changed=lambda _r: [], state=lambda _r: "T") is False
+    assert "time limit" in out.getvalue()
+
+
+def test_a_rescue_shows_in_the_tick(tmp_path):
+    import al_loop
+    from loop_steps import gate_rescues
+    (tmp_path / "ops" / "loop").mkdir(parents=True)
+    (tmp_path / "ops" / "loop" / "gates.txt").write_text("python tools/suite_run.py\n")
+    said = f"suite_confirm: passed alone 3 times, the red was load: {ID}"
+    ok, detail = al_loop._gates(tmp_path, run=lambda _a, _c: (0, "9 passed in 1.00s\n" + said))
+    assert ok and f"{al_loop.GATE_RESCUE} {said}" in detail.splitlines()
+    now = {"t": NOW.timestamp()}
+
+    class Tick:
+        root = tmp_path
+        d = type("D", (), {"clock": staticmethod(lambda: now["t"])})
+
+    assert gate_rescues.work(Tick) is None
+    _ledger(tmp_path, [0.1, 1, 8])
+    line = gate_rescues.work(Tick)
+    assert "test_real_loop_body_10_s_worst_case_under_half_percent x2" in line
+
+
+def _ledger(root, ages, node=ID):
     p = root / gate_rescue.LEDGER_REL
     p.parent.mkdir(parents=True, exist_ok=True)
-    rows = [json.dumps({"ts": (NOW - dt.timedelta(days=a)).isoformat(), "test": ID})
+    rows = [json.dumps({"ts": (NOW - dt.timedelta(days=a)).isoformat(), "test": node})
             for a in ages]
     p.write_text("\n".join([*rows, "broken"]) + "\n")
 
@@ -205,12 +351,16 @@ def test_five_rescues_in_seven_days_file_one_row(tmp_path):
     assert gate_rescue.LEDGER_REL == sc.LEDGER_REL
     now, state, ctx = NOW.timestamp(), {}, {"root": str(tmp_path)}
     assert gate_rescue.check(state, now, None, ctx) == []
-    _ledger(tmp_path, [0.1, 1, 2, 3, 8])  # the fifth is too old
+    _ledger(tmp_path, [0.1, 1, 2, 3, 8], E2E)  # the fifth is too old
     assert gate_rescue.check(state, now, None, ctx) == []
-    _ledger(tmp_path, [0.1, 1, 2, 3, 6])
+    _ledger(tmp_path, [0.1, 1, 2, 3, 6], E2E)
     (found,) = gate_rescue.check(state, now, None, ctx)
     assert gate_rescue.check(state, now, None, ctx) == []  # once per window
     rid, text = watch_rows.render(watch_rows.load(ROOT), found["kind"], found["tokens"],
                                   dt.date(2026, 12, 24))
-    assert rid == "TIMING-RESCUE-REAL-LOOP-BODY-20261224" and "BLOCKED" not in text
+    assert rid == "TIMING-RESCUE-AUGMENT-STAGE-WITHIN-PRESS-BUDGET-20261224"
+    assert "BLOCKED" not in text
+    assert gate_rescue.FIRST_TIME == (ID,)  # B1: at its first rescue
+    _ledger(tmp_path, [0.1])
+    assert len(gate_rescue.check({}, now, None, ctx)) == 1
     assert gate_rescue.check({}, now, None, {}) == []  # no root, not live: reads nothing

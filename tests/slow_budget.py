@@ -46,7 +46,8 @@ TAG = "slow-test budget"
 # Tests marked slow here instead of in their own file (this package may edit
 # only its own files): every test over its ceiling in the gated survey of
 # 2026-11-21 (12 workers: phase 1 wall 104 s, phase 2 55 s; and a serial
-# run of 5,168 tests in 529 s), plus unmarked ones over 75 percent of their
+# run of 5,168 tests in 529 s; the ceilings were 1.5 s and 15 s then, and an
+# entry stays when a ceiling rises), plus unmarked ones over 75 percent of their
 # ceiling in either run (2.25 s parallel, 1.1 s serial), so a loaded box
 # does not flap them. Key: a node id, a node id without its [params], or a test
 # file (every test in it). Value: (unscaled ceiling in seconds, reason).

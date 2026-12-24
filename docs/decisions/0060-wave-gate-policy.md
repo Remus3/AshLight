@@ -400,9 +400,13 @@ kit changes item 16c to forbid ungated file-named runs.
 
 - The 120 s median and 125 s soak bound on the whole suite's hold no longer
   apply. The 260 s suite ceiling does.
-- Suite children run at normal CPU priority and SPARE_CPUS is 0.
-- In the loop's gate, a suite that is red only on timing tests runs exactly
-  those tests again alone, 3 times (tools/suite_confirm.py).
+- Suite children run at normal CPU priority and SPARE_CPUS is 0. An agent's
+  own run outside the gate waits while this tree holds the gate and runs below
+  normal.
+- In the loop's own gate, a suite whose every red is a proven time limit runs
+  exactly those tests again alone, 3 times (tools/suite_confirm.py). A rescue
+  of B1 or of a test in a split stream counts as a red for the split's
+  reverses-if above; every tick names the rescues.
 - The per-test ceilings are 6 s unmarked and 30 s slow.
 - TC-LOAD-BUDGET-QUIET: quiet values not measured; the estimates of 0024 R7
   stand, budgets unchanged.

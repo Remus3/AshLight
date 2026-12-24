@@ -16,6 +16,16 @@ the git history of this file.
 
 Nothing else waits for the operator.
 
+## Standing limits
+
+These are not asks. No session performs them, and none raises them as a chore.
+
+- The 1.0.0 release phrase: only the operator types it (decisions 0073 and
+  0102).
+- Changes to .claude/settings.json, permissions and other settings files:
+  only the operator makes them.
+- Anything done by hand at the machine or in the game.
+
 ## Evidence that normal play gives
 
 Nobody is asked to do any of this. The records are AshLight's own, kept with

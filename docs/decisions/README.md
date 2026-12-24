@@ -6,7 +6,7 @@ The next free number is 0118.
 0047 to 0076 went to the packages of docs/plan/packages.json; 0035 stays
 unused.
 
-- 0117: Use the whole machine, second look at red timing tests, wider
+- 0117: Use the whole machine, second look at time-limit reds, wider
   self-fill, no chores for the operator; how every parked ask was closed.
 - 0116: Gem and socket parity: own socket shapes coloured by gem type,
   no icons, popover gaps only from permitted caches (GEM-SOCKET-SHAPES,

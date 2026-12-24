@@ -1037,11 +1037,12 @@ full text and win on any difference (decision 0110).
   2026-12-24). Reverses if: rows are over half rejected in 2 weeks, two
   usage-limit backoffs fall in 7 days, row or order work is refused at the
   cap, or the operator or MAIN re-orders.
-- USE-THE-MACHINE: suite children at normal priority, no CPU held back; a
-  loop suite red only on timing tests runs those alone 3 times on the same
-  tree and is green only if every run is (never in CI or a release); per-test
-  ceilings 6 s and 30 s; no operator chores, unproven features say "not
-  confirmed in game" (decision 0117, amends 0050, 0060, 0075, 0100, 0113).
+- USE-THE-MACHINE: the gated suite at normal priority, no CPU held back; an
+  agent's own runs wait for this tree's gate and run below normal; only the
+  loop's own gate reruns a red, alone 3 times, and only a proven time limit
+  (a wrong value stays red); per-test ceilings 6 s and 30 s; no operator
+  chores, unproven features say "not confirmed in game" (decision 0117,
+  amends 0050, 0060, 0080, 0084-0086, 0100, 0113).
   Reverses if: a defect reaches main through a rescued red, a suite makes
   play stutter, slow tests break the suite ceiling, or the operator answers a
   closed question.

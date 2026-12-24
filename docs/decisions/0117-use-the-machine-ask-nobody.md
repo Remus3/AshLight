@@ -23,15 +23,30 @@ changes the Game ToS floor.
 2. Suite children run at normal CPU priority and no CPU is held back
    (tools/suite_run.py: priority class was below normal, SPARE_CPUS was 4).
    WORKERS stays 12: more workers measured slower (research 0049). Ruling.
-3. A red timing test gets a fair second look (tools/suite_confirm.py). When
-   the loop's suite is red only on `timing` tests, exactly those tests run
-   again alone, 3 times in a row on the same tree, under the same budgets.
-   All green: the suite is green, the rescue is logged and the remaining
-   gates run. Any doubt keeps it red: another kind of failure, more than 10
-   failures, a crash, a missing count line, a skip, a changed tree, or a diff
-   that touches the failing test, a shared test helper or the gate code. CI,
-   a release and a hand-run suite never use it. A test rescued 5 times in 7
-   days gets a row (tools/watch_sources/gate_rescue.py). Ruling.
+3. A test that is red on a proven time limit gets a second look
+   (tools/suite_confirm.py). The `timing` mark is not proof: marked tests also
+   check PoB numbers, verdicts and memory. The recorded reason must be the
+   slow-call ceiling, or one time assertion that TIME_LIMITS lists word for
+   word, with the measured time in the report. When every red of the loop's
+   suite is such a limit, exactly those tests run again alone, 3 times in a
+   row on the same tree, under the same budgets. All green: the suite is
+   green, the rescue is logged with its reason and the remaining gates run.
+   Any doubt keeps it red: a wrong value, a helper's failure, an unreadable
+   reason, more than 10 failures, a crash, a missing count line, a skip, a
+   changed tree, or a diff that touches the failing test, a shared test
+   helper or the gate code. Only the loop's own gate asks for it
+   (al_loop._loop_gate); CI, a release, a preflight, a dependency bump and a
+   hand-run suite never do. Every tick names the tests rescued in the last 7
+   days (tools/loop_steps/gate_rescues.py). A test rescued 5 times in 7 days,
+   and B1 at its first rescue, gets a row (tools/watch_sources/gate_rescue.py).
+   Ruling.
+   Second review (adjudicator, 2026-12-24): merged narrowed. Two asserts left
+   the table: the live item check (run alone it gets the 30 s first-press
+   budget instead of 12 s) and the full-stack stage wait (a hang guard). A
+   rescued red counts for 0060's split reverses-if. Known limits: a leaked
+   thread or an intermittent slowdown can pass alone, and the budgets' load
+   factor is read again at each run. Alternatives: rescue only the slow-call
+   ceiling; drop the second look.
 4. Per-test ceilings: 6 s unmarked (was 1.5) and 30 s slow (was 15), still
    doubled on a parallel worker. The 260 s suite ceiling, the 120 s hang
    guard, the 30 s heavy entries and every product budget stay. Ruling.
@@ -60,9 +75,9 @@ changes the Game ToS floor.
      messaging; Q-21 updates as 0065, 0102 and 0108 say; Q-22 unsigned
      releases; logon autostart stays off; the Electron watch waits for
      web_data.
-   - No rotation line on the overlay. This amends 0075 and 0100 item 7: the
-     HUD stays 2 lines plus one card, and the dashboard shows the rotation.
-     OVL-ROT-LINE is closed.
+   - No rotation line on the overlay. This settles the question 0100 item 7
+     left open; 0075 already keeps the HUD at 2 lines plus one card. The
+     dashboard shows the rotation. OVL-ROT-LINE is closed.
    - No further reads of peer tool B's host: its robots file names ClaudeBot.
      The findings already made stay.
    - The local history rebuild of session 59 stands (identical trees, never
@@ -102,8 +117,11 @@ changes the Game ToS floor.
   other two took 12.86 and 13.42 s).
 - That run also shows that more suites side by side is not the fix for this
   tree. Point 2 therefore concerns the gated suite only: it runs at normal
-  priority, and agents' own test runs stay small and below normal, so the
-  gate comes first.
+  priority. An agent's own test run outside the gate waits while this tree
+  holds the gate, stays small and runs below normal, so the gate comes first.
+- The same day test_math_e2e_live failed on a value, EHP 31661.47 against
+  32253.27. That test carries the `timing` mark, which is why point 3 reads
+  the reason and not the mark.
 
 ## Alternatives
 
@@ -129,7 +147,9 @@ stays red.
 
 ## Reverses if
 
-- a defect reaches main through a rescued red (then point 3 goes);
+- a defect reaches main through a rescued red (then point 3 goes); a listed
+  assert proves to depend on test order or to guard a hang (then it leaves
+  the table);
 - the operator reports a stutter in play during a suite (point 2);
 - the 260 s ceiling reds because slow tests grew (points 4 and 5);
 - over half of the self-fill rows are rejected in 2 weeks, two usage-limit

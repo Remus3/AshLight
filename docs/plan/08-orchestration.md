@@ -68,8 +68,11 @@ points are in the git history of this file.
   branch switch in the main checkout, which stays on main. Commits name
   their paths. Exit 3 from a kit helper or an index.lock error: wait 30 to
   60 s and retry. No AI or bot attribution (FLEET item 17).
-- Use the whole machine: no command is held for play, a quiet hour or a
-  lower priority. The suite gate's slots are the one queue.
+- Use the whole machine: no command is held for play or a quiet hour. The
+  gated suite runs at normal priority. An agent's own test run outside the
+  gate is the exception: it waits while this tree holds the gate, stays small
+  and runs below normal priority (decision 0117). Start it with
+  `python .claude/skills/package/quiet.py -- <command>`, which does both.
 
 ## 1. Start of a wave session
 
@@ -118,7 +121,7 @@ returns. The start agent, in this order:
 
        python -c "import json,sys; s=json.load(open('docs/plan/packages.json',encoding='utf-8'))['sessions']; print(next(x['waves'] for x in s if int(sys.argv[1]) in x['waves']))" <n>
 
-6. Checks the parked packages (section 9) and writes the folder hold
+6. Checks the parked packages (section 9) and claims the folder hold
    (section 8).
 7. Renders the item-13 checklist through the kit, never by hand: one row
    per carried id, then one row per open id of step 4 in merge order,
@@ -651,7 +654,7 @@ checkout, after the last batch and the last act:
    `[leak-sweep] HALT` line (exit 2 is a finding).
 5. `python ops/fleet_kit/fleet_checklist.py stale` exits 0 and names no
    row of this wave.
-6. The folder hold file is removed (section 8), after the
+6. The wave's folder claims are released (section 8), after the
    last suite of the wave has ended.
 7. The hand-off pointer. The close agent acts here as the wave's
    integrator (the integrator's work for the wave is done, so the file
@@ -718,14 +721,23 @@ points):
 3. Dispatch re-check. The tick re-reads the row from HEAD inside the tick
    lock immediately before a dispatch and skips it when BLOCKED appeared
    (AUTO-06).
-4. Folder hold. The start agent writes
-   `ops/loop/control/wave_owned.json` (wave number, the folder prefixes
-   of the wave's files and new_files, time) and the close agent removes
-   it; the loop parks a finished item whose diff touches a held prefix as
-   `wave-hold` and merges it when the file is gone (LOOP-WAVE-HOLD); a hold file older than 48 h is one checklist line and is not
-   obeyed, so a wave that stops early cannot hold the loop for ever. The
-   file is gitignored control state, never committed. It is written
-   before the first builder is dispatched and removed after the wave's
+4. Folder hold. `ops/loop/control/wave_owned.json` is shared: other
+   branches keep their own claims in it, so nobody writes or deletes it
+   whole. The start agent claims the folder prefixes of the wave's files
+   and new_files under the name `wave-<n>`, and the close agent releases
+   exactly those:
+
+       python .claude/skills/package/claim.py --branch wave-<n> <prefix> ...
+       python .claude/skills/package/claim.py --release --branch wave-<n>
+
+   The last release removes the file. Clear the whole file by hand only when
+   no package is in flight, for example when an old hold names no branch.
+   The loop parks a finished item whose diff touches a held prefix as
+   `wave-hold` and merges it when the prefix is free (LOOP-WAVE-HOLD); a
+   hold file older than 48 h is one checklist line and is not obeyed, so a
+   wave that stops early cannot hold the loop for ever. The
+   file is gitignored control state, never committed. The claim is made
+   before the first builder is dispatched and released after the wave's
    last suite, never while a suite of the session runs (the test guard
    watches control files).
 5. Shared ground. Both sides commit through the kit git lock. The loop
@@ -774,8 +786,9 @@ Nothing here waits for the operator. docs/plan/09-operator-acts.md names
 the few things only the operator can do and records how every other ask was
 closed (operator order 2026-12-24, decision 0117). A session does not ask
 for a check, a choice or a paste: it does the work, takes the evidence
-from normal play, or carries on without it. Passwords and OAuth grants
-stay the operator's own acts.
+from normal play, or carries on without it. It never performs an act that is
+the operator's by nature: a password, an OAuth grant, a physical act, typing
+the 1.0.0 release phrase, or editing .claude/settings.json.
 
 How a parked package (wave 99) is released:
 
@@ -1227,7 +1240,7 @@ Changed:
   is the one writer of the hand-off at close and drops the DEFERRED line
   of a carried package that merged.
 - Section 8: reads allowed under HALT (Q-13), the 48 h hold-file rule,
-  when the hold file is written and removed.
+  when the folder hold is claimed and released.
 - Section 10: `base` in the build schema and prompts; acts get the
   design review in the chain; the reader's `open` matches section 1.
 - Rules: no research number is reserved (no package writes a note);

@@ -309,3 +309,10 @@ A Next up move after the take wins (the newer move), as decision 0092's
 "a change gives the region" reads. Reverses if: players want to open the
 rotation by hand, wrapped rows read badly in play, or the swap misfires on
 the plug's one-push lag in a real log.
+
+## Amendment 2026-12-24 (decision 0117 point 9): no overlay line
+
+Item 7 left an overlay rotation line to a later ruling. The ruling is no: the
+overlay keeps 2 HUD lines and one card (decision 0075) and the dashboard shows
+the rotation. Row OVL-ROT-LINE is closed. Reverses if: the operator asks for
+the line.

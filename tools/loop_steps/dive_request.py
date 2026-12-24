@@ -14,7 +14,7 @@ from tick.root and:
   the main tree (one dive a day, shared with the idle dive);
 - waits while the runs budget is unreadable or tick.d.budget.used() is at or
   over 85 percent of tick.d.budget.cap (a requested dive never spends the
-  last 40 percent of the cap);
+  last 15 percent of the cap);
 - else builds a deep-dive item DD-<date> whose prompt names the topic, the
   URLs and the research file, and hands it to tick.dispatch([item]). The
   file is removed only once the record reads dispatched. The lane worker
