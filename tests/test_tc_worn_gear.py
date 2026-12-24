@@ -595,3 +595,35 @@ def test_a_unique_sceptre_never_goes_with_a_talisman(tmp_path):
     w.wear("Tester", _held("Sceptres").replace("Rare", "Unique"), slot="Weapon 2")
     w.wear("Tester", _held("Talismans"), build=_planned(WILDS))
     assert list(w.worn("Tester")) == ["Weapon 1"]
+
+
+@pytest.mark.parametrize("main,off,node", [("Bows", "Wands", ARCHERY),
+                                           ("Talismans", "Sceptres", WILDS)])
+def test_the_passives_off_hand_is_filed_beside_the_worn_weapon(tmp_path, main, off, node):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    b = _planned(node)
+    w.wear("Tester", _held(main), build=b)
+    first, second = _held(off), _held(off, "b").replace("+5", "+9")
+    w.note_compared("Tester", "Weapon 1", first)  # the check's headline was the other hand
+    assert w.wear("Tester", first, build=b) == "Weapon 2"
+    assert w.wear("Tester", second, build=b) == "Weapon 2"  # a new one replaces the old one
+    assert w.worn("Tester")["Weapon 1"]["class"] == main
+    assert w.wear("Tester", second, slot="Weapon 1", build=b) == "Weapon 1"  # asked for
+    w.wear("Tester", _held(main), build=b)
+    assert w.wear("Tester", first, build=_planned()) == "Weapon 1"  # no such passive
+
+
+def test_a_unique_sceptre_replaces_the_talisman(tmp_path):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held("Talismans"), build=_planned(WILDS))
+    for rarity in ("Unique", "Relic"):
+        text = _held("Sceptres").replace("Rare", rarity)
+        assert w.choose_slot("Tester", text, build=_planned(WILDS)) == "Weapon 1"
+
+
+@pytest.mark.parametrize("off", ["Spears", "Wands"])
+def test_giants_blood_does_not_allow_every_off_hand(tmp_path, off):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held(off), slot="Weapon 2")
+    w.wear("Tester", _held("Two Hand Maces"), build=_planned(GIANTS))
+    assert list(w.worn("Tester")) == ["Weapon 1"]
