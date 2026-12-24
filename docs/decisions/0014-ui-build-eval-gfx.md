@@ -234,6 +234,20 @@ lines are too short for real names" was met before the merge). It replaces
 - Rejected: naming the stat instead. Only 39 of the 208 have a stat line
   of 26 characters or less, and many give two stats, so one is half true.
 
+Line 3 wording (design review of the built card, adjudicator ruling). On the
+card with a passive, line 3 keeps its prefix and the name is cut at a word:
+`toward Captivating...`, `Gem: Cast on Elemental...`. This replaces "A name
+too long for its prefix drops the prefix" for line 3 only. The gem count
+reads `Opens <k> plan gems`, or `Check: <k> plan gems` when a counted gem is
+inferred (decision 0094); it replaces `<k> plan gems`. Why: a bare notable
+read as a second passive to take, a bare gem name did not say it was a gem,
+and a bare count did not say the level opened them. `Opens` claims nothing
+about what the player owns. Passive line 2, the two-line wrap and the
+gems-only card are unchanged. Alternatives: `to <name>`; `<k> new plan gems`
+("new" can read as new to the player). Reverses if: players cannot tell
+which notable or gem a cut line means, or `Opens` is read as AshLight saying
+they have the gems.
+
 Settled in the build, where the ruling is silent:
 
 - One gem whose cut AshLight only infers reads `Check: <name>`, not

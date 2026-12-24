@@ -4,8 +4,9 @@ one overlay card a level-up makes.
 Copy sheet: docs/design/copy/levelcard.md. overlayview.py decides which parts
 are known and when the card shows. With the plan's passive the head is
 `Level <n>`; with gems alone the lines are the gem card's own
-(text/gemunlock.py). Every line is at most CARD_LINE characters: a name too
-long for its prefix drops the prefix. A passive too long for one line wraps
+(text/gemunlock.py). Every line is at most CARD_LINE characters: a
+passive too long for its prefix drops the prefix, line 3 always keeps its
+own and cuts the name at a word. A passive too long for one line wraps
 over lines 2 and 3 when no gem needs line 3; beside a gem it is cut at a
 word, or not named when the cut could mean another passive. No line says the
 player took a passive or owns a gem. Pure functions and constants; stdlib
@@ -20,7 +21,8 @@ HEAD = "Level {level}"
 PASSIVE = "Passive: {name}"
 TOWARD = "toward {name}"
 GEM = "Gem: {name}"
-GEMS = "{n} plan gems"
+GEMS = "Opens {n} plan gems"
+GEMS_CHECK = "Check: {n} plan gems"  # an inferred gem among them (decision 0094)
 SEE = "Passive: see Next up"  # beside a gem, a cut name that could be another's
 
 
@@ -28,6 +30,11 @@ def _named(template, name):
     """The template with the name; the bare name when that passes CARD_LINE."""
     line = template.format(name=name)
     return line if len(line) <= CARD_LINE else clip_words(name)
+
+
+def _kept(template, name):
+    """The template with the name cut at a word so that the prefix stays."""
+    return template.format(name=clip_words(name, CARD_LINE - len(template.format(name=""))))
 
 
 def doubtful(name, names):
@@ -51,13 +58,12 @@ def _wrapped(name):
 
 
 def _gem_line(rows):
-    """The gem part as one line. A gem whose cut AshLight only infers keeps
-    its "Check:" and is clipped with it (decision 0094)."""
+    """The gem part as one line; a gem whose cut AshLight only infers, alone
+    or counted, makes it a "Check:" (decision 0094)."""
     if len(rows) > 1:
-        return clip(GEMS.format(n=len(rows)))
+        return (GEMS_CHECK if any(i for _n, i in rows) else GEMS).format(n=len(rows))
     name, inferred = rows[0]
-    return (clip(gemunlock.CHECK_LINE.format(name=name)) if inferred
-            else _named(GEM, name))
+    return _kept(gemunlock.CHECK_LINE if inferred else GEM, name)
 
 
 def card_lines(level, passive=None, toward=None, gems=(), doubtful=False):
@@ -76,4 +82,4 @@ def card_lines(level, passive=None, toward=None, gems=(), doubtful=False):
         return head, SEE if long and doubtful else _named(PASSIVE, passive), _gem_line(rows)
     if long:
         return (head,) + _wrapped(passive)
-    return head, _named(PASSIVE, passive), _named(TOWARD, toward) if toward else ""
+    return head, _named(PASSIVE, passive), _kept(TOWARD, toward) if toward else ""

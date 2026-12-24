@@ -17,7 +17,8 @@ so no line does.
 ## Templates (each line at most 26 characters)
 
 - Passive and gems: `Level {level}` (HEAD), `Passive: {name}` (PASSIVE),
-  then `Gem: {name}` (GEM) for one gem or `{n} plan gems` (GEMS) for more.
+  then `Gem: {name}` (GEM) for one gem or `Opens {n} plan gems` (GEMS) for
+  more, `Check: {n} plan gems` (GEMS_CHECK) when one of them is inferred.
 - Passive alone: `Level {level}`, `Passive: {name}`, then `toward {name}`
   (TOWARD, the notable or keystone it leads to) or an empty line. A name
   over 26 characters wraps at a word over lines 2 and 3 and the `toward`
@@ -25,10 +26,12 @@ so no line does.
   too short as well, the second is cut at a word with "...".
 - Gems alone: the gem card's own lines, see [gemunlock.md](gemunlock.md).
 - Neither: no card.
-- A name too long for its prefix drops the prefix:
+- Line 3 keeps its prefix and the name is cut at a word:
+  `toward Captivating...`, `Gem: Cast on Elemental...`.
+- A passive too long for its prefix drops the prefix:
   `Accuracy and Attack Damage`. Beside a gem, a name still too long is cut
   at a word: `Energy Shield and Mana...`. When another passive of the tree
   reads the same once cut, the line is `Passive: see Next up` (SEE).
 - One gem whose cut AshLight only infers reads `Check: {name}` (decision
-  0094) and keeps that word when it is clipped.
+  0094), cut the same way.
 - Non-ASCII characters of a name are dropped.

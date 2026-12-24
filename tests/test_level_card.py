@@ -106,7 +106,9 @@ def _lines(card):
     ({"passive": "Attribute", "toward": "Heavy Blows", "gems": ["Frost Bomb"]},
      ("Level 21", "Passive: Attribute", "Gem: Frost Bomb")),
     ({"passive": "Attribute", "gems": ["Frost Bomb", "Flame Wall", "Ice Nova"]},
-     ("Level 21", "Passive: Attribute", "3 plan gems")),
+     ("Level 21", "Passive: Attribute", "Opens 3 plan gems")),
+    ({"passive": "Attribute", "gems": ["Frost Bomb", {"name": "Bone Archer", "inferred": True}]},
+     ("Level 21", "Passive: Attribute", "Check: 2 plan gems")),
     ({"passive": "Attribute", "toward": "Heavy Blows"},
      ("Level 21", "Passive: Attribute", "toward Heavy Blows")),
     ({"passive": "Heavy Blows"}, ("Level 21", "Passive: Heavy Blows", "")),
@@ -154,6 +156,20 @@ def test_alone_a_long_name_wraps_and_the_aim_goes(name, two, doubtful):
                             doubtful=doubtful) == ("Level 21",) + two
 
 
+@pytest.mark.parametrize("kwargs, third", [
+    ({"toward": "Captivating Companionship"}, "toward Captivating..."),
+    ({"toward": "Long Distance Relationship"}, "toward Long Distance..."),
+    ({"toward": "K" * 40}, "toward " + "K" * 16 + "..."),
+    ({"gems": ["Cast on Elemental Ailment"]}, "Gem: Cast on Elemental..."),
+    ({"gems": ["Ancestral Warrior Totem"]}, "Gem: Ancestral Warrior..."),
+    ({"gems": [{"name": "Siege Cascade Barrage", "inferred": True}]}, "Check: Siege Cascade..."),
+])
+def test_line_3_always_says_what_it_names(kwargs, third):
+    """A bare notable read as a second passive to take, a bare gem as neither."""
+    assert words.card_lines(21, passive="Attribute", **kwargs) == (
+        "Level 21", "Passive: Attribute", third)
+
+
 def test_beside_a_gem_a_long_name_is_cut_at_a_word_or_not_said():
     name = "Energy Shield and Mana Regeneration"
     assert words.card_lines(21, passive=name, gems=["Spark"]) == (
@@ -193,7 +209,8 @@ def test_the_longest_real_names_fit_every_line():
 
 def test_the_copy_sheet_lists_every_template():
     sheet = " ".join((ROOT / "docs/design/copy/levelcard.md").read_text(encoding="utf-8").split())
-    for t in (words.HEAD, words.PASSIVE, words.TOWARD, words.GEM, words.GEMS, words.SEE):
+    for t in (words.HEAD, words.PASSIVE, words.TOWARD, words.GEM, words.GEMS,
+              words.GEMS_CHECK, words.SEE):
         assert f"`{t}`" in sheet, t
 
 
