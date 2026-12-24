@@ -56,7 +56,8 @@ def alert(build_info, character, log_class, log_level):
     missing: the log names a character and no build is saved for it.
     class: the log's class or ascendancy does not fit the build's.
     level: the character is LEVEL_GAP or more levels past the build (a
-    build planned for a higher level is normal and never alerts)."""
+    build planned for a higher level is normal and never alerts, and nor
+    does a Kindler plan's last stage, which no later stage replaces)."""
     info = build_info if isinstance(build_info, dict) else {}
     if not info.get("loaded"):
         if character:
@@ -71,7 +72,8 @@ def alert(build_info, character, log_class, log_level):
         return {"kind": "class", "character": character, "log_class": log_class,
                 "build_class": build_asc or build_class}
     lvl = info.get("level")
-    if (isinstance(log_level, int) and isinstance(lvl, int)
+    if (info.get("last_stage") is not True
+            and isinstance(log_level, int) and isinstance(lvl, int)
             and not isinstance(lvl, bool) and log_level - lvl >= LEVEL_GAP):
         return {"kind": "level", "character": character, "build_level": lvl,
                 "level": log_level}

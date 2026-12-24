@@ -42,9 +42,10 @@ uses): no new read, no log parse. Priority: a zone trigger on the area id,
 then an act trigger on the campaign act, then an area-level band, then a
 character-level band, then the first stage planned at or above the level.
 A place never pulls the plan back: once the character's level is past the
-end of the stage a place picks and a later stage fits that level, the place
-no longer counts, so a level 21 character in an Act 1 zone keeps the stage
-of level 21. A place may still pick a stage ahead.
+end of the stage a place picks and a later stage follows, the place no
+longer counts, so a level 21 character in an Act 1 zone keeps the stage of
+level 21. Past the last stage's end the last stage stays the current one
+(KINDLER-LEVEL-CAP). A place may still pick a stage ahead.
 It answers which stage to highlight and why, never that a step was done.
 
 `Planner` keeps one PoB focus run at a time on its own daemon worker and
@@ -356,8 +357,7 @@ def current_stage(plan, here):
         return None
 
     def outgrown(i):
-        return (lvl is not None and stages[i]["level"] < lvl
-                and any(st["level"] >= lvl for st in stages[i + 1:]))
+        return lvl is not None and stages[i]["level"] < lvl and i < len(stages) - 1
 
     for by, ok, test in (
             (BY_ZONE, area is not None,

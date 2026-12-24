@@ -49,13 +49,17 @@ LOG = logging.getLogger("al.live")
 
 def build_info(build, rev=0, character=None):
     """`character` (BUILD-LIVE): whose build this is (the store's active
-    character), so the stale-build check never compares another's."""
+    character), so the stale-build check never compares another's.
+    "last_stage" is there (True) only for a Kindler plan's last stage."""
     if build is None:
         return {"loaded": False, "rev": rev, "class_name": None, "ascendancy": None,
                 "level": None, "character": character}
-    return {"loaded": True, "rev": rev, "class_name": build.class_name,
+    info = {"loaded": True, "rev": rev, "class_name": build.class_name,
             "ascendancy": build.ascendancy, "level": build.level,
             "character": character}
+    if getattr(build, "last_stage", False):
+        info["last_stage"] = True
+    return info
 
 
 def _named(d):

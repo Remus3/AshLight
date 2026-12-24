@@ -14,10 +14,14 @@ import math
 
 import pytest
 
+import build_source_util as bs
+import kindler_fixtures as fx
 import play_states as ps
 from server.al import playview as pv
 from server.al import state as state_mod
+from server.al.plug import buildsource as source_plug
 from server.al.state import SessionState
+from server.al.theorycraft import live
 
 
 # -- caps and helpers ----------------------------------------------------------
@@ -257,6 +261,40 @@ def test_build_line_states():
                                                                    False)
     missing = pv.build_view(_snap(build_alert={"kind": "missing"}))
     assert missing["state"] == "none" and missing["can_paste"] is True
+
+
+@pytest.mark.parametrize("level,area,follow,stage,state", [
+    (95, "G1_4", True, "Endgame", "fits"),   # an Act 1 zone, past the plan's end
+    (95, "MapX", True, "Endgame", "fits"),
+    (100, None, True, "Endgame", "fits"),
+    (95, "G1_4", False, "Act 1", "old")])    # a stage held by hand can still be old
+def test_a_level_past_the_last_kindler_stage_is_no_old_build(tmp_path, level, area, follow,
+                                                             stage, state):
+    """KINDLER-LEVEL-CAP: the last stage stays the current one past its end."""
+    core = bs.SourceCore(tmp_path, bs.CountCalc())
+    source_plug.attach(core)
+    core.kindler.sources = core.kindler_plan.sources = bs.FixedSources(
+        bs.kindler_inputs(fx.template(stages=[
+            fx.stage(label="Act 1", trigger={"kind": "act", "act": 1}, level=15),
+            fx.stage(id="end", label="Endgame", level=90, passives=[104],
+                     trigger={"kind": "area_level", "min": 65, "max": 100})])))
+    core.builds.sync()
+    st = core.state
+    st.char_class, st.level, st.area_id = "Warrior", level if follow else 5, area
+    tab = core.gen_builds.add(cls="Warrior")
+    core.kindler.generate(tab, wait=True)
+    if not follow:
+        core.gen_builds.update(tab, {"follow": False})
+    st.level = level
+    assert bs.post_source(core, {"use": "kindler", "id": tab})[0] == 200
+    b = core.builds.build
+    st.set_build_info(live.build_info(b, 1, st.character))
+    core.build_source.tick(force=True)
+    snap = st.snapshot()
+    line = snap["play"]["build"]
+    assert b.stage_label == stage and line["state"] == state
+    assert (line["word"] == "Old build") is (state == "old")
+    assert (snap["build_alert"] is None) is (state == "fits")
 
 
 def test_build_fix_names_the_bound_item_key():
