@@ -631,6 +631,30 @@ def test_a_minion_build_gets_no_firm_verdict_from_damage_lines(tmp_path, monkeyp
     assert st.eval["verdict"] == "upgrade"
 
 
+def test_the_tick_reads_the_gem_table_and_a_press_never_stores_weights(tmp_path, monkeypatch):
+    """The first parse of the gems snapshot (1.8 MB) is the tick's, on the
+    core's own path; the fitted document is only scored with, never saved:
+    the profile's rows would become the player's edits."""
+    from types import SimpleNamespace
+
+    from server.al.plug import evallevel
+    from server.al.theorycraft import gemadvice, profile
+    st, last = last_eval(tmp_path, build(21), Ring_1=ring(5))
+    ticks, read, stored = {}, [], []
+    path = tmp_path / "gems.json"
+    monkeypatch.setattr(gemadvice, "gems_file", lambda _core: path)
+    monkeypatch.setattr(profile, "index", lambda p: read.append(p))
+    last.weights.put = stored.append
+    evallevel.attach(SimpleNamespace(last_eval=last, add_tick=ticks.__setitem__))
+    assert read == []
+    ticks[evallevel.TICK]()
+    assert set(read) == {path} and last.gems_file() == path
+    before = json.dumps(last.weights.get())
+    last.run(ring(60))
+    last.rescore()
+    assert stored == [] and json.dumps(last.weights.get()) == before
+
+
 # -- worn gap -----------------------------------------------------------------------
 
 def test_worn_gap_pairs_only_real_comparators(tmp_path):
