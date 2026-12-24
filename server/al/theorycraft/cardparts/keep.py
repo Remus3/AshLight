@@ -11,7 +11,7 @@ game's own line) gets no value here: evaluate() words that one itself.
 
 Value: levelrules.verdict()'s answer with "missed" for its "missed_must",
 the best listed line's text in "best" and "dps", the printed weapon DPS or
-None; or {"status": "unique" / "unidentified" / "no_level"} alone.
+None, and "wear", whether to name the "I wear this" button; or {"status": "unique" / "unidentified" / "no_level"} alone.
 
 The words and tones per status are text/itemcheck.py's LEVEL_STATUS; the
 head and notes come from text/levelling.py. The part answers (the overlay
@@ -33,6 +33,13 @@ ERRORS = ("no build loaded", "plan ahead", "slot unknown")
 NO_LEVEL_NOTE = LEVEL_NOTES["no_level"]
 UNIDENTIFIED_NOTE = LEVEL_NOTES["unidentified"]
 ANSWERS = ("keep", "vendor", "cant_tell", "unique")
+
+
+def _worn_on(ctx):
+    """The worn_gear switch (decision 0052): off, "I wear this" files nothing."""
+    config = ctx.get("config")
+    config = config() if callable(config) else None
+    return not isinstance(config, dict) or config.get("worn_gear") is not False
 
 
 def _line_text(mods, key):
@@ -92,6 +99,7 @@ def compute(ctx):
     v["missed"] = v.pop("missed_must")
     if v["best"]:
         v["best"] = {"text": _line_text(own.mods, v["best"]["key"]), "min": v["best"]["min"]}
+    v["wear"] = v["status"] == "cant_tell" and _worn_on(ctx)
     v["dps"] = printed_dps(parsed) if family["id"] == "attack" else None
     return v
 

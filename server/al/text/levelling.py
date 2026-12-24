@@ -19,8 +19,10 @@ HEAD_MAX = HEAD_FIT  # design 0001 section 9 rule 6; 26 since CARD-LINE-LIMIT-FL
 SHORT = {"unique": "unique", "no_level": "level unknown", "unidentified": "identify it"}
 # the head after "<word> - " per verdict "why"; "count" has its own form
 HEADS = {"one": "1 good line", "low": "low rolls", "unread": "unread line",
-         "bonus": "base bonus", "none": "no rule fits"}
+         "bonus": "base bonus", "none": "no key lines"}
 EMPTY_SLOT = "If that slot is empty, wear it."
+WEAR = "Check your worn one, then pick I wear this to compare."
+NOTES_MAX = 4
 PLAIN_VENDOR = "Base defence is not checked."
 FOUND_MAX = 2  # lines named in the note: Play shows 2 rows of 36
 
@@ -46,7 +48,7 @@ def head(value):
     if why == "notable":
         return f"{word} - {value['notable']}"
     if why == "plain":
-        return f"{word} - " + ("no mods" if value["status"] == "vendor" else "plain base")
+        return f"{word} - " + ("no added mods" if value["status"] == "vendor" else "plain base")
     return f"{word} - {HEADS[why]}"
 
 
@@ -71,9 +73,9 @@ def verdict_note(value):
     if why == "bonus":
         return "Quality or base bonus: the rule does not judge it."
     if why == "plain":
-        return f"{word}: this white item has no mods to judge."
+        return f"{word}: a white item has no added mods to judge."
     if why == "notable":
-        return f"{word}: it has {value['notable']}, which the levelling rule does not judge."
+        return f"{word}: it has {value['notable']}, so it is not called Vendor."
     if why == "unread":
         return f"{word}: AshLight could not read one of its lines."
     if why == "missed":
@@ -88,17 +90,17 @@ def verdict_note(value):
             f"and {need} {verb} needed.")
 
 
-def band_note(value):
-    """The thresholds met, or with none met the nearest line; None for
-    neither."""
-    met, near = value.get("met"), value.get("nearest")
+def band_notes(value):
+    """The thresholds met, and while too few are met the nearest line."""
+    met, near, notes = value.get("met"), value.get("nearest"), []
     if met:
-        return ("Thresholds met: "
-                + ", ".join(f"{r['label']} {_n(r['min'])}+" for r in met) + ".")
-    if near and not value.get("best") and value["status"] != "keep":
-        return (f"Nearest: {near['label']} {_n(near['have'])}, under {_n(near['min'])} "
-                f"for level {value['level']}.")
-    return None
+        notes.append("Thresholds met: "
+                     + ", ".join(f"{r['label']} {_n(r['min'])}+" for r in met) + ".")
+    if (near and not value.get("best") and value["status"] != "keep"
+            and value["why"] != "missed"):
+        notes.append(f"Nearest: {near['label']} {_n(near['have'])}, under {_n(near['min'])} "
+                     f"for level {value['level']}.")
+    return notes
 
 
 def _whole(value):
@@ -117,9 +119,13 @@ def head_and_notes(value):
         return f"{LEVEL_STATUS[status][0]} - {SHORT[status]}", [LEVEL_NOTES[status]]
     value = _whole(value)
     plain = value["why"] == "plain"
-    notes = [verdict_note(value), band_note(value), EMPTY_SLOT if plain else None]
+    notes = [verdict_note(value), *band_notes(value)]
+    if plain:
+        notes.append(EMPTY_SLOT)
     if status == "vendor":
         notes.append(PLAIN_VENDOR if plain else LEVEL_NOTES["vendor"])
     if value.get("dps") is not None:
         notes.append(f"Printed DPS: {_n(value['dps'])}. The levelling rule does not use it.")
-    return head(value), [n for n in notes if n]
+    if value.get("wear"):
+        notes.append(WEAR)
+    return head(value), notes[:NOTES_MAX]

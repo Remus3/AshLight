@@ -128,8 +128,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
     `AshLight has no gem list yet, or your build names no gems.`
   - Play rows under `Gems your build plans`: `<gem>` with `can make` or
     `check in game`, over 5 the last is `+<n> more`. No line says the player owns a gem
-- levelling notes (`LEVEL_NOTES`, printed by text/levelling.py): `No
-  levelling rule covers this item.`, `Judged on mods only; base defence is
+- levelling notes (`LEVEL_NOTES`, printed by text/levelling.py): `None
+  of its mods counts toward the levelling rule for this item.`, `Judged on mods only; base defence is
   not checked.`, `Unique: its effect is not judged.`, `Keep or vendor needs
   the item identified first.`, `Keep or vendor needs your character level
   from Client.txt.` On Play a levelling answer shows its first note as the
