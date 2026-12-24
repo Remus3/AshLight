@@ -98,7 +98,7 @@ UNSURE = [
     ("base_missing", {}, "No base numbers",
      "Can't tell: one of the items shows no base numbers to compare."),
     ("dps_mixed", {"dps_new": 94.0, "dps_old": 42.5}, "DPS 94, yours 42.5",
-     "Can't tell: DPS alone can't decide it: 94, yours 42.5."),
+     "Can't tell: DPS alone does not decide it: 94, yours 42.5."),
     ("dps_mixed", {}, "DPS does not settle it",
      "Can't tell: the printed DPS does not settle it."),
     ("defence_conflict", {"defence": "armour", "def_new": 85, "def_old": 40},
@@ -188,7 +188,7 @@ ERRORS = [
      "Flasks are not judged", "AshLight does not judge flasks."),
     ("not judged", "flask", {"recovers_new": 50, "recovers_old": 840}, "Not checked",
      "Not checked - flask", "Recovers 50, yours 840",
-     "AshLight does not judge flasks. This one recovers 50 and yours recovers 840."),
+     "AshLight does not judge flasks. This one recovers 50, yours 840."),
     ("not judged", "from the future", {}, "Not checked", "Not checked",
      "This kind is not judged", "AshLight does not judge this kind of item."),
     ("from the future", None, {}, "Not checked", "Can't check this item",
@@ -269,7 +269,7 @@ def test_play_says_the_reason_whole():
     item = pc.item_view({"eval": dict(error("no build loaded"), at=1.0,
                                       text=ic.eval_card_text(error("no build loaded")))})
     assert (item["word"], item["glyph"]) == ("Can't tell", "[ ]")
-    assert item["sentence"] == ["No build loaded yet. Paste a PoB", "code on the Build tab."]
+    assert item["sentence"] == ["No build loaded yet. Paste a PoB", "code under Build and items."]
     c = error("not yet", "need_level", {"need": 72, "level": 21, "would": "upgrade"})
     item = pc.item_view({"eval": dict(c, at=1.0, text=ic.eval_card_text(c))})
     assert (item["word"], item["glyph"]) == ("Not yet", "[ ]")
@@ -278,7 +278,7 @@ def test_play_says_the_reason_whole():
 
 def test_an_unknown_verdict_claims_no_comparison():
     t = ic.eval_card_text(card("from the future"))
-    assert mark(t) == ("Not checked", "", "Not checked vs Ring 1", "See the dashboard")
+    assert mark(t) == ("Not checked", NOTE, "Not checked vs Ring 1", "See the dashboard")
     assert t["sentence"] == "Not checked: AshLight has no verdict for this item."
     assert t["comparisons"] == []
     c = card("from the future")
@@ -376,13 +376,13 @@ def test_play_gives_the_levelling_reason():
 
 # -- the uncut gem card -----------------------------------------------------------------
 
-def gem(gems=(), unchecked=(), more=0, unchecked_more=0, kind="skill", level=5, **kw):
+def gem(gems=(), unchecked=(), more=0, unchecked_more=0, kind="skill", level=5, **new):
     value = {"kind": kind, "level": level,
              "gems": [{"name": n, "level": level, "have": 0} for n in gems],
-             "unchecked": list(unchecked), "more": more, "unchecked_more": unchecked_more}
+             "unchecked": list(unchecked), "more": more, "unchecked_more": unchecked_more, **new}
     return error("no gear slot for this item class", parts={"uncut": value},
                  build_loaded=True, item={"name": "Uncut Skill Gem (Level 5)",
-                                          "item_class": "Uncut Skill Gems"}, **kw)
+                                          "item_class": "Uncut Skill Gems"})
 
 
 GEMS = [
@@ -396,8 +396,20 @@ GEMS = [
      "Your build plans 2 gems this might make. Check the cut in game."),
     (gem([], ["Arc"]), "Check: Arc",
      "Your build plans a gem this might make. Check the cut in game."),
-    (gem(), "No plan gem at this level",
+    (gem(none="none"), "No plan gem at this level",
      "The gem list finds no skill gem of your build that needs this cut."),
+    (gem(none="shown"), "Build already lists it",
+     "Your build already lists its skill gems at this level."),
+    (gem(none="unsure"), "Check the cut in game",
+     "AshLight can't tell if your build needs this cut. Check it in game."),
+    # the older value names no reason, and a newer word is unknown: no firm no
+    (gem(), "Check the cut in game",
+     "AshLight can't tell if your build needs this cut. Check it in game."),
+    (gem(none="from the future"), "Check the cut in game",
+     "AshLight can't tell if your build needs this cut. Check it in game."),
+    # an inferred cut type is an unchecked name, never "Can make"
+    (gem([], ["Tame Beast"], inferred=["Tame Beast"], none=None), "Check: Tame Beast",
+     "Your build plans a gem this might make. Check the cut in game."),
 ]
 
 
@@ -438,6 +450,7 @@ def test_uncut_lines_fit_and_never_claim_ownership():
         item = pc.item_view({"eval": dict(c, at=1.0, text=t)})
         said = " ".join([t["head"], t["line"], t["sentence"], item["compare"]["label"]]
                         + [r["text"] + " " + r["value"] for r in item["compare"]["rows"]])
+        assert not item["sentence"][-1].endswith("..."), item
         assert not re.search(r"\b(own|owned|have|has|socketed|your gem)\b", said), said
     assert ic.eval_card_text(gem(["Lightning Warp"], more=2))["line"] == \
         "Can make: Lightning Warp"

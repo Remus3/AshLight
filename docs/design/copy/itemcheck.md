@@ -60,7 +60,7 @@ a new or changed itemcheck template is edited here, not in design 0001.
     numbers can't settle it.`
   - `No base numbers`: `one of the items shows no base numbers to
     compare.`
-  - `DPS <new>, yours <old>`: `DPS alone can't decide it: <new>, yours
+  - `DPS <new>, yours <old>`: `DPS alone does not decide it: <new>, yours
     <old>.`; no numbers `DPS does not settle
     it`: `the printed DPS does not settle it.`
   - `<Armour|Evasion|ES|Spirit> <new>, yours <old>`: `its mods and <armour|
@@ -92,7 +92,7 @@ a new or changed itemcheck template is edited here, not in design 0001.
   - `Can't tell - no build`, `No build to compare`; `No build loaded yet.
     Paste a Path of Building code under Build, or copy the code in Path of
     Building and press the item key, then check the item again.` (Play: `No
-    build loaded yet. Paste a PoB code on the Build tab.`)
+    build loaded yet. Paste a PoB code under Build and items.`)
   - `Can't tell - plan ahead`, `Plan is level <n>, not used` (over 26 or
     unknown `Plan too high, not used`); `Can't tell: your plan is level <p>
     and you are level <c>. Its gear is not compared.` (unknown: `your plan
@@ -102,8 +102,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
 - not checked (error `not judged`): `Not checked - jewel`, `Jewels are not
   judged`, `AshLight does not judge jewels.`; `Not checked - flask`, `Flasks
   are not judged`, `AshLight does not judge flasks.`, with both numbers
-  `Recovers <new>, yours <old>` and `This one recovers <new> and yours
-  recovers <old>.`; `Not checked - charm`, `Charms are not judged`,
+  `Recovers <new>, yours <old>` and `This one recovers <new>, yours
+  <old>.`; `Not checked - charm`, `Charms are not judged`,
   `AshLight does not judge charms.`; any other kind `Not checked`, `This
   kind is not judged`, `AshLight does not judge this kind of item.`
 - the other side by its source, dashboard only: `your worn <slot>`, `your
@@ -116,8 +116,12 @@ a new or changed itemcheck template is edited here, not in design 0001.
     `Your build plans <n> gems this can make.`
   - `Check: <gem>, <gem>` (tier unknown or inferred); `Your build plans a
     gem this might make. Check the cut in game.`
-  - `No plan gem at this level`; `The gem list finds no <kind> gem of
-    your build that needs this cut.`
+  - nothing to name, by the answer's `none` word: `No plan gem at this
+    level`, `The gem list finds no <kind> gem of your build that needs this
+    cut.` (none); `Build already lists it`, `Your build already lists its
+    <kind> gems at this level.` (shown); `Check the cut in game`, `AshLight
+    can't tell if your build needs this cut. Check it in game.` (unsure, or
+    no word given)
   - `No build to match it`; `Load a build to see which of its gems this
     can make.`
   - `Not matched to your build` (no gem list, or a build with no gems);

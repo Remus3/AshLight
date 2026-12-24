@@ -103,7 +103,7 @@ EVAL_ERROR_TEXT = {
                      "Can't tell: AshLight does not know what you wear there."),
 }
 # the Play card's 2 rows have no room for the paste sentence above
-NO_BUILD_PLAY = "No build loaded yet. Paste a PoB code on the Build tab."
+NO_BUILD_PLAY = "No build loaded yet. Paste a PoB code under Build and items."
 # error code: the mark word ("build loaded" and "share link not loaded" get
 # theirs from cardparts/buildload.py)
 ERROR_WORD = {
@@ -146,7 +146,7 @@ REASON_TEXT = {
     "two_handed": "this weapon needs both hands. Your off-hand counts too.",
 }
 REASON_UNKNOWN_TEXT = "AshLight can't compare these two items."
-DPS_TEXT = "DPS alone can't decide it: {new}, yours {old}."
+DPS_TEXT = "DPS alone does not decide it: {new}, yours {old}."
 DEFENCE_TEXT = "its mods and {name} disagree: {new}, yours {old}."
 UNREAD_TEXT = " Not scored: {stat}."
 COMPARED_TEXT = " Compared with {yours} ({name})."
@@ -176,12 +176,20 @@ UNKNOWN_VERDICT_TEXT = "Not checked: AshLight has no verdict for this item."
 # wave 83 ruling 7: the uncut gem card (its notes: text/gemadvice.py)
 GEM_MAKES = "Can make: "
 GEM_CHECK = "Check: "
-GEM_NONE_LINE = "No plan gem at this level"
 GEM_NO_BUILD_LINE = "No build to match it"
 GEM_UNMATCHED_LINE = "Not matched to your build"
 GEM_MAKES_TEXT = "Your build plans {gems} this can make."
 GEM_CHECK_TEXT = "Your build plans {gems} this might make. Check the cut in game."
-GEM_NONE_TEXT = "The gem list finds no {kind} gem of your build that needs this cut."
+# nothing to name, by the answer's "none" word; a value without that word
+# (or with one this version does not know) reads as "unsure", never a no
+GEM_NONE = {
+    "none": ("No plan gem at this level",
+             "The gem list finds no {kind} gem of your build that needs this cut."),
+    "shown": ("Build already lists it",
+              "Your build already lists its {kind} gems at this level."),
+    "unsure": ("Check the cut in game",
+               "AshLight can't tell if your build needs this cut. Check it in game."),
+}
 GEM_NO_BUILD_TEXT = "Load a build to see which of its gems this can make."
 GEM_UNMATCHED_TEXT = "AshLight has no gem list yet, or your build names no gems."
 GEM_ROWS_LABEL = "Gems your build plans"
@@ -288,8 +296,7 @@ def _error_text(card):
         new, old = _number(data.get("recovers_new")), _number(data.get("recovers_old"))
         if reason == "flask" and new is not None and old is not None:
             line = _pair_line("Recovers {new}, yours {old}", new, old, line)
-            text += (f" This one recovers {_num_text(new)} and yours recovers "
-                     f"{_num_text(old)}.")
+            text += f" This one recovers {_num_text(new)}, yours {_num_text(old)}."
         return head, line, text
     got = EVAL_ERROR_TEXT.get(code, ("Can't check this item", "See the dashboard",
                                      "AshLight could not check this item."))
@@ -405,7 +412,8 @@ def _uncut_text(card, uncut):
             n = len(names) + more
             return head, _gem_line(lead, names, more), text.format(
                 gems="a gem" if n == 1 else f"{n} gems")
-    return head, GEM_NONE_LINE, GEM_NONE_TEXT.format(kind=kind)
+    line, text = GEM_NONE.get(_key(value.get("none")), GEM_NONE["unsure"])
+    return head, line, text.format(kind=kind)
 
 
 def stat_delta_text(key, delta):
@@ -596,7 +604,7 @@ def eval_card_text(card, alert=None):
         # dashboard pill does (never alone: the head says "Risky")
         tone = "risky"
     else:
-        tone = (VERDICTS.get(_key(card.get("verdict")), ("", ""))[1] if card.get("ok")
+        tone = (VERDICTS.get(_key(card.get("verdict")), ("", "note"))[1] if card.get("ok")
                 else "note")
     if ws:
         word = ("Not checked" if ws.get("unidentified")
