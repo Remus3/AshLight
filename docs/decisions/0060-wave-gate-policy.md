@@ -395,3 +395,15 @@ kit changes item 16c to forbid ungated file-named runs.
   B14 5.20 ms red were load, not regression; SPLIT_TIMING and SPLIT_CALC
   stay True, no budget or bound moves.
 - Read back: the sidecar Logs soak-20261205 run1..3 logs and summary.
+
+## Amendment 2026-12-24 (decision 0117)
+
+- The 120 s median and 125 s soak bound on the whole suite's hold no longer
+  apply. The 260 s suite ceiling does.
+- Suite children run at normal CPU priority and SPARE_CPUS is 0.
+- In the loop's gate, a suite that is red only on timing tests runs exactly
+  those tests again alone, 3 times (tools/suite_confirm.py).
+- The per-test ceilings are 6 s unmarked and 30 s slow.
+- TC-LOAD-BUDGET-QUIET: quiet values not measured; the estimates of 0024 R7
+  stand, budgets unchanged.
+- Why, evidence and reverses-if: decision 0117.

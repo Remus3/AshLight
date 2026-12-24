@@ -1,0 +1,14 @@
+{
+ "kinds": {
+  "timingrescue": {
+   "act": "row",
+   "id": "TIMING-RESCUE-<TEST>-<YYYYMMDD>",
+   "lane": "build",
+   "priority": false,
+   "blocked": null,
+   "text": "The timing test <TEST> was red in the loop's suite and green alone 5 times in 7 days (ops/loop/control/gate_rescues.jsonl). Find out whether the measured path got slower or the test counts time it should not; fix that cause, and move no budget without a measurement. ACCEPT: the cause is named in the commit and the test passes in 3 gated suites in a row. ZERO-CLICK: the loop files and works it. SOURCE: watch gate-rescue, filed <YYYY-MM-DD>.",
+   "tokens": {"TEST": "[A-Z0-9][A-Z0-9-]{0,39}"},
+   "sample": {"TEST": "REAL-LOOP-BODY"}
+  }
+ }
+}

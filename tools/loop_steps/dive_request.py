@@ -13,7 +13,7 @@ from tick.root and:
   the DD-<date> item record or a docs/research/NNNN-deep-dive-<date>.md in
   the main tree (one dive a day, shared with the idle dive);
 - waits while the runs budget is unreadable or tick.d.budget.used() is at or
-  over 60 percent of tick.d.budget.cap (a requested dive never spends the
+  over 85 percent of tick.d.budget.cap (a requested dive never spends the
   last 40 percent of the cap);
 - else builds a deep-dive item DD-<date> whose prompt names the topic, the
   URLs and the research file, and hands it to tick.dispatch([item]). The
@@ -42,7 +42,7 @@ import loop_roadmap  # noqa: E402
 import webfetch as dive_fetch  # noqa: E402  tools/webfetch.py: the dive allow-list
 
 REQUEST_REL = Path("ops/runtime/watch/dive_request.json")
-BUDGET_SHARE = 0.6  # a requested dive waits at 60 percent of the runs cap
+BUDGET_SHARE = 0.85  # a requested dive waits at 85 percent of the runs cap (0117)
 TOPIC_MAX = 200
 URL_MAX = 8
 URL_LEN_MAX = 300

@@ -285,8 +285,11 @@ def gate_env(environ=None):
 
 
 def _run_gate(argv, cwd):
+    env = gate_env()
+    if _pytest_gate(argv):  # decision 0117: red timing tests get a second look
+        env["AL_SUITE_CONFIRM"] = "1"
     r = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True,
-                       env=gate_env(),
+                       env=env,
                        timeout=GATE_TIMEOUT_S, creationflags=_NO_WINDOW,
                        encoding="utf-8", errors="replace")
     return r.returncode, gate_tail(r.stdout, r.stderr, pytest=_pytest_gate(argv))

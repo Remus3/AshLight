@@ -303,6 +303,10 @@ checkout runs on the dev port.
   (`ZERO-CLICK:`). It never overrides the ToS floor: the per-press clipboard
   / screen read stays a manual press, and nothing is sent to the game
   (decision 0004).
+- Sessions never hand the operator chores or ask for manual checks (operator
+  order 2026-12-24): do the work, take the evidence from normal play, or
+  carry on without it and say what is not confirmed. What only the operator
+  can do is listed in `docs/plan/09-operator-acts.md` (decision 0117).
 
 ## Stack and ports
 
@@ -354,8 +358,8 @@ checkout runs on the dev port.
   on every push; it has no override (decision 0046 amendment). A
   session pushes after its gated commit; the loop's push worker pushes
   when main is clean, gated and ahead of `origin/main` and only while
-  the gitignored config/local.json holds "loop_push": true (OA-11,
-  default off).
+  the gitignored config/local.json holds "loop_push": true (on here
+  since 2026-12-05, decision 0113).
 - Nothing is merged on GitHub. A pull request (Dependabot's or a
   contributor's) is re-applied locally as an operator commit, pushed, and
   closed with a one-line comment (FLEET item 17). Dependabot alerts and
@@ -384,15 +388,10 @@ checkout runs on the dev port.
 
 - `python ops/fleet_kit/fleet_suite_gate.py run --owner <id> -- python tools/suite_run.py`
   and `npm test --prefix app` green before any commit to main.
-- Commits only via `python ops/fleet_kit/fleet_gitlock.py run --owner <id> -- git commit ...`.
-- A push runs through
-  `python ops/fleet_kit/fleet_gitlock.py run --owner <id> -- git push origin main`;
-  never a bare push.
 - A package agent runs the files python tools/test_select.py prints for its
   diff (the ungated list file-named, the gated list through the suite gate);
   the whole suite runs once per merge batch through the gate before main
   moves (decision 0060).
-- No AI or bot attribution trailer (FLEET item 17; the commit-msg hook strips).
 - A release is published only by
   `python tools/release.py publish --version X.Y.Z --go "release X.Y.Z"`
   in an interactive session after the operator typed that phrase, or by
@@ -407,7 +406,7 @@ own worktree, one governor slot at the call, fail closed) and `tools/al_loop.py
 tick` (inbox folded into the tick via `fleet_inbox.classify`, ROADMAP rows as
 the work list, runs cap from `~/.fleet/lanes.json`, progress files
 `ops/loop/control/progress/lane-<i>.json` and `loop.json` with the item-13
-checklist). ARMED 2026-11-17 (ROADMAP LOOP-ARM): per-user scheduled task
+checklist). Runs as the per-user scheduled task
 `\AshLightOps\LaneLoop` from `tools/loop_task.py install` (PT15M, IgnoreNew,
 pythonw, interactive token, no stored password); read it back with
 `tools/loop_task.py status`, remove with `tools/loop_task.py remove`. A row
@@ -439,7 +438,7 @@ full text and win on any difference (decision 0110).
 - Name: AshLight, code AL (decision 0001). Reverses if: a real same-job
   collision or a GGG proper noun "Ashlight" is confirmed.
 - Stack: Python stdlib core + web dashboard + Electron overlay; optional
-  dev-only test plugins, serial path the default (decision 0002, clarified
+  dev-only test plugins, used when installed (decision 0002, clarified
   2026-11-18). Reverses if: the overlay misses its RAM / FPS budget, xdist
   causes flakes or lost workers, or the operator rules tests stdlib-only.
 - Budgets: B11 384 MB (at most 3 processes), B18 460 MB, B10 / B12 unchanged;
@@ -452,12 +451,11 @@ full text and win on any difference (decision 0110).
   window list, no input (decision 0002 amendment 2026-12-04). Reverses if: it
   breaks play on an idle day, game_idle misfires while the operator plays, or
   the operator rules it manual.
-- Wave gate: operational rule in Gates; gated whole-suite hold bounded by a
-  120 s median (soak under 125 s) with the SPLIT_TIMING / SPLIT_CALC phase-2
-  streams (decision 0060, amended). Reverses if: subsets cause contention or
-  missed regressions, a 3-run soak median passes 125 s with a split as the
-  cause, a test reds under a split alone (then that split off), a fixed xdist
-  sets the group through Node._id, or the kit forbids ungated file-named runs.
+- Wave gate: operational rule in Gates; the 260 s suite ceiling bounds the
+  whole suite, with the SPLIT_TIMING / SPLIT_CALC phase-2 streams (decision
+  0060, amended). Reverses if: subsets cause contention or missed regressions,
+  a test reds under a split alone (then that split off), a fixed xdist sets
+  the group through Node._id, or the kit forbids ungated file-named runs.
 - Reads: clipboard / screen only per AshLight hotkey press, never a watcher,
   never input to the game (decision 0003). Reverses if: GGG's overlay rules
   change.
@@ -733,8 +731,8 @@ full text and win on any difference (decision 0110).
   or a dive reads a non-docs raw file.
 - DIVE-ON-DEMAND: a watcher may request a dive through
   ops/runtime/watch/dive_request.json; refused URLs are dropped; one dive a
-  day, held at 60 percent of the runs cap; no WebFetch / WebSearch (decision
-  0050 amendment 2026-12-04). Reverses if: dives crowd out row work, the 60
+  day, held at 85 percent of the runs cap; no WebFetch / WebSearch (decision
+  0050 amendments 2026-12-04 and 2026-12-24). Reverses if: dives crowd out row work, the 85
   percent share proves wrong, or a source needs more than one a day.
 - Private runtime files: the core sets an explicit ACL (player, SYSTEM,
   S-1-5-32-544; inheritance off) on its runtime dir and config/local.json via
@@ -1033,13 +1031,20 @@ full text and win on any difference (decision 0110).
   floods the checklist.
 - OPERATOR-AUTONOMY: dispatch until halted, self-fill when empty; an idle
   tick with nothing open or in flight files at most one reviewed ROADMAP
-  row per self-fill pass (3 a day, 1 per category, at most 30 of 120 runs,
-  none past 80); weekly dive unchanged; loop_push on; installs, game
-  input and loop releases stay off; self-fill gains engine and upgrade
-  categories, every cap unchanged (decision 0113, amended 2026-12-17).
-  Reverses if: rows are over half rejected in 2 weeks, self-fill passes
-  a quarter of build spend, runs near the cap, or the operator or MAIN
-  re-orders.
+  row per self-fill pass (6 a day, 1 per category, at most 60 of 120 runs,
+  none past 100); weekly dive unchanged; loop_push on; installs, game
+  input and loop releases stay off (decision 0113, amended 2026-12-17 and
+  2026-12-24). Reverses if: rows are over half rejected in 2 weeks, two
+  usage-limit backoffs fall in 7 days, row or order work is refused at the
+  cap, or the operator or MAIN re-orders.
+- USE-THE-MACHINE: suite children at normal priority, no CPU held back; a
+  loop suite red only on timing tests runs those alone 3 times on the same
+  tree and is green only if every run is (never in CI or a release); per-test
+  ceilings 6 s and 30 s; no operator chores, unproven features say "not
+  confirmed in game" (decision 0117, amends 0050, 0060, 0075, 0100, 0113).
+  Reverses if: a defect reaches main through a rescued red, a suite makes
+  play stutter, slow tests break the suite ceiling, or the operator answers a
+  closed question.
 - TREE-INTERACTIVE / TREE-PATH-TO-NODE: a full dashboard tree, culled,
   direct pan / zoom with no easing, instant allocate, never in game; a
   click on a far node fills the fewest-node BFS route (lowest-id ties, no
