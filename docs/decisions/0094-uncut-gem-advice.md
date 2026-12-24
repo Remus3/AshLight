@@ -84,8 +84,7 @@ Decision:
    all 1243 gem ids the two share. PoB is only the check, not a source.
    By name one skill seems to differ, Skeletal Sniper: PoB gives that name
    to two ids, tier 1 and tier 0. The export's `crafting_level` 0 has
-   `crafting_types` null: no uncut gem is named, so the tier stays unknown
-   and the press says to check in game.
+   `crafting_types` null.
 2. A name on several entries (a gem, and a skill an item or passive
    grants) reads as the entry with a tier, then the lowest tier.
 3. Kind: gem_type words are `active`, `support`, `spirit`. A gem with a
@@ -112,3 +111,30 @@ say a spirit cut makes them); keep PoB levels as socketed for every build
 Reverses if (added): `crafting_level` stops matching PoB's Tier, a live
 uncut gem menu contradicts point 3, or players import their own lower
 level character while marked with a higher build level.
+
+### Review fixes, same day
+
+7. Point 3's 16 gems are flagged in the data (table row `inferred`) and
+   always hedged: "A level 5 skill cut should make your build's Skeletal
+   Frost Mage, so check in game." They are in the answer's `unchecked`,
+   named again in `inferred`, and never in `gems` or the "can make" note.
+8. A gem no uncut gem makes is left out, not shown as "check the cut": a
+   `crafting_level` of 0 with no `crafting_types` (a granted skill, a
+   default attack) and a lineage support (`is_lineage`). 689 entries. Only
+   a gem with no `crafting_level` at all still says the list gives no tier.
+9. "No skill gem of your build needs a level 3 cut." read as "your build
+   needs no cut". Now "A level 3 skill cut makes none of your build's
+   gems."; when the build lists each such gem at that level already,
+   "Your build already shows every gem a level 3 skill cut can make for
+   it."; on a spirit press with one of the 16 in the build, the hedged
+   "should make none of your build's gems, so check in game."
+10. PoB marks a skill group that an item, a passive or the default attack
+   grants with a `source` attribute; its first gem is the granted skill.
+   model.SkillGroup keeps it and gemadvice.pob_gems leaves that one gem
+   out, so a granted skill that shares a gem's name is never advised.
+11. A Kindler plan in use is read from its stage, not from the build
+   composed from it: that one holds every gem at level 20 for scoring.
+
+Answer keys (decision 0094's card part value): kind, level, gems [{name,
+level, have}], more, unchecked [names], unchecked_more, inferred [names, a
+subset of unchecked], none (null, "none", "shown" or "unsure").

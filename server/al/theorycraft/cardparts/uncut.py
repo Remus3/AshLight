@@ -4,13 +4,16 @@ A card part (TC-CARD-PARTS). On an item-check press of an Uncut Skill,
 Support or Spirit Gem of level N it names the loaded build's gems of that
 kind that a level N cut can make and that the build does not show as
 socketed at that level yet (theorycraft/gemadvice.py: the press's own
-text, the build's gems, the cached gems snapshot). The build is the pasted
-PoB build, else the Kindler stage the Progression view shows (ctx
-"plan_gems", a callable the plug server/al/plug/gemadvice.py adds). No
+text, the build's gems, the cached gems snapshot). The build is the
+Kindler stage the Progression view shows while a plan is its source (ctx
+"plan_gems", a callable the plug server/al/plug/gemadvice.py adds; a plan
+in use is also composed into ctx "build", whose level 20 gems are for
+scoring and not sockets), else the pasted PoB build. No
 build or no snapshot adds nothing.
 
-Value: {"kind", "level", "gems": [{"name", "level", "have"}],
-"unchecked": [names], "more", "unchecked_more"}.
+Value: the gemadvice.cut_options answer (the field list is there). "gems"
+can be claimed; "unchecked" can not, and "inferred" names its gems whose
+cut is AshLight's reading.
 
 Words: dashboard notes only (server/al/text/gemadvice.py, copy sheet
 docs/design/copy/gemadvice.md); the verdict word, tone and head are left
@@ -38,15 +41,14 @@ def _table(ctx):
 
 
 def _gems(ctx):
-    build = ctx.get("build")
-    if build is not None:
-        return gemadvice.pob_gems(build, ctx.get("level"))
     fn = ctx.get("plan_gems")
     try:
         got = fn() if callable(fn) else None
-    except Exception:  # noqa: BLE001 - no plan then means no advice
+    except Exception:  # noqa: BLE001 - no plan then means the pasted build
         got = None
-    return got if isinstance(got, list) else []
+    if isinstance(got, list) and got:
+        return got
+    return gemadvice.pob_gems(ctx.get("build"), ctx.get("level"))
 
 
 def compute(ctx):

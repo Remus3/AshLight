@@ -176,8 +176,15 @@ def test_real_shape_kinds_follow_the_uncut_gem_that_makes_them():
     kinds = {k: r["kind"] for k, r in REAL.items()}
     assert kinds["ember bolt"] == "skill"            # the export says "active"
     assert kinds["ash ward"] == kinds["cinder pact"] == "spirit"
-    # a persistent minion and a meta totem at a skill cut's tier
+    # a persistent minion and a meta totem at a skill cut's tier: AshLight's
+    # reading, so they are the only ones flagged
     assert kinds["bone archer"] == kinds["echo totem"] == "skill"
+    assert {k for k, r in REAL.items() if r["inferred"]} == {"bone archer", "echo totem"}
+    # what no uncut gem makes: a granted skill, a lineage support
+    assert {k for k, r in REAL.items() if r["cut"] is not True} == {"relic flare",
+                                                                    "old bloodline"}
+    assert REAL["relic flare"]["cut"] is False and REAL["old bloodline"]["cut"] is False
+    assert GEMS["quiet spark"]["cut"] is None        # no value at all: not known
     # one name, a granted skill first and a support second: the cuttable one
     assert kinds["quick release"] == "support"
     assert REAL["sharp edge"]["max_level"] == 1 and REAL["ember bolt"]["max_level"] is None
@@ -240,11 +247,53 @@ def _skills(*groups, level=None):
 
 def test_real_shape_names_what_a_cut_makes():
     build = _skills([("Ember Bolt", 3), ("Heavy Hand", 1)], [("Frost Lance", 3)],
-                    [("Storm Call", 3)], [("Relic Flare", 3)])
+                    [("Storm Call", 3)], [("Relic Flare", 3), ("Old Bloodline", 1)])
     skill_5 = SKILL_10.replace("10", "5")
     answer = gemadvice.cut_options(skill_5, gemadvice.pob_gems(build), REAL)
     assert names(answer) == ["Ember Bolt", "Frost Lance"]   # Storm Call is tier 13
-    assert answer["unchecked"] == ["Relic Flare"]
+    # a gem no uncut gem makes is left out, never "check the cut"
+    assert answer["unchecked"] == [] and answer["inferred"] == []
+    only = _skills([("Relic Flare", 3), ("Old Bloodline", 1)])
+    for text in (skill_5, SUPPORT_3):
+        got = gemadvice.cut_options(text, gemadvice.pob_gems(only), REAL)
+        assert got["none"] == "none" and got["unchecked"] == []
+
+
+def test_inferred_gems_are_hedged_and_never_in_the_can_make_note():
+    build = _skills([("Ember Bolt", 3)], [("Bone Archer", 3)], [("Echo Totem", 3)])
+    answer = gemadvice.cut_options(SKILL_10, gemadvice.pob_gems(build), REAL)
+    assert names(answer) == ["Ember Bolt"]
+    assert answer["unchecked"] == answer["inferred"] == ["Bone Archer", "Echo Totem"]
+    assert gemwords.cut_notes(answer) == [
+        "A level 10 skill cut can make your build's Ember Bolt.",
+        "A level 10 skill cut should make your build's Bone Archer and Echo Totem, so "
+        "check in game."]
+    # the same gems on a spirit press: the plain "none" would state the reading flatly
+    spirit = gemadvice.cut_options(SPIRIT_14, gemadvice.pob_gems(build), REAL)
+    assert spirit["none"] == "unsure" and spirit["gems"] == spirit["inferred"] == []
+    assert gemwords.cut_notes(spirit) == [
+        "A level 14 spirit cut should make none of your build's gems, so check in game."]
+
+
+SOURCE_XML = """<PathOfBuilding2><Build level="20" className="Sorceress"/>
+<Tree activeSpec="1"><Spec nodes=""/></Tree><Skills>
+<Skill enabled="true" slot="Weapon 1" source="Item:1:Example Staff">
+<Gem nameSpec="Frost Lance" level="4" enabled="true"/>
+<Gem nameSpec="Sharp Edge" level="1" enabled="false"/></Skill>
+<Skill enabled="true"><Gem nameSpec="Ember Bolt" level="3" enabled="true"/></Skill>
+</Skills></PathOfBuilding2>"""
+
+
+def test_a_granted_skill_is_not_advised_though_a_gem_shares_its_name():
+    """PoB marks a group an item, passive or default attack grants with
+    `source`; only its first gem is granted, the rest are sockets."""
+    build = model.parse(SOURCE_XML)
+    assert [g.source for g in build.skills] == ["Item:1:Example Staff", None]
+    assert "source" not in build.skills[0].to_dict()
+    gems = gemadvice.pob_gems(build)
+    assert [g["name"] for g in gems] == ["Sharp Edge", "Ember Bolt"]
+    assert names(gemadvice.cut_options(SKILL_10, gems, REAL)) == ["Ember Bolt"]
+    assert names(gemadvice.cut_options(SUPPORT_3, gems, REAL)) == ["Sharp Edge"]
 
 
 def test_a_build_ahead_of_the_player_is_a_plan_not_sockets():
@@ -275,6 +324,14 @@ def test_nothing_to_gain_is_an_empty_list():
         model.SkillGroup(gems=(gem("Ember Bolt", 20),)),))
     answer = advise(SKILL_10, built)
     assert answer["gems"] == [] and answer["unchecked"] == [] and answer["more"] == 0
+    assert answer["none"] == "shown"
+    assert advise(SKILL_10, BUILD)["none"] is None
+
+
+def test_the_answer_keys_are_stable():
+    """The Play card reads this shape (decision 0094)."""
+    assert set(advise(SKILL_10, BUILD)) == {
+        "kind", "level", "none", "gems", "more", "unchecked", "unchecked_more", "inferred"}
 
 
 def test_kindler_stage_gems_are_read_with_no_level():
@@ -300,7 +357,17 @@ def test_notes_are_pinned_exactly():
                                        "{names} and {n} more.")
     assert gemwords.CUT_MAKES_COUNT == ("A level {level} {kind} cut can make {n} {gems} of "
                                         "your build.")
-    assert gemwords.CUT_NONE == "No {kind} gem of your build needs a level {level} cut."
+    assert gemwords.CUT_NONE == "A level {level} {kind} cut makes none of your build's gems."
+    assert gemwords.CUT_SHOWN == ("Your build already shows every gem a level {level} {kind} "
+                                  "cut can make for it.")
+    assert gemwords.CUT_NONE_UNSURE == ("A level {level} {kind} cut should make none of your "
+                                        "build's gems, so check in game.")
+    assert gemwords.CUT_SHOULD == ("A level {level} {kind} cut should make your build's "
+                                   "{names}, so check in game.")
+    assert gemwords.CUT_SHOULD_MORE == ("A level {level} {kind} cut should make your build's "
+                                        "{names} and {n} more, so check in game.")
+    assert gemwords.CUT_SHOULD_COUNT == ("A level {level} {kind} cut should make {n} {gems} "
+                                         "of your build, so check in game.")
     assert gemwords.CUT_UNCHECKED == ("The skill gem list gives no tier for {names}, so "
                                       "check the cut in game.")
     assert gemwords.CUT_UNCHECKED_COUNT == ("The skill gem list gives no tier for {n} {gems}, "
@@ -311,7 +378,10 @@ def test_notes_are_pinned_exactly():
         "The skill gem list gives no tier for Quiet Spark, so check the cut in game."]
     built = model.Build(raw_xml="", skills=(model.SkillGroup(gems=(gem("Ember Bolt", 20),)),))
     assert gemwords.cut_notes(advise(SKILL_10, built)) == [
-        "No skill gem of your build needs a level 10 cut."]
+        "Your build already shows every gem a level 10 skill cut can make for it."]
+    late = model.Build(raw_xml="", skills=(model.SkillGroup(gems=(gem("Storm Call", 1),)),))
+    assert gemwords.cut_notes(advise(SKILL_10, late)) == [
+        "A level 10 skill cut makes none of your build's gems."]
     three = {"kind": "skill", "level": 4, "more": 0,
              "gems": [{"name": "A"}, {"name": "B"}, {"name": "C\u00e9"}]}
     assert gemwords.cut_notes(three) == ["A level 4 skill cut can make your build's A, B and C."]
@@ -389,6 +459,10 @@ def test_card_reads_the_kindler_stage_without_a_build(monkeypatch):
     monkeypatch.setattr(uncut, "_table", lambda ctx: GEMS)
     stage = gemadvice.stage_gems([{"name": "Frost Lance", "supports": []}])
     card, _ = card_for(SKILL_10, None, plan_gems=lambda: stage)
+    assert card["parts"]["uncut"]["gems"] == [{"name": "Frost Lance", "level": 10, "have": 0}]
+    # a plan in use is also composed into the build at gem level 20
+    composed = _skills([("Frost Lance", 20)], level=15)
+    card, _ = card_for(SKILL_10, composed, plan_gems=lambda: stage)
     assert card["parts"]["uncut"]["gems"] == [{"name": "Frost Lance", "level": 10, "have": 0}]
     card, _ = card_for(SKILL_10, None, plan_gems=lambda: 1 / 0)
     assert "uncut" not in card["parts"]
