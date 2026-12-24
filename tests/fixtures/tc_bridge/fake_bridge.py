@@ -7,7 +7,8 @@ failure paths: "sleep" hangs, "die" exits mid-request. A build XML with
 "broken" is taken over (Life 2000) and then answers an error, one with
 "halfraise" fails after its gear is raised, and an item text "hang" hangs.
 A build "refused" and an item "crash" stop PoB the way its own error message
-does: that reply is a "stuck" one, and no later load has any effect.
+does: that reply is a "stuck" one, and no later load has any effect. A build
+with treeVersion="9_9" is refused the way PoB refuses an unknown tree.
 """
 
 import json
@@ -46,6 +47,10 @@ def main():
                 cmd == "set_item" and req.get("text") == "crash"):
             state.update(stuck=True, xml="broken", raised=False)
             send({"id": rid, "ok": False, "error": "PoB stopped", "stuck": True})
+        elif cmd == "load_build" and 'treeVersion="9_9"' in req.get("xml", ""):
+            state.update(stuck=True, xml="broken", raised=False)
+            send({"id": rid, "ok": False, "error": "refused", "stuck": True,
+                  "refused": {"kind": "tree", "version": "9_9", "newer": True}})
         elif cmd == "load_build":
             state["xml"] = req.get("xml")
             state["items"] = []

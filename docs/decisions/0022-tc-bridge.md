@@ -402,3 +402,21 @@ reference build read 21,435 EHP instead of 31,661 until the process ended.
 Alternative: closing the message box and going on; rejected, because the
 half-loaded state stays. Reverses if: PoB shows a message box that is no
 error during a load or a calculation.
+
+Amendment 2026-12-24 (BUILD-NUMBERS-TRUTH, refused builds): two refusals show
+an ordinary popup and no message box: a passive tree version PoB does not have (a build exported by a newer
+Path of Building), after which it computed numbers for a build with no tree,
+and a target version that is missing or not PoB's own, after which the build
+before answered. So load_build also counts as refused unless PoB's
+build.abortSave is false, which buildMode:Init sets only as its last step (the
+drift guard pins it). theorycraft/refused.py remembers a refusal in memory. By
+its version: no build that carries it, composed copies included, starts Path of
+Building again until the core restarts or another Path of Building is set up.
+For any other reason: by that build's hash, asked again after 10 minutes. Until
+then every asker (the build view at most once a minute, each item check, the
+plan, rotation, support and worn-gear reads) gets the refusal with no process.
+The player reads the reason on the item card and the Build cards
+(docs/design/copy/refused.md). Alternative: a version check of our own at paste
+time; rejected, because it would repeat PoB's version list, and the pasted code
+must stay usable with the calc off. Reverses if: PoB completes a load without
+setting build.abortSave to false, or loads builds of other versions.

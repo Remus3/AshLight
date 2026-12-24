@@ -37,8 +37,9 @@ the calc's output table, so those rows show only with the calc on
 import re
 
 from .. import num
+from ..text import refused as refused_text
 from . import item as item_parser
-from . import searchstr, specfollow, waystone
+from . import refused, searchstr, specfollow, waystone
 from . import weights as weights_mod
 from .model import SLOTS
 
@@ -138,7 +139,9 @@ def stats_note(build, calc_active=False):
     shows no numbers, or "" when it has some or needs no note."""
     if not specfollow.on_other_tree(build) or _stats(build):
         return ""
-    return OTHER_TREE_PENDING if calc_active else OTHER_TREE_OFF
+    if not calc_active:
+        return OTHER_TREE_OFF
+    return refused_text.OTHER_TREE.get(refused.why(build), OTHER_TREE_PENDING)
 
 
 def _fmt(n):
@@ -245,7 +248,7 @@ def defence(stats, calc_on):
 
 def health(build, calc_out=None, calc_active=False):
     """{"loaded", "has_stats", "source", "message", "warnings", "values",
-    "defence", "calc_on", "calc_pending", "weakest"}. warnings: [{"id",
+    "defence", "calc_on", "calc_pending", "calc_refused", "weakest"}. warnings: [{"id",
     "severity" (high / medium / low), "text", "stat", "value", "limit"}],
     high first. `calc_out`: PoB's output table for the loaded build when
     the optional calc is on (it wins over the saved PlayerStat), None with
@@ -253,18 +256,23 @@ def health(build, calc_out=None, calc_active=False):
     missing table is "pending", not "off"."""
     out = {"loaded": build is not None, "has_stats": False, "source": SOURCE,
            "message": None, "warnings": [], "values": [], "defence": [],
-           "calc_on": False, "calc_pending": False, "weakest": None}
+           "calc_on": False, "calc_pending": False, "calc_refused": False,
+           "weakest": None}
     if build is None:
         out["message"] = NO_BUILD
         return out
     calc = _calc(calc_out)
     out["calc_on"] = bool(calc)
-    out["calc_pending"] = bool(calc_active) and not calc
+    why = refused.why(build) if calc_active and not calc else None
+    out["calc_refused"] = why is not None
+    out["calc_pending"] = bool(calc_active) and not calc and why is None
     stats = dict(_stats(build))
     out["has_stats"] = any(num.plain(v) is not None for v in stats.values())
     if not stats and not calc:
-        out["message"] = stats_note(build, calc_active) or NO_STATS
+        out["message"] = (stats_note(build, calc_active) or refused_text.BUILD.get(why)
+                          or NO_STATS)
         return out
+    out["message"] = refused_text.BUILD.get(why)
     warns = []
     for aid, have, need, name in attr_gaps(stats):
         warns.append({"id": "attr-" + aid, "severity": "high", "stat": "Req" + aid.capitalize(),

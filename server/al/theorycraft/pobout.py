@@ -138,12 +138,13 @@ class OutputsCache:
         except Exception:  # noqa: BLE001 - external process: any failure
             if self._raw() is None:
                 return  # turned off meanwhile: no failure to wait out
-            log.warning("PoB outputs for the build view failed", exc_info=True)
             with self._lock:
-                self._failed.pop(bid, None)
+                again = self._failed.pop(bid, None) is not None
                 self._failed[bid] = self._clock()
                 while len(self._failed) > FAILED_MAX:  # oldest first
                     self._failed.pop(next(iter(self._failed)))
+            if not again:  # once per build, not on every retry
+                log.warning("PoB outputs for the build view failed", exc_info=True)
             return
         with self._lock:
             self._failed.pop(bid, None)

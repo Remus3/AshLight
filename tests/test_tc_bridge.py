@@ -24,7 +24,7 @@ import tc_pin  # noqa: E402
 
 from server.al import exepin, logs, prio  # noqa: E402
 from server.al.core import Core  # noqa: E402
-from server.al.theorycraft import bridge, calcwire, codec, model  # noqa: E402
+from server.al.theorycraft import bridge, calcwire, codec, model, refused  # noqa: E402
 from tc_eval_fixtures import ADVANCED_RING, EVAL_BUILD_XML, RARE_GLOVES  # noqa: E402
 import tc_live_util  # noqa: E402
 from tc_live_util import LIVE_CALC  # noqa: E402
@@ -32,6 +32,13 @@ from tc_live_util import LIVE_CALC  # noqa: E402
 FIX = ROOT / "tests" / "fixtures" / "tc_bridge"
 FAKE = FIX / "fake_bridge.py"
 LUA = ROOT / "server" / "al" / "theorycraft" / "bridge.lua"
+
+
+@pytest.fixture(autouse=True)
+def _nothing_refused():
+    refused.clear()
+    yield
+    refused.clear()
 
 
 def _fake(tmp_path, **kw):
@@ -233,7 +240,7 @@ def test_a_process_stopped_by_pobs_own_error_is_replaced(tmp_path, build, swaps)
     try:
         calc = calcwire.make_calc(lambda: b)
         assert calc(WORN, {})["ehp"] == 1000
-        with pytest.raises(bridge.BridgeError, match="PoB stopped"):
+        with pytest.raises(bridge.BridgeError, match="PoB stopped|refused the build"):
             calc(build, swaps)
         assert not b.running()
         assert calc(WORN, {})["ehp"] == 1000 and _starts(marker) == 2
@@ -1349,10 +1356,52 @@ def test_live_a_refused_build_never_changes_the_next_answer(warm_bridge):
     other build in that process, so the bridge replaces the process."""
     calc = calcwire.make_calc(lambda: warm_bridge)
     build = _Xml((FIX / "minimal_build.xml").read_text(encoding="utf-8"))
+    ref = tc_live_util.reference()
+    if ref is not None:  # whatever this process loaded before
+        calc(_Xml(ref[1]), {})
     before = calc(build, {})
-    with pytest.raises(bridge.BridgeError, match="Path of Building stopped"):
+    with pytest.raises(bridge.BuildRefused):
         calc(_Xml("<broken/>"), {})
-    assert calc(build, {}) == before
+    assert not warm_bridge.running()
+    assert calc(build, {}) == before  # now on a fresh process
+
+
+def _live_refused(live, old, new, why):
+    """A build PoB turns down with an ordinary popup answers no number, is
+    known at once afterwards, and the next build reads right."""
+    calc = calcwire.make_calc(lambda: live)
+    good = (FIX / "minimal_build.xml").read_text(encoding="utf-8")
+    high = good.replace('level="1"', 'level="90" characterLevelAutoMode="false"', 1)
+    bad = good.replace(old, new, 1)
+    assert bad != good
+    want = calc(_Xml(good), {})
+    ref = tc_live_util.reference()  # another build in the same process first
+    other = calc(_Xml(high if ref is None else ref[1]), {})
+    assert live.running() and other["ehp"] != want["ehp"]
+    for _ in range(2):
+        with pytest.raises(bridge.BuildRefused):
+            calc(_Xml(bad), {})
+        assert not live.running() and refused.why(_Xml(bad)) == why
+    assert calc(_Xml(good), {}) == want and refused.why(_Xml(good)) is None
+
+
+@LIVE_CALC
+@LIVE
+@pytest.mark.slow
+def test_live_a_build_with_a_newer_tree_gives_no_numbers(warm_bridge):
+    _live_refused(warm_bridge, '<Tree activeSpec="1">',
+                  '<Tree activeSpec="1"><Spec title="New" treeVersion="9_9" nodes=""/>',
+                  refused.NEWER)
+
+
+@LIVE_CALC
+@LIVE
+@pytest.mark.slow
+@pytest.mark.parametrize("target,why", [
+    ("", refused.OTHER), (' targetVersion="0_0"', refused.OTHER),
+    (' targetVersion="0_9"', refused.NEWER)])
+def test_live_a_build_for_another_game_version_gives_no_numbers(warm_bridge, target, why):
+    _live_refused(warm_bridge, ' targetVersion="0_1"', target, why)
 
 
 @LIVE_CALC
