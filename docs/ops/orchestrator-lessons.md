@@ -14,12 +14,14 @@ Full text: archive blocks "SESSION 18 /done" and "SESSION 19 /done".
 - A fresh integrator per merge batch.
 - Keep a progress heartbeat (FLEET item 12).
 - Read every sha back from git, never from a child's report.
-- A red batch suite is reverted and deferred, never fixed forward.
+- A red batch suite: a small fix found at once goes forward and the whole
+  suite runs again; otherwise the culprit is backed out and deferred. Main
+  moves only on a green suite either way.
 - Use the exact docs/design/reviews.log line format.
 - "needs <path>" = a packages.json patch plus a fix round (ruling A).
 - An element-cap red is fixed, never the cap moved (KINDLER-UI-TABS).
 - Review folds file new rows already tagged "BLOCKED: session wave <n>"
-  (06 line 39); an untagged fold row is what kept HALT in wave 6.
+  (06 line 39).
 
 ## Session 23 finding: shared count tests
 
@@ -77,14 +79,3 @@ Each list's full text is in the archive block it names.
   REL-UPDATE-CHECKS copy nits, TEST-SHOTS-RENDER README nits, OVL-KEY-HINT
   D-1, OVL-APP-SCHEME live render, RUN-LIVE1-FIXTURES LIVE1_VERIFIED, AUTO-13
   idle line, Dependabot group titles).
-
-## Hand-off cut (left to the session)
-
-A lane may not edit AL-NEXT-SESSION.txt (decision 0077: the integrator or
-the session is its one writer). The next session cuts these hand-off lines
-and leaves the single pointer line
-`STANDING LESSONS AND WAVE FOLLOW-UPS: docs/ops/orchestrator-lessons.md`:
-the "Orchestrator lessons" paragraph of Next action, the SESSION-23 FINDING
-line, the OPEN FINDINGS AND WAVE-15/16/17 line, the WAVE-23 AND WAVE-24,
-WAVE-11 TO WAVE-14, WAVE-10, waves-7 design findings, review-folds and
-WAVE 4-5 bullets. Then `wc -c AL-NEXT-SESSION.txt` must read under 24576.

@@ -164,3 +164,10 @@ Blob reads now go through one `git cat-file --batch` (tools/sbom.py
 `read_blobs`), the CLI test sets AL_REL_ANY_PYTHON and runs its two builds
 side by side, and a test bounds the process starts of one build. No timeout,
 ceiling or sums check changed.
+
+## Amendment 2026-12-24 (decision 0117 point 3): a second look in the loop
+
+There is still no rerun plugin, and CI and releases rerun nothing. In the
+loop's own gate only, a suite whose every red is a proven time limit runs
+those tests again alone, 3 times, under the same budgets
+(tools/suite_confirm.py). Any other red stays red.

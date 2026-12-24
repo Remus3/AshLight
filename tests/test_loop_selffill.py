@@ -1,6 +1,6 @@
 """Decision 0113 (operator autonomy, adjudicator ruling 2026-12-05 Q2): the
 idle self-fill of tools/loop_selffill.py. Caps, rotation, category rest,
-dedupe, HALT / backoff, the 80 of 120 cut-off, the 30 of 120 share and the
+dedupe, HALT / backoff, the 100 of 120 cut-off, the 60 of 120 share and the
 nothing-open / nothing-in-flight condition. Every root is a tmp_path."""
 
 import datetime as dt
@@ -123,7 +123,7 @@ def test_gate_nothing_open_nothing_in_flight(tmp_path):
     assert sf.gate(root, b, T0, {}, [], []) is None
 
 
-def test_rotation_one_per_category_and_default_cap_of_three(tmp_path):
+def test_rotation_one_per_category_and_default_cap_of_six(tmp_path):
     root = _root(tmp_path)
     now = {"t": T0}
     _dive_done(root, T0)
@@ -131,14 +131,21 @@ def test_rotation_one_per_category_and_default_cap_of_three(tmp_path):
     for _ in range(5):
         al_loop.tick(deps=d, no_push=True)
         _settle(root, d.seen["launch"][-1])
+        now["t"] += 60  # the newest pass is told by its time
     day = _day(T0)
-    assert d.seen["launch"] == [f"SF-{day}-AUDIT", f"SF-{day}-HARDENING",
-                                f"SF-{day}-UX-REVIEW"]
+    assert d.seen["launch"] == [sf.item_id(day, c) for c in (
+        "audit", "hardening", "ux-review", "test-gap", "code-health")]
+    al_loop.tick(deps=d, no_push=True)
+    _settle(root, d.seen["launch"][-1])
+    assert len(d.seen["launch"]) == 6 == sf.DEFAULT_PER_DAY
+    doc = al_loop.tick(deps=d, no_push=True)
+    assert len(d.seen["launch"]) == 6
+    assert any("6/6 passes today" in x for x in doc["log"])
     # next day: the rotation goes on after the newest pass, never research
     now["t"] = T0 + DAY_S
     _dive_done(root, now["t"])
     al_loop.tick(deps=d, no_push=True)
-    assert d.seen["launch"][-1] == f"SF-{_day(now['t'])}-TEST-GAP"
+    assert d.seen["launch"][-1] == f"SF-{_day(now['t'])}-UPGRADE"
     assert "research" not in sf.SELF_CATEGORIES and "research" in sf.CATEGORIES
 
 
@@ -212,23 +219,23 @@ def test_halt_and_backoff_stop_the_pass(tmp_path):
     assert sf.gate(root, FakeBudget(), T0, {}, [], [], block="backoff") == "backoff"
 
 
-def test_cut_off_past_80_of_120_runs(tmp_path):
+def test_cut_off_past_100_of_120_runs(tmp_path):
     root = _root(tmp_path)
     usage = root / "usage.jsonl"
-    assert sf.gate(root, FakeBudget(80, usage_path=usage), T0, {}, [], []) is None
-    assert sf.gate(root, FakeBudget(81, usage_path=usage), T0, {}, [], []) \
-        == "runs 81/120 past 80"
+    assert sf.gate(root, FakeBudget(100, usage_path=usage), T0, {}, [], []) is None
+    assert sf.gate(root, FakeBudget(101, usage_path=usage), T0, {}, [], []) \
+        == "runs 101/120 past 100"
     # scales with the tree's cap
-    assert sf.gate(root, FakeBudget(41, cap=60, usage_path=usage), T0, {}, [], []) \
-        == "runs 41/60 past 40"
+    assert sf.gate(root, FakeBudget(51, cap=60, usage_path=usage), T0, {}, [], []) \
+        == "runs 51/60 past 50"
     now = {"t": T0}
     _dive_done(root, T0)
-    d = _deps(root, now, used=81)
+    d = _deps(root, now, used=101)
     al_loop.tick(deps=d, no_push=True)
     assert d.seen["launch"] == []
 
 
-def test_share_of_30_in_120_counts_self_fill_runs_in_24h(tmp_path):
+def test_share_of_60_in_120_counts_self_fill_runs_in_24h(tmp_path):
     root = _root(tmp_path)
     usage = root / "usage.jsonl"
 
@@ -236,17 +243,17 @@ def test_share_of_30_in_120_counts_self_fill_runs_in_24h(tmp_path):
         ts = dt.datetime.fromtimestamp(t).astimezone().isoformat()
         return json.dumps({"ts": ts, "note": note, "kind": "build"})
 
-    rows = [line("SF-20261205-AUDIT", T0 - 60)] * 15
-    rows += [line("lane-review-SF-20261205-AUDIT", T0 - 60)] * 14
+    rows = [line("SF-20261205-AUDIT", T0 - 60)] * 30
+    rows += [line("lane-review-SF-20261205-AUDIT", T0 - 60)] * 29
     rows += [line("PLAIN-ROW", T0 - 60)] * 20
     rows += [line("SF-20261201-AUDIT", T0 - 2 * DAY_S)] * 10  # outside the window
     usage.write_text("\n".join(rows) + "\n")
-    assert sf.selffill_runs(usage, T0) == 29
+    assert sf.selffill_runs(usage, T0) == 59
     assert sf.gate(root, FakeBudget(usage_path=usage), T0, {}, [], []) is None
     with usage.open("a") as f:
         f.write(line("lane-review-SF-20261205-AUDIT", T0 - 1) + "\n")
     assert sf.gate(root, FakeBudget(usage_path=usage), T0, {}, [], []) \
-        == "self-fill share 30/30 runs in 24 h"
+        == "self-fill share 60/60 runs in 24 h"
 
 
 GOOD = ("- [ ] AUDIT-PARSE-BOUND (build) Bound the zone line parse. ZERO-CLICK: "

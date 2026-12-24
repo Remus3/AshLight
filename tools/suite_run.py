@@ -15,8 +15,9 @@ Two phases, always both, in this order:
 1. every test except the `timing` ones: on pytest-xdist workers with
    `--dist loadgroup` when xdist (and execnet) is importable, serial
    otherwise. The mode is picked here; callers pass no flag. Workers:
-   WORKERS (12), at most the logical CPU count less SPARE_CPUS (4) and
-   never under 2 (TEST-SUITE-HOLD-75, research 0049 addendum 2026-11-21).
+   WORKERS (12), at most the logical CPU count and never under 2
+   (TEST-SUITE-HOLD-75, research 0049 addendum 2026-11-21: more than 12
+   only slows the calc worker). No CPU is held back (decision 0117).
 2. the `timing` tests, after phase 1 and never beside its workers
    (research 0049 R3, row TEST-TIMING-ALONE), as two serial pytest
    streams side by side (TEST-SERIAL-PHASE-CUT, decision 0060 amendment
@@ -35,12 +36,14 @@ Two phases, always both, in this order:
    process; SPLIT_CALC = False restores the one `timing-calc` stream.
    "No tests collected" (5) counts as green per stream. The first stream
    prints live; the others are buffered and printed when all have ended.
-The exit code is the worst phase's. Children run at below-normal priority.
+The exit code is the worst phase's, except in a loop gate whose only reds are
+timing tests that then pass alone 3 times (tools/suite_confirm.py). Children
+run at normal CPU priority (decision 0117).
 
 I/O and memory priority (GATE-FOREIGN-REDS, 2026-11-30): before any phase
 the runner raises its own I/O priority to Normal and its memory priority
 to Normal when they are lower (Windows, stdlib ctypes; the children
-inherit both; CPU stays below-normal). The loop tick's scheduled task runs
+inherit both). The loop tick's scheduled task runs
 at Task Scheduler priority 7, which also sets Low I/O and memory
 priority; under it every fsync of an fsync-heavy test waited behind any
 other disk writer (test_newbie_hints' bounded store, 410 fsyncs, measured
@@ -69,6 +72,11 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
+
+import suite_confirm  # noqa: E402
+
 GATE_REL = "ops/fleet_kit/fleet_suite_gate.py"
 SELF_REL = "tools/suite_run.py"
 SLOT_ENV = "FLEET_SUITE_SLOT"
@@ -76,7 +84,7 @@ T0_ENV = "AL_SUITE_T0"  # epoch seconds of the runner start (tests/slow_budget.p
 FIRST_ENV = "AL_SUITE_FIRST"  # node ids run first, read by tests/conftest.py
 FIRST = ("tests/test_shots.py::test_real_render_from_a_real_demo_core",)
 WORKERS = 12  # research 0049 addendum 2026-11-21 (TEST-SUITE-HOLD-75)
-SPARE_CPUS = 4  # logical CPUs left free for the player's own work
+SPARE_CPUS = 0  # decision 0117 (operator order 2026-12-24): use the whole machine
 MIN_WORKERS = 2
 PYTEST = ("-m", "pytest", "-q")
 NO_TESTS = 5
@@ -92,7 +100,9 @@ CALC_TIMING_FILES = ("tests/test_fullstack.py", "tests/test_math_e2e_live.py",
 CALC_B = ("tests/test_math_e2e_live.py::test_augment_stage_within_press_budget",
           "tests/test_math_perf.py", "tests/test_tc_press_staged.py")
 SPLIT_CALC = True  # SUITE-CALC-TIMING-CUT: the calc stream as two streams
-BELOW_NORMAL = 0x00004000  # BELOW_NORMAL_PRIORITY_CLASS
+# named, not left out: a child of the loop's scheduled task (priority 7) would
+# inherit below-normal
+NORMAL_PRIORITY = 0x00000020  # NORMAL_PRIORITY_CLASS
 PROCESS_IO_PRIORITY = 33  # NtQueryInformationProcess / NtSetInformationProcess class
 IO_NORMAL = 2  # IoPriorityNormal (0 very low, 1 low)
 PROCESS_MEMORY_PRIORITY = 0  # ProcessMemoryPriority (PROCESS_INFORMATION_CLASS)
@@ -228,7 +238,7 @@ def _default_runner(argv, env, out=None):
     of the console."""
     kw = {"cwd": str(ROOT), "env": env}
     if sys.platform == "win32":
-        kw["creationflags"] = BELOW_NORMAL
+        kw["creationflags"] = NORMAL_PRIORITY
     if out is None:
         return subprocess.call(argv, **kw)
     p = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
@@ -258,7 +268,11 @@ def run(environ=None, runner=None, xdist=None, out=None, raise_io=None):
     if not env.get(T0_ENV):  # an outer runner's value is kept
         env[T0_ENV] = repr(time.time())
     env[FIRST_ENV] = ",".join(FIRST)
+    # decision 0117: only the loop asks for a second look at red timing tests
+    asked = env.pop(suite_confirm.CONFIRM_ENV, None) == "1" and env.get("AL_CI") != "1"
+    before = _tree_state() if asked else None
     codes = []
+    kept = [] if asked else None
     stages = []
     for name, argv in phases(xdist):
         if is_timing(name) and stages and is_timing(stages[-1][0][0]):
@@ -266,17 +280,29 @@ def run(environ=None, runner=None, xdist=None, out=None, raise_io=None):
         else:
             stages.append([(name, argv)])
     for stage in stages:
-        codes += _run_stage(stage, runner, env, out)
+        codes += _run_stage(stage, runner, env, out, kept)
+    if asked and worst(codes) != 0:
+        again = {k: v for k, v in env.items() if k not in (T0_ENV, FIRST_ENV)}
+        if suite_confirm.confirm(ROOT, kept, again, before, out):
+            return 0
     return worst(codes)
 
 
-def _run_stage(stage, runner, env, out):
+def _tree_state():
+    try:
+        return suite_confirm.tree_state(ROOT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _run_stage(stage, runner, env, out, kept=None):
     """Run the commands of one stage side by side (one: in this thread);
-    the first prints live, the others are buffered and printed after."""
+    the first prints live, the others are buffered and printed after. With
+    kept, every one is buffered and (name, timing, rc, output) is added."""
     for name, argv in stage:
         print(f"suite_run: phase {name}: {' '.join(argv[1:])}", file=out, flush=True)
     rcs = [None] * len(stage)
-    bufs = [None] + [io.StringIO() for _ in stage[1:]]
+    bufs = [None if kept is None else io.StringIO()] + [io.StringIO() for _ in stage[1:]]
 
     def one(i):
         name, argv = stage[i]
@@ -301,6 +327,8 @@ def _run_stage(stage, runner, env, out):
             print(f"suite_run: phase {name} output:", file=out, flush=True)
             out.write(bufs[i].getvalue())
         print(f"suite_run: phase {name} exit {rcs[i]}", file=out, flush=True)
+        if kept is not None:
+            kept.append((name, is_timing(name), rcs[i], bufs[i].getvalue()))
     return rcs
 
 
