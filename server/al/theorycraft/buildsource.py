@@ -180,6 +180,13 @@ class SourceStore:
             self._made = _bound(self._made, MAX_MADE)
         self.save()
 
+    def forget_made(self, tab_id):
+        """The tab's plan is of unknown maker."""
+        with self._lock:
+            if self._made.pop(tab_id, None) is None:
+                return
+        self.save()
+
     def drop(self, name):
         """Back to the pasted build for the character. True when a choice
         was removed (and the file written)."""

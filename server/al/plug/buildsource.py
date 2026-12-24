@@ -104,6 +104,7 @@ class Picker:
         self._waiting = None  # (tab id, word) while the choice waits on data
         self._view = None
         self._published = False
+        self._runs = {}  # {tab id: (character or None, click time)} of Generate
         self._classes = None  # {template id: (class, ascendancy)}
         self._classes_at = 0.0
         # the core loop's tick and a route click may run at once
@@ -253,6 +254,7 @@ class Picker:
         engine = getattr(self.core, "kindler", None)
         if builds is None or engine is None:
             return False
+        self._made()
         st = getattr(self.core, "state", None)
         name = self.character()
         quick = (name, repr(self.store.get(name)), getattr(st, "level", None),
@@ -358,12 +360,39 @@ class Picker:
         with st._lock:
             return bool(fn())
 
+    def click(self):
+        """(character or None while in doubt, time) of a Generate click."""
+        return (None if self.doubt() else self.character()), int(self.wall())
+
+    def generating(self, tab_id, click):
+        """An accepted Generate click on the tab. Its plan's maker is noted
+        only when the run has made a result: a run that made nothing leaves
+        the tab's older plan, and that one stays its own maker's."""
+        with self._lock:
+            self._runs[tab_id] = click
+            self._made()
+
+    def _made(self):
+        """Note the maker of each finished Generate run."""
+        for tab_id, (name, at) in list(self._runs.items()):
+            if self.core.kindler.running() == tab_id:
+                continue
+            del self._runs[tab_id]
+            tab = next((t for t in (self._tabs() or {}).get("tabs") or ()
+                        if t["id"] == tab_id), None)
+            if tab is not None and (tab.get("result") or {}).get("at", -1) >= at:
+                self.note_made(tab_id, name)
+                self._quick = None
+
     def note_made(self, tab_id, name=None):
-        """STARTER-PLAN: remember which character a Generate click was made
-        for. A failed write is kept in memory and retried; a name the file
+        """STARTER-PLAN: remember which character the tab's plan was made
+        for; None (a login in doubt) makes its maker unknown. A failed write is kept in memory and retried; a name the file
         may not hold leaves the maker unknown."""
         try:
-            self.store.note_made(tab_id, name or self.character(), self.wall())
+            if name is None:
+                self.store.forget_made(tab_id)
+            else:
+                self.store.note_made(tab_id, name, self.wall())
         except ValueError:
             pass
         except OSError as exc:

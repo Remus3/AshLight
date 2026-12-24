@@ -123,7 +123,9 @@ Decision:
    optional "made" map (tab id to character name; at most 12), not the
    Kindler tabs file, because that one is in the settings export. "Use
    Kindler plan" is offered only for a plan made for this character, or for
-   one of unknown maker (made before this change) whose class fits. A run
+   one of unknown maker (made before this change) whose class fits. A
+   Generate on the Kindler tab notes its character too, only once the run
+   has a result; made during a login in doubt its maker is unknown. A run
    that ends after a relog is filed under the character that clicked. The
    published views name their character and Play shows neither while the
    snapshot names another one.

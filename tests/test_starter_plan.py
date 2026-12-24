@@ -14,6 +14,7 @@ import srcpaths
 import test_build_source as bs
 from server.al import playview
 from server.al import state as state_mod
+from server.al.plug import kindler as kindler_plug
 from server.al.plug import starter as plug
 from server.al.text import buildsource as words
 from server.al.theorycraft import (archetypes, buildsource, codec, evaluate, genstore,
@@ -489,3 +490,46 @@ def test_the_route_takes_an_empty_body_only(tmp_path):
     core.state.character = core.builds.character = None
     assert _post(core)[1]["reason"] == "no_character"
     assert plug.ROUTES == {("POST", "/api/starter-plan"): plug.post_starter}
+
+
+# --- Generate on the Kindler tab ----------------------------------------------
+
+def _generate(core, tab_id):
+    req = bs._Req(core, {"id": tab_id})
+    kindler_plug.post_generate(req, {}, None)
+    core.kindler.join(10)
+    _tick(core)
+    return req.sent
+
+
+def test_generate_on_the_tab_notes_the_character_that_clicked(tmp_path):
+    core = _core(tmp_path, calc=bs.CountCalc())
+    _click(core)
+    tab, store = core.gen_builds.view()["tabs"][0]["id"], core.build_source.store
+    core.build_source.wall = lambda: 0.0
+    core.state.character = "Other"
+    core.builds.character_of = lambda: "Other"
+    core.builds.sync()
+    code, doc = _generate(core, tab)
+    assert code == 200 and store.maker(tab) == "Other"
+    # in doubt nobody is named, and the maker is unknown
+    core.state._plan_doubt = lambda: True
+    _generate(core, tab)
+    assert store.maker(tab) is None
+
+
+def test_a_generate_that_made_nothing_keeps_the_older_plans_maker(tmp_path):
+    core = _core(tmp_path)
+    _click(core)
+    tab, store = core.gen_builds.view()["tabs"][0]["id"], core.build_source.store
+    core.builds.character_of = lambda: "Other"
+    core.builds.sync()
+    core.build_source.wall = lambda: 4e9  # the tab's result is older than the click
+    _generate(core, tab)
+    assert store.maker(tab) == NAME
+
+
+def test_an_old_score_shows_no_number_and_asks_for_a_new_generate():
+    v = playview.build_view(_kin(pasted=False, note="outdated", stage="Act 2"))
+    assert v["row1"] == "Kindler: Sorceress starter, Act 2"
+    assert v["row2"] == "Old score. Press Generate on Build."
