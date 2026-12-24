@@ -1426,8 +1426,8 @@ def shield(life, block, armour=100):
 def test_block_chance_is_a_printed_number():
     r = full(shield(70, 20), shield(40, 30), "Weapon 2")
     assert said(r) == ("unsure", "defence_conflict")
-    assert text_of(r)["line"] == "Block 20, yours 30"
-    assert "Block chance: 20, yours 30." in text_of(r)["sentence"]
+    assert text_of(r)["line"] == "Block 20%, yours 30%"
+    assert "Block chance: 20%, yours 30%." in text_of(r)["sentence"]
     assert buildlive.notice(r, {"text": "x", "slot": None}, None) is None
     assert said(full(shield(40, 30), shield(70, 20), "Weapon 2")) == ("unsure",
                                                                       "defence_conflict")
@@ -1442,6 +1442,8 @@ def test_block_chance_is_a_printed_number():
     r = full(shield(40, 20, 150), shield(40, 30, 100), "Weapon 2")
     assert said(r) == ("unsure", "defence_conflict")
     assert text_of(r)["line"] == "Armour up, Block down"
+    assert "Block chance: 20%, yours 30%." in text_of(r)["sentence"]
+    assert "Armour: 150, yours 100." in text_of(r)["sentence"]
 
 
 def test_a_shield_against_a_focus_loses_its_block(tmp_path):

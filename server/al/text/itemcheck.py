@@ -18,7 +18,8 @@ import math
 import re
 
 from ..theorycraft import cardparts
-from .buildlive import build_alert_text, other_word, printed_line, rolls_line, DEFENCES
+from .buildlive import (build_alert_text, other_word, printed_line, printed_unit, rolls_line,
+                        DEFENCES)
 from .common import CARD_LINE, _dict, _dicts, _key, _num_text, _points, _signed, _signed_points, _text
 from .price import EMPTY_CLIPBOARD, EMPTY_CLIPBOARD_TEXT, NOT_AN_ITEM_TEXT, no_item
 from .waystone import waystone_text
@@ -173,8 +174,8 @@ SKILL_USED = " Your build uses {names}."
 SOCKETS_TEXT = "the rune socket count is {new}, {other} {old}. Empty ones are not scored."
 CHARMS_TEXT = "the charm slot count is {new}, {other} {old}. Charm slots are not scored."
 DPS_TEXT = "DPS alone does not decide it: {new}, {other} {old}."
-TRADE_TEXT = "one defence is higher and another lower. {name}: {new}, {other} {old}."
-DEFENCE_TEXT = "the mods alone do not decide it. {name}: {new}, {other} {old}."
+TRADE_TEXT = "one defence is higher and another lower.{pair}"
+DEFENCE_TEXT = "the mods alone do not decide it.{pair}"
 # a comparison Path of Building scored, dashboard only: the bridge raises both
 # items to the quality they can still reach
 QUALITY_NOTE = "Both items are compared at the quality they can still reach, usually 20%."
@@ -338,19 +339,25 @@ def _unsure_text(reason, data, comp, slot):
     if reason == "defence_conflict" and _key(data.get("defence")) in DEFENCES:
         short, name = DEFENCES[data["defence"]]
         new, old = _number(data.get("def_new")), _number(data.get("def_old"))
-        line = _pair_line("%s {new}, %s {old}" % (short, other), new, old, line)
+        unit = printed_unit(short)
+        line = _pair_line(f"{short} {{new}}{unit}, {other} {{old}}{unit}", new, old, line)
         if new is not None and old is not None:
-            text = DEFENCE_TEXT.format(name=name, new=_num_text(new), old=_num_text(old),
-                                       other=other)
+            pair = _defence_pair(name, new, old, other)
+            text = DEFENCE_TEXT.format(pair=pair)
             line, more = _trade_text(_dict(data.get("trade")), short, new < old, line, other)
             if more:
-                text = TRADE_TEXT.format(name=name, new=_num_text(new), old=_num_text(old),
-                                         other=other) + more
+                text = TRADE_TEXT.format(pair=pair) + more
     if reason in ("dps_mixed", "defence_conflict"):
         text += _quality_text(data, other)
     if reason != "unread_old" and _dict(comp.get("equipped")):
         text += COMPARED_TEXT.format(yours=_your(comp, slot), name=_equipped_name(comp))
     return line, f"{verdict_word('unsure', reason, data)}: {text}"
+
+
+def _defence_pair(name, new, old, other):
+    """" Armour: 85, yours 40." of a printed defence, with a leading space."""
+    unit = printed_unit(name)
+    return f" {name}: {_num_text(new)}{unit}, {other} {_num_text(old)}{unit}."
 
 
 def _trade_text(trade, short, fell, line, other):
@@ -363,7 +370,7 @@ def _trade_text(trade, short, fell, line, other):
     up, down = (short2, short) if fell else (short, short2)
     both = f"{up} up, {down} down"
     return (both if len(both) <= LINE_FIT else line,
-            f" {name2}: {_num_text(new)}, {other} {_num_text(old)}.")
+            _defence_pair(name2, new, old, other))
 
 
 def _quality_text(data, other):
