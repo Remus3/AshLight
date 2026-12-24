@@ -729,9 +729,9 @@ def item_view(snap):
             elif ev.get("error") == "no build loaded" and not _dict(ev.get("parts")).get("uncut"):
                 answer = (check_words.WEAR_PLAY["no build loaded"] if ev.get("can_file") is True
                           else check_words.NO_BUILD_PLAY)
-            elif ev.get("error") in check_words.WEAR_PLAY and ev.get("can_file") is True \
+            elif _text(ev.get("error")) in check_words.WEAR_PLAY and ev.get("can_file") is True \
                     and ev.get("error") != "no build loaded":
-                answer = check_words.WEAR_PLAY[ev["error"]]
+                answer = check_words.WEAR_PLAY[_text(ev["error"])]
         # RUN-NO-DEAD-ENDS (research 0042 F20 d): an error card with no item
         # names none (the card hides an empty name), never "Unnamed item"
         name = _name(t.get("item")) or ("" if kind == "error" else "Unnamed item")

@@ -313,31 +313,28 @@ def test_live_reference_build_skill_split():
 
 
 @LIVE_CALC
-def test_live_calc_outputs_for_build_view():
+def test_live_calc_outputs_for_build_view(warm_bridge):
     from tc_live_util import reference
-    from server.al.theorycraft import bridge, health
+    from server.al.theorycraft import health
     ref = reference()
-    if ref is None or not bridge.available():
-        pytest.skip("calc component or reference build absent")
-    calc = calcwire.make_calc(bridge.shared)
-    try:
-        b = model.parse(ref[1])
-        out = pobout.clean(calc.raw(b, health.CALC_KEYS + skillsplit.KEYS))
-        doc = health.health(b, out)
-        ids = [r["id"] for r in doc["defence"]]
-        # CalcDefence values the saved build lacks, from the live calc
-        assert "StunThreshold" in ids and "IgniteAvoidChance" in ids
-        assert doc["calc_on"] is True
-        # the saved build's stats are the reference tag's; another tag's
-        # numbers move with PoB data and stand on the session's dated
-        # acceptance (decision 0028 amendment, LOOP-DRIFT-REF)
-        import tc_live_util
-        tag = tc_live_util.tested_tag()
-        if ref[0]["pob"] == tag:
-            assert out.get("LifeUnreserved") == pytest.approx(b.stats["LifeUnreserved"],
-                                                              rel=1e-6)
-        else:
-            assert tc_live_util.accepted_for(ref[0], tag) is not None
-            assert out.get("LifeUnreserved") > 0
-    finally:
-        bridge.shutdown_shared()
+    if ref is None:
+        pytest.skip("reference build absent")
+    calc = calcwire.make_calc(lambda: warm_bridge)
+    b = model.parse(ref[1])
+    out = pobout.clean(calc.raw(b, health.CALC_KEYS + skillsplit.KEYS))
+    doc = health.health(b, out)
+    ids = [r["id"] for r in doc["defence"]]
+    # CalcDefence values the saved build lacks, from the live calc
+    assert "StunThreshold" in ids and "IgniteAvoidChance" in ids
+    assert doc["calc_on"] is True
+    # the saved build's stats are the reference tag's; another tag's
+    # numbers move with PoB data and stand on the session's dated
+    # acceptance (decision 0028 amendment, LOOP-DRIFT-REF)
+    import tc_live_util
+    tag = tc_live_util.tested_tag()
+    if ref[0]["pob"] == tag:
+        assert out.get("LifeUnreserved") == pytest.approx(b.stats["LifeUnreserved"],
+                                                          rel=1e-6)
+    else:
+        assert tc_live_util.accepted_for(ref[0], tag) is not None
+        assert out.get("LifeUnreserved") > 0
