@@ -68,6 +68,9 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
   Turn the calc on in Settings, Checks` (calc off), `not scored. The
   passive tree data is still loading` (no tree), `not scored. Path of
   Building could not score these` (no score), else `not scored`.
+- No name for the result's plan on this page: `This plan` stands for
+  `<label>` in the three lines above (`This plan: not scored.`), never the
+  template id.
 - Partial suffix: ` Time ran out: not all scored.`
 - Announcement (polite line, only while the Build tab shows): `<label>:
   result ready.`
