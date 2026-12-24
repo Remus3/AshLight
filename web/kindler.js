@@ -412,7 +412,7 @@
       return [{ text: "Swap " }, { item: g.forName }, { text: " for " }, gem, { text: lvl }];
     }
     if (g.action === "drop") { return [{ text: "Drop " }, gem]; }
-    return [{ text: "Pick up " }, gem, { text: lvl }];
+    return [{ text: "Add " }, gem, { text: lvl }];
   }
 
   /* KINDLER-TRUTH: the sceptre a minion plan needs ("" for the others). */
