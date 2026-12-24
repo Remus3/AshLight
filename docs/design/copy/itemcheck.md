@@ -87,13 +87,13 @@ a new or changed itemcheck template is edited here, not in design 0001.
   - `DPS <new>, yours <old>`: `DPS alone does not decide it: <new>, yours
     <old>.`; no numbers `DPS does not settle
     it`: `the printed DPS does not settle it.`
-  - `<Armour|Evasion|ES|Spirit> <new>, yours <old>`: `the mods alone do
-    not decide it. <Armour|Evasion|Energy shield|Spirit>: <new>, yours
-    <old>.`; over 26 `Base numbers disagree`; no numbers `the base
+  - `<Armour|Evasion|ES|Spirit|Block> <new>, yours <old>`: `the mods alone
+    do not decide it. <Armour|Evasion|Energy shield|Spirit|Block chance>:
+    <new>, yours <old>.` Block chance values end in %; over 26 `Base numbers disagree`; no numbers `the base
     numbers and the mods point different ways.`
   - one defence up, another down: line `<up> up, <down> down`, the
     dashboard `one defence is higher and another lower.` and both pairs,
-    `<Armour|Evasion|Energy shield>: <new>, yours <old>.`
+    `<Armour|Evasion|Energy shield|Block chance>: <new>, yours <old>.`
   - the DPS and defence reasons add `Quality differs: <new>%, yours
     <old>%.` when it does (the numbers are compared as printed); so do
     a verdict from points and one from better rolls (calc off)
@@ -112,7 +112,9 @@ a new or changed itemcheck template is edited here, not in design 0001.
     saved before these facts were kept
   - `Charm slots <n>, yours <n>`: `the charm slot count is <new>, yours
     <old>. Charm slots are not scored.`; no numbers `Charm slots differ`,
-    `the charm slots differ and are not scored.`
+    `the charm slots differ and are not scored.` Not said of a worn item
+    saved before these facts were kept, or against a plan item that prints
+    no charm slots
   - any other reason `See the dashboard`: `AshLight can't compare these two
     items.`
   - every reason but the old mod one then names the other side: `Compared

@@ -12,6 +12,7 @@ from server.al import playcards as pc
 from server.al import playview as pv
 from server.al import state
 from server.al.text import explain, itemcheck as ic
+from server.al.text.buildlive import upgrade_notice_text
 from server.al.text.common import CARD_LINE
 from server.al.theorycraft import buildlive, cardparts
 
@@ -131,8 +132,8 @@ UNSURE = [
     ("charms", {}, "Charm slots differ",
      "Can't tell: the charm slots differ and are not scored."),
     ("defence_conflict", {"defence": "block", "def_new": 20, "def_old": 30},
-     "Block 20, yours 30",
-     "Can't tell: the mods alone do not decide it. Block chance: 20, yours 30."),
+     "Block 20%, yours 30%",
+     "Can't tell: the mods alone do not decide it. Block chance: 20%, yours 30%."),
     ("sockets", {}, "Rune sockets differ",
      "Can't tell: the rune sockets differ, and empty ones are not scored."),
     ("from the future", {}, "See the dashboard",
@@ -224,6 +225,21 @@ def test_a_skill_that_alone_blocks(source, data, line, words):
         assert not view["sentence"][-1].endswith("..."), view
     assert ic.eval_card_text(card("unsure", "skill", data, slot="Weapon 2 Swap"))["head"] == (
         "Better numbers")
+
+
+def test_block_chance_reads_as_a_percentage():
+    data = {"defence": "block", "def_new": 30, "def_old": 20}
+    c = card("unsure", "defence_conflict", data)
+    c["source"] = c["comparisons"][0]["source"] = "plan"
+    assert ic.eval_card_text(c)["line"] == "Block 30%, plan 20%"
+    t = ic.eval_card_text(card("upgrade", None, data))
+    assert t["line"] == "Block 30%, yours 20%"
+    assert t["sentence"].startswith("Upgrade: printed Block 30%, yours 20%. Its other mods")
+    note = upgrade_notice_text(dict(data, name="Storm Wall", slot="Weapon 2",
+                                    replaces="Weak Wall", against="worn"))
+    assert note["line"] == "Replaces Weak Wall, Block 30%, yours 20%."
+    assert pc._gain(data) == "Block 30% vs 20%"
+    assert pc._gain(dict(data, defence="armour")) == "Armour 30 vs 20"
 
 
 def test_granted_skills_read_well_from_both_sides():

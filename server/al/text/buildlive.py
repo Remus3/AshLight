@@ -73,6 +73,14 @@ def other_word(source):
 DEFENCES = {"armour": ("Armour", "Armour"), "evasion": ("Evasion", "Evasion"),
             "es": ("ES", "Energy shield"), "spirit": ("Spirit", "Spirit"),
             "block": ("Block", "Block chance")}
+PERCENT = DEFENCES["block"]  # the words whose number is a percentage
+
+
+def printed_unit(word):
+    """"%" after the number of a percentage, "" for the others."""
+    return "%" if word in PERCENT else ""
+
+
 ROLLS = {"better": "Nothing on it is worse", "worse": "Nothing on it is better"}
 
 
@@ -102,7 +110,9 @@ def printed_line(data, source=None):
     pair = printed_pair(data)
     if pair is None:
         return None
-    return f"{pair[0]} {_num_text(pair[1])}, {other_word(source)} {_num_text(pair[2])}"
+    word, new, old = pair
+    unit = printed_unit(word)
+    return f"{word} {_num_text(new)}{unit}, {other_word(source)} {_num_text(old)}{unit}"
 
 
 def _upgrade_delta(n):

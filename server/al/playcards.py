@@ -42,7 +42,7 @@ from . import runs
 from . import zoneguide
 from .text import itemcheck as check_words
 from .text import setup as setup_words
-from .text.buildlive import printed_pair, rolls_line
+from .text.buildlive import printed_pair, printed_unit, rolls_line
 from .text.plural import plural as _plural
 
 # -- caps (plan 03 section 3.4) ------------------------------------------------
@@ -790,7 +790,8 @@ def item_view(snap):
 def _gain(n):
     pair = printed_pair(n)
     if pair:
-        return f"{pair[0]} {pair[1]:g} vs {pair[2]:g}"  # a printed number: no points
+        unit = printed_unit(pair[0])  # a printed number: no points
+        return f"{pair[0]} {pair[1]:g}{unit} vs {pair[2]:g}{unit}"
     if rolls_line(n):
         return "with no loss"
     d = _num(n.get("score_delta"))
