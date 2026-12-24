@@ -21,8 +21,8 @@ from server.al import campaign
 from server.al.core import Core
 from server.al.theorycraft import (bridge, calcwire, codec, delta, health, model, searchstr,
                                    specfollow, store, waystone)
+from spec_follow_util import lvl, spec_xml
 from tc_live_util import LIVE_CALC, LIVE_REF, reference
-from test_tc_spec_follow import lvl, spec_xml
 
 SAVED = {"FullDPS": 35532, "CombinedDPS": 35532, "TotalDPS": 30000, "TotalEHP": 32072,
          "Life": 1887, "EnergyShield": 900, "FireResist": 75, "ColdResist": 20,
