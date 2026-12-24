@@ -480,6 +480,8 @@ def _body(item, lines, state):
                 item.item_level = _first_int(value)
             elif klow == "quality" or klow.startswith("quality ("):
                 item.quality = _first_int(value)
+                if klow != "quality":  # which modifiers a catalyst scales
+                    item.properties[key] = value
                 if item.quality is None:
                     item.note_unread("quality", line)
             elif klow == "sockets":
@@ -536,6 +538,11 @@ def _reminder_ends(lines):
         while still_open and depth <= still_open[-1][1]:
             ends[still_open.pop()[0]] = i + 1
     return ends
+
+
+def is_property(line):
+    """True when a body line reads as "Name: value"."""
+    return bool(_PROP_RE.match(line)) and not _has_tag(line)
 
 
 def _has_tag(line):

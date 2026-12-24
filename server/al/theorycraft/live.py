@@ -33,6 +33,7 @@ from . import evaluate as tc_evaluate
 from . import item as item_parser
 from . import pobweights
 from . import profile
+from . import specfollow
 from . import value as value_mod
 from . import waystone as waystone_mod
 from . import weights as weights_mod
@@ -215,7 +216,7 @@ class LastEval:
                 r.get("calc_waits") and not tc_evaluate.too_high(self.builds.build, who[1])):
             self.rerun()
         else:
-            self.rescore()
+            self.rescore(card_stands=True)
         return True
 
     def _store(self):
@@ -275,16 +276,18 @@ class LastEval:
         with self._lock:
             self._input = (text, slot)
         build = self.builds.build
-        calc = self._while_wanted(calc, text, slot, build)
+        baseline = self.baseline(build)
+        as_filed = set()
+        calc = self._while_wanted(calc, text, slot, build, baseline, as_filed)
         # TC-AUGMENT-WHATIF: the augment stage stops between two calc calls
         # once this press is no longer the newest
         weights, basis = self._weights(build)
         stages = tc_evaluate.stages(text, build, weights, slot=slot,
                                     calc=calc, cache=self.pob_weights,
-                                    baseline=self.baseline(build), level=self._who()[1],
+                                    baseline=baseline, level=self._who()[1],
                                     augments=self.augments if calc is not None else None,
                                     cancelled=lambda: not self.current(gen))
-        press = _Press(self, text, slot, gen, basis, build)
+        press = _Press(self, text, slot, gen, basis, build, as_filed)
         pending = False
         if not self.staged:
             result = None
@@ -319,22 +322,40 @@ class LastEval:
                 self.rescore(fresh=False)
         return result
 
-    def _while_wanted(self, calc, text, slot, build):
+    def _while_wanted(self, calc, text, slot, build, baseline, as_filed):
         """`calc` for one press: it refuses its next call once another item,
         no item or another build is asked for, so a new press never waits
         for the old item's probes. The same item pressed or re-scored again
-        lets them finish: it reuses them (pobweights)."""
+        lets them finish: it reuses them (pobweights).
+
+        A slot whose worn item was filed before its state was recorded is
+        compared at the quality both items print (worngear.Baseline.compared)
+        and added to `as_filed`."""
         if calc is None:
             return None
 
         def call(b, swaps):
             with self._lock:
                 wanted = self._input == (text, slot)
-            if self._closed or not wanted or self.builds.build is not build:
+            if self._closed or not wanted or not specfollow.same_build(self.builds.build, build):
                 raise delta_mod.CalcError("a newer press took over")
-            return calc(b, swaps)
+            fn = calc
+            if baseline is not None and swaps:
+                swaps = dict(swaps)
+                for s in swaps:
+                    swaps[s], as_is = baseline.compared(s, swaps[s], text)
+                    if as_is:
+                        as_filed.add(s)
+                        fn = getattr(calc, "as_is", None) or calc
+            return fn(b, swaps)
 
         return call
+
+    def _outdated(self, press):
+        """True when a later stage of `press` has nothing true to show: the
+        build or its tree changed, or the player turned the calc off."""
+        return (not specfollow.same_build(self.builds.build, press.build)
+                or not callable(self.calc) or self.calc() is None)
 
     def _note_unknown(self, result):
         """RUN-UNKNOWN-ITEM-TEXT: hand the press's unweighted mod lines (the
@@ -419,6 +440,11 @@ class LastEval:
             for name, result in stages:
                 if not self.current(press.gen):
                     return
+                if self._outdated(press):
+                    # never a failure on the card: the item is checked again
+                    # as things are now
+                    self.rerun()
+                    return
                 # "pob" has the probes still to come, and a "mods" stage
                 # marked augment pending the augment stage (TC-AUGMENT-WHATIF);
                 # a "weights" stage after the first is a calc error's
@@ -472,22 +498,24 @@ class LastEval:
             worker.join(timeout)
         return not worker.is_alive()
 
-    def rescore(self, fresh=True):
+    def rescore(self, fresh=True, card_stands=False):
         """BUILD-LIVE: re-score the current character's checked items with
         the loaded build and weights, and publish the ones that are
         upgrades now (`new`: not an upgrade before this re-score). Uses the
         stat weights, or the weights Path of Building measured for this
         build earlier (MATH-WEIGHTS cache); no new calc run, so a build swap
         stays quick. `fresh` False (a press) keeps every verdict as it was,
-        and the item on the card keeps the card's Path of Building answer."""
+        and the item on the card keeps the card's Path of Building answer.
+        `card_stands`: it keeps that answer in a fresh re-score too (a
+        level-up that left the card as it is)."""
         character, level = self._seen = self._who()
         build = self.builds.build
         weights, _basis = self._weights(build)
         baseline = self.baseline(build)
         with self._publish:
             card = self.last_result if isinstance(self.last_result, dict) else {}
-            same = self.scored_build is build
-        if fresh or not same or (
+            same = specfollow.same_build(self.scored_build, build)
+        if (fresh and not card_stands) or not same or (
                 card.get("calc") or {}).get("source") != delta_mod.SOURCE_POB:
             card = None  # never the numbers of another build
         with self._lock:
@@ -573,7 +601,7 @@ class _Press:
     """TC-PRESS-STAGED-LIVE: one press (or re-score) of a LastEval: the
     per-press inputs every stage's card reuses, and the publish guard."""
 
-    def __init__(self, last, text, slot, gen, basis=None, build=None):
+    def __init__(self, last, text, slot, gen, basis=None, build=None, as_filed=()):
         self.last = last
         self.text = text
         self.slot = slot
@@ -582,6 +610,7 @@ class _Press:
         self.basis = ({"basis": basis["basis"], "skill": basis["skill"]}
                       if basis and basis["basis"] else None)
         self.build = build
+        self.as_filed = as_filed  # slots compared with no quality raised
         self.parsed = item_parser.parse(text) if isinstance(text, str) else None
         self.league = last.league() if callable(last.league) else last.league
         self.ids = last.trade_ids() if callable(last.trade_ids) else None
@@ -596,6 +625,8 @@ class _Press:
                     value=last._value(self.parsed, result))
         card["waystone"] = self.waystone
         card["weighted_for"] = self.basis
+        # True: both items at the quality they print, not the reachable one
+        card["as_filed"] = result.get("slot") in self.as_filed
         # whether "I wear this" can file the item (the worn_gear switch)
         card["can_file"] = last._store() is not None
         # TC-CARD-PARTS: every card part computes its value on this press,

@@ -13,7 +13,9 @@ Synthetic build XML; the live tests use the public reference build and skip
 without the optional calc component.
 """
 
+import dataclasses
 import re
+import threading
 
 import pytest
 
@@ -21,7 +23,9 @@ from server.al import campaign
 from server.al.core import Core
 from server.al.theorycraft import (bridge, calcwire, codec, delta, health, model, searchstr,
                                    specfollow, store, waystone)
+from server.al.theorycraft import worngear
 from spec_follow_util import lvl, spec_xml
+from tc_eval_fixtures import EVAL_BUILD_XML, RARE_GLOVES
 from tc_live_util import LIVE_CALC, LIVE_REF, reference
 
 SAVED = {"FullDPS": 35532, "CombinedDPS": 35532, "TotalDPS": 30000, "TotalEHP": 32072,
@@ -152,6 +156,133 @@ def test_core_shows_pob_outputs_and_refreshes_the_campaign_facts(tmp_path):
         core.close()
 
 
+def test_another_builds_table_is_never_applied(tmp_path):
+    """A view reads build A's table while B takes its place: B keeps no
+    number of A, and B's own table replaces whatever it holds."""
+    s = make_store(tmp_path, active=lambda: True)
+    a = s.build
+    b = dataclasses.replace(a, raw_xml=a.raw_xml.replace("<Notes>", "<Notes>B "), stats={})
+
+    def outputs(build):
+        assert build is a
+        s.build = b  # the other thread: a paste or a level-up lands here
+        return {"Life": 111.0}
+
+    s.calc_outputs = outputs
+    s.snapshot()
+    assert s.build is b and b.stats == {}
+    for life in (999.0, 1001.0):  # a newer table of the same build counts too
+        s.calc_outputs = lambda build, life=life: {"Life": life}
+        assert s.snapshot()["build"]["stats"] == {"Life": life}
+    assert s.take_outputs({"Life": 1001.0}, s.build) is False  # nothing new
+    s.calc_outputs = lambda build: None  # not ready: they still fit this tree
+    assert s.snapshot()["build"]["stats"] == {"Life": 1001.0}
+
+
+# -- a press goes on, or starts again, when the build changes under it
+
+class Held:
+    """A calc that stops inside its call number `at` until go is set."""
+
+    def __init__(self, at=2):
+        self.at, self.calls = at, []
+        self.reached, self.go = threading.Event(), threading.Event()
+
+    def __call__(self, build, swaps):
+        self.calls.append((build.raw_xml, dict(swaps)))
+        if len(self.calls) == self.at:
+            self.reached.set()
+            self.go.wait(10)
+        return {"dps": 100.0 + len(build.raw_xml), "ehp": 1000.0 + len(swaps)}
+
+
+def two_trees():
+    tree = re.search(r"\t<Tree .*?</Tree>\n", spec_xml(["Level 1-79", "Level 80"], 2), re.S)[0]
+    return EVAL_BUILD_XML.replace("</PathOfBuilding2>", tree + "</PathOfBuilding2>")
+
+
+@pytest.fixture
+def press(tmp_path):
+    log = tmp_path / "Client.txt"
+    log.write_bytes(b"")
+    core = Core(runtime=tmp_path / "rt", log_path=str(log), poll_s=0.05)
+    held, cards = Held(), []
+    core.state.apply(lvl("Sable", 78))
+    core.tick_build()
+    core.builds.load_code(codec.encode(two_trees()))
+    core.tc_calc = held
+    real = core.state.set_eval
+
+    def set_eval(card, **kw):
+        cards.append(card)
+        return real(card, **kw)
+
+    core.state.set_eval = set_eval
+    core.eval_press(RARE_GLOVES)
+    assert held.reached.wait(30)
+    yield core, held, cards
+    held.go.set()
+    core.close()
+
+
+def test_a_level_up_on_the_same_tree_does_not_fail_the_press(press):
+    core, held, cards = press
+    before = core.builds.build
+    core.state.apply(lvl("Sable", 79))
+    core.tick_build()
+    assert core.builds.build is not before and core.builds.build.raw_xml == before.raw_xml
+    held.go.set()
+    assert core.last_eval.wait(30)
+    assert cards[-1]["calc"] == {"source": "pob", "notice": None}
+    assert all(c["calc"]["notice"] is None for c in cards)
+
+
+def test_outputs_landing_do_not_fail_the_press(press):
+    core, held, cards = press
+    core.builds.calc_outputs = lambda b: {"Life": 480.0}
+    core._outputs_ready()
+    assert core.builds.build.stats == {"Life": 480.0}
+    held.go.set()
+    assert core.last_eval.wait(30)
+    assert cards[-1]["calc"] == {"source": "pob", "notice": None}
+
+
+@pytest.mark.parametrize("told", [True, False])
+def test_a_level_up_to_another_tree_starts_the_press_again(press, told):
+    """With `told` False the press meets the new tree before the build's
+    listeners have run."""
+    core, held, cards = press
+    old, stamp = core.builds.build.raw_xml, core.state.snapshot()["eval"]["at"]
+    if not told:
+        core.builds._listeners.clear()
+    core.state.apply(lvl("Sable", 80))
+    assert core.builds.sync() == "spec"
+    held.go.set()
+    assert core.last_eval.wait(30)
+    new = core.builds.build.raw_xml
+    assert new != old and held.calls[-1][0] == new
+    assert all(c["calc"]["notice"] is None for c in cards)
+    card = core.state.snapshot()["eval"]
+    best = [c for c in card["comparisons"] if c["slot"] == card["slot"]][0]
+    assert card["calc"]["source"] == "pob" and best["dps"]["old"] == 100 + len(new)
+    assert card["at"] == stamp  # one press, one card time
+
+
+def test_a_level_up_keeps_the_cards_answer_in_the_checked_list(press):
+    core, held, _cards = press
+    held.go.set()
+    assert core.last_eval.wait(30)
+    seen = []
+    core.last_eval.state.set_upgrades = seen.append
+    card = core.last_eval.last_result
+    card["verdict"] = "sidegrade"  # an answer the stat weights do not give
+    core.state.apply(lvl("Sable", 79))
+    core.tick_build()
+    assert core.last_eval.level_changed() is True
+    rows = core.last_eval.candidates.rows("Sable")
+    assert [r["verdict"] for r in rows] == ["sidegrade"] and seen
+
+
 # -- B. both sides of a comparison are raised alike
 
 class Bridge:
@@ -168,8 +299,8 @@ class Bridge:
         self.log.append("raise")
         return self.gain
 
-    def set_item(self, text, slot=None):
-        self.log.append("set " + slot)
+    def set_item(self, text, slot=None, raise_quality=True):
+        self.log.append("set " + slot + ("" if raise_quality else " as is"))
 
     def outputs(self, keys=None):
         self.log.append("outputs")
@@ -186,6 +317,12 @@ def test_a_comparison_raises_the_worn_gear_before_the_swap():
     calc(gear_build(), {})
     calc(gear_build(), {"Belt": "New Belt"})
     assert b.log == ["load", "raise", "outputs", "load", "raise", "set Belt", "outputs"]
+
+
+def test_an_item_of_unknown_state_is_compared_as_printed():
+    b = Bridge()
+    calcwire.make_calc(lambda: b).as_is(gear_build(), {"Belt": "New Belt"})
+    assert b.log == ["load", "raise", "set Belt as is", "outputs"]
 
 
 def test_the_build_views_own_numbers_stay_as_the_build_is():
@@ -308,6 +445,32 @@ def test_live_an_identical_item_changes_nothing_in_any_slot(warm_bridge, line, p
         if d["dps"]["delta"] or d["ehp"]["delta"]:
             moved[slot] = (d["dps"]["pct"], d["ehp"]["pct"])
     assert moved == {}
+
+
+def game_item(cls, base, *sections):
+    return "\n--------\n".join(("Item Class: %s\nRarity: Rare\nTest Piece\n%s" % (cls, base),)
+                               + sections) + "\n"
+
+
+@LIVE_CALC
+@LIVE_REF
+@pytest.mark.slow
+@pytest.mark.parametrize("slot,text", [
+    ("Weapon 1", game_item("Bows", "Crude Bow",
+                           "Physical Damage: 6-9\nCritical Hit Chance: 5.00%\n"
+                           "Attacks per Second: 1.20", "Sockets: S S ", "Item Level: 20",
+                           "Adds 10 to 20 Fire Damage\n30% increased Physical Damage", "Corrupted")),
+    ("Body Armour", game_item("Body Armours", "Runeforged Rusted Cuirass",
+                              "Armour: 45\nRunic Ward: 29", "Item Level: 20",
+                              "+40 to maximum Life", "Mirrored")),
+    ("Weapon 1", game_item("Wands", "Attuned Wand", "Item Level: 20",
+                           "Grants Skill: Level 5 Mana Drain",
+                           "40% increased Spell Damage"))])
+def test_live_a_worn_item_equals_the_item_it_was_filed_from(warm_bridge, slot, text):
+    calc = calcwire.make_calc(lambda: warm_bridge)
+    build = model.parse(ref_xml())
+    rebuilt = worngear.item_text(worngear.entry_of(text))
+    assert calc(build, {slot: rebuilt}) == calc(build, {slot: text})
 
 
 @LIVE_CALC

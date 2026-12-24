@@ -118,7 +118,8 @@ def make_calc(get_bridge):
     and without a swap: an item compared with itself changes nothing. The
     other reads (raw, fit, load_read, load_fit, why) are about the build
     itself and see its gear as it is; a composed XML with no parsed gear
-    (Kindler) is scored as written.
+    (Kindler) is scored as written. `calc.as_is` is `calc` with the swapped
+    items left at the quality they print (worngear.Baseline.compared).
 
     The bridge process is shared, so a calc trusts the build it loaded only
     while the same bridge has changed nothing since (Bridge.changes: another
@@ -156,6 +157,12 @@ def make_calc(get_bridge):
             loaded(b, raised=ask())
 
     def calc(build, swaps):
+        return swapped(build, swaps)
+
+    def as_is(build, swaps):
+        return swapped(build, swaps, raise_quality=False)
+
+    def swapped(build, swaps, **how):
         xml = getattr(build, "raw_xml", None)
         if not isinstance(xml, str) or not xml.strip():
             raise OutputError("no build XML")
@@ -164,7 +171,7 @@ def make_calc(get_bridge):
             load_raised(b, build, xml, fresh=bool(swaps))
             for slot, text in (swaps or {}).items():
                 state["dirty"] = True
-                b.set_item(text, slot=slot)
+                b.set_item(text, slot=slot, **how)
             out = map_outputs(b.outputs(keys=list(OUTPUT_KEYS)))
             if any(str(s).startswith(WEAPON_SLOT_PREFIX) for s in (swaps or {})):
                 unusable = weapon_unusable(b)
@@ -249,6 +256,7 @@ def make_calc(get_bridge):
             load_as_is(b, xml)
             return calc_why(b, stat)
 
+    calc.as_is = as_is
     calc.raw = raw
     calc.fit = fit
     calc.load_read = load_read
@@ -415,13 +423,16 @@ class Provider:
         from . import bridge
         return bridge.shared()
 
-    def __call__(self):
+    def _on(self):
         try:
-            on = bool(self.enabled())
+            return bool(self.enabled())
         except Exception:  # noqa: BLE001 - a bad config reads as off
-            on = False
-        if not on:
-            self.close()  # P3-6: turned off while running -> stop the process
+            return False
+
+    def __call__(self):
+        if not self._on():
+            # P3-6: turned off while running -> stop the process
+            self.close(wait=False)
             return None
         with self._lock:
             if self._calc is not None:
@@ -444,9 +455,13 @@ class Provider:
         """TC-CALC-IDLE: `calc` (and its `raw`) with the use stamped: the
         busy count and last_used. A call on a calc this provider already
         dropped by an idle stop adopts it again, so the process that call
-        starts is reaped like any other."""
+        starts is reaped like any other. While the calc is off a call
+        raises CalcDown: a press that began before the switch starts no
+        process."""
         def held(fn):
             def call(*args, **kwargs):
+                if not self._on():
+                    raise CalcDown("calc is off")
                 with self._use:
                     self._busy += 1
                     self.last_used = self._clock()
@@ -463,6 +478,8 @@ class Provider:
             return call
 
         tracked = held(calc)
+        if callable(getattr(calc, "as_is", None)):
+            tracked.as_is = held(calc.as_is)
         tracked.raw = held(calc.raw)
         if callable(getattr(calc, "fit", None)):  # KINDLER-SUPPORT-FIT
             tracked.fit = held(calc.fit)
@@ -557,10 +574,7 @@ class Provider:
         in flight (a press in between clears the flag and keeps the calc)."""
         if self._calc is None:
             return False
-        try:
-            on = bool(self.enabled())
-        except Exception:  # noqa: BLE001 - a bad config reads as off
-            on = False
+        on = self._on()
         with self._use:
             if on:
                 if self.held():
@@ -573,11 +587,13 @@ class Provider:
                 self._stop_flagged = True
                 return False
             self._stop_flagged = False
-            return self.close()
+            return self.close(wait=False)
 
-    def close(self):
+    def close(self, wait=True):
         """Stop the shared bridge process if this provider started one;
-        True when it did."""
+        True when it did. `wait` False (the core's tick, a request thread,
+        the item-check worker): a call in flight may take seconds to end, so
+        the stop runs on a thread of its own."""
         with self._lock:
             started, self._calc = self._calc is not None, None
             self._checked = None  # a later opt-in re-checks at once
@@ -587,5 +603,5 @@ class Provider:
             self._stop()
         elif self._get_bridge is None:
             from . import bridge
-            bridge.shutdown_shared()
+            bridge.shutdown_shared(wait=wait)
         return True

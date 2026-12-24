@@ -120,6 +120,15 @@ def on_other_tree(build):
     return getattr(build, "pasted_xml", None) is not None
 
 
+def same_build(a, b):
+    """True when both are one build on one tree: a level-up or new outputs
+    make a new object for the same XML."""
+    if a is b:
+        return True
+    xml = getattr(a, "raw_xml", None)
+    return xml is not None and xml == getattr(b, "raw_xml", None)
+
+
 def follow(build, level):
     """The build with its tree spec picked for `level`. A build already on
     the picked spec, or one whose XML cannot be pointed at it (checked by a

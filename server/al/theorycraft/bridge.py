@@ -924,12 +924,19 @@ class Bridge:
             self._stop(kill=True)
 
     def retire(self):
-        """close() for good (shutdown_shared): waits up to RETIRE_WAIT_S for
-        a load-to-read sequence in flight, so a press keeps its answer, and
-        never starts a process again, so none is left that nobody stops."""
+        """close() for good (shutdown_shared): never starts a process again,
+        so none is left that nobody stops. A load-to-read sequence in flight
+        gets RETIRE_WAIT_S to end with its answer; then the process is
+        killed under it, which ends the call."""
+        self._retired = True
         got = self.sequence.acquire(timeout=RETIRE_WAIT_S)
         try:
-            self._retired = True
+            proc = self._proc
+            if not got and proc is not None:
+                try:
+                    proc.kill()  # only the kill: _stop needs the call's lock
+                except OSError:
+                    pass
             self.close()
         finally:
             if got:
@@ -1060,14 +1067,17 @@ class Bridge:
             n = result.get("raised") if isinstance(result, dict) else None
             return n if isinstance(n, int) and not isinstance(n, bool) else 0
 
-    def set_item(self, text, slot=None):
+    def set_item(self, text, slot=None, raise_quality=True):
         """Equip an item from its in-game copy text (slot: PoB slot name,
-        else the item's primary slot). Returns {"slot": name}."""
+        else the item's primary slot), raised to the quality it can still
+        reach, or as it prints it. Returns {"slot": name}."""
         if not isinstance(text, str) or not text.strip():
             raise ValueError("item text must be non-empty text")
         args = {"text": text}
         if slot:
             args["slot"] = str(slot)
+        if not raise_quality:
+            args["as_is"] = True
         with self._lock:
             self.changes += 1
             result = self.request("set_item", **args)
@@ -1143,9 +1153,13 @@ def peek_shared():
         return _SHARED
 
 
-def shutdown_shared():
+def shutdown_shared(wait=True):
+    """Stop the shared bridge for good. `wait` False: on a thread of its
+    own, for a caller that must not block on a calc call in flight."""
     global _SHARED
     with _SHARED_LOCK:
         b, _SHARED = _SHARED, None
-    if b is not None:
+    if b is not None and wait:
         b.retire()
+    elif b is not None:
+        threading.Thread(target=b.retire, daemon=True, name="al-calc-stop").start()

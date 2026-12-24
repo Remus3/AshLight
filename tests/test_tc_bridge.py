@@ -239,6 +239,8 @@ def test_a_failed_quality_raise_never_reaches_the_build_view(tmp_path):
 
 
 def test_a_timed_out_swap_never_reaches_the_next_read(tmp_path):
+    """Guards behaviour that was right before BUILD-NUMBERS-TRUTH too: a
+    time-out kills the process and the next calc loads its build again."""
     b, marker = _fake(tmp_path)
     try:
         calc = calcwire.make_calc(lambda: b)
@@ -345,6 +347,13 @@ def _press_core(tmp_path, provider):
     return core
 
 
+def _wait_until(done, timeout=20):
+    end = time.monotonic() + timeout
+    while not done():
+        assert time.monotonic() < end, "timed out"
+        time.sleep(0.02)
+
+
 def _ehp(core):
     card = core.state.snapshot()["eval"]
     assert card["calc"] == {"source": "pob", "notice": None}, card["calc"]
@@ -419,13 +428,81 @@ def test_the_calc_switched_off_and_on_during_a_press(tmp_path, monkeypatch):
         # the build view never reads the item the press swapped in
         assert p().raw(build, ["Life"]) == {"Life": 1000}
         assert len(made) == 2
-        assert not made[0].running()  # the old process is not left behind
+        _wait_until(lambda: not made[0].running())  # the old one is not left behind
     finally:
         go.set()
         core.close()
         bridge.shutdown_shared()
         for b in made:
             b.close()
+
+
+def test_the_calc_switched_off_during_a_press_stays_off(tmp_path, monkeypatch):
+    made, on = [], [True]
+    reached, go = threading.Event(), threading.Event()
+
+    def from_component(environ=None):
+        folder = tmp_path / f"bridge{len(made)}"
+        folder.mkdir()
+        b = _fake(folder)[0]
+        made.append(b)
+        real = b.outputs
+
+        def held(keys=None):
+            if threading.current_thread().name == "al-eval-stages" and not reached.is_set():
+                reached.set()
+                go.wait(10)
+            return real(keys)
+        b.outputs = held
+        return b
+
+    monkeypatch.setattr(bridge, "_SHARED", None)
+    monkeypatch.setattr(bridge.Bridge, "from_component", staticmethod(from_component))
+    p = calcwire.Provider(lambda: on[0], available=lambda: True)
+    core = _press_core(tmp_path, p)
+    try:
+        core.eval_press(RARE_GLOVES)
+        assert reached.wait(30)
+        on[0] = False
+        t0 = time.monotonic()
+        assert p.reap() is True  # the core's tick: it never waits for the call
+        assert time.monotonic() - t0 < 1.0
+        go.set()
+        assert core.last_eval.wait(30)
+        assert core.state.snapshot()["eval"]["calc"] == {"source": "weights", "notice": "off"}
+        _wait_until(lambda: not made[0].running())
+        assert len(made) == 1 and not p.running()
+    finally:
+        go.set()
+        core.close()
+        bridge.shutdown_shared()
+        for b in made:
+            b.close()
+
+
+def test_a_stop_does_not_wait_for_a_long_call(tmp_path, monkeypatch):
+    b, marker = _fake(tmp_path, timeout=60.0)
+    monkeypatch.setattr(bridge, "RETIRE_WAIT_S", 0.2)
+    errors = []
+
+    def swap():
+        try:
+            calcwire.make_calc(lambda: b)(WORN, {"Helmet": "hang"})
+        except bridge.BridgeError as exc:
+            errors.append(exc)
+
+    caller = threading.Thread(target=swap, daemon=True)
+    try:
+        caller.start()
+        _wait_until(lambda: b.changes == 2 and b.running())
+        time.sleep(0.2)
+        t0 = time.monotonic()
+        b.retire()
+        caller.join(10)
+        assert not caller.is_alive() and time.monotonic() - t0 < 10
+        assert len(errors) == 1 and not b.running() and _starts(marker) == 1
+    finally:
+        b.close()
 
 
 @pytest.mark.parametrize("second,stops", [(ADVANCED_RING, True), (RARE_GLOVES, False)])
