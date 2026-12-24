@@ -15,7 +15,9 @@ tree root it is given, only the dev host's own files:
   LIVE-1 rows are still open.
 When ctx["live"] is true the ledger and probe report of the installed copy's
 data folder are merged in (tools/live_data.py, LIVE-DATA-INSTALLED), read
-only; of two probe entries for one source the newer counts.
+only; each copy's newest probe entry of a source counts by itself. A ledger
+that is damaged or of another schema version is skipped, with one tick line
+when that starts (LIVE-DATA-LEFTOVERS).
 It never opens Client.txt and copies no raw line. An absent file is idle.
 
 Root: ctx["root"]; else this checkout, only when ctx["live"] is true; with
@@ -42,9 +44,10 @@ Report: while a ledger file exists and one changed since the last copy, the
 masked `tools/live1_report.py --json` output (F-061's tool) is re-checked
 field by field (only allow-list shapes and lines survive) and written to
 ops/runtime/watch/live1_report.json; tools/al_lane.py seed_config copies that
-one file into a claimed lane worktree. The runner is ctx["live1_runner"]
-(root, ledger paths) -> JSON text when given (tests), else a below-normal
-subprocess that starts only when ctx["live"] is true.
+one file into a claimed lane worktree. With no ledger file left (the consent
+was revoked) the copy is deleted, and the lane's on its next seed. The runner
+is ctx["live1_runner"] (root, ledger paths) -> JSON text when given (tests),
+else a below-normal subprocess that starts only when ctx["live"] is true.
 """
 
 import datetime as _dt
@@ -68,6 +71,7 @@ PROBE_MAX_BYTES = 256 * 1024
 REPORT_MAX_BYTES = 256 * 1024
 RUNNER_TIMEOUT_S = 60
 SEEN_MAX = 800          # reported shape digests kept (two ledgers hold 400)
+PROBE_TIMES_MAX = 8     # reported failure times kept per source (two copies)
 KIND_HIT = "live1hit"
 KIND_ACCEPTED = "live1accepted"
 KIND_SHAPE = "logshape"
@@ -84,7 +88,6 @@ _PATTERN = re.compile(r"^[a-z_]+(?:\.[A-Za-z0-9_]+)*$")
 _HOUR = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}$")
 _AREA_ID = re.compile(r"^[A-Za-z0-9_]{1,48}$")
 _WORD = re.compile(r"^[a-z_]{1,32}$")
-_STATES = ("found", "missing", "unreadable")
 
 
 def _root(ctx):
@@ -111,13 +114,24 @@ def _logshapes():
 
 
 def load_ledger(folders):
-    """The re-checked ledgers of the state folders as one logshapes.Ledger,
-    or None when every file is absent or unreadable."""
+    """(ledger, states): the re-checked ledgers of the state folders as one
+    logshapes.Ledger, None when no file could be used, and the
+    live_data.STATES word of each folder's file."""
     import live_data
     ls = _logshapes()
-    docs = [_read_json(Path(f) / LEDGER_NAME, 2 * ls.MAX_BYTES) for f in folders]
-    found = [ls.Ledger.from_dict(doc) for doc in docs if doc is not None]
-    return live_data.merge_ledgers(found) if found else None
+    read = [live_data.read_ledger(Path(f) / LEDGER_NAME) for f in folders]
+    found = [ls.Ledger.from_dict(doc) for _state, doc in read if doc is not None]
+    return (live_data.merge_ledgers(found) if found else None), [s for s, _doc in read]
+
+
+def skipped_lines(states, before):
+    """One tick line per ledger file that is skipped and was not in that
+    state on the last run (`before`, from state.json)."""
+    import live_data
+    before = before if isinstance(before, list) else []
+    return [f"{live_data.COPIES[i]}'s parse ledger skipped: {s}"
+            for i, s in enumerate(states)
+            if s in live_data.SKIPPED and before[i:i + 1] != [s]]
 
 
 def snapshot_files():
@@ -127,16 +141,24 @@ def snapshot_files():
 
 
 def load_probe(folders):
-    """[(source, time)] of the sources of the snapshot tool's list whose
-    newest probe.json entry over the state folders has verdict fail; [] when
-    absent or malformed. Newest only: two failing copies would otherwise
-    take turns looking new."""
-    rows = []
+    """{source: [time of each failure]} for the sources of the snapshot
+    tool's list: a copy counts when its own newest probe.json entry of the
+    source has verdict fail. Each copy fills its own cache, so a pass in one
+    says nothing about the other. {} when absent or malformed."""
+    failed = {}
     for f in folders:
-        doc = _read_json(Path(f) / PROBE_NAME, PROBE_MAX_BYTES)
-        got = doc.get("sources") if doc else None
-        rows.extend(got if isinstance(got, list) else ())
-    known = snapshot_files() if rows else {}
+        for src, when in _failed_in(_read_json(Path(f) / PROBE_NAME, PROBE_MAX_BYTES)):
+            failed.setdefault(src, []).append(when)
+    return failed
+
+
+def _failed_in(doc):
+    """[(source, time)] of one probe.json document's newest entries that
+    have verdict fail."""
+    rows = doc.get("sources") if doc else None
+    if not isinstance(rows, list):
+        return []
+    known = snapshot_files()
     newest = {}
     for e in rows:
         if not isinstance(e, dict):
@@ -200,6 +222,7 @@ def clean_report(doc):
     known word, id, count or hour stamp. None when doc is not a report."""
     if not isinstance(doc, dict) or doc.get("schema") != 1:
         return None
+    import live_data
     ls = _logshapes()
     from server.al.plug import ledger as ledger_mod
     names = set(ls.LIVE1_ITEMS) | {WAYSTONE}
@@ -244,9 +267,12 @@ def clean_report(doc):
                        "n": s["n"] if _count(s.get("n")) else 0,
                        "first": _hour(s.get("first")), "last": _hour(s.get("last")),
                        "items": [i for i in its if i in names]})
+    files = doc.get("files") if isinstance(doc.get("files"), list) else []
     return {
         "schema": 1,
-        "ledger": doc.get("ledger") if doc.get("ledger") in _STATES else "unreadable",
+        "ledger": doc.get("ledger") if doc.get("ledger") in live_data.STATES
+        else live_data.UNREADABLE,
+        "files": [s for s in files if s in live_data.STATES],
         "items": items,
         "readback": {k: v for k, v in rb.items()
                      if isinstance(k, str) and _WORD.match(k) and isinstance(v, bool)},
@@ -282,20 +308,33 @@ def _ledger_sig(path):
     return f"{st.st_mtime_ns}:{st.st_size}"
 
 
+def _drop_report(out):
+    """Delete the report copy; a held file is tried again next tick."""
+    try:
+        out.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def write_report(root, ctx, data, folders):
     """Refresh ops/runtime/watch/live1_report.json when a ledger changed
-    since the last copy (or the copy is gone); returns True on a write."""
+    since the last copy (or the copy is gone); returns True on a write. A
+    revoked consent deletes its ledger, so the copy goes with the last
+    ledger, and also when one ledger is gone and the refresh fails."""
+    root = Path(root)
+    out = root / REPORT_REL
+    sigs = {Path(f) / LEDGER_NAME: _ledger_sig(Path(f) / LEDGER_NAME) for f in folders}
+    ledgers = [p for p, s in sigs.items() if s is not None]
+    if not ledgers:
+        _drop_report(out)
+        return False
     runner = ctx.get("live1_runner")
     if runner is None:
         if not ctx.get("live"):
             return False
         runner = default_runner
-    root = Path(root)
-    sigs = {Path(f) / LEDGER_NAME: _ledger_sig(Path(f) / LEDGER_NAME) for f in folders}
-    ledgers = [p for p, s in sigs.items() if s is not None]
     sig = " ".join(s or "-" for s in sigs.values())
-    out = root / REPORT_REL
-    if not ledgers or (data.get("report_sig") == sig and out.is_file()):
+    if data.get("report_sig") == sig and out.is_file():
         return False
     try:
         text = runner(root, ledgers)
@@ -305,6 +344,9 @@ def write_report(root, ctx, data, folders):
         doc = None
     clean = clean_report(doc)
     if clean is None:
+        had = [s for s in str(data.get("report_sig") or "").split() if s != "-"]
+        if len(ledgers) < len(had):
+            _drop_report(out)
         return False
     import loop_base
     loop_base.atomic_write(out, json.dumps(clean, indent=1, ensure_ascii=True) + "\n")
@@ -326,7 +368,9 @@ def check(state, now, fetch, ctx):
 
     import live_data
     folders = live_data.source_dirs(root, ctx)
-    led = load_ledger(folders)
+    led, states = load_ledger(folders)
+    state["lines"] = skipped_lines(states, data.get("ledger_states"))
+    data["ledger_states"] = states
     if led is not None:
         still_open = open_rows(root)
         for item in first_hits(led):
@@ -344,16 +388,19 @@ def check(state, now, fetch, ctx):
             found.append({"kind": KIND_SHAPE, "key": "log-shape:" + stamp, "tokens": {}})
             data["shape_day"] = stamp
             data["shapes_seen"] = (seen + new)[-SEEN_MAX:]
-        write_report(root, ctx, data, folders)
+    write_report(root, ctx, data, folders)
 
     failed = load_probe(folders)
     files = snapshot_files() if failed else {}
     reported = dict(data.get("probe_seen") or {})
-    for src, when in failed:
-        last = reported.get(src)
-        if isinstance(last, dict) and (last.get("time") == when or last.get("day") == stamp):
+    for src, whens in failed.items():
+        last = reported.get(src) if isinstance(reported.get(src), dict) else {}
+        # "time": a record written before LIVE-DATA-LEFTOVERS
+        told = [last["time"]] if "time" in last else list(last.get("times") or ())
+        new_times = [w for w in whens if w not in told]
+        if not new_times or last.get("day") == stamp:
             continue
-        reported[src] = {"time": when, "day": stamp}
+        reported[src] = {"times": (told + new_times)[-PROBE_TIMES_MAX:], "day": stamp}
         token = files[src]
         found.append({"kind": KIND_PROBE, "key": f"snap:{token}:{stamp}",
                       "tokens": {"FILE": token}})

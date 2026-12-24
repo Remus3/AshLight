@@ -281,8 +281,7 @@ def test_live_tick_reads_the_installed_copy_too(tmp_path, monkeypatch):
     def write_probe(entries):
         probe.write_text(json.dumps({"schema": 1, "sources": entries}), encoding="ascii")
 
-    # the checkout's older failure is superseded by the copy's newer pass
-    _probe(root, [_entry("base_items", "fail", "2026-11-20T09:00:00Z")])
+    _probe(root, [_entry("base_items", "pass", "2026-11-20T09:00:00Z", 0)])
     write_probe([_entry("base_items", "pass", "2026-11-21T08:00:00Z", 0),
                  _entry("world_areas", "fail", "2026-11-21T08:00:00Z")])
     before = files(data)
@@ -400,6 +399,98 @@ def test_lane_worktree_gets_the_fresh_report(tmp_path):
     (root / "config/leak_needles.json").write_text('{"a": 1}\n', encoding="ascii")
     assert al_lane.seed_config(wt, root) == []
     assert (wt / "config/leak_needles.json").read_text(encoding="ascii") == "{}\n"
+
+
+def _in_process(r, p):
+    """F-061's tool without a subprocess."""
+    return json.dumps(live1_report.build(p))
+
+
+def test_a_revoked_ledger_takes_its_masked_shapes_out_of_the_report(tmp_path, monkeypatch):
+    """LIVE-DATA-LEFTOVERS: revoking the ledger consent deletes the ledger;
+    the report made from it goes too, in the main tree and on the next seed
+    of a lane worktree."""
+    root, d = _root(tmp_path), _sources(tmp_path)
+    _repo, _runtime, data = two_homes(tmp_path, monkeypatch)
+    rel = "ops/runtime/watch/live1_report.json"
+    out, wt = root / rel, tmp_path / "wt"
+    mine = _ledger(root, shapes=[("sys", SAFE_SHAPE, True)])
+    copy = data / "logshapes.json"
+    shutil.copyfile(_ledger(tmp_path / "src", shapes=[("sys", SAFE_SHAPE_2, True)]), copy)
+    now = _at(2026, 11, 21, 9)
+    _tick(root, d, now, live=True, live1_runner=_in_process)
+    al_lane.seed_config(wt, root)
+    assert SAFE_SHAPE in (wt / rel).read_text("ascii")
+
+    # one of two revoked and the refresh fails: the old copy still goes
+    mine.unlink()
+    _tick(root, d, now + 900, live=True, live1_runner=lambda r, p: None)
+    assert not out.exists()
+    _tick(root, d, now + 1800, live=True, live1_runner=_in_process)
+    assert [s["shape"] for s in json.loads(out.read_text("ascii"))["new_shapes"]] == [
+        SAFE_SHAPE_2]
+    # a failed refresh with every ledger still there keeps the copy
+    os.utime(copy, ns=(1, 1))
+    _tick(root, d, now + 2700, live=True, live1_runner=lambda r, p: None)
+    assert out.exists()
+
+    copy.unlink()
+    _tick(root, d, now + 3600, live=True, live1_runner=_in_process)
+    assert not out.exists()
+    assert al_lane.seed_config(wt, root) == [rel]
+    assert not (wt / rel).exists()
+    assert al_lane.seed_config(wt, root) == []
+
+
+def test_a_skipped_installed_ledger_is_named_once_in_the_tick(tmp_path, monkeypatch):
+    """LIVE-DATA-LEFTOVERS: a damaged or other-version ledger gets one tick
+    line when its state changes, and the checkout's still counts."""
+    root, d = _root(tmp_path), _sources(tmp_path)
+    _repo, _runtime, data = two_homes(tmp_path, monkeypatch)
+    _ledger(root, hits={"death": 1})
+    copy = data / "logshapes.json"
+    now = _at(2026, 11, 21, 9)
+
+    def said(n):
+        lines = _tick(root, d, now + 900 * n, live=True, live1_runner=_in_process)
+        assert not any("failed" in ln for ln in lines), lines
+        return [ln for ln in lines if "parse ledger" in ln]
+
+    copy.write_text('{"schema": 1, "hits"', encoding="ascii")
+    assert said(0) == ["watch ledger: installed copy's parse ledger skipped: unreadable"]
+    assert ("ledger", "live1hit", "live1:DEATH") in _kinds(root)
+    assert said(1) == []
+    copy.write_text('{"schema": 0, "hits": {}}', encoding="ascii")
+    assert said(2) == ["watch ledger: installed copy's parse ledger skipped: other version"]
+    rep = json.loads((root / "ops/runtime/watch/live1_report.json").read_text("ascii"))
+    assert (rep["ledger"], rep["files"]) == ("found", ["found", "other version"])
+    copy.unlink()
+    assert said(3) == []
+
+
+def test_a_newer_pass_in_one_copy_does_not_hide_the_others_failure(tmp_path, monkeypatch):
+    """LIVE-DATA-LEFTOVERS: each copy has its own snapshot cache, so each
+    copy's newest probe entry counts by itself, once."""
+    root, d = _root(tmp_path), _sources(tmp_path)
+    _repo, _runtime, data = two_homes(tmp_path, monkeypatch)
+    _probe(root, [_entry("base_items", "pass", "2026-11-21T08:00:00Z", 0)])
+    (data / "snapshot").mkdir()
+    (data / "snapshot" / "probe.json").write_text(json.dumps({"schema": 1, "sources": [
+        _entry("base_items", "fail", "2026-11-20T09:00:00Z")]}), encoding="ascii")
+    for day in (21, 22):
+        _tick(root, d, _at(2026, 11, day), live=True, live1_runner=lambda r, p: None)
+    assert _kinds(root) == [("ledger", "snapprobe", "snap:BASE-ITEMS:20261121")]
+
+
+def test_a_probe_failure_reported_before_the_change_stays_reported(tmp_path):
+    """A state.json written before LIVE-DATA-LEFTOVERS holds one "time"."""
+    root, d = _root(tmp_path), _sources(tmp_path)
+    when = "2026-11-20T09:00:00Z"
+    _probe(root, [_entry("base_items", "fail", when)])
+    uw.save_state(root, {"sources": {"ledger": {
+        "data": {"probe_seen": {"base_items": {"time": when, "day": "20261120"}}}}}})
+    _tick(root, d, _at(2026, 11, 21))
+    assert uw.pending(root) == []
 
 
 def test_templates_load_and_cover_every_live1_item():

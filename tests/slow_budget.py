@@ -103,6 +103,15 @@ SLOW_TABLE = {
     # 1.38 to 1.54 s alone on 2026-12-18, over the unmarked ceiling
     "tests/test_structure.py::test_copy_is_clean":
         (SLOW_S, "copies the server tree and parses every module twice"),
+    # over the unmarked ceiling in the LIVE-DATA-LEFTOVERS gate and alone
+    # on 2026-12-23 (1.9 to 3.5 s on a busy host)
+    "tests/test_structure.py::test_player_text_sits_under_the_gate_or_exempt":
+        (SLOW_S, "parses every server module"),
+    "tests/test_structure.py::test_stale_exempt_entry_fails":
+        (SLOW_S, "copies the server tree and parses every module"),
+    # 1.2 s alone, 2.1 s on a busy host, same date
+    "tests/test_audit_loop_commit_msg.py::test_lane_and_merge_commits_name_the_result":
+        (SLOW_S, "a real git lane commit and merge"),
     "tests/test_loop_flip.py":
         (SLOW_S, "real git merges"),
     "tests/test_cover_gaps.py::test_transport_one_hop_size_cap_and_errors":

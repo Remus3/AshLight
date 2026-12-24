@@ -24,7 +24,9 @@ The file is re-checked on the way in by the ledger's own loaders
 (logshapes.Ledger.from_dict and Wire.load), so a tampered file cannot put
 raw text into the report: every printed shape is an allow-list word, a
 placeholder or punctuation. A missing or unreadable file reports every
-item NOT SEEN and exits 0.
+item NOT SEEN and exits 0. Of several files, one that is damaged or of
+another schema version is named in a "skipped" line (by default file 1 is
+the checkout's, file 2 the installed copy's).
 
 Text only: it never writes ROADMAP.md, docs/roadmap/ or the ledger, sends
 nothing anywhere, and never reads Client.txt or the game. Standard library
@@ -47,7 +49,7 @@ if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 
 import live_data  # noqa: E402
-from server.al import jsonfile, logshapes, paths  # noqa: E402
+from server.al import logshapes, paths  # noqa: E402
 from server.al.core import LEDGER_FILE  # noqa: E402
 from server.al.plug import ledger as ledger_mod  # noqa: E402
 
@@ -82,8 +84,6 @@ AREA_HINTS = {
 }
 AREA_MIN_SIGHTINGS = 2
 
-MAX_LEDGER_BYTES = 2 * logshapes.MAX_BYTES
-
 
 def default_path():
     return paths.runtime_dir() / LEDGER_FILE
@@ -96,21 +96,14 @@ def default_files():
 
 
 def load(path):
-    """(state, ledger, wire) for the file at path; state is "found",
-    "missing" or "unreadable". The ledger and wire hold only what their
-    loaders accept."""
-    p = Path(path)
-    data = jsonfile.read_json(p, max_bytes=MAX_LEDGER_BYTES, encoding="ascii",
-                              kind=dict, default=None)
+    """(state, ledger, wire) for the file at path; state is one of
+    live_data.STATES. The ledger and wire hold only what their loaders
+    accept."""
+    state, data = live_data.read_ledger(path)
     wire = ledger_mod.Wire(None)
-    if data is None:
-        try:
-            state = "unreadable" if p.exists() else "missing"
-        except OSError:
-            state = "unreadable"
-        return state, wire.ledger, wire
-    wire.load(data)
-    return "found", wire.ledger, wire
+    if data is not None:
+        wire.load(data)
+    return state, wire.ledger, wire
 
 
 def _words(shape):
@@ -191,8 +184,8 @@ def waystones(wire):
 
 
 def load_all(files):
-    """load() over several ledger files, merged; "found" when any file was,
-    else "unreadable" when any was, else "missing"."""
+    """(states, ledger, wire): load() over several ledger files, merged,
+    with one state per file."""
     loaded = [load(p) for p in files]
     states = [state for state, _led, _wire in loaded]
     wire = ledger_mod.Wire(None)
@@ -201,16 +194,19 @@ def load_all(files):
         live_data.add_records(wire.waystones, one.waystones)
         for k, v in one.readback.items():
             wire.readback[k] = wire.readback[k] or v
-    state = next((s for s in ("found", "unreadable") if s in states), "missing")
-    return state, wire.ledger, wire
+    return states, wire.ledger, wire
 
 
 def build(files):
-    """The report document of one ledger file, or of a list of them merged."""
-    state, led, wire = load_all(files if isinstance(files, (list, tuple)) else [files])
+    """The report document of one ledger file, or of a list of them merged.
+    "ledger" is "found" when any file was, else why none was; "files" is
+    the state of each."""
+    states, led, wire = load_all(files if isinstance(files, (list, tuple)) else [files])
+    order = (live_data.FOUND,) + live_data.SKIPPED
     return {
         "schema": 1,
-        "ledger": state,
+        "ledger": next((s for s in order if s in states), live_data.MISSING),
+        "files": states,
         "items": verdicts(led, wire),
         "readback": {k: wire.readback.get(k) is True for k in ledger_mod.READBACK},
         "waystone": waystones(wire),
@@ -237,7 +233,11 @@ def _item_line(it):
 
 
 def render(doc):
-    lines = [f"ledger: {doc['ledger']}", "items:"]
+    lines = [f"ledger: {doc['ledger']}"]
+    n = len(doc["files"])
+    lines += [f"  file {i} of {n} skipped: {s}" for i, s in enumerate(doc["files"], 1)
+              if n > 1 and s in live_data.SKIPPED]
+    lines.append("items:")
     lines += ["  " + _item_line(it) for it in doc["items"]]
     lines.append("read-back (TEST-LIVE-CLICKS):")
     for k, v in doc["readback"].items():

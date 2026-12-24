@@ -20,7 +20,8 @@ from pathlib import Path
 import pytest
 
 from server.al import __main__ as entry
-from server.al import jsonfile, paths, ports, procs
+from server.al import jsonfile, paths, ports, procs, runhistory
+from server.al.core import LEDGER_FILE
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "i" * 48
@@ -168,6 +169,33 @@ def test_installed_data_dir_seen_from_a_checkout(tmp_path, clean_env):
     # an installed copy's own runtime dir is already its data folder
     clean_env.setenv(paths.HOME_ENV, str(side))
     assert paths.installed_data_dir() is None
+
+
+def test_a_leftover_test_install_does_not_hide_the_played_one(tmp_path, clean_env):
+    """LIVE-DATA-LEFTOVERS: with a marker in both homes the one whose play
+    files (run history, parse ledger) were written last is the player's."""
+    assert paths.PLAY_FILES == (runhistory.FILE_NAME, LEDGER_FILE)
+    clean_env.setenv(paths.SIDECAR_ENV, str(tmp_path / "sc"))
+    clean_env.setenv("LOCALAPPDATA", str(tmp_path / "lad"))
+    side = (tmp_path / "sc").resolve() / paths.INSTALL_DIR
+    default = paths.default_home()
+
+    def play(home, name, at):
+        (home / "data").mkdir(exist_ok=True)
+        (home / "data" / name).write_text("{}", encoding="ascii")
+        os.utime(home / "data" / name, (at, at))
+
+    write_marker(side)
+    write_marker(default)
+    assert paths.installed_data_dir() == side / "data"  # neither played
+    (side / "data").mkdir()
+    (side / "data" / "token").write_text("x", encoding="ascii")  # started, never played
+    play(default, LEDGER_FILE, 1000)
+    assert paths.installed_data_dir() == default / "data"
+    play(side, runhistory.FILE_NAME, 2000)
+    assert paths.installed_data_dir() == side / "data"
+    play(default, runhistory.FILE_NAME, 3000)
+    assert paths.installed_data_dir() == default / "data"
 
 
 def test_installed_data_dir_refuses_a_game_folder(tmp_path, clean_env):

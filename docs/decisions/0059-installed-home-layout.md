@@ -116,3 +116,30 @@ the installed copy (drops the hits the checkout already has).
 
 Reverses if: the dev host's installed copy moves to a third place (then a
 config/local.json key), or the cut-over starts copying the ledger.
+
+## Note 2026-12-23: four gaps of that read closed
+
+Row LIVE-DATA-LEFTOVERS. It changes two rules of the note above.
+
+Decision:
+- Both homes hold the marker: the one whose run history or parse ledger was
+  written last is the player's; a tie, or none played, is the sidecar's.
+  Before, the sidecar's always won, so a leftover test install hid the real
+  copy.
+- Probe entries: each copy's newest entry of a source counts by itself.
+  Before, the newer of the two copies counted, so a pass in one hid a
+  failure in the other. A failure is still filed once, and at most one row
+  a source and day.
+- The masked report (ops/runtime/watch/live1_report.json) is deleted once no
+  ledger file is left, or when a ledger is gone and the refresh fails. A
+  lane worktree's copy goes on its next seed.
+- A ledger that is damaged or of another schema version is still skipped,
+  but named: one tick line when it starts, and a "skipped" line in
+  tools/live1_report.py.
+
+Alternatives: merging both installs (test data would count as play); the
+marker's version or install date (a test install can be the newer one);
+restoring a damaged ledger from its .bak (these tools only read there).
+
+Reverses if: a test install writes run history or a ledger after the real
+copy's last play, or old failures in an unused copy keep filing rows.

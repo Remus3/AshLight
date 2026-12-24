@@ -21,7 +21,8 @@ new file here, never an upstream_watch.py edit. A source module defines
 
 `state` is a copy of the source's own record in ops/runtime/watch/state.json
 (last_run, last_ok, fails, etag, seen, idle, cause, data); after a good run
-the frame keeps the check's changes to "etag" and "data" only. `fetch(url,
+the frame keeps the check's changes to "etag" and "data" only, and prints
+each text of a list the check puts in "lines" as a tick line. `fetch(url,
 etag=None)` -> (status, headers, body) is the frame's gated fetch (web-data
 gate, watch_gate.check_url, the source's hosts, at most 2 requests, 10 s
 each); a local source's fetch refuses every URL. `ctx` is the caller's dict,

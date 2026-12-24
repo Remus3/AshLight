@@ -385,7 +385,9 @@ def _run_one(root, src, entry, now, transport, ctx, queue):
     entry.update(last_ok=loop_base.iso(now), fails=0, cause=None, idle=None,
                  etag=view.get("etag"),
                  data=view.get("data") if isinstance(view.get("data"), dict) else {})
-    lines, new = [], 0
+    said = view.get("lines")
+    lines = [_line(f"watch {name}: {t}") for t in (said if isinstance(said, list) else ())]
+    new = 0
     seen = entry["seen"]
     for raw in found:
         rec, why = _finding(src, raw, now)
