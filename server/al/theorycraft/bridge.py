@@ -686,6 +686,7 @@ class Bridge:
         self._next_id = 1
         self._lock = threading.RLock()
         self._build = None  # last load_build xml, replayed after a crash
+        self._raised = False  # raise_gear_quality was sent since that build
         self._items = []  # set_item args since that build
 
     @classmethod
@@ -969,6 +970,8 @@ class Bridge:
     def _replay(self, timeout):
         if self._build is not None:
             self._send("load_build", {"xml": self._build}, timeout)
+            if self._raised:
+                self._send("raise_gear_quality", {}, timeout)
         for args in self._items:
             self._send("set_item", args, timeout)
 
@@ -1013,8 +1016,19 @@ class Bridge:
         with self._lock:
             result = self.request("load_build", xml=xml)
             self._build = xml
+            self._raised = False
             self._items = []
             return result
+
+    def raise_gear_quality(self):
+        """BUILD-NUMBERS-TRUTH: raise every equipped item of the loaded
+        build to the quality it can still reach (PoB's own rule, the one
+        set_item applies to its item). Returns how many items changed."""
+        with self._lock:
+            result = self.request("raise_gear_quality")
+            self._raised = True
+            n = result.get("raised") if isinstance(result, dict) else None
+            return n if isinstance(n, int) and not isinstance(n, bool) else 0
 
     def set_item(self, text, slot=None):
         """Equip an item from its in-game copy text (slot: PoB slot name,

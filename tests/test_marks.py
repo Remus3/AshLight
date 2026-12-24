@@ -84,6 +84,10 @@ CALC_TESTS = {
                                          # TC-CALC-WHY (decision 0104)
                                          "test_live_calc_why_reads_pobs_breakdown"},
     "tests/test_math_skill_split.py": {"test_live_calc_outputs_for_build_view"},
+    "tests/test_build_numbers_truth.py": {
+        "test_live_followed_build_shows_pobs_numbers",
+        "test_live_an_identical_item_changes_nothing_in_any_slot",
+        "test_live_quality_rule_keeps_its_purpose"},
     # KINDLER-ENGINE (wave 40 adjudicator ruling 2026-11-23)
     "tests/test_kindler_live.py": {
         "test_live_reference_build_through_kindler_matches_the_bridge",
@@ -163,7 +167,7 @@ def _fuzz_bound_tests():
 
 def test_calc_files_list_is_the_live_calc_files():
     assert set(CALC_FILES) == CALC_WHOLE | set(CALC_TESTS)
-    assert len(CALC_FILES) == 11
+    assert len(CALC_FILES) == 12
     for rel in CALC_FILES:
         assert (ROOT / rel).is_file(), rel
 

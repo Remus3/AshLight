@@ -39,7 +39,11 @@ def main():
         elif cmd == "load_build":
             state["xml"] = req.get("xml")
             state["items"] = []
+            state["raised"] = False
             send({"id": rid, "ok": True, "result": {"loaded": True}})
+        elif cmd == "raise_gear_quality":
+            state["raised"] = True
+            send({"id": rid, "ok": True, "result": {"raised": 2}})
         elif cmd == "set_item":
             if state["xml"] is None:
                 send({"id": rid, "ok": False, "error": "no build loaded"})
@@ -53,6 +57,8 @@ def main():
                 continue
             out = {"Life": 1000 + 10 * len(state["items"]), "TotalDPS": 123.5,
                    "FullDPS": 130.25}
+            if state["raised"]:
+                out["Raised"] = True
             keys = req.get("keys")
             if keys:
                 out = {k: v for k, v in out.items() if k in keys}

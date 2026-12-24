@@ -170,6 +170,7 @@ CALC_GROUPS = (CALC_GROUP_A, CALC_GROUP_B)
 CALC_MARKS = (pytest.mark.calc, pytest.mark.xdist_group(CALC_GROUP_A))
 CALC_FILES = (
     "tests/test_audit_pass7.py",
+    "tests/test_build_numbers_truth.py",
     "tests/test_fullstack.py",
     "tests/test_kindler_live.py",
     "tests/test_kindler_plan_live.py",

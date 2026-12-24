@@ -179,6 +179,24 @@ def test_crash_restarts_and_replays_build_and_items(tmp_path):
         b.close()
 
 
+def test_crash_replays_the_raised_gear_and_a_new_build_drops_it(tmp_path):
+    """BUILD-NUMBERS-TRUTH: a restart mid comparison never mixes a raised
+    item with gear loaded as it is."""
+    b, _ = _fake(tmp_path)
+    try:
+        b.load_build("<PathOfBuilding2/>")
+        assert b.raise_gear_quality() == 2
+        b._proc.kill()
+        b._proc.wait(5)
+        assert b.outputs(["Raised"]) == {"Raised": True}
+        b.load_build("<PathOfBuilding2/>")
+        b._proc.kill()
+        b._proc.wait(5)
+        assert b.outputs(["Raised"]) == {}
+    finally:
+        b.close()
+
+
 def test_new_build_drops_old_items_from_replay(tmp_path):
     b, _ = _fake(tmp_path)
     try:

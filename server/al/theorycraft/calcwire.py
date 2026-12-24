@@ -109,9 +109,32 @@ def map_outputs(out):
 def make_calc(get_bridge):
     """A delta calc over a bridge client (`get_bridge()` returns one with
     load_build / set_item / outputs). The build is reloaded before every
-    swapped calculation so one item swap never leaks into the next."""
+    swapped calculation so one item swap never leaks into the next.
+
+    BUILD-NUMBERS-TRUTH: `calc` is the item comparison, and the bridge
+    raises the swapped-in item to the quality it can still reach, so `calc`
+    raises the build's equipped items the same way (raise_gear_quality) with
+    and without a swap: an item compared with itself changes nothing. The
+    other reads (raw, fit, load_read, load_fit, why) are about the build
+    itself and see its gear as it is; a composed XML with no parsed gear
+    (Kindler) is scored as written."""
     lock = threading.Lock()
-    state = {"xml": None, "dirty": True}
+    # raised: items raised in the loaded build; None = not asked yet
+    state = {"xml": None, "dirty": True, "raised": None}
+
+    def load(b, xml, fresh=False):
+        if fresh or state["dirty"] or state["xml"] != xml:
+            b.load_build(xml)
+            state.update(xml=xml, dirty=False, raised=None)
+
+    def load_as_is(b, xml):
+        load(b, xml, fresh=bool(state["raised"]))
+
+    def load_raised(b, build, xml, fresh):
+        load(b, xml, fresh)
+        ask = getattr(b, "raise_gear_quality", None)
+        if state["raised"] is None and getattr(build, "gear", None) and callable(ask):
+            state["raised"] = ask()
 
     def calc(build, swaps):
         xml = getattr(build, "raw_xml", None)
@@ -119,9 +142,7 @@ def make_calc(get_bridge):
             raise OutputError("no build XML")
         b = get_bridge()
         with lock:
-            if swaps or state["dirty"] or state["xml"] != xml:
-                b.load_build(xml)
-                state["xml"], state["dirty"] = xml, False
+            load_raised(b, build, xml, fresh=bool(swaps))
             for slot, text in (swaps or {}).items():
                 state["dirty"] = True
                 b.set_item(text, slot=slot)
@@ -140,9 +161,7 @@ def make_calc(get_bridge):
             raise OutputError("no build XML")
         b = get_bridge()
         with lock:
-            if state["dirty"] or state["xml"] != xml:
-                b.load_build(xml)
-                state["xml"], state["dirty"] = xml, False
+            load_as_is(b, xml)
             return dict(b.outputs(keys=list(keys)))
 
     def fit(build):
@@ -153,9 +172,7 @@ def make_calc(get_bridge):
             raise OutputError("no build XML")
         b = get_bridge()
         with lock:
-            if state["dirty"] or state["xml"] != xml:
-                b.load_build(xml)
-                state["xml"], state["dirty"] = xml, False
+            load_as_is(b, xml)
             return support_fit(b)
 
     def load_read(xml, keys):
@@ -210,9 +227,7 @@ def make_calc(get_bridge):
             raise OutputError("no build XML")
         b = get_bridge()
         with lock:
-            if state["dirty"] or state["xml"] != xml:
-                b.load_build(xml)
-                state["xml"], state["dirty"] = xml, False
+            load_as_is(b, xml)
             return calc_why(b, stat)
 
     calc.raw = raw
