@@ -103,7 +103,9 @@ LOAD_S = 30.0
 STOP_S = 20.0
 CAPTURE_S = 90.0
 # SHOTS-TEST-GUARD: one deadline for a whole render, below pytest's 120 s
-# hang guard, so a stalled capture fails by name and stops its core and browser
+# hang guard, so a stalled capture fails by name and stops its core and
+# browser. The core's start (at most START_S) and its log read (at most
+# LOAD_S) count too: each wait ends at its own limit or at this deadline.
 RENDER_S = 80.0
 KILL_GRACE_S = 5.0  # the helper ends itself first; then render kills its tree
 CI_FACTOR = 3  # decision 0080: a wait on a shared runner, under AL_CI=1 only
@@ -463,7 +465,11 @@ def set_theme(child, scheme):
 
 def _replayed(doc):
     """True when a dashboard capture says its state frames went through the
-    shot clock (capture.mjs dashReplayScript: "frames" a positive int)."""
+    shot clock (capture.mjs dashReplayScript: "frames" a positive int). The
+    count is the loaded page's, not the shot's: for a later shot of one page
+    it proves that the page still shows state from the shot clock, not that
+    a new frame came. The core sends one only on a state change or at its
+    15 s heartbeat, so asking for a new one would make every shot wait."""
     n = doc.get("frames")
     return isinstance(n, int) and not isinstance(n, bool) and n > 0
 
@@ -497,7 +503,7 @@ def render(root=ROOT, fixture=None, out=None, *, start=DemoChild, capture=run_ca
     try:
         child = start(root, fixture, port)
         verify_own(child, port, fixture)
-        wait_loaded(child)
+        wait_loaded(child, min(LOAD_S, deadline - time.monotonic()))
         verify_own(child, port, fixture)
         temp = paths.sidecar_dir("Temp")
         temp.mkdir(parents=True, exist_ok=True)

@@ -599,6 +599,8 @@ async function capture(opts, target) {
           throw new Error(`the page never showed the core's theme (${theme}, shows ${now})`);
         }
       }
+      // the loaded page's count: a later shot shows the same page and needs
+      // no new frame (tools/shots.py _replayed)
       const frames = want.overlay ? null : await evaluate("window.__alShotFrames");
       if (!want.overlay && !(frames > 0)) {
         throw new Error("the dashboard got no state frame on the shot clock");

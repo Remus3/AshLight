@@ -699,15 +699,16 @@ def test_a_first_frame_later_than_the_settle_wait_is_waited_for(tmp_path):
 
 @pytest.mark.server
 @needs_node
-@pytest.mark.parametrize("name", ["app.js", "app.css"])
-def test_a_page_file_that_did_not_load_is_named_at_once(tmp_path, name):
+@pytest.mark.parametrize("name, drops", [("app.js", 99), ("app.css", 99), ("app.js", 1)])
+def test_a_page_file_that_did_not_load_is_named_at_once(tmp_path, name, drops):
     """ci run 51546181322: a page that lost one script never gets a frame,
     and the helper waited its whole limit without saying why. A page that
-    lost its stylesheet was saved unstyled as a good shot."""
+    lost its stylesheet was saved unstyled as a good shot. One drop: a
+    second load would work, but only the socket error earns one."""
     browser = find_browser()
     if not browser:
         pytest.skip("headless Chrome / Edge not found")
-    with run_demo_core(tmp_path, {"drop": {name: 99}}) as core:
+    with run_demo_core(tmp_path, {"drop": {name: drops}}) as core:
         r, doc, out = _shoot(browser, tmp_path, core)
     assert r.returncode == 3, doc
     assert doc["error"].startswith(f"the page did not load /web/{name}: "), doc

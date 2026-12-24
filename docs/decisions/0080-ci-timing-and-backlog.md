@@ -182,7 +182,11 @@ load's own bound (15 s, 45 s under AL_CI), so the extra 45 s wait is gone and
 a local run no longer checks only once after 0.8 s. tools/shots.py takes the
 16 dashboard shots with 2 page loads in 2 browsers, not 16 of each, which
 opens far fewer sockets, and a whole render has one 80 s deadline, below
-pytest's 120 s hang guard, in CI too. Reverses if: the test is red again
+pytest's 120 s hang guard, in CI too; the demo core's start and log read
+count towards it. The first shot of a page load proves that a state frame
+came through the shot clock. A later one proves only that the same page is
+still there with that state, its tab and its theme: the core sends a new
+frame only on a state change or at its 15 s heartbeat. Reverses if: the test is red again
 naming a file with another error (then that error is the defect), or with no
 file named (then the feed is).
 

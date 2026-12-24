@@ -479,10 +479,41 @@ def test_a_stalled_capture_fails_by_name_and_leaves_no_process(tmp_path, fake_wo
 
 
 def test_no_capture_starts_after_the_deadline(tmp_path, fake_world, monkeypatch):
-    monkeypatch.setattr(shots, "RENDER_S", 0.0)
-    rc, cap, said = _render(tmp_path / "o")
-    assert rc == shots.FAILED and cap.cmds == []
-    assert "no time left for play-dark-1440.png and 7 more" in said[-1]
+    monkeypatch.setattr(shots, "RENDER_S", 1.0)
+    cmds = []
+
+    def slow(cmd, root, left_s):
+        cmds.append(cmd)
+        time.sleep(1.1)
+        return _answer(cmd)
+
+    rc, _, said = _render(tmp_path / "o", capture=slow)
+    assert rc == shots.FAILED and len(cmds) == 1
+    assert "no time left for play-light-1440.png and 7 more" in said[-1]
+
+
+def test_the_core_start_and_log_read_count_towards_the_deadline(tmp_path, fake_world,
+                                                                monkeypatch):
+    # the start's own limit fits inside the deadline, and the log read gets
+    # only what the start left of it
+    assert shots.START_S < shots.RENDER_S
+    monkeypatch.setattr(shots, "RENDER_S", 1.0)
+
+    class Slow(FakeChild):
+        def __init__(self, *a):
+            time.sleep(0.5)
+            super().__init__(*a)
+
+        def get(self, path):
+            doc = super().get(path)
+            doc.get("tailer", {}).pop("resume", None)  # the log is never read
+            return doc
+
+    t0 = time.monotonic()
+    rc, cap, said = _render(tmp_path / "o", start=Slow)
+    assert rc == shots.FAILED and "never read the fixture session" in said[-1], said
+    assert cap.cmds == [] and FakeChild.last.stopped
+    assert time.monotonic() - t0 < 5  # not LOAD_S
 
 
 # ------------------------------------------------------------ light theme
