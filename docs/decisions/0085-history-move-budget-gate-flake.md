@@ -36,3 +36,30 @@ row.
 
 The same two tests fail on a quiet machine with only this diff applied, or a
 later change adds a web/ asset read to either test.
+
+## Amendment 2026-12-23: CHECKS-NO-PRESS-YET (refute round 3/3)
+
+Finding: the gated run reported 14 failures outside the row's diff (blob gate,
+loop commit message, structure, suite run, fullstack, math e2e, math perf,
+budgets); the timing-rest phase ended with 2 budget failures at 89 percent
+average, 100 percent peak CPU.
+
+Decision: no code change. The 14 stand as load failures.
+
+Why:
+- No code change between the reruns, and every reported test passed on the
+  row's tree. The first rerun of the eight files had 8 timing failures (the
+  blob gate, stale exempt and xdist import tests already passed); the next
+  run of the same files passed all 94.
+- The loop commit message test failed once in a rerun only on the 1.50 s
+  slow-test ceiling (2.16 s) and passed on the next run.
+- The row adds one stat of the client's hotkeys file per diag facts pass
+  (core.hotkeys_runtime, re-read only on a stat change). tick_diag already
+  stats that file on every pass through publish_hotkeys.
+- Not run: a same-load comparison with main.
+
+Alternatives: move a budget or a slow-test ceiling (refused, decisions 0002
+and 0080); mark the tests slow (refused, outside this row and it hides load).
+
+Reverses if: any of the 14 fails on a quiet machine with only this row's diff
+and passes there without it (then a regression row and a bisect).
