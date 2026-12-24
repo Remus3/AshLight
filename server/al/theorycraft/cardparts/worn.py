@@ -23,6 +23,10 @@ PLAN_NOTE = {
     "upgrade": "Against your build's plan: an upgrade over its {slot} ({name}).",
     "downgrade": "Against your build's plan: a downgrade from its {slot} ({name}).",
     "sidegrade": "Against your build's plan: about the same as its {slot} ({name}).",
+    # wave 83 ruling 0.3: the codes that report no trusted comparison
+    "unsure": "Against your build's plan: can't tell how it compares with its {slot} ({name}).",
+    "later": "Against your build's plan: not yet, you can't use this item.",
+    "unusable": "Against your build's plan: its main skill can't use this item.",
 }
 UNNAMED = "an unnamed item"
 

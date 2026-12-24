@@ -134,6 +134,9 @@ Decision:
    an unidentified item, an item the character cannot use yet, a jewel, a
    waystone, or a price with no item check. The button then says "Saved as
    worn" or "Not saved. Try again." until the next press.
+6. The plan's note under a worn compare (cardparts/worn.py) covers every
+   verdict code of wave 83: unsure, later and unusable each add one line in
+   words, and the worn compare keeps its own verdict and head.
 
 Alternatives: store the DPS alone (the page could not say which part
 differs, and a later rule may need the parts); store the raw property lines
