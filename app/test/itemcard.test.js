@@ -267,23 +267,98 @@ test("Details shows the tab that holds #evalbox once it left Play", () => {
   Tabs.show(doc, "play", false);
 });
 
-test("I wear this shows only with can_wear and posts /api/wear on the click", () => {
+// WORN-NO-COMPARATOR: the core's eval decides, never a field nobody sets
+const NO_BUILD = { ok: false, error: "no build loaded", at: 10, unidentified: false,
+  item: { item_class: "Spears" } };
+const evalSnap = (extra) => snapWith(card(), { eval: Object.assign({}, NO_BUILD, extra || {}) });
+
+test("I wear this is offered on gear, with or without something to compare against", () => {
+  for (const ev of [{}, { error: "plan ahead" }, { error: "slot unknown" },
+    { ok: true, error: null, verdict: "upgrade" }, { ok: true, error: null, verdict: "unsure" },
+    { error: "not judged", item: { item_class: "Life Flasks" } },
+    { error: "not judged", item: { item_class: "Charms" } }]) {
+    assert.equal(IC.wearable(evalSnap(ev)), true, JSON.stringify(ev));
+  }
+  for (const ev of [{ error: "not an item" }, { error: "empty clipboard" },
+    { error: "no gear slot for this item class" }, { error: "unidentified" }, { error: "not yet" },
+    { ok: true, error: null, verdict: "later" }, { unidentified: true },
+    { waystone: { risky: [] } }, { error: "not judged", item: { item_class: "Jewels" } }]) {
+    assert.equal(IC.wearable(evalSnap(ev)), false, JSON.stringify(ev));
+  }
+  for (const snap of [null, {}, { eval: null }, { eval: { ok: false } }]) {
+    assert.equal(IC.wearable(snap), false);
+  }
+});
+
+test("I wear this posts /api/wear on the click and says it was saved until the next press", async () => {
   IC.reset();
   const doc = makeDoc();
   const calls = [];
-  const api = (method, p, body) => { calls.push([method, p, body]); return Promise.resolve({}); };
-  IC.wire(doc, { tabs: Tabs, api });
+  const said = [];
+  const api = (method, p, body) => {
+    calls.push([method, p, body]);
+    return Promise.resolve({ worn: { ok: true, slot: "Weapon 1", error: null } });
+  };
+  IC.wire(doc, { tabs: Object.assign({}, Tabs, { say: (d, t) => said.push(t) }), api });
   IC.paint(doc, snapWith(card()));
   const b = doc.getElementById("ic-wear");
-  assert.equal(shown(b), false);
-  IC.paint(doc, snapWith(card({ can_wear: true })));
+  assert.equal(shown(b), false, "a price with no item check has nothing to file");
+  IC.paint(doc, evalSnap());
   assert.equal(shown(b), true);
   assert.equal(b.textContent, "I wear this");
   b.click();
   assert.deepEqual(calls, [["POST", "/api/wear", {}]]);
-  assert.equal(b.disabled, true, "rests until the next check");
-  IC.paint(doc, snapWith(card()));
+  assert.equal(b.disabled, true);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(b.textContent, "Saved as worn");
+  assert.deepEqual(said, ["Saved as worn"], "read out through the header's live line");
+  IC.paint(doc, evalSnap({ ok: true, error: null, verdict: "sidegrade" })); // a later stage
+  assert.equal(b.disabled, true);
+  assert.equal(b.textContent, "Saved as worn");
+  IC.paint(doc, evalSnap({ at: 11 }));
+  assert.equal(b.disabled, false, "the next press can be filed");
+  assert.equal(b.textContent, "I wear this");
+});
+
+test("with worn gear switched off the button goes away instead of offering a retry", async () => {
+  IC.reset();
+  const doc = makeDoc();
+  IC.wire(doc, { tabs: Tabs, api: () =>
+    Promise.resolve({ worn: { ok: false, slot: null, error: "worn gear off" } }) });
+  IC.paint(doc, evalSnap());
+  const b = doc.getElementById("ic-wear");
+  b.click();
+  await new Promise((r) => setImmediate(r));
   assert.equal(shown(b), false);
+  IC.paint(doc, evalSnap({ at: 11 }));
+  assert.equal(shown(b), false);
+});
+
+test("a refused or failed save says so and can be tried again; a late answer is dropped", async () => {
+  const answers = [() => Promise.resolve({ worn: { ok: false, error: "nothing to wear" } }),
+    () => Promise.reject(new Error("HTTP 500")), () => { throw new Error("no core"); }];
+  for (const answer of answers) {
+    IC.reset();
+    const doc = makeDoc();
+    IC.wire(doc, { tabs: Tabs, api: answer });
+    IC.paint(doc, evalSnap());
+    const b = doc.getElementById("ic-wear");
+    b.click();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(b.textContent, "Not saved. Try again.");
+    assert.equal(b.disabled, false);
+  }
+  IC.reset();
+  const doc = makeDoc();
+  let settle = null;
+  IC.wire(doc, { tabs: Tabs, api: () => new Promise((r) => { settle = r; }) });
+  IC.paint(doc, evalSnap());
+  const b = doc.getElementById("ic-wear");
+  b.click();
+  IC.paint(doc, evalSnap({ at: 12 }));
+  settle({ worn: { ok: true } });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(b.textContent, "I wear this");
   assert.equal(b.disabled, false);
 });
 
@@ -291,7 +366,7 @@ test("at most 2 links and 2 actions: the control cap of region I is 4", () => {
   IC.reset();
   const doc = makeDoc({ evalboxIn: "build" });
   IC.wire(doc, { tabs: Tabs, api: () => Promise.resolve({}) });
-  IC.paint(doc, snapWith(card({ can_wear: true })));
+  IC.paint(doc, evalSnap());
   const inSlot = (n) => { for (let p = n; p; p = p.parentNode) { if (p === doc.slot) { return true; } } return false; };
   const controls = doc.all.filter((n) => n.nodeType === 1 && shown(n) && inSlot(n) &&
     (n.tagName === "A" || n.tagName === "BUTTON"));

@@ -744,6 +744,7 @@ Generation rules:
    - events: [`docs/design/copy/events.md`](copy/events.md)
    - itemcheck: [`docs/design/copy/itemcheck.md`](copy/itemcheck.md)
    - buildlive: [`docs/design/copy/buildlive.md`](copy/buildlive.md)
+   - levelling: [`docs/design/copy/levelling.md`](copy/levelling.md)
    - price: [`docs/design/copy/price.md`](copy/price.md)
    - waystone: [`docs/design/copy/waystone.md`](copy/waystone.md)
    - overlaycard: [`docs/design/copy/overlaycard.md`](copy/overlaycard.md)
@@ -766,6 +767,7 @@ Generation rules:
    - calcwhy: [`docs/design/copy/calcwhy.md`](copy/calcwhy.md)
    - confighonest: [`docs/design/copy/confighonest.md`](copy/confighonest.md)
    - worngap: [`docs/design/copy/worngap.md`](copy/worngap.md)
+   - wornplan: [`docs/design/copy/wornplan.md`](copy/wornplan.md)
    - supportrank: [`docs/design/copy/supportrank.md`](copy/supportrank.md)
    - savedsearch: [`docs/design/copy/savedsearch.md`](copy/savedsearch.md)
    - checkeditems: [`docs/design/copy/checkeditems.md`](copy/checkeditems.md)
@@ -840,15 +842,18 @@ Generation rules:
     shows only after the opt-in and is named before the quiet-log state.
 13. Item check card words (TC-CARD-PARTS; review TCP-8). Mark words: the
     word that pairs the verdict mark is one of `Upgrade`, `Sidegrade`,
-    `Downgrade`, `Not checked`, `Risky`, `No risky mods`; a card part that
-    needs a new word adds it here first. Tones: the mark's tone, the
+    `Downgrade`, `Not for this build`, `Not yet`, `Can't tell`, `Keep`,
+    `Vendor`, `Not checked`, `Risky`, `No risky mods`; a card part that
+    needs a new word adds it here first. What each word claims is in the
+    amendment 2026-12-23 below. Tones: the mark's tone, the
     overlay card's verdict edge, is one of `cardparts.TONES`: `upgrade`,
     `sidegrade`, `downgrade`, `risky`, `note`, `""` (no edge); a part's
     new tone is honoured only together with a new word, never colour
     alone. Part keys: a part's `words()` changes only `cardparts.WORD_KEYS`:
     `notes`, `word`, `tone`, `head`, `answers`, `calc`; every other key
     is put back. `tests/test_tc_cardparts.py` keeps these three lists
-    equal to the module.
+    equal to the module. Every word, code, tone and glyph lives once, in
+    `server/al/text/itemcheck.py`; a new use imports it from there.
 
 ## 10. Overlay rules
 
@@ -913,12 +918,13 @@ Generation rules:
 - Glance rule (F-095, TD-17): a card's first line starts with its answer,
   inside the 26-character clip: the verdict word on an item check card
   (one of the section 9 rule 13 mark words: Upgrade, Sidegrade, Downgrade,
-  Not checked, Risky, No risky mods), the price word on
+  Not for this build, Not yet, Can't tell, Keep, Vendor, Not checked, Risky,
+  No risky mods), the price word on
   a price card (`Price:`), the buyer on a trade card (`Trade: <buyer>`),
-  or one of the fixed status words of a card that has no verdict (No
-  build loaded, Not an item, Can't compare this, Build loaded, Build not
-  loaded, Can't check this item, Waystone unidentified, Copy the item
-  first). A merged card starts with its item check head. A zone or act
+  or one of the fixed status words of a card that has no verdict (Not an
+  item, Can't compare this, Build loaded, Build not loaded, Can't check
+  this item, Waystone unidentified, Copy the item first), or the gem an
+  uncut gem card names (`Level <n> <kind> gem`, `Uncut <kind> gem`). A merged card starts with its item check head. A zone or act
   card, the gem unlock card and the key hint start with their subject
   (the zone's short, `<act> done`, `Gem usable at level <n>`, the copy that
   comes before the key).
@@ -1082,3 +1088,30 @@ All accessed 2026-11-16.
   diamond) coloured by gem type from the kit tokens, colour only
   reinforcing shape (C4); links as lines; gems by name, no icon. In-game
   parity means layout, hierarchy and information, never GGG art.
+
+## Amendment 2026-12-23 (item verdict words, wave 83 rulings 7 and 10)
+
+What a mark word claims. A word is used only for its own claim, so worse,
+unknown, too early, unusable and not judged never share one:
+
+- `Upgrade`, `Sidegrade`, `Downgrade`: a comparison AshLight trusts.
+- `Not for this build`: Path of Building says the main skill cannot use it.
+- `Not yet`: the character does not meet a requirement of the item.
+- `Can't tell`: a fact is missing or not trusted; the card always gives the
+  reason, and no build caveat takes the reason's place on the overlay.
+- `Keep`, `Vendor`: the levelling rule only (decision 0057).
+- `Not checked`: a kind AshLight does not judge, or not an item. It is also
+  the word for a code this version does not know; such a card shows no
+  comparison.
+- `Risky`, `No risky mods`: waystones, unchanged.
+
+Marks. Tones: `Not for this build` takes the downgrade edge; `Not yet`,
+`Can't tell`, `Vendor` and `Not checked` take note. On Play, `Upgrade`,
+`Keep` and `No risky mods` show `[+]`, `Risky` `[?]`, `Not yet` and `Can't
+tell` `[ ]` (section 6: not settled), every other word `[-]`. No verdict
+word is red.
+
+Play shows the mark word alone in the large type when the head only adds the
+reason to it; the reason is the sentence below. An uncut gem's card shows
+its head (`Level 5 skill gem`) and one row per gem the build plans, `can
+make` or `check in game`. No line says the player owns a gem.

@@ -56,7 +56,8 @@
     if (g.advice && str(g.advice.text)) {
       add("zg-advice zg-" + str(g.advice.mode), "", g.advice.text);
     }
-    add("zg-next", "Next zone: ", g.next);
+    /* in a town: the furthest zone entered, maybe not finished */
+    add("zg-next", str(g.after) ? "After " + g.after + ": " : "Next zone: ", g.next);
     more = true;
     // merge review F1: the waypoint row folds so Play keeps one screen
     add("zg-waypoint", "", g.waypoint);
@@ -74,6 +75,7 @@
         if (m) { add("zg-missed", "", m.text); }
       });
     }
+    add("zg-quest", "", g.quest_note);
     add("zg-source muted", "", g.source);
     return out;
   }

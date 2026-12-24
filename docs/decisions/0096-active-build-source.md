@@ -87,3 +87,12 @@ differ from a fresh result; the paste-wins rule surprises players; the
 12-character bound is outgrown; or the operator rules Kindler plans must
 not feed the item check. Removing the override and the file returns every
 character to its pasted build.
+
+## Amendment 2026-12-24 (ITEM-JUDGE, wave 83 ruling 2)
+
+The active build, pasted or a Kindler plan, feeds the item check only
+within 5 levels of the character, and an empty planned slot is unknown,
+never "nothing worn". A Kindler plan with no items therefore never makes an
+item an upgrade; the worn item judges, or the card says it can't tell
+(decision 0024 amendment of this date). This answers the second line of
+"Reverses if" above. Reverses if: that amendment does.

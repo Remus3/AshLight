@@ -8,8 +8,8 @@ and which items checked earlier are upgrades now.
 - `Candidates`: every item the player checked (one per item-hotkey press,
   decision 0003), kept in memory only, at most MAX_ITEMS per character and
   MAX_CHARACTERS characters. Nothing is written to disk or sent anywhere.
-- `notice(result, entry, level, build)`: the upgrade notice of one
-  re-scored candidate (slot it replaces, delta, class fit), or None when it
+- `notice(result, entry, build)`: the upgrade notice of one
+  re-scored candidate (slot it replaces, delta, build class), or None when it
   is not an upgrade.
 """
 
@@ -18,7 +18,6 @@ import hashlib
 
 from . import charjson
 from . import treedata
-from . import item as item_parser
 
 LEVEL_GAP = 5  # the log level this far past the build's level -> stale
 MAX_ITEMS = 10
@@ -128,27 +127,11 @@ def _pct(part, key):
     return d.get("pct") if isinstance(d, dict) else None
 
 
-def fit(text, level, build):
-    """{"ok": bool, "kind": "level" | "build", "need": n, "level": n,
-    "build_class": name}: whether the character can wear the item now."""
-    req = None
-    try:
-        req = item_parser.parse(text).requirements.get("level")
-    except Exception:  # noqa: BLE001 - a fit check never breaks a notice
-        req = None
-    who = None
-    if build is not None:
-        who = getattr(build, "ascendancy", None) or getattr(build, "class_name", None)
-    if isinstance(req, int) and isinstance(level, int) and req > level:
-        return {"ok": False, "kind": "level", "need": req, "level": level,
-                "build_class": who}
-    return {"ok": True, "kind": "build", "need": req, "level": level, "build_class": who}
-
-
-def notice(result, entry, level, build):
-    """The upgrade notice of a re-scored candidate, or None."""
+def notice(result, entry, build):
+    """The upgrade notice of a re-scored candidate, or None. Only a trusted
+    upgrade makes one, and none while the build is a plan too far ahead."""
     r = result if isinstance(result, dict) else {}
-    if not r.get("ok") or r.get("verdict") != "upgrade":
+    if not r.get("ok") or r.get("verdict") != "upgrade" or r.get("plan_ahead"):
         return None
     comps = [c for c in (r.get("comparisons") or []) if isinstance(c, dict)]
     best = next((c for c in comps if c.get("slot") == r.get("slot")),
@@ -156,12 +139,17 @@ def notice(result, entry, level, build):
     eq = best.get("equipped") if isinstance(best.get("equipped"), dict) else {}
     item = r.get("item") if isinstance(r.get("item"), dict) else {}
     calc = r.get("calc") if isinstance(r.get("calc"), dict) else {}
+    data = r.get("reason_data") if isinstance(r.get("reason_data"), dict) else {}
     return {"name": item.get("name"), "base": item.get("base"),
             "slot": r.get("slot"), "empty": bool(best.get("empty")),
             "replaces": (eq.get("name") or eq.get("base")) if eq else None,
             "score_delta": r.get("score_delta"),
+            "against": best.get("source"),
+            # two weapons compared by their printed DPS: no points to show
+            "dps_new": data.get("dps_new"), "dps_old": data.get("dps_old"),
             "source": calc.get("source", "weights"),
             "dps_pct": _pct(best, "dps"), "ehp_pct": _pct(best, "ehp"),
             "new": entry.get("was") != "upgrade",
             "at": entry.get("at"),
-            "fit": fit(entry.get("text"), level, build)}
+            "build_class": (getattr(build, "ascendancy", None)
+                            or getattr(build, "class_name", None))}

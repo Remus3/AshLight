@@ -64,3 +64,12 @@ measured slack breaks with three rows, players want the line before any
 calc start (then start the calc, as the rotation read does), Play region I
 gets a decision 0092 amendment for it, or decision 0103's run window is
 withdrawn.
+
+## Amendment 2026-12-24 (ITEM-JUDGE, wave 83 ruling 2)
+
+The pairs follow the item check's rule for a planned item
+(`evaluate.plan_item`): none while the build is planned more than 5 levels
+above the character, and none for a planned item whose level requirement
+the character has not reached. Flask and charm slots are left out, since
+DPS and EHP do not move for them. The rows are then silent as before.
+Reverses if: decision 0024's amendment of this date does.

@@ -159,3 +159,183 @@ press; the card fills in by itself).
 Reverses if: the staged updates make the overlay card flicker or re-show
 in play, a stage boundary is too coarse to cancel a stale press in time,
 or the calc gets fast enough that the first press is under budget whole.
+
+## Amendment 2026-12-23 (ITEM-PROFILE, ruling 5 of wave 83)
+
+Decision: weight profile from main-skill tags. With the calc off the
+default weights are fitted to the build's main skill
+(`theorycraft/profile.py`). The basis comes only from the gem tags of the
+first enabled active gem in the build's main skill group
+(mainSocketGroup), read from the cached repoe-fork gems snapshot (decision
+0009), found by PoB's gem id, then its skill id, then its name. Never from
+the class, the ascendancy or the weapon.
+
+- `spell`: attack speed, accuracy, physical and added weapon damage and
+  the attack-only lines weigh 0; levels and increased damage of an element
+  the gem is not tagged with weigh 0 (elemental damage too when the gem
+  has another element only).
+- `attack`: cast speed, spell damage, spell levels and the spell-only lines
+  weigh 0. Increased damage of an element the gem is not tagged with gets
+  no row: added damage may carry it, so it is unread, not worthless.
+- Both: melee or projectile skill levels weigh 0 unless the gem has that
+  tag (Spark has the projectile tag, and PoB gives it those levels).
+- No basis, today's defaults unchanged: no build, no snapshot, no or a
+  disabled main group, a gem the snapshot does not name (it is never
+  skipped for a later gem), a name whose gems differ in tags, both tags,
+  neither tag (minion, meta and buff gems), or a minion tag.
+- The player's rows always win: a changed, added or removed row is never
+  touched. An edit back to exactly the default value is not stored
+  (F-134), so it does not count as an edit.
+- The result names its basis as data (basis, skill, elements, tags, why);
+  the card words are itemcheck.py's.
+
+The new rows apply only with a basis. In the plain defaults they stay
+absent, so ruling 12 answers "unsure" for them instead of a guess about an
+unknown skill. A row at 0 was judged; a missing row was not:
+`profile.unread_offence` names the second kind.
+
+Sizes. The existing default sizes stay: they are AshLight's judgement
+(decision 0004 phase 1), never measured, and this ruling does not re-size
+them. Each new row is an existing row's size times the ratio Path of
+Building v0.26.0 measured between the two lines (percent DPS per point,
+`delta.mod_weights`, 2026-12-23; 10 builds, 16 build and slot pairs: Kindler
+templates on tree 1_0 plus the public reference export, and 4 more with the
+main gem swapped, held out of the sizing). "PoB alone" means the wording is
+in the pinned ModItem.lua and not in the cached repoe-fork
+stat_translations; every other wording is in both.
+
+- `#% more Spell Damage` 2: PoB alone. 1.0 to 2.2 times increased Spell
+  Damage, median 2.0; it
+  grows with the build's other increases.
+- `+# to Level of all Fire Spell Skills` 15, `+# to Level of all Cold
+  Spell Skills` 15, `+# to Level of all Lightning Spell Skills` 15, `+# to
+  Level of all Chaos Spell Skills` 15, `+# to Level of all Physical Spell
+  Skills` 15: equal to all Spell Skills for the matching element in PoB
+  (ratio 1.0).
+- `#% increased Fire Damage` 1, `#% increased Cold Damage` 1, `#%
+  increased Lightning Damage` 1, `#% increased Chaos Damage` 1: 0.94 to
+  1.0 times increased Spell Damage for a matching spell.
+- `#% increased Critical Hit Chance for Spells` 0.5, `#% increased
+  Critical Spell Damage Bonus` 0.5: equal to the general critical lines
+  for a spell (ratio 1.0).
+- `Adds # to # Fire damage to Attacks` 1, `Adds # to # Cold damage to
+  Attacks` 1, `Adds # to # Lightning damage to Attacks` 1, `Adds # to #
+  Physical Damage to Attacks` 1.5: equal to the plain added lines for the
+  elements (ratio 1.0) and on a ring for physical; 0.6 to 1.0 for physical
+  in the weapon slot, where the plain line is local.
+- `Gain #% of Damage as Extra Fire Damage` 1, `Gain #% of Damage as
+  Extra Cold Damage` 1, `Gain #% of Damage as Extra Lightning Damage`
+  1, `Gain #% of Damage as Extra Chaos Damage` 2, `Gain #% of Damage as
+  Extra Physical Damage` 0.5: PoB's ratio to increased Spell Damage for spells is about 1.0 for the elements
+  (0.9 to 2.1), and chaos and physical are 2 and 0.5 times fire (medians).
+  Attacks measure about twice that; one size for both is a judgement. 1.5
+  was tried and agreed less often, in the sizing builds and the held-out ones.
+
+Agreement with PoB's order, over all pairs of offence lines at a typical
+roll (the median of PoB's ModItem tiers) whose PoB effect differs by more
+than half a percent DPS; equal hand weights count half. Pairs are in-sample
+unless marked held out.
+
+- spell, all pairs: 65% before, 81% after; held out 61% and 85%.
+- spell, only lines PoB says help: 53% and 72%;
+  held out 50% and 78%.
+- attack, all pairs: 63% before, 85% after; held out 64% and 86%.
+- attack, only lines PoB says help: 61% and 71%;
+  held out 62% and 74%.
+- minion (no basis, unchanged): 34% and 50%.
+- Worse: the level 15 mace on the helpful lines falls (68% to 60%), because
+  flat added damage on a starter weapon outweighs everything there.
+
+Limits: the minion builds keep today's defaults and agree badly (no minion
+row exists). Sizes are one number per line, while PoB's depend on the build
+(levels 20 to 34 percent, added damage falls with weapon strength), and
+gems were at level 20 in low-level templates. Attack critical and "with
+Attacks" damage lines have no row for an attack build, so ruling 12 reads
+them as unread. The bow audit case (Crude against Obliterator) is unchanged
+by this: base damage is not a mod (ruling 3).
+
+Reverses if: the main group is often a utility skill, the export drops or
+renames the tags, or the agreement below falls under the plain defaults'
+after a pin move.
+
+## Amendment 2026-12-24 (ITEM-JUDGE, wave 83 rulings 2, 3, 4, 12 and 13)
+
+Decision: no item verdict that is wrong, or that a line or base number the
+check does not score could reverse. `theorycraft/evaluate.py` decides in
+this order; the first that applies gives the answer.
+
+1. Unidentified: error "unidentified", no comparison, points or rows.
+2. A jewel, flask or charm: error "not judged", with the calc on too (DPS
+   and EHP do not move for a flask). A flask names both recoveries when a
+   flask is worn there; the plan's flask prints none.
+3. Which item is compared. The worn one first (decision 0052). A planned
+   one only while the build's level is at most 5 above the character's
+   (`PLAN_LEVELS`), only when its own level requirement is reached, and
+   never an empty slot: "nothing planned" is not "nothing worn". Too far:
+   error "plan ahead", no calc run against that plan, no upgrade notice.
+   No comparator: error "slot unknown". An unknown log level gates nothing.
+4. An item the character can't use (its level requirement above the log
+   level, an attribute the item marks "(unmet)", or the game's own line)
+   reads "later" with what it would be, or error "not yet" with nothing to
+   compare. Attributes are never inferred. A level-up re-scores the
+   checked items by itself (`plug/evallevel.py`).
+5. With the calc on, a valid Path of Building result decides; a weapon its
+   main skill can't use reads "unusable".
+6. With the calc off, a unique on either side reads "unsure".
+7. Printed numbers gate and are never points (`theorycraft/printed.py`).
+   Two attack weapons of one class: the DPS (range midpoints times attacks
+   per second) must move 20 percent and the other mods must not disagree,
+   else "dps_mixed". A defence or Spirit that moves more than 20 percent
+   the other way blocks the verdict ("defence_conflict"). A weapon or
+   sceptre with no numbers on one side, or armour of two bases with none,
+   reads "base_missing". One two-hander against one one-hander reads
+   "two_handed".
+8. A line with no weight that could reverse the answer blocks it: a
+   benefit on the new item blocks a downgrade, on the other item an
+   upgrade, a penalty the opposite, either one a sidegrade. Lines that
+   count are the damage side (`profile.is_offence`) and life, energy
+   shield, ward, resistances and movement speed.
+
+Choices the rulings left open:
+
+- Unscored lines are compared as differences: the same line with the same
+  roll on both items changes nothing. So an item against itself is a
+  Sidegrade whatever it carries.
+- A line whose direction is unclear ("Enemies deal ...", "... instead")
+  blocks both ways.
+- Two weapons with the same printed numbers have no DPS difference to
+  weigh, so their other mods decide.
+- A better copy of the same weapon under 20 percent more DPS reads
+  "dps_mixed": the ruling's band, taken word for word.
+- A local critical line is out of the points like the other local lines,
+  but the DPS does not hold it, so it still counts as unscored.
+- A defence that rises more than 20 percent also blocks a Sidegrade.
+- "two_handed" applies in both directions and never reads the stored
+  off-hand: an old worn file may hold a pair no hands can.
+- Several slots: upgrade, then unsure, sidegrade, downgrade, unusable, so a
+  slot that can't be told is not hidden behind a downgrade.
+- A build whose main skill is a minion has no fitted weights, and the
+  default damage weights agree with Path of Building on 34 percent of the
+  pairs there (2026-12-23 amendment). So its damage lines and a weapon's
+  printed DPS count as unscored (`evaluate.without_offence`): they never
+  make an upgrade or a downgrade. The player's own rows, life, energy
+  shield and resistances still count.
+- A stat the player gave a weight, 0 included, is judged. A 0 that Path of
+  Building measured is not taken for movement speed or Spirit, which its
+  DPS and EHP never show.
+- Known gap: a granted skill and a dropped line that names no stat never
+  block. With the calc on, movement speed does not move the verdict.
+
+Alternatives: a caveat under a big verdict word (the word still misleads);
+refuse on any unscored line (almost no verdicts); printed DPS as points (an
+invented rate, and one step from a build calculation); an own model of
+base damage for planned weapons (base numbers without quality and local
+mods applied would be one more thing to get wrong).
+
+Why: a blocked verdict costs a look, a wrong one costs the item. The
+answers are pure text work on the press's first stage; its budgets stand.
+
+Reverses if: most calc-off checks end "unsure" in play (then score the
+commonest blocking lines, which the card names), printed DPS verdicts
+contradict Path of Building often, players with a close plan are gated by
+the 5 levels, or the log level lags level-ups.

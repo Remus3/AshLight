@@ -4,8 +4,10 @@ section 9, copy sheet docs/design/copy/explain.md).
 Every player sentence of the five cause rows of server/al/plug/explain.py
 lives here: row labels, details and fixes. The plug module keeps the row
 logic and imports these names (plug/explain.<name> is the same object).
-Pure constants and one pure helper; stdlib only; imports nothing.
+Pure constants and one pure helper; stdlib only.
 """
+
+from .itemcheck import MARK_WORDS, VERDICT_FALLBACK, VERDICT_WORD
 
 DAY_S = 86400.0
 
@@ -49,8 +51,10 @@ PRESS_WORDS = {
 # LIVE-SEARCHSTR-FIX: the card's verdict word; a word outside this list is
 # never shown (no item text in Checks)
 PRESS_VERDICT = "The item was checked. Verdict: {word}."
-PRESS_VERDICTS = ("Upgrade", "Sidegrade", "Downgrade", "Risky", "No risky mods",
-                  "Keep", "Vendor")
+# The unsettled words are left out: the row then keeps its own
+# words, which send the player to the item card for the reason
+PRESS_VERDICTS = tuple(w for w in MARK_WORDS
+                       if w not in (VERDICT_FALLBACK, VERDICT_WORD["unsure"]))
 PRESS_FIX = ("Press the key again. If it keeps failing, copy this report and "
              "add it to a new issue on the AshLight issues page.")
 AGE_UNDER_5 = "under 5 min ago"

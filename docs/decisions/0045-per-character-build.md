@@ -128,3 +128,18 @@ A dated additive clarification of "checked items kept in memory only".
 - Reverses if: a sanitized candidate is found holding an account,
   character or chat word, the operator rules local item-text files
   unwanted even on a dev host, or GGG restricts derived local records.
+
+## Amendment 2026-12-24 (ITEM-JUDGE, wave 83 rulings 2 and 4)
+
+- A build planned more than 5 levels above the character judges no gear
+  and raises no upgrade notice (decision 0024 amendment of this date). It
+  still never alerts, and every other view keeps using it.
+- An item the character can't use yet raises no notice. Its level is
+  reached: the "eval_level" tick re-scores the checked items, and the
+  notice comes by itself, marked new. The notice's level line ("Needs level
+  <n>") is gone with it.
+- A notice names what it was judged against: the item you wear, or the
+  build's planned one.
+
+Reverses if: decision 0024's 5 levels change, or players want to hear about
+items for later levels.

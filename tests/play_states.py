@@ -412,7 +412,7 @@ def _campaign_start(st, character="Emberdemo", klass="Sorceress"):
 
 
 def _build(st):
-    st.post("/api/build-code", {"code": codec.encode(fx.EVAL_BUILD_XML)})
+    st.post("/api/build-code", {"code": codec.encode(fx.LOW_BUILD_XML)})
     return st.wait_for(lambda x: x["build"]["loaded"], "build")
 
 
@@ -469,7 +469,7 @@ def _full_session(st, web_data=False, checks=True, character="Ashdemo"):
         st.core.rates.clock = time.time
     _build(st)
     if checks:
-        for item in (fx.UNIQUE_STAFF, fs.WAYSTONE, fx.RARE_GLOVES):
+        for item in (fx.UNIQUE_STAFF, fs.WAYSTONE, fx.LOW_GLOVES):
             _eval(st, item)
     for tick in ("tick_history", "tick_watch", "tick_sources"):
         getattr(st.core, tick)()
@@ -546,7 +546,7 @@ def state_c(st):
         card
     """
     _c2(st)
-    _eval(st, fx.RARE_GLOVES)
+    _eval(st, fx.LOW_GLOVES)
     st.wait_for(lambda x: x["eval"] is not None and x["card"] is not None, "item card")
 
 
@@ -656,7 +656,7 @@ def state_c5(st):
         card
     """
     s = _c2(st)
-    _eval(st, fx.RARE_GLOVES)
+    _eval(st, fx.LOW_GLOVES)
     _trades(st, s, BURST_TRADES)
 
 
@@ -719,7 +719,7 @@ def state_long(st):
     st.wait_for(lambda x: x["zone"] == zone and x["deaths"] == 1, "longest guide zone")
     _build(st)
     _trades(st, s, [(LONG_BUYERS[i], LONG_ITEMS[i], 100 + i) for i in range(LONG_TRADES)])
-    _eval(st, fx.RARE_GLOVES)
+    _eval(st, fx.LOW_GLOVES)
     st.wait_for(lambda x: x["card"] is not None, "item card")
 
 

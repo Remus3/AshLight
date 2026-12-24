@@ -217,3 +217,12 @@ One dated line per drift check that changed nothing or moved the pin;
 - Reverses if: GGG's tool rules or decision 0003 restrict what a press
   may carry, or loads by accident (the card names the build; the undo
   copy holds the old one) prove common in play.
+
+## Amendment 2026-12-24 (ITEM-JUDGE, wave 83 ruling 3): boundary note
+
+Arithmetic on numbers the game itself prints on an item (a weapon's range
+midpoints times its attacks per second, a defence against another) is
+allowed as a fact and as a gate on the item verdict. It is not a build
+calculation: no critical hits, conversion, skill or character enter it, and
+it is never added into points. Everything else stays Path of Building's.
+Reverses if: a printed number is ever used to model a build.

@@ -5,25 +5,46 @@ phase 1 stat-weight scoring, research 0010 section 4): it parses the item
 text the caller hands it (the one per-press clipboard read, decision 0003;
 this module never reads the clipboard), maps the item class to the build's
 gear slot(s), and scores both items as sum(weight * value) over their
-normalised mods. The verdict is upgrade / sidegrade / downgrade with the
-per-stat delta; a ring (or a charm) is compared against every slot of its
-kind and the headline is the best swap. No game data snapshot is needed
-(TC-SNAP data is optional and unused here); base defences and weapon DPS
-are compared only through the optional PoB calc (TC-DELTA, `calc=`).
+normalised mods. The verdict comes with the per-stat delta; a ring is
+compared against every slot of its kind and the headline is the best swap.
+No game data snapshot is needed (TC-SNAP data is optional and unused here).
+
+What may be judged at all (wave 83 rulings 2, 3, 4, 12, 13; decision 0024
+amendment 2026-12-24), first match wins:
+
+- an unidentified item, a jewel, a flask and a charm get no comparison;
+- an item the character cannot use yet reads "later" (error "not yet" with
+  nothing to compare);
+- a comparator is a worn item, or a planned item of a build at most
+  PLAN_LEVELS above the character that the character could wear. Nothing
+  else: an empty or unknown slot is no comparator;
+- with the calc on Path of Building decides ("unusable" when its main skill
+  can't use the weapon);
+- with the calc off a verdict stands only when no unscored mod line and no
+  printed base number (theorycraft/printed.py) could reverse it, else
+  "unsure" with its reason.
 """
 
 import copy
 import math
+import re
 
 from . import augment as augment_mod
 from . import delta as delta_mod
 from . import item as item_parser
 from . import pobweights
 from . import potential as potential_mod
+from . import printed as printed_mod
+from . import profile as profile_mod
 from . import weights as weights_mod
 
 UPGRADE, SIDEGRADE, DOWNGRADE = "upgrade", "sidegrade", "downgrade"
-SOURCE_WORN = "worn"  # worngear.SOURCE_WORN: a baseline slot answered by the worn item
+UNSURE, LATER, UNUSABLE = "unsure", "later", "unusable"
+SOURCE_WORN, SOURCE_PLAN = "worn", "plan"  # worngear's names
+PLAN_LEVELS = 5  # a build further above the character than this is a plan ahead
+# the headline of several slots: the best swap, and "can't tell" (it may be
+# one) before a slot where the item is no better
+_RANK = {UPGRADE: 4, UNSURE: 3, SIDEGRADE: 2, DOWNGRADE: 1, UNUSABLE: 0}
 
 _ONE_HAND = ("wand", "sceptre", "one hand mace", "one hand sword", "one hand axe",
              "claw", "dagger", "spear", "flail")
@@ -60,6 +81,14 @@ def slots_for_class(item_class):
     if c in _ONE_HAND or singular in _ONE_HAND or c in _TWO_HAND or singular in _TWO_HAND:
         return ("Weapon 1",)
     return ()
+
+
+def not_judged(item_class):
+    """"jewel" / "flask" / "charm" for a kind that gets facts and never a
+    verdict, else None."""
+    words = (item_class or "").lower().split()
+    last = words[-1] if words else ""
+    return next((k for k in ("jewel", "flask", "charm") if last in (k, k + "s")), None)
 
 
 # MATH-COMPARE (decision 0032): the off-hand base words of PoE2 (shields,
@@ -167,30 +196,175 @@ def _clean(n):
     return int(n) if float(n).is_integer() else n
 
 
-def _compare(slot, new_stats, new_score, old_item, table, side):
-    old_parsed = item_parser.parse(old_item.text) if old_item is not None else None
-    old_stats = stats_of(old_parsed) if old_parsed is not None else {}
-    old_score = score(old_stats, table)
+# the printed weapon DPS as a judged fact, beside the stat keys of _known()
+_PRINTED_DPS = "printed dps"
+
+
+def without_offence(doc):
+    """The weights document for a main skill whose damage the default rows
+    do not measure (a minion's): the default offence rows leave the points
+    and count as unscored, and so does the printed weapon DPS. The player's
+    own rows stay."""
+    mine = {k.lower() for k in weights_mod.overrides_of(doc)["weights"]}
+    rows = doc.get("weights") or {}
+    drop = [k for k in rows if profile_mod.is_offence(k) and k.lower() not in mine]
+    return dict(doc, weights={k: w for k, w in rows.items() if k not in drop},
+                unjudged=[k.lower() for k in drop] + [_PRINTED_DPS])
+
+
+def _known(weights):
+    """The lower-case stat keys that count as judged: the table's rows (a
+    row at 0 was judged), and for a document the default rows too (the
+    player removed the ones it lacks) unless without_offence() took them."""
+    doc = weights_mod.defaults() if weights is None else weights
+    rows = doc.get("weights")
+    if not isinstance(rows, dict):
+        return {k.lower() for k in doc} | {_PRINTED_DPS}
+    known = {k.lower() for k in rows} | {k.lower() for k in weights_mod.DEFAULT_WEIGHTS}
+    return (known | {_PRINTED_DPS}) - set(doc.get("unjudged") or ())
+
+
+# ruling 12's lines beside profile.is_offence: life, energy shield, ward,
+# resistances and movement speed
+_DEFENCE = re.compile(r"\blife\b|energy shield|\bward\b|resistance|movement speed", re.I)
+_NOT_DEFENCE = re.compile(r"\bflasks?\b|\bleech|\bcosts?\b|per enemy (killed|hit)|\bminions?\b"
+                          r"|\ballies\b", re.I)
+# a line whose words do not say if more of it is good: it blocks both ways
+_UNCLEAR = re.compile(r"\b(lose|loses|lost|costs?|cannot|can't|no|enem(y|ies)|taken|instead"
+                      r"|sacrifice|converted|bypass|requirements?|curses?)\b", re.I)
+# Path of Building's DPS and EHP never move for these, so a weight of 0 it
+# measured says nothing
+_BLIND = ("+# to spirit", "#% increased spirit", "#% increased movement speed")
+
+
+def _counts(key):
+    return profile_mod.is_offence(key) or (bool(_DEFENCE.search(key))
+                                           and not _NOT_DEFENCE.search(key))
+
+
+class _Side:
+    """One item of a comparison: parsed text and its stats."""
+
+    def __init__(self, parsed):
+        self.parsed = parsed
+        self.stats = stats_of(parsed)
+        self.unique = parsed.rarity == "UNIQUE"
+        # every line that can matter, a dropped one (no number, so the
+        # parser could not tell it from flavour text) included
+        self.lines = {}
+        for key, value in self.stats.items():
+            self.lines[key.lower()] = (key, value)
+        for u in parsed.unread:
+            if u.get("kind") != "line":
+                continue
+            key, value = weights_mod.stat_key(u.get("text"))
+            if key:
+                self.lines.setdefault(key.lower(), (key, 1 if value is None else value))
+
+
+def _unscored(new, old, known, gate):
+    """(up, down): the unscored lines that could make the checked item
+    better / worse than its points say, as [(key, on the new item, on the
+    old one)]. A line both items hold with one value changes nothing."""
+    up, down = [], []
+    for low in sorted(set(new.lines) | set(old.lines)):
+        key = (new.lines.get(low) or old.lines.get(low))[0]
+        if low in known or not _counts(key) or gate.held(key):
+            continue
+        d = new.lines.get(low, (key, 0))[1] - old.lines.get(low, (key, 0))[1]
+        if not d:
+            continue
+        row = (key, low in new.lines, low in old.lines)
+        clear = not _UNCLEAR.search(key)
+        if d > 0 or not clear:
+            up.append(row)
+        if d < 0 or not clear:
+            down.append(row)
+    return up, down
+
+
+def _settle(raw, new, old, known, gate):
+    """Rulings 3 and 12: (verdict, reason, reason_data) with the calc off,
+    from the points verdict `raw`."""
+    if new.unique or old.unique:
+        return UNSURE, "unique", {}
+    if gate.refuse:
+        return UNSURE, gate.refuse, {}
+    data = gate.data()
+    if gate.mixed:
+        return UNSURE, "dps_mixed", data
+    v = raw
+    if gate.dps and not gate.same_weapon:
+        way = gate.dps_way()
+        if not way or _PRINTED_DPS not in known or raw == (DOWNGRADE if way > 0 else UPGRADE):
+            return UNSURE, "dps_mixed", data
+        v = UPGRADE if way > 0 else DOWNGRADE
+    moved = gate.against({UPGRADE: 1, DOWNGRADE: -1}.get(v, 0))
+    if moved:
+        return UNSURE, "defence_conflict", dict(data, **moved)
+    up, down = _unscored(new, old, known, gate)
+    rows = {UPGRADE: down, DOWNGRADE: up}.get(v, up + down)
+    if rows:
+        on_new, on_old = any(r[1] for r in rows), any(r[2] for r in rows)
+        reason = ("unread_both" if on_new and on_old
+                  else "unread_new" if on_new else "unread_old")
+        return UNSURE, reason, {"stat": rows[0][0]}
+    return v, None, data if gate.dps and not gate.same_weapon else {}
+
+
+def _equipped(item):
+    return {"name": item.name, "base": item.base, "rarity": item.rarity}
+
+
+def _side_of(item):
+    return _Side(item_parser.parse(item.text or ""))
+
+
+def _rows(new_stats, old_stats, table, gate=None):
+    """The per-stat rows of two items, biggest score change first."""
     keys = {}
     for k in list(new_stats) + list(old_stats):
         keys.setdefault(k.lower(), k)
+    new_low = {k.lower(): v for k, v in new_stats.items()}
+    old_low = {k.lower(): v for k, v in old_stats.items()}
     rows = []
     for low, k in keys.items():
-        new_v = next((v for kk, v in new_stats.items() if kk.lower() == low), 0)
-        old_v = next((v for kk, v in old_stats.items() if kk.lower() == low), 0)
-        hit = table.get(low)
+        new_v, old_v = new_low.get(low, 0), old_low.get(low, 0)
+        hit = None if gate is not None and gate.out_of_points(k) else table.get(low)
         w = hit[1] if hit else 0.0
         d = new_v - old_v
         rows.append({"key": hit[0] if hit else k, "weight": _clean(w),
                      "new": _clean(new_v), "old": _clean(old_v), "delta": _clean(d),
                      "score_delta": _clean(w * d), "weighted": bool(hit)})
     rows.sort(key=lambda r: (-abs(r["score_delta"]), r["key"].lower()))
-    delta = round(new_score - old_score, 4)
-    return {"slot": slot, "empty": old_item is None,
-            "equipped": None if old_item is None else {
-                "name": old_item.name, "base": old_item.base, "rarity": old_item.rarity},
+    return rows
+
+
+def _comp(slot, old_item, old_score, delta, rows):
+    return {"slot": slot, "empty": False, "equipped": _equipped(old_item),
             "equipped_score": _clean(old_score), "score_delta": _clean(delta),
-            "verdict": verdict(delta, old_score, side), "stats": rows}
+            "verdict": None, "reason": None, "reason_data": {}, "stats": rows}
+
+
+def _compare(slot, new, old_item, table, known, band):
+    """One slot compared with the calc off. `band(delta, old_score)` gives
+    the points verdict; `known`: _known() of the weights in `table`."""
+    old = _side_of(old_item)
+    gate = printed_mod.compare(new.parsed, old.parsed, slot)
+
+    def points(stats):
+        return score({k: v for k, v in stats.items() if not gate.out_of_points(k)}, table)
+
+    old_score = points(old.stats)
+    delta = round(points(new.stats) - old_score, 4)
+    c = _comp(slot, old_item, old_score, delta, _rows(new.stats, old.stats, table, gate))
+    c["verdict"], c["reason"], c["reason_data"] = _settle(
+        band(delta, old_score), new, old, known, gate)
+    return c
+
+
+def _best(comps):
+    return max(comps, key=lambda c: (_RANK[c["verdict"]], c["score_delta"]))
 
 
 def _keys(new_stats, old_stats):
@@ -200,10 +374,72 @@ def _keys(new_stats, old_stats):
     return list(keys.values())
 
 
-def _worn_at(ref, slot):
-    """True when `ref` is a baseline whose `slot` answer is the worn item."""
-    source = getattr(ref, "source", None)
-    return callable(source) and source(slot) == SOURCE_WORN
+def _int(value):
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def plan_ahead(build, level):
+    """True when `build` is planned more than PLAN_LEVELS above the
+    character: its gear is no comparator and no calc runs against it.
+    False when either level is unknown."""
+    plan, mine = _int(getattr(build, "level", None)), _int(level)
+    return plan is not None and mine is not None and plan - mine > PLAN_LEVELS
+
+
+def plan_item(build, slot, level):
+    """The build's planned item of a slot when it is a comparator for a
+    character of `level`, else None."""
+    if build is None or plan_ahead(build, level):
+        return None
+    item = build.equipped(slot)
+    if item is None:
+        return None
+    need, mine = _int(item_parser.parse(item.text or "").required_level), _int(level)
+    return None if need is not None and mine is not None and need > mine else item
+
+
+class _Ref:
+    """The comparators of a check: equipped(slot) from the worn item first
+    (`baseline`, a worngear.Baseline or None), then the build's plan."""
+
+    def __init__(self, build, baseline, level):
+        self.build, self.baseline, self.level = build, baseline, level
+        self.ahead = plan_ahead(build, level)
+
+    def worn(self, slot):
+        return self.baseline.worn(slot) if self.baseline is not None else None
+
+    def plan(self, slot):
+        return plan_item(self.build, slot, self.level)
+
+    def equipped(self, slot):
+        hit = self.worn(slot)
+        return hit if hit is not None else self.plan(slot)
+
+    def source(self, slot):
+        if self.worn(slot) is not None:
+            return SOURCE_WORN
+        return SOURCE_PLAN if self.plan(slot) is not None else None
+
+
+def _block(parsed, level):
+    """Ruling 4: (reason, reason_data) when the character cannot use the
+    item yet, from the item's own text and the log level, else None."""
+    need, mine = _int(parsed.required_level), _int(level)
+    low = need is not None and mine is not None and need > mine
+    attrs = [a for a in ("str", "dex", "int") if a in parsed.unmet]
+    if low or "level" in parsed.unmet:
+        # the item marks a level the log says is reached: no level to show
+        return "need_level", {"need": need, "level": mine if low else None, "attrs": attrs}
+    if attrs:
+        return "need_" + attrs[0], {"attrs": attrs}
+    return ("cannot_use", {}) if parsed.cannot_use else None
+
+
+def _apply_block(c, block):
+    if block is not None:
+        c.update(reason=block[0], reason_data=dict(block[1], would=c["verdict"]),
+                 verdict=LATER)
 
 
 def _rebase(base, d, blend):
@@ -216,41 +452,44 @@ def _rebase(base, d, blend):
     return out
 
 
-def _pob_deltas(calc, build, slots, item_text, blend, ref=None):
+def _pob_deltas(calc, build, slots, item_text, blend, ref):
     """TC-PRESS-STAGED-EVAL stage "pob" calls: the build's outputs once,
     then PoB's DPS / EHP delta per slot. Returns [(slot, old_item, delta or
     None, unusable skill, plan delta or None)]; a slot whose weapon the
     main skill cannot use (MATH-WEAPON-TYPE, decision 0032 amendment) has
-    no delta. TC-WORN-BASELINE: `ref` answers equipped(slot) (a baseline;
-    default the build); a slot holding a worn item is measured from the
+    no delta. TC-WORN-BASELINE: `ref` (a _Ref) answers
+    equipped(slot); a slot holding a worn item is measured from the
     build with that item swapped in (one more calc call), and its plan
     delta is the same swap against the build itself. Raises
     delta.CalcError."""
-    ref = build if ref is None else ref
     base = delta_mod.outputs(calc, build)
     rows = []
     for s in slots:
         old_item = ref.equipped(s)
-        worn = old_item is not None and _worn_at(ref, s)
+        worn = ref.source(s) == SOURCE_WORN
         s_base = delta_mod.outputs(calc, build, {s: old_item.text}) if worn else base
         try:
             d = delta_mod.item_delta(calc, build, s, item_text, blend=blend, base=s_base)
         except delta_mod.CalcWeaponUnusable as e:
             rows.append((s, old_item, None, e.skill, None))
             continue
-        plan = _rebase(base, d, blend) if worn and build.equipped(s) is not None else None
+        plan = _rebase(base, d, blend) if worn and ref.plan(s) is not None else None
         rows.append((s, old_item, d, None, plan))
     return rows
 
 
-def _pob_comp(row, new_stats, table, side):
+def _pob_comp(row, new, table):
     """One compared slot scored with `table`, its verdict from PoB."""
     s, old_item, d, skill = row[:4]
-    c = _compare(s, new_stats, score(new_stats, table), old_item, table, side)
+    old_stats = stats_of(item_parser.parse(old_item.text or ""))
+    old_score = score(old_stats, table)
+    c = _comp(s, old_item, old_score, score(new.stats, table) - old_score,
+              _rows(new.stats, old_stats, table))
     if d is None:
-        # PoB says the main skill cannot use this weapon here; a real
-        # downgrade, shown in words, no PoB numbers and no probes
-        c.update(verdict=delta_mod.DOWNGRADE, weapon_unusable={"skill": skill})
+        # PoB says the main skill cannot use this weapon here: shown in
+        # words, no PoB numbers and no probes
+        c.update(verdict=UNUSABLE, reason="weapon_type", reason_data={"skill": skill},
+                 weapon_unusable={"skill": skill})
     else:
         c.update(score_delta=_clean(d["score_delta"]),
                  verdict=delta_mod.verdict(d["score_delta"]), dps=d["dps"], ehp=d["ehp"])
@@ -265,11 +504,16 @@ def _best_pob(comps):
     return max(comps, key=lambda c: (not c.get("weapon_unusable"), c["score_delta"]))
 
 
+def _headline(out, best):
+    out.update(slot=best["slot"], verdict=best["verdict"], reason=best["reason"],
+               reason_data=dict(best["reason_data"]), score_delta=best["score_delta"])
+
+
 def _pob_out(out, comps, best, new_stats, table, mod_weights):
     """Fill `out` from PoB-verdict comparisons; `table` scores the item."""
     unusable = bool(best.get("weapon_unusable"))
-    out.update(ok=True, comparisons=comps, slot=best["slot"], verdict=best["verdict"],
-               score_delta=best["score_delta"], score=_clean(score(new_stats, table)),
+    _headline(out, best)
+    out.update(ok=True, comparisons=comps, score=_clean(score(new_stats, table)),
                unweighted=sorted(k for k in new_stats if k.lower() not in table),
                calc={"source": delta_mod.SOURCE_POB,
                      "notice": delta_mod.NOTICE_WEAPON_TYPE if unusable else None},
@@ -277,17 +521,17 @@ def _pob_out(out, comps, best, new_stats, table, mod_weights):
     return out
 
 
-def _pob_stage(out, rows, new_stats, side):
+def _pob_stage(out, rows, new):
     """Stage "pob" (TC-DELTA, decision 0024): PoB's DPS / EHP deltas and
     verdicts; the per-mod rows still carry the hand weights. No calc call."""
     hand_weights = dict(out["mod_weights"]["weights"])
     hand = weights_mod.lookup(hand_weights)
-    comps = [_pob_comp(r, new_stats, hand, side) for r in rows]
-    return _pob_out(out, comps, _best_pob(comps), new_stats, hand,
+    comps = [_pob_comp(r, new, hand) for r in rows]
+    return _pob_out(out, comps, _best_pob(comps), new.stats, hand,
                     {"source": "hand", "weights": hand_weights})
 
 
-def _mods_stage(out, rows, item_text, new_stats, calc, build, blend, side, cache=None):
+def _mods_stage(out, rows, new, calc, build, blend, cache=None):
     """Stage "mods": PoB-derived per-mod weights for every usable slot.
     `out` is the hand-weight result. Raises delta.CalcError. MATH-WEIGHTS:
     with a pobweights cache only unmeasured keys are probed."""
@@ -298,15 +542,13 @@ def _mods_stage(out, rows, item_text, new_stats, calc, build, blend, side, cache
     for row in rows:
         s, old_item, d = row[:3]
         if d is None:
-            comps.append(_pob_comp(row, new_stats, hand, side))
+            comps.append(_pob_comp(row, new, hand))
             per_slot[s] = ({"weights": hand_weights, "detail": {}}, hand)
             continue
-        old_parsed = item_parser.parse(old_item.text) if old_item is not None else None
-        old_stats = stats_of(old_parsed) if old_parsed is not None else {}
-        carrier = old_item.text if old_item is not None else item_text
-        mw = probe(calc, build, s, carrier, _keys(new_stats, old_stats), blend=blend)
+        old_stats = stats_of(item_parser.parse(old_item.text or ""))
+        mw = probe(calc, build, s, old_item.text, _keys(new.stats, old_stats), blend=blend)
         table = weights_mod.lookup(mw["weights"])
-        comps.append(_pob_comp(row, new_stats, table, side))
+        comps.append(_pob_comp(row, new, table))
         per_slot[s] = (mw, table)
     best = _best_pob(comps)
     mw, table = per_slot[best["slot"]]
@@ -315,72 +557,78 @@ def _mods_stage(out, rows, item_text, new_stats, calc, build, blend, side, cache
     else:
         mod_weights = {"source": "pob", "slot": best["slot"],
                        "weights": dict(mw["weights"]), "detail": dict(mw["detail"])}
-    return _pob_out(out, comps, best, new_stats, table, mod_weights)
+    return _pob_out(out, comps, best, new.stats, table, mod_weights)
 
 
-def _cached(out, build, slots, new_stats, cache, blend, side, notice, ref=None):
+def _cached_known(weights):
+    """_known() of weights PoB measured: a 0 for a stat its DPS and EHP
+    never move for was not judged."""
+    return {k.lower() for k, w in weights.items()
+            if w or k.lower() not in _BLIND} | {_PRINTED_DPS}
+
+
+def _pob_band(delta, _old_score):
+    return delta_mod.verdict(delta)
+
+
+def _cached(out, build, slots, new, cache, blend, notice, ref):
     """MATH-WEIGHTS: with the calc off or failing, score with the weights PoB
     measured earlier for this same build, when every slot has some. The
     score is then PoB's blended percent per point, so the verdict uses
-    delta.verdict's band. Returns True when it scored. `ref` answers
-    equipped(slot) (TC-WORN-BASELINE; default the build)."""
-    ref = build if ref is None else ref
-    if build is None:
-        return False
+    delta.verdict's band. Returns True when it scored."""
     tables = {}
     for s in slots:
         w = cache.fallback(build, s, blend)
         if not w:
             return False
         tables[s] = (w, weights_mod.lookup(w))
-    comps = []
-    for s in slots:
-        table = tables[s][1]
-        c = _compare(s, new_stats, score(new_stats, table), ref.equipped(s), table, side)
-        c["verdict"] = delta_mod.verdict(c["score_delta"])
-        comps.append(c)
-    best = max(comps, key=lambda c: c["score_delta"])
+    comps = [_compare(s, new, ref.equipped(s), tables[s][1], _cached_known(tables[s][0]),
+                      _pob_band) for s in slots]
+    best = _best(comps)
     w, table = tables[best["slot"]]
-    out.update(comparisons=comps, slot=best["slot"], verdict=best["verdict"],
-               score_delta=best["score_delta"], score=_clean(score(new_stats, table)),
-               unweighted=sorted(k for k in new_stats if k.lower() not in table),
+    _headline(out, best)
+    out.update(comparisons=comps, score=_clean(score(new.stats, table)),
+               unweighted=sorted(k for k in new.stats if k.lower() not in table),
                calc={"source": pobweights.SOURCE_CACHED, "notice": notice},
                mod_weights={"source": pobweights.SOURCE_CACHED, "slot": best["slot"],
                             "weights": dict(w)})
     return True
 
 
-def _marks(out, ref, new_stats, side, rows=None):
-    """TC-WORN-BASELINE: with a baseline, each comparison gains "source"
-    ("worn" / "plan" / None) and the result gains "plan": the headline
-    slot's item checked against the build's planned item, when that slot's
-    answer is the worn item and the plan has an item there; else None.
-    Its verdict follows the stage (PoB's delta in the "pob" / "mods"
-    stages, the stage's weights otherwise). Without a baseline, or for a
-    result that is not ok, `out` is unchanged."""
-    if not out.get("ok") or not callable(getattr(ref, "source", None)):
-        return out
+def _marks(out, ref, new, known, side, block, rows=None):
+    """The last step of every stage: each comparison gains "source" ("worn"
+    / "plan"), the result gains "plan": the headline slot's item checked
+    against the build's planned item, when that slot's answer is the worn
+    item and the plan has a comparator there; else None. Its verdict
+    follows the stage. An item the character cannot use yet then reads
+    "later" everywhere."""
     for c in out["comparisons"]:
         c["source"] = ref.source(c["slot"])
     out["plan"] = None
-    best = next((c for c in out["comparisons"] if c["slot"] == out["slot"]), None)
-    plan_item = ref.plan(out["slot"]) if best is not None else None
-    if plan_item is None or best["source"] != SOURCE_WORN or best.get("weapon_unusable"):
-        return out
-    table = weights_mod.lookup(out["mod_weights"].get("weights") or {})
-    p = _compare(best["slot"], new_stats, score(new_stats, table), plan_item, table, side)
+    best = next(c for c in out["comparisons"] if c["slot"] == out["slot"])
+    plan = ref.plan(out["slot"])
     source = out["calc"]["source"]
-    if source == delta_mod.SOURCE_POB:
-        d = next((r[4] for r in rows or () if r[0] == best["slot"]), None)
-        if d is None:
-            return out
-        p.update(score_delta=_clean(d["score_delta"]),
-                 verdict=delta_mod.verdict(d["score_delta"]), dps=d["dps"], ehp=d["ehp"])
-    elif source == pobweights.SOURCE_CACHED:
-        p["verdict"] = delta_mod.verdict(p["score_delta"])
-    out["plan"] = {"slot": p["slot"], "equipped": p["equipped"], "verdict": p["verdict"],
-                   "score_delta": p["score_delta"], "source": source,
-                   **{k: p[k] for k in ("dps", "ehp") if k in p}}
+    p = None
+    if plan is not None and best["source"] == SOURCE_WORN and not best.get("weapon_unusable"):
+        if source == delta_mod.SOURCE_POB:
+            d = next((r[4] for r in rows or () if r[0] == best["slot"]), None)
+            if d is not None:
+                p = {"slot": best["slot"], "equipped": _equipped(plan), "reason": None,
+                     "verdict": delta_mod.verdict(d["score_delta"]),
+                     "score_delta": _clean(d["score_delta"]), "dps": d["dps"],
+                     "ehp": d["ehp"]}
+        else:
+            weights = out["mod_weights"].get("weights") or {}
+            cached = source == pobweights.SOURCE_CACHED
+            p = _compare(best["slot"], new, plan, weights_mod.lookup(weights),
+                         _cached_known(weights) if cached else known,
+                         _pob_band if cached else side)
+    for c in out["comparisons"] + ([p] if p else []):
+        _apply_block(c, block)
+    _headline(out, best)
+    if p:
+        out["plan"] = {"source": source, **{k: p[k] for k in (
+            "slot", "equipped", "verdict", "reason", "score_delta", "dps", "ehp") if k in p}}
     return out
 
 
@@ -401,7 +649,7 @@ def pending_after(name, result):
 
 
 def evaluate(item_text, build, weights=None, slot=None, calc=None, blend=None,
-             cache=None, baseline=None):
+             cache=None, baseline=None, level=None):
     """Evaluate item text against a Build (or None). Never raises on input
     content; problems come back as `error` / `warnings`.
 
@@ -416,24 +664,27 @@ def evaluate(item_text, build, weights=None, slot=None, calc=None, blend=None,
     "pob_cached").
 
     `baseline` (TC-WORN-BASELINE, decision 0052): an optional
-    worngear.Baseline; equipped(slot) then answers from the worn item first
-    and the build's plan second, so an item checks with no build once a
-    worn item exists for its slot (the stat weights score it; the calc
-    needs a build). With no build only slots with a worn item are
-    compared; "no build loaded" stays when the baseline has nothing for
-    every slot. With a baseline each comparison carries "source" and the
-    result "plan" (see _marks). None: unchanged.
+    worngear.Baseline; the worn item then answers a slot first and the
+    build's plan second, so an item checks with no build once a worn item
+    exists for its slot (the stat weights score it; the calc needs a
+    build). Only slots with a comparator are compared; with none the error
+    is "no build loaded", "plan ahead" or "slot unknown". Each comparison
+    carries "source" and the result "plan" (see _marks).
+
+    `level`: the character's level from the log, or None (unknown: no
+    level gate). A build more than PLAN_LEVELS above it lends its weights
+    and nothing else.
 
     The result is the last stage of stages()."""
     result = None
     for _name, result in stages(item_text, build, weights, slot, calc, blend, cache,
-                                baseline):
+                                baseline, level=level):
         pass
     return result
 
 
 def stages(item_text, build, weights=None, slot=None, calc=None, blend=None,
-           cache=None, baseline=None, augments=None, cancelled=None):
+           cache=None, baseline=None, augments=None, cancelled=None, level=None):
     """TC-PRESS-STAGED-EVAL: evaluate() in all-or-nothing stages. A
     generator of (stage name, result) pairs; each result is a complete,
     independent evaluate()-shaped result (same keys):
@@ -458,34 +709,32 @@ def stages(item_text, build, weights=None, slot=None, calc=None, blend=None,
     "weights" result carrying its notice ("failed" / "implausible"). The
     last stage always equals evaluate(). Closing the generator early makes
     no further calc call. Same arguments as evaluate()."""
-    ref = build if baseline is None else baseline
-    final, (base, parsed, new_stats, slots, side) = _evaluate(
-        item_text, build, weights, slot, calc, baseline)
+    ref = _Ref(build, baseline, level)
+    if ref.ahead:
+        calc = cache = None  # nothing is measured against a plan ahead
+    final, (base, parsed, new, slots, known, side, block) = _evaluate(
+        item_text, build, weights, slot, calc, ref)
     if final is not None:
         yield STAGE_WEIGHTS, _finish(final, parsed)
         return
 
     def done(out, rows=None):
-        return _finish(_marks(out, ref, new_stats, side, rows), parsed)
+        return _finish(_marks(out, ref, new, known, side, block, rows), parsed)
 
-    yield STAGE_WEIGHTS, done(_weights_result(
-        _copy(base), build, slots, new_stats, cache, blend, side, ref))
+    yield STAGE_WEIGHTS, done(_weights_result(_copy(base), build, slots, new, cache, blend, ref))
     if calc is None or build is None:
         return
     try:
         rows = _pob_deltas(calc, build, slots, item_text, blend, ref)
     except delta_mod.CalcError as e:
-        yield STAGE_WEIGHTS, done(_failed(base, e, build, slots, new_stats, cache,
-                                          blend, side, ref))
+        yield STAGE_WEIGHTS, done(_failed(base, e, build, slots, new, cache, blend, ref))
         return
-    yield STAGE_POB, done(_pob_stage(_copy(base), rows, new_stats, side), rows)
+    yield STAGE_POB, done(_pob_stage(_copy(base), rows, new), rows)
     try:
         # all or nothing: the stage is built only after every probe succeeded
-        out = _mods_stage(_copy(base), rows, item_text, new_stats, calc, build, blend,
-                          side, cache)
+        out = _mods_stage(_copy(base), rows, new, calc, build, blend, cache)
     except delta_mod.CalcError as e:
-        yield STAGE_WEIGHTS, done(_failed(base, e, build, slots, new_stats, cache,
-                                          blend, side, ref))
+        yield STAGE_WEIGHTS, done(_failed(base, e, build, slots, new, cache, blend, ref))
         return
     mods = done(out, rows)
     aug = _augment_plan(parsed, augments, base, mods, rows)
@@ -542,16 +791,15 @@ def _finish(out, parsed):
     return out
 
 
-def _weights_result(out, build, slots, new_stats, cache, blend, side, ref=None):
+def _weights_result(out, build, slots, new, cache, blend, ref):
     """The weights result: with a cache, the PoB weights measured earlier
     score it when every slot has some (MATH-WEIGHTS)."""
-    if cache is not None:
-        _cached(out, build, slots, new_stats, cache, blend, side, out["calc"]["notice"],
-                ref)
+    if cache is not None and build is not None:
+        _cached(out, build, slots, new, cache, blend, out["calc"]["notice"], ref)
     return out
 
 
-def _failed(base, err, build, slots, new_stats, cache, blend, side, ref=None):
+def _failed(base, err, build, slots, new, cache, blend, ref):
     """The weights result after a calc error, with its notice."""
     out = _copy(base)
     if isinstance(err, delta_mod.CalcImplausible):
@@ -561,22 +809,26 @@ def _failed(base, err, build, slots, new_stats, cache, blend, side, ref=None):
     else:
         notice = delta_mod.NOTICE_FAILED
     out["calc"] = {"source": delta_mod.SOURCE_WEIGHTS, "notice": notice}
-    return _weights_result(out, build, slots, new_stats, cache, blend, side, ref)
+    return _weights_result(out, build, slots, new, cache, blend, ref)
 
 
-def _evaluate(item_text, build, weights, slot, calc, baseline=None):
-    """(final, (base, parsed, new_stats, slots, side)). `final` is the
-    whole result when no stage can follow (not an item, no gear slot, no
-    build and nothing worn); else None and `base` is the hand-weight result
-    the stages start from. `baseline` (TC-WORN-BASELINE) answers
-    equipped(slot) in place of the build."""
-    ref = build if baseline is None else baseline
-    stat_weights, side = _weights_of(weights)
+def _evaluate(item_text, build, weights, slot, calc, ref):
+    """(final, (base, parsed, new, slots, known, side, block)). `final` is
+    the whole result when nothing is compared; else None and `base` is the
+    hand-weight result the stages start from, before _marks(). `ref`: the
+    _Ref that answers equipped(slot)."""
+    stat_weights, bands = _weights_of(weights)
     table = weights_mod.lookup(stat_weights)
+    known = _known(weights)
     parsed = item_parser.parse(item_text)
-    out = {"ok": False, "error": None, "verdict": None, "slot": None, "slots": [],
-           "score": None, "comparisons": [], "unweighted": [],
-           "build_loaded": build is not None,
+
+    def side(delta, old_score):
+        return verdict(delta, old_score, bands)
+
+    out = {"ok": False, "error": None, "verdict": None, "reason": None, "reason_data": {},
+           "slot": None, "slots": [], "score": None, "score_delta": None,
+           "comparisons": [], "unweighted": [], "plan": None,
+           "build_loaded": build is not None, "plan_ahead": ref.ahead,
            "item": {"item_class": parsed.item_class, "rarity": parsed.rarity,
                     "name": parsed.name, "base": parsed.base,
                     "item_level": parsed.item_level, "flags": dict(parsed.flags),
@@ -585,35 +837,49 @@ def _evaluate(item_text, build, weights, slot, calc, baseline=None):
            "calc": {"source": delta_mod.SOURCE_WEIGHTS,
                     "notice": delta_mod.NOTICE_OFF if calc is None else None},
            "mod_weights": {"source": "hand", "weights": dict(stat_weights)}}
+
+    def stop(error, reason=None, data=None):
+        out.update(error=error, reason=reason, reason_data=data or {})
+        return out, (out, parsed, None, (), known, side, None)
+
     if not parsed.is_item:
-        out["error"] = "not an item"
-        return out, (out, parsed, {}, (), side)
-    if parsed.flags.get("unidentified"):
-        out["warnings"].append("unidentified: its mods are hidden")
-    new_stats = stats_of(parsed)
-    out["score"] = _clean(score(new_stats, table))
-    out["unweighted"] = sorted(k for k in new_stats if k.lower() not in table)
-    if slot:
-        slots = (slot,)
-    else:
-        slots = slots_for_build(parsed, ref)
+        return stop("not an item")
+    judged = not_judged(parsed.item_class)
+    slots = (slot,) if slot and not judged else slots_for_build(parsed, ref)
     out["slots"] = list(slots)
-    ctx = (out, parsed, new_stats, slots, side)
+    if not slots and not judged:
+        return stop("no gear slot for this item class")
+    if not parsed.identified:
+        return stop("unidentified")
+    if judged:
+        return stop("not judged", judged, _recovery(parsed, slots, ref))
+    new = _Side(parsed)
+    out["score"] = _clean(score(new.stats, table))
+    out["unweighted"] = sorted(k for k in new.stats if k.lower() not in table)
+    block = _block(parsed, ref.level)
+    # an unknown slot is not an empty one: only comparators are compared
+    slots = tuple(s for s in slots if ref.equipped(s) is not None)
     if not slots:
-        out["error"] = "no gear slot for this item class"
-        return out, ctx
-    if build is None:
-        # TC-WORN-BASELINE: with no build only a worn item is something to
-        # compare against (an unknown slot is not an empty one)
-        slots = tuple(s for s in slots if baseline is not None
-                      and baseline.equipped(s) is not None)
-        ctx = (out, parsed, new_stats, slots, side)
-        if not slots:
-            out["error"] = "no build loaded"
-            return out, ctx
-    comps = [_compare(s, new_stats, out["score"], ref.equipped(s), table, side)
-             for s in slots]
-    best = max(comps, key=lambda c: c["score_delta"])
-    out.update(ok=True, comparisons=comps, slot=best["slot"], verdict=best["verdict"],
-               score_delta=best["score_delta"])
-    return None, ctx
+        if block is not None:
+            return stop("not yet", *block)
+        if build is None:
+            return stop("no build loaded")
+        if ref.ahead:
+            return stop("plan ahead", None, {"plan_level": build.level, "level": ref.level})
+        return stop("slot unknown")
+    comps = [_compare(s, new, ref.equipped(s), table, known, side) for s in slots]
+    out.update(ok=True, comparisons=comps)
+    _headline(out, _best(comps))
+    return None, (out, parsed, new, slots, known, side, block)
+
+
+def _recovery(parsed, slots, ref):
+    """What a flask and the worn one in its slot recover, when both print
+    it: {"recovers_new", "recovers_old"}, else {}."""
+    kind = next((k for k in ("life", "mana") if k in (parsed.item_class or "").lower()), None)
+    worn = ref.worn(slots[0]) if slots else None
+    if kind is None or worn is None:
+        return {}
+    new = (parsed.flask_recovery or {}).get(kind)
+    old = (item_parser.parse(worn.text or "").flask_recovery or {}).get(kind)
+    return {} if new is None or old is None else {"recovers_new": new, "recovers_old": old}
