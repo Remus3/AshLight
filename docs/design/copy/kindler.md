@@ -59,7 +59,8 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
   unique item, so it was not scored.` or ` <label>, <label> need a unique
   item, so they were not scored.`
 - Scored: `<label>: <dps> DPS, <ehp> EHP. Path of Building's score, to
-  compare plans. Gear adds more.` The server's label states what was scored
+  compare plans. Gear adds more.` A DPS above 0 and below 1 reads `under
+  1`, never `0`. The server's label states what was scored
   and the gear the numbers assume (Server words, scored_label).
 - Imported, or scored by older rules (no numbers): `<label>: imported or
   older score. Press Generate for a new one.`
@@ -97,7 +98,8 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
   <gem>`; credit `Path of Building says which links a skill uses.`
   A swap or pick step ends `, from Lv <n>` when the gem's level is known,
   or `, planned for Lv <n>`. A plan with a sceptre has the row `Hold a
-  <base>. Its Spirit is for your minions.` A stage marked attributes_short
+  <base>. Its Spirit is for your minions.`, and from the stage that grants
+  it `Demon Magus may need Spirit too. Its cost is not counted.` A stage marked attributes_short
   has the credit `These gems may need more attributes than this plan
   gives.` before the other one.
 - Passives page: credit `Gem attribute needs are not checked. Attribute

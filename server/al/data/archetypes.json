@@ -1394,12 +1394,11 @@
      "skills": [
       {
        "name": "Spark",
-       "sockets": 4,
+       "sockets": 3,
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Attunement",
-        "Multishot I"
+        "Lightning Attunement"
        ]
       },
       {
@@ -1419,18 +1418,12 @@
        ]
       }
      ],
-     "gems": [
-      {
-       "name": "Multishot I",
-       "action": "pick"
-      }
-     ],
+     "gems": [],
      "gem_levels": {
       "Spark": 13,
       "Pierce I": 1,
       "Elemental Penetration": 1,
       "Lightning Attunement": 1,
-      "Multishot I": 1,
       "Arc": 13,
       "Chain I": 1,
       "Rapid Casting I": 1,
@@ -1514,12 +1507,11 @@
      "skills": [
       {
        "name": "Spark",
-       "sockets": 4,
+       "sockets": 3,
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Attunement",
-        "Multishot I"
+        "Lightning Attunement"
        ]
       },
       {
@@ -1551,7 +1543,6 @@
       "Pierce I": 1,
       "Elemental Penetration": 1,
       "Lightning Attunement": 1,
-      "Multishot I": 1,
       "Arc": 16,
       "Chain I": 1,
       "Rapid Casting I": 1,
@@ -1646,12 +1637,11 @@
      "skills": [
       {
        "name": "Spark",
-       "sockets": 4,
+       "sockets": 3,
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Attunement",
-        "Multishot I"
+        "Lightning Attunement"
        ]
       },
       {
@@ -1678,7 +1668,6 @@
       "Pierce I": 1,
       "Elemental Penetration": 1,
       "Lightning Attunement": 1,
-      "Multishot I": 1,
       "Arc": 20,
       "Chain I": 1,
       "Rapid Casting I": 1,
@@ -3246,12 +3235,11 @@
      "skills": [
       {
        "name": "Lightning Arrow",
-       "sockets": 4,
+       "sockets": 3,
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Attunement",
-        "Multishot I"
+        "Lightning Attunement"
        ]
       },
       {
@@ -3264,18 +3252,12 @@
        ]
       }
      ],
-     "gems": [
-      {
-       "name": "Multishot I",
-       "action": "pick"
-      }
-     ],
+     "gems": [],
      "gem_levels": {
       "Lightning Arrow": 13,
       "Pierce I": 1,
       "Elemental Penetration": 1,
       "Lightning Attunement": 1,
-      "Multishot I": 1,
       "Tornado Shot": 13,
       "Concentrated Area": 1,
       "Rapid Attacks I": 1,
@@ -3358,12 +3340,11 @@
      "skills": [
       {
        "name": "Lightning Arrow",
-       "sockets": 4,
+       "sockets": 3,
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Attunement",
-        "Multishot I"
+        "Lightning Attunement"
        ]
       },
       {
@@ -3388,7 +3369,6 @@
       "Pierce I": 1,
       "Elemental Penetration": 1,
       "Lightning Attunement": 1,
-      "Multishot I": 1,
       "Tornado Shot": 16,
       "Concentrated Area": 1,
       "Rapid Attacks I": 1,
@@ -3485,12 +3465,11 @@
      "skills": [
       {
        "name": "Lightning Arrow",
-       "sockets": 4,
+       "sockets": 3,
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Attunement",
-        "Multishot I"
+        "Lightning Attunement"
        ]
       },
       {
@@ -3510,7 +3489,6 @@
       "Pierce I": 1,
       "Elemental Penetration": 1,
       "Lightning Attunement": 1,
-      "Multishot I": 1,
       "Tornado Shot": 20,
       "Concentrated Area": 1,
       "Rapid Attacks I": 1,

@@ -194,3 +194,44 @@ def test_live_a_support_swap_does_not_lower_the_skill_it_serves(warm_bridge):
                         x, si, vi, ids))["dps"] for x in (t, old))
                     assert new_dps >= old_dps, (t["id"], st["id"], sk["gem"]["name"], g)
             known.update({s["name"]: s for sk in st["skills"] for s in sk["supports"]})
+
+
+# (template, stage, skill, support): a support PoB scores lower with than
+# without that stays by decision; each names its ROADMAP row. Meat Shield I
+# makes minions deal and take 35 percent less damage; the score has no
+# minion life in it (row KINDLER-MEAT-SHIELD).
+SUPPORT_PARTS = 3
+SUPPORT_EXCEPTIONS = {
+    ("witch_skeletons", stage, "Skeletal Arsonist", "Meat Shield I")
+    for stage in ("act1", "act2", "act3", "act4", "interludes", "maps", "endgame")}
+
+
+@LIVE_CALC
+@pytest.mark.slow  # one PoB build per authored support (TEST-SLOW-BUDGET)
+@pytest.mark.parametrize("part", range(SUPPORT_PARTS))
+@pytest.mark.parametrize("tid", TEMPLATE_IDS)
+def test_live_every_support_scores_at_least_as_high_as_without_it(warm_bridge, tid, part):
+    """KINDLER-MULTISHOT-SCORE: no authored support lowers its skill's score.
+    Each part takes every SUPPORT_PARTS-th stage."""
+    inputs = kindler.Sources().inputs()
+    if inputs["tree"] is None or not inputs["view"]["templates"]:
+        pytest.skip("cached tree export or template table absent")
+    calc = calcwire.make_calc(lambda: warm_bridge)
+    t = next(x for x in inputs["view"]["templates"] if x["id"] == tid)
+    ids, lower = kindler.tree_ids(inputs["tree"], t), {}
+    mine = [(si, st) for si, st in enumerate(t["stages"]) if si % SUPPORT_PARTS == part]
+    for si, st in mine:
+        for vi, sk in enumerate(st["skills"]):
+            if not sk["supports"]:
+                continue
+            have = kindler.score_xml(calc, kindler.compose_xml(t, si, vi, ids))["dps"]
+            for n, sup in enumerate(sk["supports"]):
+                bare = copy.deepcopy(t)
+                del bare["stages"][si]["skills"][vi]["supports"][n]
+                without = kindler.score_xml(
+                    calc, kindler.compose_xml(bare, si, vi, ids))["dps"]
+                if have < without:
+                    lower[(tid, st["id"], sk["gem"]["name"], sup["name"])] = (have, without)
+    allowed = {k for k in SUPPORT_EXCEPTIONS
+               if k[0] == tid and k[1] in {st["id"] for _si, st in mine}}
+    assert set(lower) == allowed, "\n".join(f"{k}: {v}" for k, v in sorted(lower.items()))

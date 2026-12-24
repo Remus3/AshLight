@@ -292,10 +292,11 @@ async function main() {
   out.prev = stageView(doc);
   // KINDLER-TRUTH: the sceptre row and the attribute line where the gems are named
   const witch = K.planView({ plan: Object.assign({}, FX.plan, { stages: FX.plan.stages.map((st) =>
-    Object.assign({}, st, { spirit_weapon: "Bone Sceptre", attributes_short: true })) }), focus: "calc_off", current: null });
+    Object.assign({}, st, { spirit_weapon: "Bone Sceptre", spirit_unknown: "Demon Magus", attributes_short: true })) }), focus: "calc_off", current: null });
   out.witch = { weapon: witch.stages[0].spiritWeapon, short: witch.stages[0].attributesShort,
     said: K.creditText("skills", witch.stages[1], "calc_off"), line: K.weaponLine(witch.stages[0]),
-    none: K.weaponLine({ spiritWeapon: "" }) };
+    none: K.weaponLine({ spiritWeapon: "" }) + K.spiritLine({ spiritUnknown: "" }),
+    unknown: K.spiritLine(witch.stages[0]), dps: [0, 0.36, 0.99, 1, 1234.5].map(K.dpsText) };
 
   // 4. the guidance moves: the plan is read again and the stage follows by itself
   core.here = FX.here2;
@@ -643,4 +644,6 @@ def test_the_skills_page_names_the_sceptre_and_the_attribute_gap(run):
     assert w["weapon"] == "Bone Sceptre" and w["short"] is True
     assert w["line"] == "Hold a Bone Sceptre. Its Spirit is for your minions."
     assert w["none"] == ""
+    assert w["unknown"] == "Demon Magus may need Spirit too. Its cost is not counted."
+    assert w["dps"] == ["0", "under 1", "under 1", "1", "1,235"]
     assert w["said"].startswith("These gems may need more attributes than this plan gives.")

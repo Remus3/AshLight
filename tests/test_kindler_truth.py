@@ -285,7 +285,7 @@ def test_changed_scoring_needs_a_new_rules_number():
     doc = [keep, kindler.TREE_VERSION, kindler.GEM_LEVEL_NEEDS, kindler.ACT_STARTS,
            kindler.ACT_PENALTIES, kindler.QUEST_REWARDS]
     digest = hashlib.sha256(json.dumps(doc, sort_keys=True).encode("ascii")).hexdigest()[:16]
-    assert (genstore.SCORE_RULES, digest) == (1, "f20a1331e63a6e46")
+    assert (genstore.SCORE_RULES, digest) == (2, "27f33829484259bf")
 
 
 # --- the Spirit a stage has ----------------------------------------------
@@ -433,6 +433,19 @@ def test_the_plan_names_the_sceptre_its_minions_need():
     for t in archetypes.resolve(TABLE, bases=bases)["templates"]:
         want = "Rattling Sceptre" if t["class"] == "Witch" else ""
         assert {st["spirit_weapon"] for st in kindlerplan.build_plan(t)["stages"]} == {want}
+
+
+def test_the_plan_names_a_granted_skill_of_unknown_spirit_cost():
+    for t in archetypes.resolve(TABLE)["templates"]:
+        got = {st["id"]: st["spirit_unknown"] for st in kindlerplan.build_plan(t)["stages"]}
+        early = ("first_zone", "act1")
+        assert got == {i: "Demon Magus" if t["class"] == "Witch" and i not in early else ""
+                       for i in got}
+    if not treedata.default_path().is_file():
+        pytest.skip("no cached tree export")
+    raw = json.loads(treedata.default_path().read_bytes())["nodes"]
+    for nid, skill in kindlerplan.SPIRIT_UNKNOWN.items():
+        assert any("Grants Skill" in s and skill in s for s in raw[str(nid)]["stats"])
 
 
 # --- gems the player can have -------------------------------------------
