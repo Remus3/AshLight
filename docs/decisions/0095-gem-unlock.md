@@ -20,6 +20,9 @@ state hook), moved onto the one gem helper of decision 0094.
    card and before the key hint, for the layout's card time (decision
    0014: 20 / 60 / 200 s), under parts.moment; a press or a new game run
    drops it. Dashboard twin: one Recent row `Level <n> unlocks <names>`.
+   Since 2026-12-24 (decision 0014 amendment, LEVELUP-OVERLAY-LINE) the
+   card is the level-up's one card: when the plan's passive is known too,
+   `server/al/text/levelcard.py` words it.
 3. Next-up steps (decision 0092 hook): `progression.add_next_source`
    ("gem-unlock", order 15: after the passive step, before the built-in
    gem step) adds one step per build gem whose snapshot level is exactly

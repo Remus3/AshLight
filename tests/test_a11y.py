@@ -575,7 +575,7 @@ def test_the_short_window_query_and_the_play_shell_are_gone():
 PART_LABELS = {"part-zone": "Zone name", "part-timer": "Zone timer", "part-level": "Level",
                "part-deaths": "Deaths", "part-status": "Status word",
                "part-trade": "Trade card", "part-item": "Item check card",
-               "part-moment": "Zone and act cards", "part-hint": "Key hint",
+               "part-moment": "Zone, act and level-up cards", "part-hint": "Key hint",
                "parts-quiet-town": "Hide the zone line in town and hideout",
                "parts-zone-guide": "Zone guide on the overlay",
                "parts-card-time": "Keep a card for"}  # OVL-TD18-CARD-TIME
