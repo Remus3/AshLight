@@ -174,9 +174,17 @@ def _is_support_id(gem):
 def _is_utility(row):
     """A buff, a curse or a move that does not hit. Its spell or attack tag
     says how it is used, not what the build deals damage with (Barrage is a
-    buff and a spell). A move with the attack tag or an element hits."""
+    buff and a spell). An attack that also buffs is one only when it is
+    persistent or a warcry (the heralds). A move with the attack tag or an
+    element hits. A minion gem never is one: passing over it could weigh a
+    minion build for a later spell, and no basis is only "unsure"."""
     tags = row["tags"]
-    return bool(tags & {"buff", "curse"}) or (
+    if "minion" in tags:
+        return False
+    if "curse" in tags or ("buff" in tags and (
+            ATTACK not in tags or tags & {"persistent", "warcry"})):
+        return True
+    return (
         "travel" in tags and ATTACK not in tags and not tags & set(ELEMENTS))
 
 
@@ -272,7 +280,10 @@ def apply(doc, choice):
 _OFFENCE = re.compile(
     r"damage|critical|penetrate|accuracy|\bspirit\b|to level of\b|culling strike"
     r"|always hits|explode|\b(attack|cast|skill|reload|throwing) speed"
-    r"|attack(, cast)? and movement speed|additional (arrow|bolt|projectile|aftershock)"
+    r"|attack(, cast)? and movement speed|additional (arrow|bolt|projectile)|aftershock"
+    r"|\bbreaks? .*\barmour|armour break|broken armour|empower|poisons you inflict"
+    r"|activate a second time|\breload a\b|load a bolt"
+    r"|cooldown (recovery|uses?\b)|to cooldown\b"
     r"|\b(chain|fork|pierce)\b"
     r"|(chance to|magnitudes? of|effect of|inflict|always|causes) .*"
     r"\b(ailments|bleeding|ignite|poison|shock)\b"
@@ -299,7 +310,8 @@ def is_offence(key):
     """True for a stat key on the damage side: damage, skill levels, attack,
     cast, reload or throwing speed, critical hits, Spirit, "Gain as Extra",
     penetration, accuracy, extra projectiles, chains and pierces, damaging
-    ailments and what makes enemies take more; minion and ally lines too.
+    ailments, cooldowns, empowered attacks and what makes enemies take more
+    (exposure, broken armour); minion and ally lines too.
     Damage taken, leech and block chance are not, nor are indirect lines
     (area, stun and freeze buildup, charges, Rage, costs)."""
     if not isinstance(key, str) or not _OFFENCE.search(_DEFENCE_WORDS.sub(" ", key)):

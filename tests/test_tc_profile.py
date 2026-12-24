@@ -52,7 +52,16 @@ for _row in (
         _entry("Example Step", ["spell", "travel"], GEM + "SkillGemExampleStep"),
         _entry("Example Ward", ["buff", "spell", "persistent", "cold"],
                GEM + "SkillGemExampleWard"),
+        _entry("Example Omen", ["attack", "buff", "persistent", "cold"],
+               GEM + "SkillGemExampleOmen"),
+        _entry("Example Shout", ["attack", "buff", "warcry", "melee"],
+               GEM + "SkillGemExampleShout"),
+        # not utility: an attack that also buffs, one with both kinds, minion gems
+        _entry("Example Palm", ["attack", "buff", "melee", "duration"],
+               GEM + "SkillGemExamplePalm"),
+        _entry("Example Winds", ["attack", "buff", "spell"], GEM + "SkillGemExampleWinds"),
         _entry("Example Offering", ["buff", "minion", "area"], GEM + "SkillGemExampleOffering"),
+        _entry("Example Thrall", ["curse", "minion", "spell"], GEM + "SkillGemExampleThrall"),
         # moves that hit
         _entry("Example Leap", ["attack", "melee", "slam", "travel"],
                GEM + "SkillGemExampleLeap"),
@@ -139,7 +148,7 @@ def test_anything_unclear_keeps_the_defaults(build, why):
 
 
 UTILITY = ("Example Volley", "Example Curse", "Example Step", "Example Ward",
-           "Example Offering", "Example Trigger")
+           "Example Omen", "Example Shout", "Example Trigger")
 
 
 @pytest.mark.parametrize("name", UTILITY)
@@ -161,6 +170,13 @@ def test_a_utility_gem_does_not_decide(name):
                           INDEX)["why"] == "ambiguous"
 
 
+def test_an_attack_that_also_buffs_decides():
+    got = profile.choose(_build(_gem("Example Palm"), _gem("Example Bolt")), INDEX)
+    assert (got["basis"], got["skill"]) == ("attack", "Example Palm")
+    got = profile.choose(_build(_gem("Example Winds"), _gem("Example Bolt")), INDEX)
+    assert (got["basis"], got["why"]) == (None, "ambiguous")
+
+
 def test_a_move_that_hits_decides():
     for name, basis in (("Example Leap", "attack"), ("Example Rift", "spell")):
         other = "Example Bolt" if basis == "attack" else "Example Shot"
@@ -169,9 +185,10 @@ def test_a_move_that_hits_decides():
 
 def test_a_minion_skill_is_named_as_one():
     """evaluate.without_offence() hangs on this tag (ITEM-JUDGE)."""
-    for name in ("Example Bones", "Example Pact"):
+    for name in ("Example Bones", "Example Pact", "Example Offering", "Example Thrall"):
         assert "minion" in profile.choose(_build(_gem(name)), INDEX)["tags"]
-        # a minion gem still decides: it is never passed over for a later one
+        # a minion gem is never passed over for a later one, a minion buff
+        # or curse included: no basis is only "unsure", a wrong one is firm
         got = profile.choose(_build(_gem(name), _gem("Example Bolt")), INDEX)
         assert got["basis"] is None and "minion" in got["tags"]
     assert "minion" not in profile.choose(_build(_gem("Example Bolt")), INDEX)["tags"]
@@ -342,7 +359,17 @@ def test_an_attack_weapon_scores_nothing_for_a_caster():
     "Enemies Immobilised by you take #% more Damage",
     "Enemies Chilled by your Hits increase damage taken by Chill Magnitude",
     "#% increased Damage per Curse on you", "+#% to Quality of all Skills",
-    "Withered you inflict also increases Fire Damage taken"])
+    "Withered you inflict also increases Fire Damage taken",
+    "#% Surpassing chance for Slam Skills you use yourself to cause an Aftershock",
+    "Hits Break # Armour", "Break #% increased Armour", "#% increased Armour Break Duration",
+    "#% increased effect of Fully Broken Armour", "#% increased Cooldown Recovery Rate",
+    "#% increased Cooldown Recovery Rate for Grenade Skills",
+    "Grenade Skills have +# Cooldown Uses", "Skills have +# seconds to Cooldown",
+    "Warcries Empower an additional Attack", "Warcries Empower # additional Attacks",
+    "#% increased Duration of Poisons you inflict when you've consumed a Frenzy Charge Recently",
+    "Grenades have #% chance to activate a second time",
+    "#% chance when you Reload a Crossbow to be immediate",
+    "#% chance to load a bolt into all Crossbow skills on Kill"])
 def test_offence_lines(key):
     assert profile.is_offence(key) and profile.is_offence(key.upper())
 
@@ -372,7 +399,8 @@ def test_offence_lines(key):
     "#% increased Weapon Swap Speed", "#% increased Totem Placement speed",
     "Mark Skills have #% increased Use Speed", "Mines have #% increased Detonation Speed",
     # indirect: area, control, charges, Rage, cost
-    "#% increased Area of Effect", "#% increased Stun Buildup", "#% increased Freeze Buildup",
+    "Trigger a Socketed Bow Skill when you Attack with a Bow, with a # second Cooldown",
+    "#% increased Armour", "#% increased Area of Effect", "#% increased Stun Buildup", "#% increased Freeze Buildup",
     "#% chance to Maim on Hit", "#% chance to gain a Frenzy Charge on Hit",
     "Gain # Rage on Melee Hit", "#% increased Mana Cost of Skills"])
 def test_not_offence_lines(key):

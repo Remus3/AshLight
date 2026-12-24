@@ -176,9 +176,15 @@ attack tag, so first in a bow's main group it zeroed attack speed and added
 damage; Blink, Arctic Armour, Despair and Temporal Chains did the same. The
 next enabled active gem is looked at instead; when none is left the answer
 is `no_kind` and the defaults stay. A move with the attack tag or an element
-(Leap Slam) hits, so it still decides. Cost: a damage skill the export tags
-as a buff (Slicing Winds, Toxic Domain, Raging Spirits) no longer gives a
-basis by itself, so a build around one keeps the defaults.
+(Leap Slam) hits, so it still decides. So does an attack that also buffs
+(Toxic Domain, Staggering Palm, Walking Calamity), unless it is persistent
+or a warcry (the heralds, Ancestral Cry). A minion gem is never passed over,
+a minion buff or curse (Raging Spirits, Bone Offering) included: a later
+spell in the group must not weigh a minion build for casting, and no basis
+is only "unsure" where a wrong one is a firm verdict. Read over the whole
+gem table. Cost: a build whose damage comes from a passed-over gem (a
+herald, or a spell the export tags as a buff, such as Mana Tempest) keeps
+the defaults or takes the next gem's basis.
 
 - `spell`: attack speed, accuracy, physical and added weapon damage and
   the attack-only lines weigh 0; levels and increased damage of an element
@@ -209,10 +215,10 @@ Sizes. The existing default sizes stay: they are AshLight's judgement
 them. Each new row is an existing row's size times the ratio Path of
 Building v0.26.0 measured between the two lines (percent DPS per point,
 `delta.mod_weights`, 2026-12-23), where one was measured; sizes by analogy or
-judgement say so. 10 sizing builds gave 16 build and slot pairs: 9 Kindler
-templates on tree 1_0 plus the public reference export. 4 held-out builds
-were run (Fireball, Contagion, Gas Arrow, Rolling Slam; 3 of them a template
-with the main gem swapped). An 11th sizing build (level 70 Earthquake) and 5
+judgement say so. 10 sizing builds gave 16 build and slot pairs: 9 stage
+builds from 4 Kindler templates on tree 1_0, plus the public reference export. 4 held-out builds
+were run (Fireball, Contagion, Gas Arrow, Rolling Slam; all from the same
+templates, 3 with the main gem swapped). An 11th sizing build (level 70 Earthquake) and 5
 more held-out ones were planned and not run. "PoB alone" means the wording is
 in the pinned ModItem.lua and not in the cached repoe-fork
 stat_translations; every other wording is in both.
@@ -278,9 +284,12 @@ is a player's public export and is not committed.
 Offence lines (`profile.is_offence`; review, 2026-12-24). An unread offence
 line blocks a firm verdict, so a missed one gives a false verdict and an
 extra one a needless "unsure". The rule was read against all 3017 item
-wordings of the cached modifier data and the pinned ModItem.lua: 1109
+wordings of the cached modifier data and the pinned ModItem.lua: 1139
 count (908 before the review). `tests/tc_profile_evidence.py lines` lists
-those that hold an offence word and still do not count. Out on purpose:
+every wording that does not count, those holding an offence word first.
+Exposure, broken armour (Break Armour, Armour Break Duration), Cooldown
+Recovery Rate and uses, and "Warcries Empower additional Attacks" count: they
+raise damage directly, some only for some skills. Out on purpose:
 
 - damage taken, prevented, avoided or reflected, damage reduction, armour
   against elements, block chance, critical hits against the character; a
@@ -291,8 +300,11 @@ those that hold an offence word and still do not count. Out on purpose:
 - arrow, bolt and projectile speed, warcry, weapon swap, mark, mine
   detonation and totem placement speed;
 - indirect lines: area of effect, stun, freeze and other build-up, maim,
-  daze, blind, charges, Rage, Onslaught, attributes, costs, skill, curse and
+  daze, blind, charges, Rage, Onslaught, Unholy Might and other buffs, meta
+  skill energy, attributes, costs, skill, curse and
   totem durations, minion and totem limits, triggered and granted skills;
+- keystones and one-off unique effects that name no stat (Resolute Technique,
+  Projectiles Split); ruling 12 already reads a unique as unsure;
 - the first game's "Socketed Gems are Supported by" lines, which are in the
   export and not in this game.
 

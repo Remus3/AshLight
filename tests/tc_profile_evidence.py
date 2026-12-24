@@ -5,8 +5,9 @@ ITEM-PROFILE). Run by hand from the repo root; not a test.
         how often the hand weights order two lines as Path of Building does,
         from the committed table; needs nothing else
     python tests/tc_profile_evidence.py lines [--mods mods.json] [--moditem ModItem.lua]
-        every wording of the cached modifier data that is not an offence line
-        but holds an offence word (profile.is_offence)
+        every wording of the cached modifier data that profile.is_offence does
+        not count: first those with an offence word, excluded on purpose, then
+        those no pattern matches (read these for misses)
     python tests/tc_profile_evidence.py measure OUT.json [--ref build.xml]
         measures again through the optional calc component (LuaJIT, minutes);
         --ref: the PoB XML of the public reference build
@@ -160,7 +161,9 @@ def main(argv=None):
         keys = wordings(args.mods, args.moditem)
         out = [k for k in keys if not profile.is_offence(k)]
         print(f"{len(keys)} wordings, {len(keys) - len(out)} offence")
-        print("\n".join(k for k in out if profile._OFFENCE.search(k)))
+        for title, matched in (("excluded", True), ("no offence word", False)):
+            some = [k for k in out if bool(profile._OFFENCE.search(k)) is matched]
+            print(f"\n{title}: {len(some)}", *some, sep="\n")
         return 0
     table = json.loads(TABLE.read_text(encoding="ascii"))
     if args.mode == "measure":
