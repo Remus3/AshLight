@@ -889,6 +889,9 @@ class Handler(BaseHTTPRequestHandler):
                 "contact_set": core.contact() is not None,
                 "needs_contact": ["poe.ninja currency rates", "poe.ninja unique and stackable item values"],
                 "blocked": core.web_blocked_reason(),
+                # decision 0072: False in a copy that asks poe.ninja for
+                # nothing; "blocked" says "web data off" first
+                "price_source": not core.rates.release_blocked(),
                 # DATA-LEAGUE-PICKER-API (F-141): the league picker reads the
                 # setting, the auto league, the league prices come from (a
                 # solo league maps to its trade league) and the cached names

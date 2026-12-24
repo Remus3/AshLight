@@ -266,3 +266,12 @@ shows while none is typed, and the blocked words ("add your contact for
 poe.ninja") still show only while no contact at all is known (no address
 in the tree). Reverses if: decision 0015's default contact reverses, or
 players read the note as a required step.
+
+## Amendment 2026-12-24 (TRADE-LINKS-OPT-IN)
+
+A new card status "price": a cached poe.ninja price with no trade link,
+published while "Show trade links" is off (decision 0017 amendment
+2026-12-24). `url` and `reroll_url` are null, `ninja` and `ninja_url` are as
+on a "link" card. The snapshot's `price` is null when the press found nothing
+but the trade search. Its words are the "link" card's without the trade
+sentence. Reverses if: decision 0017's amendment reverses.

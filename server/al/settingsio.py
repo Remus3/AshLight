@@ -183,6 +183,7 @@ ALLOWED = {
     "worn_gear": _bool,  # TC-WORN-WIRE (decision 0052): on by default
     "wear_hotkey": _hotkey,  # TC-WORN-KEY: the optional wear key, unset by default
     "update_click_only": _bool,  # REL-UPDATE-TRIGGER: updates wait for 'Update now'
+    "trade_links": _bool,  # TRADE-LINKS-OPT-IN (decision 0017): off by default
     "theme": _theme,  # PLAY-TD-04B-THEME-CHOICE: Dark (default) / Follow Windows / Light
 }
 # Player words for each key, for the import error sentence (design 0001 P2).
@@ -194,7 +195,7 @@ LABELS = {
     "run_history": "run history switch", "price_watch_pct": "checked items threshold",
     "boots_speed_level": "boots speed level", "worn_gear": "worn gear switch",
     "wear_hotkey": "wear item hotkey", "update_click_only": "update on click only switch",
-    "theme": "theme",
+    "trade_links": "trade links switch", "theme": "theme",
 }
 # Never exported or imported, even if a later key list grows (tests pin it).
 # REL-UPDATE-WIRE (ruling Q-21): web_data_ack, the acknowledged opt-in

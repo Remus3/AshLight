@@ -31,8 +31,8 @@ BUILTIN_SNAPSHOT_KEYS = frozenset((
     "zone_entered_at", "zone_s", "in_hideout", "in_town", "deaths",
     "level_ups", "afk", "dnd", "events_seen", "recent_events",
     "trade_requests", "overlay_layout", "tailer", "game_idle", "eval",
-    "price", "card", "overlay", "build", "build_alert", "upgrades", "acts",
-    "maps", "underlevel", "zone_guide", "player_note", "campaign",
+    "price", "prices_off", "card", "overlay", "build", "build_alert",
+    "upgrades", "acts", "maps", "underlevel", "zone_guide", "player_note", "campaign",
     "death_recap", "hint", "pace", "characters", "session_summary",
     "sources", "lang", "hotkeys", "update", "play"))
 

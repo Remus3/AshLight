@@ -176,7 +176,7 @@ def env(tmp_path):
     rt = tmp_path / "rt"
     rt.mkdir()
     cfg = rt / "local.json"
-    cfg.write_text(json.dumps({"contact": CONTACT}), encoding="ascii")
+    cfg.write_text(json.dumps({"contact": CONTACT, "trade_links": True}), encoding="ascii")
     log = tmp_path / "Client.txt"
     log.write_bytes(b"")
     mock = MockNinja()

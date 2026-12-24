@@ -67,15 +67,16 @@ How these promises are checked: [SECURITY.md](SECURITY.md) and
   trade requests and whispers; the overlay shows your zone, timer, level and
   deaths in a small corner box.
 - Item check: hover an item, press Ctrl+C, let go of Ctrl, then press the
-  item check hotkey (Alt+Shift+E) for a verdict against your build, with an
-  upgrade search and a trade-site link you open yourself.
+  item check hotkey (Alt+Shift+E) for a verdict against your build. If you
+  turn on "Show trade links" in Settings (off by default), it also gives
+  upgrade searches and trade-site links you open yourself.
 - Build: paste a Path of Building code or share link to see key stats, gear,
   skills and the passive tree, or save a `.build` guide file the game can load.
 - Run: act times and zone levels, maps run, a death recap, run history with
   your best act times and a last-session summary.
 - Prices (web data on, source copy only for now): poe.ninja values for items
-  and currency, price movers and a price watch list. An installed copy shows a
-  trade link you open instead of prices.
+  and currency, price movers and a price watch list. An installed copy can show a
+  trade link you open instead of prices if you turn on "Show trade links".
 
 <!-- shots:begin -->
 ## Screenshots
@@ -430,8 +431,8 @@ AshLight is not code-signed yet, so Windows may show one of these:
   fetches the public community export (repoe-fork) and GGG's passive tree
   export (its request names your contact, else AshLight's issues page) into AshLight's own folder on this computer. You do
   nothing else, and nothing is fetched while web data is off.
-- It never asks the trade site anything: the trade link after an item check
-  opens in your own browser only when you click it.
+- It never asks the trade site anything. With "Show trade links" on (off by
+  default), a trade link opens in your own browser only when you click it.
 - For automatic update (see [Update](#update)), an installed copy with web
   data on reads the project's latest release on GitHub every 6 hours, to
   learn whether a newer version is out. The request names AshLight and its

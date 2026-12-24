@@ -126,7 +126,7 @@ test("price section: core words, conversions per listing, state word", () => {
   assert.deepEqual(v.rows, [{ text: "10 exalted", about: "about 0.025 Divine Orb" },
                             { text: "1 divine", about: "" }]);
   assert.equal(v.when, "Checked at 14:05");
-  assert.equal(v.key, "4");
+  assert.equal(v.key, "4 done");
   const states = { searching: ["running", "[>]", "searching"],
                    waiting: ["pending", "[ ]", "waiting"],
                    off: ["idle", "[-]", "web data off"],
@@ -227,6 +227,19 @@ test("reroll link: shown only for a trade2 search URL on a link card", () => {
   }
   const err = p.priceView(Object.assign({}, card, { status: "error", error: "x" }), RATES, null);
   assert.equal(err.rerollLink, null);
+});
+
+/* TRADE-LINKS-OPT-IN: a poe.ninja price while "Show trade links" is off. */
+test("a price with no trade link: priced, the poe.ninja page only", () => {
+  const card = { id: 9, status: "price", url: LINK, reroll_url: LINK, ninja_url: NINJA, at: 1,
+    listings: [], text: { item: "Doom Grip", sentence: "x", rows: [] } };
+  const v = p.priceView(card, RATES, null);
+  assert.deepEqual(v.badge, { state: "done", glyph: "[+]", word: "priced" });
+  assert.equal(v.link, null);
+  assert.equal(v.rerollLink, null);
+  assert.equal(v.ninjaLink.href, NINJA);
+  // the switch keeps the press id, so the key carries the status: it repaints
+  assert.notEqual(v.key, p.priceView(Object.assign({}, card, { status: "link" }), RATES, null).key);
 });
 
 /* TC-UPGRADE (decision 0017 item 3): the item check's upgrade-search link. */
@@ -426,7 +439,7 @@ test("release build block: honest words, no promise", () => {
   // UX-46-P3 (P3-1): the words say what the player gets instead
   assert.equal(p.webDataView(doc).status,
     "Web data is on. This version of AshLight does not ask poe.ninja for prices. " +
-    "Item checks give a trade link you can open.");
+    "For trade links, see \"Show trade links\" under Settings, Appearance and tools.");
   assert.equal(p.ratesView(with_({ blocked: "release build" })).pill.state, "idle");
 });
 
@@ -446,6 +459,20 @@ test("release build: no contact field, a saved contact keeps Clear only (UX-46-P
   }
   assert.deepEqual(p.webDataView({ web_data: true, contact_set: false, blocked: "release build" }).contact,
     none);
+});
+
+test("no price source: the contact field is never offered, web data on or off", () => {
+  for (const on of [true, false]) {
+    const doc = { web_data: on, blocked: on ? "release build" : "web data off", price_source: false };
+    const none = p.contactView({ ...doc, contact_set: false });
+    assert.deepEqual([none.show, none.input, none.clear], [false, false, false]);
+    const saved = p.contactView({ ...doc, contact_set: true });
+    assert.deepEqual([saved.show, saved.input, saved.clear], [true, false, true]);
+    assert.equal(saved.note, "A contact is saved on this computer. This version does not send it " +
+      "anywhere. Click Clear to remove it.");
+  }
+  const src = p.contactView({ web_data: false, contact_set: false, blocked: "web data off", price_source: true });
+  assert.deepEqual([src.show, src.input], [true, true]);
 });
 
 test("contact field view: write-only, shown with or without a contact", () => {

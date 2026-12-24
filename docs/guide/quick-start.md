@@ -69,9 +69,10 @@ changed with Change a key under Settings, Keys.
 ## Optional
 
 - Web data: tick "Use web data" under Settings, Reading and web data (a
-  contact there is optional). AshLight then fetches game data by itself. An
-  installed copy shows a trade link you open instead of prices; only a source
-  copy fetches poe.ninja prices for now.
+  contact there is optional). AshLight then fetches game data by itself. Only a
+  source copy fetches poe.ninja prices for now.
+- Trade links: "Show trade links" under Settings, Appearance and tools puts a
+  trade link you open yourself on item checks. Off by default.
 - Full build numbers: installed copy, press "Set up the calc" under Settings,
   Checks; in a source copy, `scripts\setup.ps1 -TcCalc` installs the optional calc
   component (Path of Building PoE2 run unmodified as a separate program).

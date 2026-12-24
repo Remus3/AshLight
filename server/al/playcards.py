@@ -219,6 +219,8 @@ def setup_block(snap):
     installed = "install" in checks
     for key, label, yes in SETUP_STEPS:
         kit = "done" if done[key] else "pending"
+        if key == "prices" and snap.get("prices_off") is True:
+            continue  # TRADE-LINKS-OPT-IN: Checks holds the reason
         if key == "prices" and installed:
             kit, text = "idle", SETUP_PRICES_INSTALLED
         elif done[key]:
@@ -642,19 +644,22 @@ def _strip_lead(sentence):
 
 def _price_row(snap, ev):
     price = _dict(snap.get("price"))
+    # TRADE-LINKS-OPT-IN: trade links off in a copy with no price source:
+    # the row stays empty instead of saying so on every check
+    none = "" if snap.get("prices_off") is True else NO_PRICE
     at_e, at_p = _num(ev.get("at")), _num(price.get("at"))
     same = (not ev) or (at_e is not None and at_p is not None
                         and abs(at_p - at_e) < SAME_PRESS_S)
     if not price or not same:
-        return {"value": NO_PRICE, "source": ""}, None
+        return {"value": none, "source": ""}, None
     # RUN-NO-DEAD-ENDS (research 0042 F20 d): the price check failed for the
     # reason the item check already shows (not an item, an empty clipboard):
     # the words are said once, under the card's word, not again here
     if (ev and ev.get("ok") is not True and price.get("status") == "error"
             and _name(ev.get("error")) and ev.get("error") == price.get("error")):
-        return {"value": NO_PRICE, "source": ""}, None
+        return {"value": none, "source": ""}, None
     t = _dict(price.get("text"))
-    value = _text(t.get("line")) or NO_PRICE
+    value = _text(t.get("line")) or none
     url = price.get("url")
     link = None
     if price.get("status") == "link" and isinstance(url, str) and url.startswith("https://"):

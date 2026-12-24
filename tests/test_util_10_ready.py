@@ -151,7 +151,7 @@ UNIQUE_TEXT = "\n".join(["Item Class: Rings", "Rarity: Rare", "Doom Loop",
 
 
 def test_press_card_uses_the_rollover_league(tmp_path):
-    core = _core(tmp_path, {"web_data": True})
+    core = _core(tmp_path, {"web_data": True, "trade_links": True})
     try:
         core.rates.doc["league"] = "Conquerors of Wraeclast"
         core.eval_press(UNIQUE_TEXT)
@@ -181,7 +181,8 @@ def test_id_goes_to_poe_ninja_and_name_to_the_trade_link(tmp_path):
         return 200, {}, EMPTY_OVERVIEW
 
     p = tmp_path / "local.json"
-    p.write_text(json.dumps({"web_data": True, "contact": "test-contact"}),
+    p.write_text(json.dumps({"web_data": True, "contact": "test-contact",
+                             "trade_links": True}),
                  encoding="ascii")
     core = Core(runtime=tmp_path / "rt", tail=False, config_path=p, web_fetch=net)
     try:

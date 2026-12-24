@@ -31,7 +31,8 @@ tests/test_playcards.py pins every row below word for word.
 - Prices in an installed copy (the "install" Checks row is present; a
   release build asks poe.ninja for nothing, decision 0072), whatever the
   web data switch says, with the neutral glyph:
-  `Prices: trade links only` (SETUP_PRICES_INSTALLED).
+  `Prices: not in this version` (SETUP_PRICES_INSTALLED). With trade links
+  off as well there is no prices row (decision 0017 amendment 2026-12-24).
 - Overlay, off or not running, naming the tray item's own label
   (app/client/tray_menu.js):
   `Overlay: tray > Show in-game overlay` (SETUP_OVERLAY_PLACE).

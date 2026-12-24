@@ -51,6 +51,22 @@ def test_log_found():
     assert status({"log_configured": True}, "log") == "pass"
 
 
+def test_a_copy_with_no_price_source_gives_one_reason():
+    """TRADE-LINKS-OPT-IN: a release build asks poe.ninja for nothing
+    (decision 0072), whatever web data, the contact or an old cache say."""
+    for facts in ({}, {"web_data": False}, {"contact_set": False}, {"book_error": "timed out"},
+                  {"book_checked_at": NOW - 5 * 3600}):
+        r = row(dict(facts, price_source=False), "prices")
+        assert (r["status"], r["detail"], r["fix"]) == ("off", "Prices: not in this version.", None)
+        web = row(dict(facts, price_source=False), "web_data")
+        assert "rice" not in web["detail"] and web["fix"] is None, web
+        assert web["status"] == ("off" if facts.get("web_data") is False else "pass")
+    # a copy that can fetch prices keeps its words
+    assert "Prices stay off" in row({"web_data": False, "price_source": True}, "web_data")["detail"]
+    assert row({"web_data": False}, "prices")["detail"] == (
+        "Off while web data is off or has no contact.")
+
+
 def test_consent():
     assert status({}, "consent") == "pass"
     # F-131 (research 0042 F23): a choice not made yet is a note, not a fix

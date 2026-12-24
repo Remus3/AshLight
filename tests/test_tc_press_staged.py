@@ -187,6 +187,7 @@ def test_stage_part_value_and_note():
 # -- staged publish ----------------------------------------------------------
 
 def test_later_stages_update_the_card_and_keep_its_time(core):
+    core.set_trade_links(True)  # the upgrade link is opt-in (decision 0017)
     rec = Recorder(core.state)
     core.tc_calc = FakeCalc()
     result = core.eval_press(RARE_GLOVES)

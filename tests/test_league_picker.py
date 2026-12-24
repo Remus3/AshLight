@@ -139,7 +139,8 @@ def test_a_league_outside_the_cached_list_is_refused(api):
 def test_solo_league_prices_and_links_from_its_trade_league(tmp_path):
     net = FakeNet()
     core = _core(tmp_path, {"web_data": True, "contact": "test-contact",
-                            "league": "SSF Conquerors of Wraeclast"}, net)
+                            "league": "SSF Conquerors of Wraeclast",
+                            "trade_links": True}, net)
     try:
         assert core.league_setting() == "SSF Conquerors of Wraeclast"
         assert core.configured_league() == "Conquerors of Wraeclast"

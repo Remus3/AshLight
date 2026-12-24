@@ -22,6 +22,7 @@ FULL = {"character": "Ash", "poll_ms": 300, "overlay_toggle": "Alt+Shift+A",
         "price_watch_pct": 30, "boots_speed_level": 20, "worn_gear": False,
         "wear_hotkey": "Ctrl+Shift+F7",
         "update_click_only": True,  # REL-UPDATE-TRIGGER: the click-only switch
+        "trade_links": True,  # TRADE-LINKS-OPT-IN: "Show trade links"
         "theme": "light",  # PLAY-TD-04B-THEME-CHOICE: the Theme choice
         "overlay": {"display": "primary", "corner": "top-left", "scale": 1.2,
                     "opacity": 0.95, "margin": 20,

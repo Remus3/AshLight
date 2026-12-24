@@ -28,6 +28,7 @@ from . import diag_data, jsonfile, langguard, plug
 from . import report as report_mod
 from . import statuswords as words
 from .num import finite
+from .text.setup import PRICES_INSTALLED
 
 # NOTE: worth knowing, nothing to fix (a non-English game client, ruling K)
 PASS, FAIL, UNKNOWN, OFF, NOTE = "pass", "fail", "unknown", "off", "note"
@@ -204,9 +205,13 @@ def check_language(f):
 
 
 def check_web(f):
+    prices = f.get("price_source") is not False
     if not f.get("web_data"):
         return _check("web_data", "Web data", OFF,
-                      "Off. Prices stay off until you turn it on.")
+                      "Off. Prices stay off until you turn it on." if prices
+                      else "Off. Game data is not downloaded until you turn it on.")
+    if not prices:  # this copy shows no contact field (UX-46-P3)
+        return _check("web_data", "Web data", PASS, "On.")
     if not f.get("contact_set"):
         return _check("web_data", "Web data", FAIL,
                       f"On, but no contact is set in {CONTACT_CARD}.", FIX_CONTACT)
@@ -214,6 +219,8 @@ def check_web(f):
 
 
 def check_prices(f, now):
+    if f.get("price_source") is False:  # decision 0072: the one reason
+        return _check("prices", "Price book", OFF, f"{PRICES_INSTALLED}.")
     if not f.get("web_data") or not f.get("contact_set"):
         return _check("prices", "Price book", OFF, "Off while web data is off or has no contact.")
     if f.get("book_error"):

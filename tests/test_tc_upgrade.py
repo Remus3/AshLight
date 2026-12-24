@@ -248,7 +248,8 @@ def core(tmp_path):
     log.write_bytes(b"")
     rt = tmp_path / "rt"
     rt.mkdir()
-    (rt / "local.json").write_text(json.dumps({"league": "Example League"}), encoding="ascii")
+    (rt / "local.json").write_text(json.dumps({"league": "Example League",
+                                               "trade_links": True}), encoding="ascii")
     net = _NoNet()
     c = Core(runtime=rt, log_path=str(log), poll_s=0.05, web_fetch=net)
     yield c, net

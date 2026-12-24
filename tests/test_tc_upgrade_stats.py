@@ -148,7 +148,8 @@ def _core(tmp_path, web_data):
     (rt / "gamedata").mkdir(parents=True)
     (rt / "gamedata" / tradestats.FILE_NAME).write_text(json.dumps(SNAPSHOT), encoding="ascii")
     (rt / "local.json").write_text(json.dumps({"league": "Example League",
-                                               "web_data": web_data}), encoding="ascii")
+                                               "web_data": web_data,
+                                               "trade_links": True}), encoding="ascii")
     return Core(runtime=rt, log_path=str(log), poll_s=0.05, web_fetch=_no_net)
 
 
