@@ -1,1 +1,0 @@
- -- done 2026-12-24 (session 83, 49bbd6fe; ci 51580803120 green, the render takes 11 to 12 s)

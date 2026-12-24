@@ -1,1 +1,0 @@
- -- done 2026-12-23 (session 83, 4a14bb46; verified; salvaged 87b4c306 without tests/slow_budget.py and the 0086 note)

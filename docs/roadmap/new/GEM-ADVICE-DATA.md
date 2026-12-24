@@ -1,1 +1,0 @@
-- [ ] GEM-ADVICE-DATA (build) Uncut gem advice reads gem tiers from the export's crafting_level; inferred cuts are hedged and uncuttable gems left out (decision 0094, amendment 2026-12-23). ACCEPT: tests/test_tc_uncut_gem.py passes on the export's own field names. ZERO-CLICK: uses the existing item-check press. SOURCE: session 83, filed 2026-12-24.

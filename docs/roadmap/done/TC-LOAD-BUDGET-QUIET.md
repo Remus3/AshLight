@@ -1,1 +1,0 @@
- -- done 2026-12-24 (closed, decision 0117 point 8: quiet values not measured, estimates stand)

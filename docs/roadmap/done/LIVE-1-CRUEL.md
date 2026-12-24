@@ -1,1 +1,0 @@
- -- done 2026-12-22 (retired: the game data lists no C_G area, decision 0020)

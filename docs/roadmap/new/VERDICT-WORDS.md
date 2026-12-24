@@ -1,1 +1,0 @@
-- [ ] VERDICT-WORDS (build) One shared list of item verdict words; Can't tell, Not yet and Not for this build; uncut gems named on Play and the overlay (decision 0014 amendment 2026-12-23, decision 0094 amendment 2026-12-24). ACCEPT: tests/test_verdict_words.py passes. ZERO-CLICK: same item-key press. SOURCE: session 83 rulings 7 and 10, filed 2026-12-24.

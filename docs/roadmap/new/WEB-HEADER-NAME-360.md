@@ -1,1 +1,0 @@
-- [ ] WEB-HEADER-NAME-360 (build) LOW: at 360 px wide the character name overlaps the logo in the dashboard header. ACCEPT: a browser test at 360 px finds the name and the logo boxes apart on every tab, in both themes; the name may be cut with its full text in the title. ZERO-CLICK: layout only. SOURCE: SHOTS-TEST-GUARD review, filed 2026-12-24.
