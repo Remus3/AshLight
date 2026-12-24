@@ -485,13 +485,18 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
                     changed = True
             # ZONE-GUIDE: the zone this character entered (quest tracker)
             if real and not self.in_hideout and ev.get("scene"):
-                if self.visits.visit(self.character, self.area_id, ev.get("scene")):
+                who = None if self._visits_doubt else self.character
+                if self.visits.visit(who, self.area_id, ev.get("scene")):
                     changed = True
         elif t == "area_generated":
             self._enter_zone(now, gen=(ev.get("area_id"), ev.get("area_level")))
             self.acts.fold(self.area_id, now, self.level)
             if self.area_id == acts_mod.FIRST_AREA:
                 self._first_gen_at = now
+                if ((self._start_window or self._relog_window)
+                        and not self._visits_new):
+                    # the first zone right after a login: a new character
+                    self._visits_login(True)
             self.maps.on_generated(self.area_id, now, self.area_level,
                                    ev.get("seed"))
             self._hint(self.hints.on_area(self.character, self.area_id,
@@ -513,6 +518,7 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
             self._relog_window = False
             self._game_start_at = now
             self._party_since_start = False
+            self._visits_login(False)
             if (self.zone is not None or self.area_id is not None
                     or self.area_level is not None or self.in_hideout
                     or self.zone_entered_at is not None
@@ -532,6 +538,7 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
             self._close_windows(ev.get("character"))
             if ev.get("character") == self.character:
                 self._first_gen_at = None
+                self._visits_settle()
                 self.char_class = ev.get("class")
                 prev_level = self.level
                 self.level = ev.get("level")
@@ -547,6 +554,8 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
             self._close_windows(ev.get("character"))
             if self._is_me(ev.get("character")):
                 self._first_gen_at = None
+                if ev.get("character") == self.character:
+                    self._visits_settle()
                 self.deaths += 1
                 self.death_log.add(
                     at=now, zone=self.zone, area_level=self.area_level,
@@ -570,6 +579,9 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
             # are untouched until the next name line.
             self._relog_window = True
             self._party_since_start = False
+            # with no zone yet it is a game start's own login, not a relog
+            if self._visits_login(self.area_id is not None):
+                changed = True
             # RUN-P8-8-CHARMIX: maps opened from here on are the next
             # character's if the relog switches (_switch)
             self._game_start_at = now
@@ -686,8 +698,9 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
             if events:
                 self.maps, self.death_log = runs_mod.replay(events,
                                                             self.character)
-            # ZONE-GUIDE: the run's entered zones for the tracker
-            if events:
+            # ZONE-GUIDE: the run's entered zones for the tracker; without a
+            # configured character _restore_chars files them by login
+            if events and self.character_fixed:
                 zoneguide_mod.replay(events, self.visits, self.character)
             # UTIL-RUN-HISTORY: this run's deaths per zone from the
             # replayed death recap (its rows are capped, like the card)

@@ -85,3 +85,12 @@ test("zone guide: uses ALTabs.fill when the page provides it (the Run tab slot)"
   assert.deepEqual(calls, [["zone-guide", "zone-guide-body"]]);
   assert.equal(doc.slot.children.length, 0);
 });
+
+test("zone guide: a town's next zone names the furthest zone entered, never as done", () => {
+  const rows = zg.rows({ ...GUIDE, zone: "Clearfell Encampment", advice: null,
+                         after: "Clearfell", next: "Mud Burrow", quest: null,
+                         quest_note: "Quest progress shows later." });
+  const next = rows.filter((r) => r.cls === "zg-next");
+  assert.deepEqual(next.map((r) => r.label + r.text), ["After Clearfell: Mud Burrow"]);
+  assert.ok(rows.some((r) => r.more && r.text === "Quest progress shows later."));
+});

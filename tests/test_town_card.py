@@ -117,12 +117,12 @@ def test_level_21_in_the_act_2_town():
     g = snap["zone_guide"]
     assert g["advice"] is None and snap["underlevel"] is None
     assert g["next"] == "The Lost City"
-    assert _words(snap) == ["The Ardura Caravan", "Next: The Lost City", ""]
+    assert _words(snap) == ["The Ardura Caravan", "After Keth:", "The Lost City"]
     rows = [r["text"] for r in playcards.town_block(snap)["rows"]]
-    assert "Next: The Lost City." in rows
+    assert "After Keth: The Lost City." in rows
+    assert not any(r.startswith("Next:") for r in rows)
     assert not any("Mawdun Quarry" in r for r in rows)
     assert "level" not in json.dumps(rows + _words(snap)).lower()
-    assert snap["overlay"]["guide_short"] == "Next: The Lost City"
 
 
 @pytest.mark.parametrize("level", (1, 21, 90))
@@ -243,11 +243,11 @@ def test_town_words_never_name_a_passed_zone():
                   "G6_town": "G5_16"}[town]
         snap = _in_town((before, town, first), town)
         g = snap["zone_guide"]
-        said = json.dumps([g["objective"], g["short"], g["line"], zone_lines(g),
-                           playcards.town_block(snap)]).replace(AREAS[town][0], "")
+        said = json.dumps([g["objective"], g["short"], g["line"], g["next"],
+                           g["layout"]]).replace(AREAS[town][0], "")
         assert AREAS[first][0] not in said, town
         # from the guide: in act 6 the act card holds the slot over this one
-        assert g["next"] and zone_lines(g)[1].startswith("Next"), town
+        assert g["next"] and zone_lines(g)[1] == f"After {AREAS[first][0]}:", town
         assert "jungle exit" not in said, town
         assert (g["layout"] is None) == (town != "G1_town"), town
 
@@ -284,17 +284,34 @@ def test_a_fighting_zone_keeps_its_authored_next():
     assert snap["zone_guide"]["next"] == "Mawdun Mine"
 
 
-def test_town_card_lines_fit_for_every_next_zone():
-    for act in SHIPPED["acts"].values():
-        for name in act["zones"]:
-            if name == "The Ardura Caravan":
-                continue
-            lines = zone_lines({"kind": "campaign", "town": True, "short": f"Next: {name}",
-                                "zone": "The Ardura Caravan", "next": name})
-            assert lines[0] == "The Ardura Caravan"
-            assert all(len(x) <= CARD_LINE for x in lines), name
-            if not name.startswith("["):
-                assert lines[1:] in ((f"Next: {name}", ""), ("Next zone:", name))
+def test_town_lines_fit_for_every_furthest_and_next_zone():
+    """Every pair of the shipped main paths: the card names the next zone
+    whole and the dashboard row is never cut."""
+    for key, act in SHIPPED["acts"].items():
+        path = [n for n, z in act["zones"].items()
+                if z.get("objective") and z.get("main") is not False]
+        for after, nxt in zip(path, path[1:]):
+            g = {"kind": "campaign", "town": True, "short": "", "zone": "Clearfell Encampment",
+                 "after": after, "next": nxt}
+            head, line2, line3 = zone_lines(g)
+            assert head == "Clearfell Encampment" and line3 == nxt
+            assert line2 in (f"After {after}:", "After your furthest zone:")
+            assert all(len(t) <= CARD_LINE for t in (head, line2, line3)), (key, nxt)
+            rows = playcards.town_block({"in_town": True, "zone_guide": g})["rows"]
+            assert [r["text"] for r in rows] == [f"After {after}: {nxt}."]
+
+
+def test_a_visit_in_the_middle_of_a_zone_says_after_it():
+    """The log shows a zone entered, never finished: the words must not
+    send the player past it."""
+    snap = _in_town(("G1_1", "G1_town", "G1_2"), "G1_town")
+    assert _words(snap) == ["Clearfell Encampment", "After Clearfell:", "Mud Burrow"]
+    g = snap["zone_guide"]
+    assert (g["after"], g["next"]) == ("Clearfell", "Mud Burrow")
+    assert playcards.town_block(snap)["rows"][-1]["text"] == "After Clearfell: Mud Burrow."
+    # AshLight started mid-campaign: true whether or not the Mine is done
+    snap = _in_town(("G2_10_1",), "G2_town")
+    assert _words(snap)[1:] == ["After Mawdun Quarry:", "Mawdun Mine"]
 
 
 def test_snapshot_sweep_of_every_safe_area():
@@ -323,3 +340,152 @@ def test_snapshot_sweep_of_every_safe_area():
             if guide is not None:
                 assert guide["advice"]["mode"] == "clear", area_id
     assert safe and fights
+
+
+# -- whose zones: a relog and a restart (decision 0038 amendment 2026-12-23) --
+
+RELOG = ("2026/11/16 20:00:06 1400 2b3c4d5e [INFO Client 4242] Async connecting to "
+         "fra01.login.pathofexile2.com:20481")
+OLD = "Emberwright"
+ALT = "Birchling"
+OLD_PATH = ("G1_1", "G1_town", "G1_2", "G1_3", "G1_4", "G1_5", "G1_6")
+
+
+def _restart(tmp_path, lines, saved=None):
+    """A core start on this log: the saved visits, then the resume scan."""
+    log = tmp_path / "Client.txt"
+    log.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    st = _state()
+    st.load_visits(saved or {})
+    st.restore(resume.state_fields(resume.scan(log), now=T0))
+    return st
+
+
+def _zones_of(st, name):
+    return st.visits_doc()[1]["characters"].get(name, {}).get("G1", [])
+
+
+def _names(ids):
+    return [AREAS[i][0] for i in ids]
+
+
+def test_a_relog_to_a_new_character_keeps_its_own_zones_over_a_restart(tmp_path):
+    lines = [OPEN, _up(9, OLD), *_route(*OLD_PATH), RELOG, *_route("G1_1"), _up(2, ALT),
+             *_route("G1_town", "G1_2", "G1_town")]
+    live = _state()
+    _feed(live, *lines)
+    for st in (live, _restart(tmp_path, lines, live.visits_doc()[1]),
+               _restart(tmp_path, lines)):
+        assert st.character == ALT
+        g = st.snapshot()["zone_guide"]
+        assert (g["after"], g["next"]) == ("Clearfell", "Mud Burrow")
+        assert _zones_of(st, ALT) == _names(("G1_1", "G1_town", "G1_2"))
+        assert _zones_of(st, OLD) == _names(OLD_PATH)
+
+
+def test_a_new_character_before_its_first_level_up(tmp_path):
+    """Its first town visit: its own zones, not the old character's, live
+    and after a restart; the level-up then files them under its name."""
+    lines = [OPEN, _up(9, OLD), *_route(*OLD_PATH), RELOG, *_route("G1_1", "G1_town")]
+    live = _state()
+    _feed(live, *lines)
+    for st in (live, _restart(tmp_path, lines, live.visits_doc()[1])):
+        g = st.snapshot()["zone_guide"]
+        assert (g["after"], g["next"], g["quest"]) == (None, "Clearfell", None)
+        assert g["quest_note"] == zoneguide.UNTRACKED_TEXT
+        assert ALT not in st.visits_doc()[1]["characters"]
+        _feed(st, _up(2, ALT))
+        assert _zones_of(st, ALT) == _names(("G1_1", "G1_town"))
+        assert _zones_of(st, OLD) == _names(OLD_PATH)
+        g = st.snapshot()["zone_guide"]
+        assert g["next"] == "Clearfell" and g["quest"] and g["quest_note"] is None
+
+
+def test_an_unknown_login_in_a_town_names_nothing(tmp_path):
+    lines = [OPEN, _up(9, OLD), *_route(*OLD_PATH), RELOG, *_route("G1_town")]
+    live = _state()
+    _feed(live, *lines)
+    for st in (live, _restart(tmp_path, lines, live.visits_doc()[1])):
+        assert st.snapshot()["zone_guide"]["next"] is None
+    # the old character's own next line brings its zones back
+    _feed(live, _up(10, OLD))
+    assert live.snapshot()["zone_guide"]["after"] == "The Grim Tangle"
+
+
+def test_a_game_start_with_two_known_characters_waits_for_the_name(tmp_path):
+    book = {"characters": {OLD: {"G1": _names(OLD_PATH)}, ALT: {"G1": _names(OLD_PATH[:2])}}}
+    lines = [OPEN, _up(9, OLD), OPEN, *_route("G1_town")]
+    live = _state()
+    live.load_visits(book)
+    _feed(live, *lines)
+    for st in (live, _restart(tmp_path, lines, book)):
+        assert st.snapshot()["zone_guide"]["next"] is None
+        _feed(st, _up(3, ALT))
+        assert st.snapshot()["zone_guide"]["next"] == "Clearfell"
+        assert _zones_of(st, OLD) == _names(OLD_PATH)
+
+
+def test_a_game_start_with_one_known_character_keeps_its_zones(tmp_path):
+    book = {"characters": {OLD: {"G1": _names(OLD_PATH)}}}
+    lines = [_up(9, OLD), OPEN, *_route("G1_town")]
+    st = _restart(tmp_path, lines, book)
+    assert st.snapshot()["zone_guide"]["after"] == "The Grim Tangle"
+    assert _zones_of(st, OLD) == _names(OLD_PATH)
+
+
+def test_a_new_character_after_a_game_start(tmp_path):
+    """One known character, then G1_1 right after the start: a new one."""
+    book = {"characters": {OLD: {"G1": _names(OLD_PATH)}}}
+    lines = [_up(9, OLD), OPEN, *_route("G1_1", "G1_town")]
+    live = _state()
+    live.load_visits(book)
+    _feed(live, *lines)
+    for st in (live, _restart(tmp_path, lines, book)):
+        assert st.snapshot()["zone_guide"]["next"] == "Clearfell"
+        _feed(st, _up(2, ALT))
+        assert _zones_of(st, ALT) == _names(("G1_1", "G1_town"))
+
+
+def test_a_party_members_line_never_takes_or_settles_the_zones():
+    join = ("2026/11/16 20:00:07 1500 2b3c4d5e [INFO Client 4242] : Tradewind has "
+            "joined the area.")
+    st = _state()
+    _feed(st, OPEN, _up(9, OLD), *_route(*OLD_PATH), RELOG, *_route("G1_1"), join,
+          _up(30, "Tradewind"), *_route("G1_town"))
+    assert "Tradewind" not in st.visits_doc()[1]["characters"]
+    assert st.snapshot()["zone_guide"]["next"] == "Clearfell"
+    _feed(st, _up(2, ALT))
+    assert _zones_of(st, ALT) == _names(("G1_1", "G1_town"))
+
+
+def test_a_pinned_character_owns_every_zone(tmp_path):
+    st = _state()
+    st.set_character(OLD)
+    _feed(st, OPEN, *_route(*OLD_PATH), RELOG, *_route("G1_town"))
+    assert st.snapshot()["zone_guide"]["after"] == "The Grim Tangle"
+    # a pin while the name is open files the zones under the pinned name
+    st = _state()
+    _feed(st, OPEN, _up(9, OLD), RELOG, *_route("G1_1", "G1_town"))
+    st.set_character(ALT)
+    assert _zones_of(st, ALT) == _names(("G1_1", "G1_town"))
+    assert st.snapshot()["zone_guide"]["next"] == "Clearfell"
+
+
+def test_the_login_line_of_a_game_start_is_no_relog(tmp_path):
+    """A login line before any zone of the game run is that start's own."""
+    book = {"characters": {OLD: {"G1": _names(OLD_PATH)}}}
+    lines = [_up(9, OLD), OPEN, RELOG, *_route("G1_town")]
+    live = _state()
+    live.load_visits(book)
+    _feed(live, *lines)
+    for st in (live, _restart(tmp_path, lines, book)):
+        assert st.snapshot()["zone_guide"]["after"] == "The Grim Tangle"
+
+
+def test_a_second_relog_drops_the_first_ones_zones():
+    st = _state()
+    _feed(st, OPEN, _up(9, OLD), *_route(*OLD_PATH), RELOG, *_route("G1_1"),
+          RELOG, *_route("G1_town"))
+    assert st.snapshot()["zone_guide"]["next"] is None
+    _feed(st, _up(2, ALT))
+    assert _zones_of(st, ALT) == _names(("G1_town",))

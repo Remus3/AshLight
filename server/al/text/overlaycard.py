@@ -127,7 +127,10 @@ MOMENT_CARD_S = 12
 # CARD-LINE-LIMIT-FLIP; a two-digit gap is the longest element).
 BONUS_TEXT = "Bonus: {text}"
 NEXT_TEXT = "Next: {zone}"
-NEXT_LEAD = "Next zone:"  # a town: the name too long for one line goes below
+# TOWN-CARD-FIX: a town's next zone, on line 3 under the furthest zone the
+# character entered (entered, maybe not finished)
+AFTER_LEAD = "After {zone}:"
+AFTER_LAST = "After your furthest zone:"
 CLEAR_LINE = "{n} {lv} under: clear it"
 PUSH_LINE = "{n} {lv} over: move on"
 FIT_LINE = "Your level fits this zone"
@@ -178,9 +181,15 @@ def zone_lines(guide):
     a card that repeats its first line only is not worth the slot). Every
     line is at most CARD_LINE; an empty line 2 takes line 3's text. In a
     town whose short already names the next zone, the head is the town's
-    name, and a next zone too long for line 2 takes line 3 (TOWN-CARD-FIX)."""
+    name; once a zone past the town was entered the card is the town's
+    name, "After <zone>:" and the next zone (TOWN-CARD-FIX)."""
     if not isinstance(guide, dict) or guide.get("kind") != "campaign":
         return None
+    after, nxt = guide.get("after"), guide.get("next")
+    if guide.get("town") is True and after and nxt:
+        lead = AFTER_LEAD.format(zone=after)
+        return (clip(guide["zone"]), lead if len(lead) <= CARD_LINE else AFTER_LAST,
+                clip(nxt))
     head = guide.get("short")
     if not isinstance(head, str) or not head.strip():
         return None
@@ -223,8 +232,6 @@ def zone_lines(guide):
         line3 = FIT_LINE
     if not line2:
         line2, line3 = line3, ""
-    if guide.get("town") is True and line2 == next_line and len(line2) > CARD_LINE:
-        line2, line3 = NEXT_LEAD, nxt
     if not line2:
         return None
     return clip(head), clip(line2), clip(line3)

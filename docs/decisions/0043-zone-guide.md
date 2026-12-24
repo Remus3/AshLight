@@ -187,13 +187,19 @@ guide in play.
   case still names the zone when the snapshot links it to an entered zone
   and to no town, so there is one way in.
 - A town's authored words name its first next zone. Once `next` is another
-  zone, `short` is "Next: <zone>", an objective that points at the old zone
-  gives way to the act default and such a layout line is left out; with no
-  known next zone, words pointing at one are left out. A town card whose
-  short names the next zone is headed by the town's name; a zone name too
-  long for "Next: <zone>" stands alone on line 3 under "Next zone:".
-- The tracker knows entered, not finished: a player back in town in the
-  middle of a zone sees the zone after it (design review F1, kept).
+  zone, an objective that points at the old zone gives way to the act
+  default, and such a short or layout line is left out. A town card whose
+  short names the next zone is headed by the town's name.
+- The log shows a zone entered, never finished. So once a zone past the town
+  was entered, the view's `after` names the furthest one and the words are
+  "After Clearfell:" / "Mud Burrow" (card lines 2 and 3; "After your
+  furthest zone:" when the name does not fit) and "After Clearfell: Mud Burrow." on
+  the dashboard. It holds with Clearfell half done, done, or with zones
+  AshLight missed. "Next:" stays only when no zone past the town was
+  entered. Rejected: "Finish your zone first" (wrong once it is finished).
+- Whose zones they are: decision 0038 amendment 2026-12-23. While that is in
+  doubt the guide uses this login's zones only and says "Quest progress
+  shows after your next level-up." in place of the quest tracker.
 - Outside a town `next` stays the authored way on, visited or not.
 - Alternatives: the first main-path zone not entered (rejected: it names the
   Trial of the Sekhemas for good when the player passes it by, against the
