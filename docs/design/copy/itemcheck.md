@@ -148,9 +148,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
     `AshLight has no gem list yet, or your build names no gems.`
   - Play rows under `Gems your build plans`: `<gem>` with `can make` or
     `check in game`, over 5 the last is `+<n> more`. No line says the player owns a gem
-- levelling notes (`LEVEL_NOTES`; cardparts/keep.py prints the last two
-  today, the rest once it gives those statuses): `No
-  levelling rule covers this item.`, `Judged on mods only; base defence is
+- levelling notes (`LEVEL_NOTES`, printed by text/levelling.py): `No
+  levelling rule fits its lines.`, `Judged on mods only; base defence is
   not checked.`, `Unique: its effect is not judged.`, `Keep or vendor needs
   the item identified first.`, `Keep or vendor needs your character level
   from Client.txt.` On Play a levelling answer shows its first note as the
@@ -162,10 +161,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
   brackets like the sentence's `(<+n> points)`, never run on from the mod
   text after a bare space; with no points the row is `<slot>: <mod text>`
 - keep or vendor (TC-CAMPAIGN-KEEP, decision 0057, cardparts/keep.py):
-  with no build the overlay head is `<Keep|Vendor> - <k> of <n> met, Lv
-  <lv>` or, for a missed must check, `Vendor - no <label>, Lv <lv>`; over
-  26 characters `, Lv <lv>` drops (`Vendor - no move speed`), so the head
-  never clips and a count never reads like a pass (CARD-LINE-LIMIT-COPY)
+  the levelling heads and notes with nothing to compare against are in
+  [levelling.md](levelling.md)
 - item check scoring source (TC-DELTA, decision 0024, `_calc_text`):
   when Path of Building scored the item the overlay third line is `DPS
   <+pct>%, EHP <+pct>%` (a 0 base reads `unknown`) and the dashboard adds

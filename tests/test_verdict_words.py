@@ -205,7 +205,7 @@ def test_errors_exact(code, reason, data, word, head, line, sentence):
 
 def test_levelling_words_for_package_c():
     assert ic.LEVEL_NOTES == {
-        "cant_tell": "No levelling rule covers this item.",
+        "cant_tell": "No levelling rule fits its lines.",
         "vendor": "Judged on mods only; base defence is not checked.",
         "unique": "Unique: its effect is not judged.",
         "unidentified": "Keep or vendor needs the item identified first.",

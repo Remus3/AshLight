@@ -643,3 +643,77 @@ def test_worn_gap_pairs_only_real_comparators(tmp_path):
     assert pairs(92, 21) == []
     assert pairs(25, 21) == ["Gloves"]
     assert pairs(25, 24) == ["Gloves", "Boots"]
+
+
+# -- the whole live path: evaluate, compact, words (review of package A) ----------------
+
+def notices(st):
+    return (st.upgrades or {}).get("items") or []
+
+
+def live_words(st):
+    """The card, notice and kept-check words of the last press."""
+    card = json.loads(json.dumps(st.eval))
+    return card, eval_card_text(card)
+
+
+def test_live_an_unusable_weapon_says_so_and_nothing_contradicts_it(tmp_path):
+    b = build(21, Weapon_1=planned("Example Bow"))
+    st, last = last_eval(tmp_path, b)
+    last.calc = lambda: CountingCalc(unusable=True)
+    last.run(weapon("Spears", "Checked Spear", 50, 62, 1.68, "+30 to maximum Life"))
+    card, out = live_words(st)
+    assert (out["head"], out["line"]) == ("Not for this build", "Main skill can't use it")
+    assert "Example Shot" in out["calc"]
+    assert card["verdict"] == "unusable" and card["value"] is None
+    assert notices(st) == [] and last.last_result["plan"] is None
+
+
+def test_live_an_unidentified_item_is_in_no_list_and_has_no_number(tmp_path):
+    text = item("Rings", "Example Ring", "Item Level: 20",
+                "+60% to Lightning Resistance (implicit)", "Unidentified",
+                "Note: ~price 4 exalted")
+    st, last = last_eval(tmp_path, build(21, Ring_1=planned("Example Ring")),
+                         Ring_2=ring(5))
+    last.rates = lambda: {"rates": {}}
+    last.run(text)
+    card, out = live_words(st)
+    assert out["head"] == "Can't tell - identify it" and card["ok"] is False
+    assert notices(st) == [] and not card.get("upgrade")
+    assert card["score"] is None and card["comparisons"] == []
+    assert not (card["value"] or {}).get("score_per_primary")
+
+
+@pytest.mark.parametrize("text", [
+    ring(5, UNSCORED), gloves(80, needs=REQ_22),
+    item("Belts", "Example Belt", "Item Level: 20", "+90 to maximum Life", rarity="Unique"),
+])
+def test_live_no_number_or_notice_beside_a_card_with_no_answer(tmp_path, text):
+    st, last = last_eval(tmp_path, Ring_1=ring(60), Gloves=gloves(10), Belt=item(
+        "Belts", "Example Belt", "Item Level: 20", "+5 to maximum Life"))
+    last.run(text.rstrip("\n") + "\n--------\nNote: ~price 4 exalted\n")
+    card, out = live_words(st)
+    assert out["word"] in ("Can't tell", "Not yet") and out["line"] != "See the dashboard"
+    assert notices(st) == []
+    assert (card["value"] or {}).get("score_per_primary") is None
+
+
+def test_live_a_flask_and_a_charm_with_a_build_are_not_judged(tmp_path):
+    b = build(21, Flask_1=planned("Lesser Life Flask"), Charm_1=planned("Thawing Charm"))
+    st, last = last_eval(tmp_path, b)
+    last.calc = lambda: CountingCalc()
+    for text in (flask(50), item("Charms", "Thawing Charm", "Item Level: 20", rarity="Magic")):
+        last.run(text)
+        assert live_words(st)[1]["word"] == "Not checked" and notices(st) == []
+
+
+def test_live_every_compared_slot_and_the_plan_carry_their_reason(tmp_path):
+    b = build(21, Ring_1=planned("Example Ring", "+5 to maximum Life", UNSCORED))
+    st, last = last_eval(tmp_path, b, Ring_1=ring(5), Ring_2=ring(60))
+    r = last.run(ring(40))
+    assert r["verdict"] == "upgrade" and r["plan"]["reason"] == "unread_old"
+    last.run(ring(5, UNSCORED))
+    card, _out = live_words(st)
+    assert {c["slot"] for c in card["comparisons"]} == {"Ring 1", "Ring 2"}
+    for c in card["comparisons"]:
+        assert c["reason"] == "unread_new" and c["reason_data"]["stat"] and c["source"] == "worn"

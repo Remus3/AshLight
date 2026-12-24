@@ -744,6 +744,7 @@ Generation rules:
    - events: [`docs/design/copy/events.md`](copy/events.md)
    - itemcheck: [`docs/design/copy/itemcheck.md`](copy/itemcheck.md)
    - buildlive: [`docs/design/copy/buildlive.md`](copy/buildlive.md)
+   - levelling: [`docs/design/copy/levelling.md`](copy/levelling.md)
    - price: [`docs/design/copy/price.md`](copy/price.md)
    - waystone: [`docs/design/copy/waystone.md`](copy/waystone.md)
    - overlaycard: [`docs/design/copy/overlaycard.md`](copy/overlaycard.md)

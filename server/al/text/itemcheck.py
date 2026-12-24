@@ -48,7 +48,7 @@ LEVEL_STATUS = {
     "no_level": ("Can't tell", "note"),
 }
 LEVEL_NOTES = {
-    "cant_tell": "No levelling rule covers this item.",
+    "cant_tell": "No levelling rule fits its lines.",
     "vendor": "Judged on mods only; base defence is not checked.",
     "unique": "Unique: its effect is not judged.",
     "unidentified": "Keep or vendor needs the item identified first.",

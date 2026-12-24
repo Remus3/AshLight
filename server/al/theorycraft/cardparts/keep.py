@@ -1,130 +1,96 @@
-"""TC-CAMPAIGN-KEEP (decision 0057): keep or vendor with no build loaded.
+"""TC-CAMPAIGN-KEEP (decision 0057): the levelling answer of the item check.
 
-A card part (TC-CARD-PARTS). It computes only on an item-check press
-whose evaluate() result is "no build loaded" for an item with a gear slot
-the levelling rule table covers (theorycraft/levelrules.py); a loaded build
-keeps the normal comparison and this part adds nothing. The verdict comes
-from AshLight's own level-band thresholds and the player level from the
-opted-in Client.txt tail; it is labelled a levelling rule and names the
-thresholds the item met.
+A card part (TC-CARD-PARTS). It computes only on an item-check press with
+nothing to compare against (ERRORS), for an item class of the levelling
+rule table (theorycraft/levelrules.py); a real comparison keeps its card
+and this part adds nothing. The answer comes from AshLight's own rules, the
+item text and the player level from the opted-in Client.txt tail.
 
-Value: {"status": "keep" | "vendor", "level", "need", "of", "count",
-"met": [{"label", "min", "have"}], "missed": [{"label", "min", "have"}]},
-or {"status": "no_level"} / {"status": "unidentified"} when it cannot
-answer (a note names the missing input; the card stays "No build loaded").
+An item the character cannot use yet (its level, an "(unmet)" attribute, the
+game's own line) gets no value here: evaluate() words that one itself.
 
-Words (design 0001 section 9, AshLight's own): word Keep (edge upgrade) or
-Vendor (edge note), head "<word> - <k> of <n> met, Lv <lv>" or, for a
-missed must check, "Vendor - no <label>, Lv <lv>" (at most HEAD_FIT, 26
-characters: over it the level drops), dashboard notes "Worth keeping: it meets ..." / "Vendor:
-..." and "Thresholds met: ...", and answers True so the overlay keeps the
-item card. Nothing here reads the clipboard or sends anything anywhere.
+Value: levelrules.verdict()'s answer with "missed" for its "missed_must",
+the best listed line's text in "best" and "dps", the printed weapon DPS or
+None; or {"status": "unique" / "unidentified" / "no_level"} alone.
+
+The words and tones per status are text/itemcheck.py's LEVEL_STATUS; the
+head and notes come from text/levelling.py. The part answers (the overlay
+keeps the item card) unless the level or the item's mods are missing.
+Nothing here reads the clipboard or sends anything anywhere.
 """
 
-from .. import evaluate, levelrules
+import dataclasses
+
+from ...text.itemcheck import LEVEL_NOTES, LEVEL_STATUS
+from ...text.levelling import head_and_notes
+from .. import evaluate, levelrules, printed, weights
 
 NAME = "keep"
 ORDER = 20  # after buildload (5): an item part
 
-WORD_KEEP = "Keep"
-WORD_VENDOR = "Vendor"
-TONE = {"keep": "upgrade", "vendor": "note"}
-NO_LEVEL_NOTE = "Keep or vendor needs your character level from Client.txt."
-UNIDENTIFIED_NOTE = "Keep or vendor needs the item identified first."
+# the evaluate() errors that mean "nothing to compare against"
+ERRORS = ("no build loaded", "plan ahead", "slot unknown")
+NO_LEVEL_NOTE = LEVEL_NOTES["no_level"]
+UNIDENTIFIED_NOTE = LEVEL_NOTES["unidentified"]
+ANSWERS = ("keep", "vendor", "cant_tell", "unique")
 
 
-def _row(r):
-    return {"label": r["label"], "min": r["min"], "have": r["have"]}
+def _line_text(mods, key):
+    """The item's own line for a stat key of the levelling rule."""
+    for mod in mods:
+        found, _value = weights.stat_key(mod.text)
+        if found and found.lower() == key:
+            return mod.text
+    return key
+
+
+def _blocked(parsed, level):
+    """The item's own text says the character cannot use it yet."""
+    need = parsed.required_level
+    return bool(parsed.cannot_use or parsed.unmet
+                or (need is not None and isinstance(level, int) and need > level))
 
 
 def compute(ctx):
-    if not isinstance(ctx, dict) or ctx.get("build") is not None:
+    if not isinstance(ctx, dict):
         return None
-    result = ctx.get("result")
-    if not isinstance(result, dict) or result.get("error") != "no build loaded":
+    result, parsed = ctx.get("result"), ctx.get("parsed")
+    if not isinstance(result, dict) or result.get("error") not in ERRORS or parsed is None:
         return None
-    parsed = ctx.get("parsed")
-    slots = result.get("slots") or ()
     doc = levelrules.table()
-    if parsed is None or not doc or not any(s in doc["slots"] for s in slots):
+    family = levelrules.family_for(doc, parsed.item_class)
+    if family is None:
         return None
-    if parsed.flags.get("unidentified"):
+    if not parsed.identified:
         return {"status": "unidentified"}
     level = ctx.get("level")
-    if levelrules.band_for(doc, level) is None:
+    if _blocked(parsed, level):
+        return None
+    if parsed.rarity == "UNIQUE":
+        return {"status": "unique"}
+    stats = evaluate.stats_of(parsed)
+    if "Grants Skill" in parsed.properties:
+        stats["Grants Skill"] = 1  # the game prints it as a property line
+    own = dataclasses.replace(parsed, mods=[m for m in parsed.mods if m.section != "implicit"])
+    v = levelrules.verdict(doc, level, parsed.item_class,
+                           evaluate.slots_for_class(parsed.item_class), parsed.rarity,
+                           stats, evaluate.stats_of(own),
+                           unread=any(u["kind"] == "line" for u in parsed.unread),
+                           bonus=bool(parsed.base_prefix or (parsed.quality or 0) > 0))
+    if v["status"] == "no_level":
         return {"status": "no_level"}
-    v = levelrules.verdict(doc, level, slots, evaluate.stats_of(parsed))
-    if v is None:
-        return None
-    return {"status": v["status"], "level": v["level"], "need": v["need"],
-            "of": v["of"], "count": v["count"], "met": [_row(r) for r in v["met"]],
-            "missed": [_row(r) for r in v["missed_must"]]}
-
-
-def _n(value):
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
-    return str(value)
-
-
-HEAD_FIT = 26  # CARD-LINE-LIMIT-COPY: the head is worded to fit 26
-HEAD_MAX = HEAD_FIT  # design 0001 section 9 rule 6; 26 since CARD-LINE-LIMIT-FLIP
-
-
-def head(value):
-    """The overlay head: "<word> - <k> of <n> met, Lv <lv>"; a Vendor
-    caused by a missed must check names it instead ("Vendor - no life,
-    Lv 30"). Over HEAD_FIT the ", Lv <lv>" part drops ("Vendor - no move
-    speed"), so the head never clips and a count never reads like a pass."""
-    missed = value.get("missed") or []
-    if value["status"] != "keep" and missed:
-        text = f"{WORD_VENDOR} - no {missed[0]['label']}"
-    else:
-        word = WORD_KEEP if value["status"] == "keep" else WORD_VENDOR
-        text = f"{word} - {value['count']} of {value['of']} met"
-    full = f"{text}, Lv {value['level']}"
-    return full if len(full) <= HEAD_FIT else text
-
-
-def verdict_note(value):
-    k, n, lv = value["count"], value["of"], value["level"]
-    if value["status"] == "keep":
-        return f"Worth keeping: it meets {k} of {n} levelling thresholds for level {lv}."
-    missed = value.get("missed") or []
-    if missed:
-        m = missed[0]
-        return (f"Vendor: it lacks {m['label']} {_n(m['min'])}+, which this levelling "
-                f"rule needs at level {lv}.")
-    need = value["need"]
-    verb = "is" if need == 1 else "are"
-    return (f"Vendor: it meets {k} of {n} levelling thresholds for level {lv}, "
-            f"and {need} {verb} needed.")
-
-
-def met_note(value):
-    met = value.get("met") or []
-    if not met:
-        return None
-    return "Thresholds met: " + ", ".join(f"{r['label']} {_n(r['min'])}+" for r in met) + "."
+    v["missed"] = v.pop("missed_must")
+    if v["best"]:
+        v["best"] = {"text": _line_text(own.mods, v["best"]["key"]), "min": v["best"]["min"]}
+    dps = printed.dps(parsed) if family["id"] == "attack" else None
+    v["dps"] = None if dps is None else round(dps, 1)
+    return v
 
 
 def words(value, card, out):
-    if not isinstance(value, dict):
+    if not isinstance(value, dict) or value.get("status") not in LEVEL_STATUS:
         return
-    status = value.get("status")
-    if status == "no_level":
-        out["notes"].append(NO_LEVEL_NOTE)
-        return
-    if status == "unidentified":
-        out["notes"].append(UNIDENTIFIED_NOTE)
-        return
-    if status not in TONE:
-        return
-    out["word"] = WORD_KEEP if status == "keep" else WORD_VENDOR
-    out["tone"] = TONE[status]
-    out["head"] = head(value)
-    out["answers"] = True
-    out["notes"].append(verdict_note(value))
-    met = met_note(value)
-    if met:
-        out["notes"].append(met)
+    out["word"], out["tone"] = LEVEL_STATUS[value["status"]]
+    out["answers"] = value["status"] in ANSWERS
+    out["head"], notes = head_and_notes(value)
+    out["notes"].extend(notes)

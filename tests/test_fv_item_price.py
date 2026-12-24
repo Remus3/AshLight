@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tc_eval_fixtures import LOW_BUILD_XML, LOW_GLOVES, UNIQUE_STAFF  # noqa: E402
+from tc_eval_fixtures import LOW_BUILD_XML, LOW_GLOVES, RARE_GLOVES, UNIQUE_STAFF  # noqa: E402
 from demo_kit import Demo, ok, state  # noqa: E402
 from waystone_fixtures import RICH  # noqa: E402
 
@@ -104,9 +104,13 @@ def test_demo_core_proved_by_hello(demo):
 
 
 def test_campaign_keep_with_no_build(demo):
-    """Decision 0057: with no build the rare answers keep or vendor from the
-    level-band rule table for the log's level."""
-    answer, ev, pr, card = press(demo, LOW_GLOVES)
+    """Decision 0057: with no build a rare the character can wear answers
+    from the level-band rule table for the log's level; one that needs a
+    higher level gets no levelling word."""
+    _answer, ev, _pr, _card = press(demo, RARE_GLOVES)
+    assert "keep" not in ev["parts"] and ev["text"]["word"] not in ("Keep", "Vendor"), ev["text"]
+    assert ev["error"] == "not yet", ev
+    _answer, ev, pr, card = press(demo, LOW_GLOVES)
     keep = ev["parts"].get("keep") or {}
     assert keep.get("status") in ("keep", "vendor"), ev["parts"]
     assert keep.get("level") == 6, keep
