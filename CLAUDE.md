@@ -338,11 +338,9 @@ checkout runs on the dev port.
 
 ## Public-repo hygiene (guarded push)
 
-- Publishing is ordered (operator orders 2026-11-17 and 2026-11-18;
-  decision 0046 lifts the 2026-11-16 local-only order). The GitHub
-  repository is created private and flipped to public when the gates of
-  `docs/plan/04-go-public.md` hold. Once it exists its address is the one
-  value in tracked `config/public_repo.json`.
+- The GitHub repository is public since 2026-11-27 (operator orders
+  2026-11-17 and 2026-11-18; decision 0046). Its address is the one value
+  in tracked `config/public_repo.json`.
 - Push policy: only `main` and `v<major>.<minor>.<patch>[-<pre>]` release
   tags (on a commit, operator tagger) leave this machine, each
   to the same name on `origin`, always as
@@ -421,7 +419,7 @@ of the HALT check.
 
 ## Session workflow
 
-- Start: read `AL-NEXT-SESSION.txt`, this file, `ROADMAP.md`, `git log -10`;
+- Start: read `AL-NEXT-SESSION.txt`, `ROADMAP.md`, `git log -10`;
   triage `moon_sync_inbox/` with `fleet_inbox.classify()`; list dated
   BLOCKED rows past their date with
   `python tools/roadmap.py blocked --past`; print the
@@ -532,8 +530,8 @@ full text and win on any difference (decision 0110).
   the key complain it returned, real items read as "not an item", or 3
   sessions prove too few.
 - Price check: shares the item-check hotkey; contact only in gitignored
-  config/local.json (write-only, never echoed; default the issues page once
-  public); prices from poe.ninja only, trade as a link (decisions 0015, 0016,
+  config/local.json (write-only, never echoed; default the project's issues
+  page); prices from poe.ninja only, trade as a link (decisions 0015, 0016,
   0017, amended). Reverses if: GGG / poe.ninja drop the contact ask, price
   check needs its own hotkey, or the overlay may fetch.
 - Trade: no trade2 call; the app only builds a trade-search URL the user opens
@@ -715,8 +713,8 @@ full text and win on any difference (decision 0110).
   release.yml stops reading the sums line.
 - Execution model: docs/plan/packages.json (tools/plan_check.py) is the plan
   of record; waves of disjoint files; one integrator per wave writes
-  ROADMAP.md, CLAUDE.md, the hand-off and indexes; 0047-0076 reserved for
-  packages (decision 0077). Reverses if: subsets escape past 10 percent,
+  ROADMAP.md, CLAUDE.md, the hand-off and indexes; 0047-0076 are used
+  package numbers (decision 0077). Reverses if: subsets escape past 10 percent,
   schema 1 cannot express a change, the loop and a session work one row, or
   the kit forbids ungated runs.
 - Ultraplan rulings: Q-01 to Q-28, A-01 to A-03, the LE rulings and R1 to R6
