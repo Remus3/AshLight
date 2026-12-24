@@ -488,16 +488,17 @@ class BuildStore:
             log.exception("tree data unavailable")
             return None
 
-    def take_outputs(self, table=_UNSET):
+    def take_outputs(self, table=_UNSET, build=None):
         """BUILD-NUMBERS-TRUTH: PoB's outputs for a build on another tree
         than the saved one become its stats, so every reader (build view,
         search strings, waystone and campaign checks, Progression) shows
         the numbers of the tree in use. `table`: the outputs already read
-        for the loaded build, else calc_outputs(build) is asked. Returns
-        whether the build changed; no listener fires (the item check does
-        not read these)."""
-        b = self.build
-        if b is None or b.stats or not specfollow.on_other_tree(b):
+        for `build`, else calc_outputs() is asked for the loaded one. They
+        are taken only while the loaded build still has that build's XML
+        (its items and its tree). Returns whether the build changed; no
+        listener fires (the item check does not read these)."""
+        b = self.build if build is None else build
+        if b is None or not specfollow.on_other_tree(b):
             return False
         if table is _UNSET:
             table = _safe(self.calc_outputs, b) if callable(self.calc_outputs) else None
@@ -505,9 +506,10 @@ class BuildStore:
         if not stats:
             return False
         with self._lock:
-            if self.build is not b:
-                return False  # another build came in meanwhile
-            self.build = dataclasses.replace(b, stats=stats)
+            now = self.build
+            if not specfollow.same_build(now, b) or now.stats == stats:
+                return False  # another build came in meanwhile, or no news
+            self.build = dataclasses.replace(now, stats=stats)
         return True
 
     def file_export(self):
@@ -520,8 +522,10 @@ class BuildStore:
         tree_data = self._tree_data(b)
         calc_out = _safe(self.calc_outputs, b) if callable(self.calc_outputs) and b else None
         calc_active = bool(_safe(self.calc_active)) if callable(self.calc_active) else False
-        if self.take_outputs(calc_out) and self.build.raw_xml == b.raw_xml:
-            b = self.build
+        self.take_outputs(calc_out, b)
+        now = self.build
+        if specfollow.same_build(now, b):
+            b = now
         # PoB's saved per-skill DPS belongs to the saved tree too
         split_of = dataclasses.replace(b, raw_xml="") if specfollow.on_other_tree(b) else b
         return {"loaded": b is not None,

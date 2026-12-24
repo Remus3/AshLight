@@ -43,7 +43,7 @@ if str(ROOT) not in sys.path:
 from server.al import paths  # noqa: E402
 from server.al.text.itemcheck import LEVEL_STATUS  # noqa: E402
 from server.al.text.levelling import head_and_notes  # noqa: E402
-from server.al.theorycraft import item, pobtext  # noqa: E402
+from server.al.theorycraft import item, levelrules, pobtext, weights  # noqa: E402
 from server.al.theorycraft.cardparts import keep  # noqa: E402
 
 LEVELS = (1, 10, 21, 40, 60)
@@ -64,6 +64,7 @@ CLASSES.update({f"{h} Hand {w}": (f"{h} Hand {w}s", "attack")
                 for h in ("One", "Two") for w in ("Axe", "Mace", "Sword")})
 GROUP = dict(CLASSES.values())
 GROUP["Quarterstaves"] = "attack"
+GROUP_CLASSES = tuple(GROUP)
 UNIQUE_FILES = {"wand": "Wands", "staff": "Staves", "focus": "Foci", "sceptre": "Sceptres",
                 "bow": "Bows", "crossbow": "Crossbows", "mace": "One Hand Maces",
                 "quiver": "Quivers", "spear": "Spears", "shield": "Shields",
@@ -184,6 +185,35 @@ def skew(rows):
         levels.setdefault(a["group"], set()).add(a["level"])
     rank = {g: {lv: i for i, lv in enumerate(sorted(v))} for g, v in levels.items()}
     return [(a, w * 0.5 ** rank[a["group"]][a["level"]]) for a, w in rows]
+
+
+def caps(data, doc):
+    """{(family, check): [cap per level band, None where it cannot roll]}:
+    the lowest best roll of any class of the family, at the first level of
+    the band (or inside it) where the line rolls. Best rolls only rise with
+    the level, so a `min` at or under the cap can be met at every one."""
+    out = {}
+    for cls in GROUP_CLASSES:
+        family = levelrules.family_for(doc, cls)
+        if family is None or family["need"] is None:
+            continue
+        rows = {}
+        for tags in {frozenset(b["tags"]) for b in data["bases"][cls]}:
+            for a, _w in pool(data["affixes"], tags, 100):
+                for line in a["lines"]:
+                    key, value = weights.stat_key(_RANGE.sub(r"\2", line))
+                    check = next((c for c in family["checks"] if value and value > 0
+                                  and levelrules._match(c, key.lower())), None)
+                    if check:
+                        rows.setdefault(check["id"], []).append((a["level"], value))
+        for check, found in rows.items():
+            cap = out.setdefault((family["id"], check), [None] * len(doc["bands"]))
+            for i, band in enumerate(doc["bands"]):
+                first = max(band["min_level"], min(lv for lv, _v in found))
+                if first <= band["max_level"]:
+                    best = max(v for lv, v in found if lv <= first)
+                    cap[i] = best if cap[i] is None else min(cap[i], best)
+    return out
 
 
 def roll(line, rnd):

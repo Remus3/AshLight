@@ -107,7 +107,8 @@ def test_file_holds_no_item_name_and_no_raw_text(tmp_path):
             assert marker not in text
     doc = json.loads(raw)
     hero = doc["characters"]["Hero"]["slots"]
-    assert set(hero["Gloves"]) == {"class", "rarity", "base", "mods", "n", "printed"}
+    assert set(hero["Gloves"]) == {"class", "rarity", "base", "mods", "n", "printed",
+                                   *wg.RECORDED}
     assert all(isinstance(v, (int, float)) for v in hero["Gloves"]["printed"].values())
     assert hero["Gloves"]["base"] == "Example Gloves"
     assert hero["Weapon 1"]["base"] == "Example Quarterstaff"
@@ -386,7 +387,7 @@ def test_the_store_keeps_the_printed_numbers(tmp_path, name, slot):
     again = _store(tmp_path)  # after a restart
     assert _facts(again.item("Hero", filed).text) == _facts(text)
     raw = (tmp_path / wg.FILE_NAME).read_text(encoding="ascii")
-    for word in ("Test", "Requires", "augmented", "Sockets", "Item Level", "Grants"):
+    for word in ("Test", "Requires", "Sockets", "Item Level"):
         assert word not in raw
 
 
@@ -399,7 +400,8 @@ def test_an_old_entry_without_numbers_still_loads(tmp_path):
     p = item_parser.parse(s.item("Hero", "Weapon 1").text)
     assert p.damage == () and p.attacks_per_second is None and p.unread == []
     assert [m.text for m in p.mods] == ["+5 to Strength"]
-    assert "printed" not in s.worn("Hero")["Weapon 1"]
+    assert set(s.worn("Hero")["Weapon 1"]) == {"class", "rarity", "base", "mods"}
+    assert wg.Baseline(s, "Hero").complete("Weapon 1") is False
     # the next wear writes the numbers of the new item only
     s.wear("Hero", facts.ROBE)
     slots = _store(tmp_path).worn("Hero")
@@ -511,7 +513,9 @@ def _shapes(odd):
         "class": "Bows", "rarity": "RARE", "base": "Short Bow", "n": 1,
         "mods": [{"text": "+5 to Strength", "section": "explicit"}],
         "printed": {"quality": 20, "armour": 1, "damage": [{"type": "fire", "min": 1, "max": 2}],
-                    "flask_recovery": {"life": 5, "mana": 5, "seconds": 3}}}}}}}
+                    "flask_recovery": {"life": 5, "mana": 5, "seconds": 3}},
+        "state": ["corrupted"], "runes": 2, "props": {"Charm Slots": "2"},
+        "lines": ["Runic Ward: 40"]}}}}}
 
     def paths(node, at=()):
         yield at
@@ -595,3 +599,203 @@ def test_a_unique_sceptre_never_goes_with_a_talisman(tmp_path):
     w.wear("Tester", _held("Sceptres").replace("Rare", "Unique"), slot="Weapon 2")
     w.wear("Tester", _held("Talismans"), build=_planned(WILDS))
     assert list(w.worn("Tester")) == ["Weapon 1"]
+
+
+@pytest.mark.parametrize("main,off,node", [("Bows", "Wands", ARCHERY),
+                                           ("Talismans", "Sceptres", WILDS)])
+def test_the_passives_off_hand_is_filed_beside_the_worn_weapon(tmp_path, main, off, node):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    b = _planned(node)
+    w.wear("Tester", _held(main), build=b)
+    first, second = _held(off), _held(off, "b").replace("+5", "+9")
+    w.note_compared("Tester", "Weapon 1", first)  # the check's headline was the other hand
+    assert w.wear("Tester", first, build=b) == "Weapon 2"
+    assert w.wear("Tester", second, build=b) == "Weapon 2"  # a new one replaces the old one
+    assert w.worn("Tester")["Weapon 1"]["class"] == main
+    assert w.wear("Tester", second, slot="Weapon 1", build=b) == "Weapon 1"  # asked for
+    w.wear("Tester", _held(main), build=b)
+    assert w.wear("Tester", first, build=_planned()) == "Weapon 1"  # no such passive
+
+
+def test_a_unique_sceptre_replaces_the_talisman(tmp_path):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held("Talismans"), build=_planned(WILDS))
+    for rarity in ("Unique", "Relic"):
+        text = _held("Sceptres").replace("Rare", rarity)
+        assert w.choose_slot("Tester", text, build=_planned(WILDS)) == "Weapon 1"
+
+
+@pytest.mark.parametrize("off", ["Spears", "Wands"])
+def test_giants_blood_does_not_allow_every_off_hand(tmp_path, off):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held(off), slot="Weapon 2")
+    w.wear("Tester", _held("Two Hand Maces"), build=_planned(GIANTS))
+    assert list(w.worn("Tester")) == ["Weapon 1"]
+
+
+# -- what an item is besides its numbers and modifiers (2026-12-24)
+
+def _all(text):
+    """Everything two items are compared by. The printed numbers count as
+    numbers (_facts): "1,012 (augmented)" and "1012" are one."""
+    p = item_parser.parse(text)
+    props = {k: v for k, v in p.properties.items()
+             if k.lower() not in ("armour", "evasion rating", "energy shield", "spirit",
+                                  "attacks per second") and not k.endswith(" Damage")
+             or any(u["text"].startswith(k + ":") for u in p.unread)}
+    return dict(_facts(text), base=p.base, props=props, runes=p.rune_sockets,
+                flags={k: v for k, v in p.flags.items() if v},
+                unread=[(u["kind"], u["text"]) for u in p.unread],
+                mods=[(m.text, m.section) for m in p.mods])
+
+
+def _full(*sections, cls="Body Armours", rarity="Rare", names=("Test Shelter", "Example Mail")):
+    return facts.item(cls, rarity, list(names), *sections)
+
+
+FULL = [
+    _full("Armour: 90\nRunic Ward: 40 (augmented)", "Sockets: S S ", "Item Level: 20",
+          "+9 to maximum Life", "Corrupted"),
+    _full("Armour: many", "Item Level: 20", "+9 to maximum Life", "Twice Corrupted"),
+    _full("Physical Damage: 4 to 9\nAttacks per Second: 1.2", "Item Level: 20",
+          "Grants Skill: Level 5 Example Bolt", "+9 to maximum Life", "Mirrored",
+          cls="Wands", names=("Test Song", "Example Wand")),
+    _full("Item Level: 20", "Cannot be Frozen", "+9 to maximum Life", "Unmodifiable"),
+    _full("Item Level: 20", "+7% to Cold Resistance (implicit)", "Knocks back.",
+          "Quality (Life Modifiers): +20% (augmented)", "+9 to maximum Life",
+          cls="Rings", names=("Test Band", "Example Ring")),
+    _full("Charm Slots: 2 (augmented)", "Item Level: 20", "+9 to maximum Life",
+          cls="Belts", names=("Test Cord", "Example Belt")),
+    facts.SPEAR, facts.BOW_MULTI, facts.ROBE, facts.SCEPTRE, facts.EXCEPTIONAL, RARE_GLOVES,
+]
+
+
+@pytest.mark.parametrize("text", FULL)
+def test_a_filed_item_reads_back_whole(tmp_path, text):
+    s = _store(tmp_path)
+    slot = s.wear("Hero", text)
+    again = _store(tmp_path)  # after a restart
+    assert _all(again.item("Hero", slot).text) == _all(text)
+    assert wg.Baseline(again, "Hero").complete(slot) is True
+    assert wg.entry_of(wg.item_text(again.entry("Hero", slot))) == again.entry("Hero", slot)
+    raw = (tmp_path / wg.FILE_NAME).read_text(encoding="ascii")
+    assert (item_parser.parse(text).name or "Item Level") not in raw
+
+
+def _magic(name, *sections, cls="Crossbows"):
+    return facts.item(cls, "Magic", [name], *sections)
+
+
+@pytest.mark.parametrize("names", [None, {"makeshift crossbow": "Makeshift Crossbow"}])
+def test_a_stored_magic_base_is_never_parsed_again(tmp_path, names):
+    text = _magic("Tested Makeshift Crossbow of Trial",
+                  "Physical Damage: 7-14\nAttacks per Second: 1.6", "Item Level: 20",
+                  "+9 to Strength\n+9 to Dexterity")
+    pressed = item_parser.parse(text)
+    assert pressed.base == "Makeshift Crossbow"
+    s = _store(tmp_path)
+    s.wear("Hero", text)
+    held = _store(tmp_path).item("Hero", "Weapon 1").text
+    back = item_parser.parse(held, names=names)
+    assert back.base == "Makeshift Crossbow" and back.unread == [] and len(back.mods) == 2
+    assert back.display_name == "Makeshift Crossbow"
+    assert wg.entry_of(held) == s.entry("Hero", "Weapon 1")
+    entry = dict(s.entry("Hero", "Weapon 1"), base=None)  # filed without a base
+    assert item_parser.BASE_LINE not in wg.item_text(entry)
+    assert item_parser.parse(wg.item_text(entry)).base is None
+
+
+def test_a_better_base_list_still_corrects_a_stored_magic_base(tmp_path):
+    s = _store(tmp_path)  # one modifier: the shape can't tell the prefix
+    s.wear("Hero", _magic("Tested Makeshift Crossbow of Trial", "Item Level: 20",
+                          "+9 to Strength"))
+    held = s.item("Hero", "Weapon 1").text
+    assert item_parser.parse(held).base == "Tested Makeshift Crossbow"
+    assert item_parser.parse(held, names={
+        "makeshift crossbow": "Makeshift Crossbow"}).base == "Makeshift Crossbow"
+
+
+def test_a_stored_white_base_keeps_its_first_word(tmp_path):
+    s = _store(tmp_path)
+    s.wear("Hero", facts.item("Gloves", "Normal", ["Exceptional Mitts"], "Armour: 9"))
+    first = s.entry("Hero", "Gloves")["base"]
+    doc = dict(s.entry("Hero", "Gloves"), base="Exceptional Mitts")  # filed with the list
+    assert first == "Mitts"
+    assert item_parser.parse(wg.item_text(doc)).base == "Exceptional Mitts"
+
+
+def test_complete_needs_every_field_of_a_worn_item(tmp_path):
+    s = _store(tmp_path)
+    s.wear("Hero", RARE_GLOVES)
+    doc = json.loads((tmp_path / wg.FILE_NAME).read_text(encoding="ascii"))
+    entry = doc["characters"]["Hero"]["slots"]["Gloves"]
+    for name, bad in [(n, None) for n in wg.RECORDED] + [
+            ("state", ["corrupted", 5]), ("state", ["shiny"]), ("runes", -1), ("runes", True),
+            ("props", {"Ward": 5}), ("props", {"a": "b"}), ("props", {"Ward: 1\nArmour": "2"}),
+            ("lines", ["a\nb"]), ("lines", "x"), ("lines", ["x"] * item_parser.MAX_UNREAD)]:
+        slots = {"Gloves": dict(entry, **{name: bad})}
+        jsonfile.write_json(tmp_path / wg.FILE_NAME, {
+            "schema": 1, "characters": {"Hero": {"n": 1, "slots": slots}}})
+        s = _store(tmp_path)
+        assert name not in s.worn("Hero")["Gloves"], (name, bad)
+        assert wg.Baseline(s, "Hero").complete("Gloves") is False
+    assert wg.Baseline(s, "Hero").complete("Boots") is False
+    assert wg.Baseline(None, "Hero").complete("Gloves") is False
+
+
+def test_an_item_with_too_many_modifiers_is_not_complete(tmp_path):
+    s = _store(tmp_path)
+    mods = "\n".join("+%d to maximum Life" % i for i in range(1, wg.MAX_MODS + 2))
+    assert s.wear("Hero", _full("Item Level: 20", mods)) == "Body Armour"
+    assert wg.Baseline(s, "Hero").complete("Body Armour") is False
+
+
+# -- an entry filed before its corrupted / mirrored state was recorded
+
+BOW = _full("Physical Damage: 20-30\nAttacks per Second: 1.2", "Item Level: 20",
+            "+9 to maximum Life", "Corrupted", cls="Bows", names=("Test Barrage", "Crude Bow"))
+
+
+def _older(tmp_path, text, slot, *drop):
+    entry = {k: v for k, v in wg.entry_of(text).items() if k not in wg.RECORDED + drop}
+    jsonfile.write_json(tmp_path / wg.FILE_NAME, {
+        "schema": 1, "characters": {"Hero": {"n": 1, "slots": {slot: dict(entry, n=1)}}}})
+    s = _store(tmp_path)
+    return wg.Baseline(s, "Hero"), s.item("Hero", slot).text
+
+
+@pytest.mark.parametrize("drop", [(), ("printed",)])
+def test_the_same_item_filed_earlier_is_no_change(tmp_path, drop):
+    base, old = _older(tmp_path, BOW, "Weapon 1", *drop)
+    text, as_is = base.compared("Weapon 1", old + "\n+5 to Strength", BOW)
+    assert as_is is False  # its state is known now: it is the pressed item
+    assert _all(text)["flags"] == {"corrupted": True}
+    assert _all(text)["damage"] == _all(BOW)["damage"]
+    assert text.endswith("\n+5 to Strength")  # a probe line stays
+    assert base.compared("Weapon 1", BOW, BOW) == (BOW, False)
+
+
+def test_another_item_against_an_unknown_state_raises_no_quality(tmp_path):
+    base, old = _older(tmp_path, BOW, "Weapon 1", "printed")
+    new = BOW.replace("Physical", "Quality: +12%\nPhysical").replace("+9 to", "+30 to")
+    assert base.compared("Weapon 1", new, new) == (new, True)
+    text, as_is = base.compared("Weapon 1", old, new)
+    assert as_is is True and item_parser.parse(text).quality == 12  # unknown: no difference
+    # a slot with a whole entry, or none, is left alone
+    s = _store(tmp_path)
+    s.wear("Hero", RARE_GLOVES)
+    base = wg.Baseline(s, "Hero")
+    for slot in ("Gloves", "Boots"):
+        assert base.compared(slot, new, new) == (new, False)
+
+
+def test_a_granted_skill_never_filed_is_unknown_not_absent(tmp_path):
+    wand = _full("Item Level: 20", "Grants Skill: Level 5 Example Bolt", "+9 to maximum Life",
+                 cls="Wands", names=("Test Song", "Example Wand"))
+    base, old = _older(tmp_path, wand, "Weapon 1")
+    assert base.complete("Weapon 1") is False and "Grants" not in old
+    new = wand.replace("+9", "+30")
+    text, _as_is = base.compared("Weapon 1", old, new)
+    assert item_parser.parse(text).properties["Grants Skill"] == "Level 5 Example Bolt"
+    other = new.replace("Example Wand", "Other Wand")  # its own base has its own skill
+    assert "Grants" not in base.compared("Weapon 1", old, other)[0]

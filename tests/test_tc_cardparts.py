@@ -308,7 +308,7 @@ def test_design_section_9_names_the_card_words():
     rule, listed = _s9_rule13()
     words = listed("Mark words:", "; a card part")
     assert words == ["Upgrade", "Sidegrade", "Downgrade", "Not for this build", "Not yet",
-                     "Can't tell", "Keep", "Vendor", "Not checked", "Risky",
+                     "Can't tell", "Better numbers", "Worse numbers", "Keep", "Vendor", "Not checked", "Risky",
                      "No risky mods"]
     assert set(words) == set(WORD_KIT)
     contract = " ".join(cardparts.__doc__.split())

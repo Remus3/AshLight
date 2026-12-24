@@ -86,6 +86,7 @@ FRAME_PREFIX = "ALB1 "
 SCRIPT = Path(__file__).resolve().with_name("bridge.lua")
 DEFAULT_TIMEOUT = 60.0
 DEFAULT_START_TIMEOUT = 120.0
+RETIRE_WAIT_S = 5.0
 # AUDIT pass 2 (P2-B1): the crash-replay list keeps the last item per slot
 # (one entry per distinct text when no slot is named) and at most this many,
 # so item checks over a long session cannot grow it without bound.
@@ -688,6 +689,14 @@ class Bridge:
         self._build = None  # last load_build xml, replayed after a crash
         self._raised = False  # raise_gear_quality was sent since that build
         self._items = []  # set_item args since that build
+        # BUILD-NUMBERS-TRUTH: load, swap and read are separate requests on
+        # one process. A caller holds `sequence` over all of its steps, and
+        # `changes` counts every request that changes the loaded build
+        # (counted before it is sent, so a failed one counts too): a caller
+        # whose count is old must load its build again.
+        self.sequence = threading.RLock()
+        self.changes = 0
+        self._retired = False  # retire(): never starts a process again
 
     @classmethod
     def from_component(cls, environ=None, **kw):
@@ -914,6 +923,25 @@ class Bridge:
                     pass
             self._stop(kill=True)
 
+    def retire(self):
+        """close() for good (shutdown_shared): never starts a process again,
+        so none is left that nobody stops. A load-to-read sequence in flight
+        gets RETIRE_WAIT_S to end with its answer; then the process is
+        killed under it, which ends the call."""
+        self._retired = True
+        got = self.sequence.acquire(timeout=RETIRE_WAIT_S)
+        try:
+            proc = self._proc
+            if not got and proc is not None:
+                try:
+                    proc.kill()  # only the kill: _stop needs the call's lock
+                except OSError:
+                    pass
+            self.close()
+        finally:
+            if got:
+                self.sequence.release()
+
     # -- calls --
 
     def _send(self, cmd, args, timeout):
@@ -983,10 +1011,17 @@ class Bridge:
             for attempt in (1, 2):
                 try:
                     if not self.running():
+                        if self._retired:
+                            raise BridgeUnavailable("calc stopped")
                         metrics.inc("calc.restart" if attempt == 2 else "calc.start")
                         self._start()
                         if cmd != "load_build":  # a new build replaces it
-                            self._replay(timeout)
+                            try:
+                                self._replay(timeout)
+                            except BridgeError:
+                                # never answer from a half-replayed build
+                                self._stop(kill=True)
+                                raise
                     result = self._send(cmd, args, timeout)
                     _count_call(cmd, "ok", t0)
                     return result
@@ -1014,6 +1049,7 @@ class Bridge:
         if not isinstance(xml, str) or not xml.strip():
             raise ValueError("build xml must be non-empty text")
         with self._lock:
+            self.changes += 1
             result = self.request("load_build", xml=xml)
             self._build = xml
             self._raised = False
@@ -1025,20 +1061,25 @@ class Bridge:
         build to the quality it can still reach (PoB's own rule, the one
         set_item applies to its item). Returns how many items changed."""
         with self._lock:
+            self.changes += 1
             result = self.request("raise_gear_quality")
             self._raised = True
             n = result.get("raised") if isinstance(result, dict) else None
             return n if isinstance(n, int) and not isinstance(n, bool) else 0
 
-    def set_item(self, text, slot=None):
+    def set_item(self, text, slot=None, raise_quality=True):
         """Equip an item from its in-game copy text (slot: PoB slot name,
-        else the item's primary slot). Returns {"slot": name}."""
+        else the item's primary slot), raised to the quality it can still
+        reach, or as it prints it. Returns {"slot": name}."""
         if not isinstance(text, str) or not text.strip():
             raise ValueError("item text must be non-empty text")
         args = {"text": text}
         if slot:
             args["slot"] = str(slot)
+        if not raise_quality:
+            args["as_is"] = True
         with self._lock:
+            self.changes += 1
             result = self.request("set_item", **args)
             self._remember(args)
             return result
@@ -1112,9 +1153,13 @@ def peek_shared():
         return _SHARED
 
 
-def shutdown_shared():
+def shutdown_shared(wait=True):
+    """Stop the shared bridge for good. `wait` False: on a thread of its
+    own, for a caller that must not block on a calc call in flight."""
     global _SHARED
     with _SHARED_LOCK:
         b, _SHARED = _SHARED, None
-    if b is not None:
-        b.close()
+    if b is not None and wait:
+        b.retire()
+    elif b is not None:
+        threading.Thread(target=b.retire, daemon=True, name="al-calc-stop").start()

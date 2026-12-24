@@ -13,7 +13,7 @@
 -- client ignores it). One ready frame with id 0 is sent after start.
 --
 -- Commands: "ping", "load_build" {xml}, "raise_gear_quality",
--- "set_item" {text, slot?},
+-- "set_item" {text, slot?, as_is?},
 -- "outputs" {keys?}, "main_skill", "support_fit", "calc_why" {stat}, "quit";
 -- "probe_confinement" is for the
 -- tests only.
@@ -459,7 +459,7 @@ handlers["set_item"] = function(req)
   local text = req.text:gsub("\r\n", "\n")
   local item = new_item(text)
   if not item or not item.base then error("PoB did not recognise the item", 0) end
-  raise_quality(item)
+  if req.as_is ~= true then raise_quality(item) end
   local slotName = req.slot
   if not slotName and item.GetPrimarySlot then slotName = item:GetPrimarySlot() end
   local slot = slotName and build.itemsTab.slots[slotName]

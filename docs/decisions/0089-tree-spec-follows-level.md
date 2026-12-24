@@ -57,3 +57,35 @@ PoB stops selecting the spec from `<Tree activeSpec>` at load (then a
 bridge command through PoB's own SetActiveSpec), real guide exports title
 specs in a shape the rule misreads (fixture first), players want PoB's
 active spec kept (then a setting), or decision 0038's level source changes.
+
+## Amendment 2026-12-24 (BUILD-NUMBERS-TRUTH)
+
+Decision:
+
+1. The PlayerStat and per-skill values saved in the pasted XML belong to the
+   tree they were saved with. On any other tree the followed build carries
+   none of them: the build view, health, search strings, campaign and
+   waystone checks show no number from them. A level 21 character no longer
+   sees 35,532 DPS where Path of Building gives 3,425.
+2. With the calc on, Path of Building's own outputs for the followed build
+   take their place once the build view has asked for them (the request the
+   view already makes; nothing new starts the calc). They are taken only
+   while the loaded build still has the XML they were read for, and a newer
+   table replaces an older one.
+3. Without them the Build card says why there are no numbers. Back on Path
+   of Building's own spec the saved values return.
+4. A level-up on the same tree makes a new build object with the same XML.
+   A press in flight goes on: the XML, not the object, says which build it
+   is. When the tree changes the press starts again by itself.
+5. Item 4 of the decision still holds for the spec pick: no bridge command
+   was added for it. bridge.lua itself did change, for item comparisons
+   (decision 0024, amendment BUILD-NUMBERS-TRUTH of 2026-12-24).
+
+Alternatives: label the saved numbers with their tree (a number ten times
+too high still reads as yours); start the calc for the card (decision 0028
+keeps it for a need).
+
+Why: a number from another tree is wrong for this character, not old.
+
+Reverses if: Path of Building saves outputs per spec, or players on a
+followed tree miss the plan's numbers.

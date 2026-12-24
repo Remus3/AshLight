@@ -42,6 +42,7 @@ from . import runs
 from . import zoneguide
 from .text import itemcheck as check_words
 from .text import setup as setup_words
+from .text.buildlive import printed_pair, rolls_line
 from .text.plural import plural as _plural
 
 # -- caps (plan 03 section 3.4) ------------------------------------------------
@@ -731,10 +732,11 @@ def item_view(snap):
                 # the levelling rule answered: its reason, not "No build"
                 answer = _text(notes[0])
             elif ev.get("error") == "no build loaded" and not _dict(ev.get("parts")).get("uncut"):
-                answer = (check_words.NO_BUILD_PLAY_WORN if ev.get("can_file") is True
+                answer = (check_words.WEAR_PLAY["no build loaded"] if ev.get("can_file") is True
                           else check_words.NO_BUILD_PLAY)
-            elif ev.get("error") == "plan ahead" and ev.get("can_file") is True:
-                answer = check_words.PLAN_AHEAD_PLAY_WORN
+            elif ev.get("error") in check_words.WEAR_PLAY and ev.get("can_file") is True \
+                    and ev.get("error") != "no build loaded":
+                answer = check_words.WEAR_PLAY[ev["error"]]
         # RUN-NO-DEAD-ENDS (research 0042 F20 d): an error card with no item
         # names none (the card hides an empty name), never "Unnamed item"
         name = _name(t.get("item")) or ("" if kind == "error" else "Unnamed item")
@@ -791,9 +793,11 @@ def item_view(snap):
 # -- U: kept checks ---------------------------------------------------------------
 
 def _gain(n):
-    dps, old = _num(n.get("dps_new")), _num(n.get("dps_old"))
-    if dps is not None and old is not None:
-        return f"DPS {dps:g} vs {old:g}"  # by their printed DPS: no points
+    pair = printed_pair(n)
+    if pair:
+        return f"{pair[0]} {pair[1]:g} vs {pair[2]:g}"  # a printed number: no points
+    if rolls_line(n):
+        return "with no loss"
     d = _num(n.get("score_delta"))
     d = 0.0 if d is None else round(float(d), 1)
     if d == 0:
@@ -803,6 +807,16 @@ def _gain(n):
     if n.get("source") in ("pob", "pob_cached"):
         return num + "%"
     return num + (" point" if num in ("+1", "-1") else " points")
+
+
+def _rank(n):
+    """The sort key of an upgrade, best first: a weapon with 20 percent more
+    printed DPS, then the points, then what neither settled."""
+    pair = printed_pair(n)
+    if pair and pair[0] == "DPS" and pair[2] > 0 and pair[1] >= pair[2] * 1.2:
+        return 0, -pair[1] / pair[2]
+    d = None if pair or rolls_line(n) else _num(n.get("score_delta"))
+    return (2, 0) if d is None else (1, -d)
 
 
 def _kept_row(n):
@@ -840,9 +854,10 @@ def kept_view(snap):
         return None
     loaded = up.get("build_loaded") is not False and \
         _dict(snap.get("build")).get("loaded") is True
-    items = [n for n in _dicts(up.get("items")) if _num(n.get("score_delta")) is not None]
+    items = [n for n in _dicts(up.get("items")) if _num(n.get("score_delta")) is not None
+             or printed_pair(n) or rolls_line(n)]
     order = sorted(range(len(items)),
-                   key=lambda i: (-_num(items[i]["score_delta"]),
+                   key=lambda i: (*_rank(items[i]),
                                   -(_num(items[i].get("at")) or float("-inf")), i))
     rows = [_kept_row(items[i]) for i in order[:KEPT_ROWS]] if loaded else []
     while rows and sum(w for _r, w in rows) > WORDS_KEPT:

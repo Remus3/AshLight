@@ -28,6 +28,7 @@ amendment 2026-12-24), first match wins:
 import copy
 import math
 import re
+from itertools import zip_longest
 
 from . import augment as augment_mod
 from . import delta as delta_mod
@@ -161,8 +162,9 @@ def stats_of(parsed):
         if not key:
             continue
         value = 1 if value is None else value
-        prev = next((k for k in out if k.lower() == key.lower()), key)
-        out[prev] = out.get(prev, 0) + value
+        for one in potential_mod.split_key(key):
+            prev = next((k for k in out if k.lower() == one.lower()), one)
+            out[prev] = out.get(prev, 0) + value
     return out
 
 
@@ -232,34 +234,123 @@ _NOT_DEFENCE = re.compile(r"\bflasks?\b|\bleech|\bcosts?\b|per enemy (killed|hit
 # a line whose words do not say if more of it is good: it blocks both ways
 _UNCLEAR = re.compile(r"\b(lose|loses|lost|costs?|cannot|can't|no|enem(y|ies)|taken|instead"
                       r"|sacrifice|converted|bypass|requirements?|curses?)\b", re.I)
-# Path of Building's DPS and EHP never move for these, so a weight of 0 it
-# measured says nothing
-_BLIND = ("+# to spirit", "#% increased spirit", "#% increased movement speed")
+# a line that harms its wearer or may: it blocks both ways too, whatever
+# stat it names, since its words do not say which number is the better one
+_HARM = re.compile(
+    r"\btakes?\b|\btaken\b|\breflected to you\b|\b(instead|sacrifice|suffer|loses?|lost)\b"
+    r"|\bcannot (evade|block|dodge|regenerate|recover|leech|gain|deal|use)\b", re.I)
+# stats of which more is worse: the parser reads "reduced" as a minus
+_WORSE = re.compile(
+    r"\bcosts? \+|^reserves\b|\bchance to be (poisoned|ignited|shocked|frozen|chilled)\b"
+    r"|\b(charges used|(charges|mana) (used|cost)|cost of|attribute requirements"
+    r"|movement speed penalty)\b|\bdamage taken( while .*| over time)?$|^hits against you have"
+    r"|(?<!each )\b(chill|freeze|shock|ignite|bleeding|poison|ailments?|curses|debuffs|stun"
+    r"|exposure|hinder)\b.* on you$", re.I)
+# words of a gain that would else read as unclear
+_PLAINLY_GOOD = re.compile(
+    r"per (?:cursed )?enem(?:y|ies) (?:killed|hit)|cost efficiency|damage taken recouped"
+    r"|damage taken from deflected hits recouped|^cannot be (?!used|equipped|modified)[a-z ]+$"
+    r"|^enemies .*\btake\b.*", re.I)
+
+
+def _sense(key):
+    """1 when more of a line is better, -1 when it is worse, 0 when its
+    words do not say."""
+    words = _PLAINLY_GOOD.sub("", key)
+    if _WORSE.search(words):
+        return -1
+    return 0 if _UNCLEAR.search(words) or _HARM.search(words) else 1
 
 
 def _counts(key):
-    return profile_mod.is_offence(key) or (bool(_DEFENCE.search(key))
-                                           and not _NOT_DEFENCE.search(key))
+    if profile_mod.is_offence(key):
+        return True
+    return not _NOT_DEFENCE.search(key) and bool(_DEFENCE.search(key))
+
+
+def _harms(side, low):
+    """True for a line of `side` that is no plain gain: words that harm, a
+    number that points the worse way, or no number at all."""
+    if low not in side.lines:
+        return False
+    key, value = side.lines[low]
+    words = _PLAINLY_GOOD.sub("", key)
+    return bool(words.strip()) and bool(
+        low in side.plain or value * _sense(key) < 0
+        or (_HARM.search(words) and not _WORSE.search(words)))
+
+
+# lines no gem of the build can use (profile.idle_kinds): they never block
+_IDLE = {"minion": re.compile(r"\+# to level of all minion skills", re.I),
+         "trap": re.compile(r"\+# to level of all trap skills", re.I),
+         "allies": re.compile(r"allies in your presence .*", re.I)}
+
+
+def _idle_marks(weights):
+    """The `known` marks of a weights document's idle line kinds."""
+    kinds = weights.get("idle") if isinstance(weights, dict) else None
+    return {"idle:" + k for k in kinds or () if k in _IDLE} \
+        if isinstance(kinds, (list, tuple)) else set()
+
+
+def _idle(key, known):
+    return any("idle:" + k in known and p.fullmatch(key) for k, p in _IDLE.items())
+
+
+def _judged(key, known, gate, *sides):
+    """True for a line that can't turn a verdict round: it has a weight, it
+    is a gain that does not matter (light radius), or a printed number
+    holds it. `sides`: the items, for the lines that are no gain."""
+    return (key.lower() in known or gate.held(key)
+            or not (_counts(key) or any(_harms(s, key.lower()) for s in sides))
+            or _idle(key, known))
+
+
+_GRANTS = "grants skill:"
+_CHARMS = "charm slots"
+
+
+def _granted(parsed):
+    """(name, level) of the skill an item states it grants, or None. A
+    build's own text has it among the implicits."""
+    text = next((v for k, v in parsed.properties.items() if k.lower() == "grants skill"), None)
+    text = text or next((m.text[len(_GRANTS):] for m in parsed.mods
+                         if m.text.lower().startswith(_GRANTS)), "")
+    m = re.match(r"\s*(?:Level (\d+) )?(.+)", text)
+    return (m.group(2).strip(), _int(int(m.group(1))) if m.group(1) else None) if m else None
 
 
 class _Side:
-    """One item of a comparison: parsed text and its stats."""
+    """One item of a comparison: parsed text and its stats. `complete`:
+    its text holds the granted skill, the sockets, the flags and the lines
+    that did not parse (a worn item filed by an older version lacks them).
+    `planned`: a build's own text, which may leave out the skill and the
+    sockets: absent is then unknown."""
 
-    def __init__(self, parsed):
+    def __init__(self, parsed, complete=True, planned=False):
         self.parsed = parsed
+        self.complete = complete
+        self.planned = planned
+        self.skill = _granted(parsed)
         self.stats = stats_of(parsed)
         self.unique = parsed.rarity == "UNIQUE"
         # every line that can matter, a dropped one (no number, so the
         # parser could not tell it from flavour text) included
         self.lines = {}
+        # the ones with no number, help text left out
+        self.plain = {(weights_mod.stat_key(m.text)[0] or "").lower() for m in parsed.mods
+                      if not m.values and not item_parser.HELP_RE.match(m.text)}
         for key, value in self.stats.items():
-            self.lines[key.lower()] = (key, value)
+            if not key.lower().startswith(_GRANTS):  # self.skill holds it
+                self.lines[key.lower()] = (key, value)
         for u in parsed.unread:
             if u.get("kind") != "line":
                 continue
             key, value = weights_mod.stat_key(u.get("text"))
             if key:
                 self.lines.setdefault(key.lower(), (key, 1 if value is None else value))
+                if value is None and not item_parser.HELP_RE.match(u["text"]):
+                    self.plain.add(key.lower())
 
 
 def _unscored(new, old, known, gate):
@@ -269,27 +360,281 @@ def _unscored(new, old, known, gate):
     up, down = [], []
     for low in sorted(set(new.lines) | set(old.lines)):
         key = (new.lines.get(low) or old.lines.get(low))[0]
-        if low in known or not _counts(key) or gate.held(key):
+        if _judged(key, known, gate, new, old):
             continue
         d = new.lines.get(low, (key, 0))[1] - old.lines.get(low, (key, 0))[1]
         if not d:
             continue
         row = (key, low in new.lines, low in old.lines)
-        clear = not _UNCLEAR.search(key)
-        if d > 0 or not clear:
+        plain = low in new.plain or low in old.plain
+        sense = _sense(key) if _counts(key) or not plain else 0
+        if d * sense >= 0:
             up.append(row)
-        if d < 0 or not clear:
+        if d * sense <= 0:
             down.append(row)
     return up, down
 
 
-def _settle(raw, new, old, known, gate):
+# a line that reads better with a higher number but is not, beside _UNCLEAR
+_BACKWARDS = re.compile(r"\b(reduced|less|penalty|used|on you|duration|reflect\w*|evade)\b"
+                        r"|-\s?\d", re.I)
+
+
+# a number with its sign; the hyphen of "2-4" is no sign
+_SIGNED = re.compile(r"(?<![\w.)%])[+-]?\d+(?:\.\d+)?|\d+(?:\.\d+)?")
+
+
+def _all_lines(side):
+    """{the line with its numbers blanked: (its stat key, [every signed
+    number, summed by position])} of all lines of an item, scored or not.
+    "increased" and "reduced" stay two lines."""
+    out = {}
+    texts = [m.text for m in side.parsed.mods] + [
+        u.get("text") for u in side.parsed.unread if u.get("kind") == "line"]
+    for text in texts:
+        stat = weights_mod.stat_key(text)[0]
+        if not stat:
+            continue
+        text = item_parser.strip_rolls(text)
+        blank = " ".join(_SIGNED.sub("#", text).lower().split())
+        had = out.get(blank, (stat, []))[1]
+        nums = [float(n) for n in _SIGNED.findall(text)]
+        out[blank] = (stat, [x + y for x, y in zip_longest(nums, had, fillvalue=0)])
+    return out
+
+
+def _line_diffs(new, old, skip=None):
+    """The differences of every line, checked item minus the other; None
+    when a differing line does not say which side is better. `skip(stat
+    key)`: lines left out."""
+    la, lb = _all_lines(new), _all_lines(old)
+    diffs = []
+    for blank in set(la) | set(lb):
+        stat = (la.get(blank) or lb.get(blank))[0]
+        va, vb = la.get(blank, (stat, []))[1], lb.get(blank, (stat, []))[1]
+        if (blank in la and blank in lb and va == vb) or (skip is not None and skip(stat)):
+            continue
+        words = _PLAINLY_GOOD.sub("", blank)
+        if not (va or vb) or min(va + vb) < 0 or _UNCLEAR.search(words) \
+                or _BACKWARDS.search(words) or _HARM.search(words) or _WORSE.search(words):
+            return None
+        diffs += [x - y for x, y in zip_longest(va, vb, fillvalue=0)]
+    return diffs
+
+
+def _unread_facts(parsed):
+    """The property lines that did not parse, as a set of (kind, text)."""
+    return {(u.get("kind"), u.get("text")) for u in parsed.unread
+            if u.get("kind") not in ("line", "requirement", "recovery")}
+
+
+def _skill_diff(new, old):
+    """The levels between the one skill both items grant (0 for none on
+    both), None when it is another skill or a level is not known."""
+    a, b = new.skill, old.skill
+    if a == b:
+        return 0
+    if not a or not b or a[0].lower() != b[0].lower() or None in (a[1], b[1]):
+        return None
+    return a[1] - b[1]
+
+
+def _whole(side):
+    """True when a fact the item does not state is one it does not have."""
+    return side.complete and not side.planned
+
+
+def _fact_diffs(new, old, used):
+    """The same for what an item states beside its lines: rune sockets, charm
+    slots, a shield's block chance, a granted skill, and that it can still
+    be changed. None when a fact is unknown, or one side has a property line
+    the other does not."""
+    if not (new.complete and old.complete):
+        return None
+    a, b = new.parsed, old.parsed
+    if _unread_facts(a) != _unread_facts(b):
+        return None
+    level = _skill_diff(new, old)
+    # another, a lost or a gained skill: only against what it could turn round
+    skill = [-w for w in _skill_ways(new, old, used)] if level is None else [level]
+    pairs = [printed_mod.block(a, b, _whole(old)),
+             printed_mod.pair(a, b, _CHARMS, _whole(old))]
+    return skill + [a.rune_sockets - b.rune_sockets,
+                    printed_mod.fixed(b) - printed_mod.fixed(a)] + [
+                        p[0] - p[1] for p in pairs if p]
+
+
+def _skill_names(side):
+    """{"skill_new"} or {"skill_old"} text of a granted skill, None for none."""
+    if side.skill is None:
+        return None
+    name, level = side.skill
+    return name if level is None else "level %d %s" % (level, name)
+
+
+def _skill_ways(new, old, used):
+    """The verdicts (1 upgrade, -1 downgrade, 0 about the same) a granted
+    skill could turn round (adjudicator ruling 2026-12-24). `used`: lower
+    names of the skills the loaded build uses, None when not known."""
+    a, b = new.skill, old.skill
+    if a == b or (b is None and old.planned):
+        return ()
+    if a is None or b is None:
+        return (1, 0) if a is None else (-1, 0)
+    if a[0].lower() == b[0].lower():
+        level = _skill_diff(new, old)
+        if level is None:
+            return (1, 0, -1)
+        return (1, 0) if level < 0 else (-1, 0) if level else ()
+    if used is None:
+        return (1, 0, -1)
+    lost, gained = b[0].lower() in used, a[0].lower() in used
+    return (1,) * lost + (-1,) * gained + (0,) * (lost or gained)
+
+
+def _fact_reason(way, new, old, used):
+    """(reason, reason_data) when a fact the points never hold could turn a
+    verdict round: `way` 1 an upgrade (the checked item lacks it), -1 a
+    downgrade, 0 about the same. None when none does, or when one item's
+    facts are not known: a loss that was not read is never claimed."""
+    if not (new.complete and old.complete):
+        return None
+    # a filled socket's rune line is scored, an empty one is not: sockets
+    # count when both the total and the empty ones differ the same way
+    a, b = new.parsed.rune_sockets, old.parsed.rune_sockets
+    empty = augment_mod.free_sockets(new.parsed) - augment_mod.free_sockets(old.parsed)
+    if (a - b) * empty > 0 and (a - b) * way <= 0 \
+            and not (old.planned and old.parsed.sockets is None):
+        return "sockets", {"sockets_new": a, "sockets_old": b}
+    charms = printed_mod.pair(new.parsed, old.parsed, _CHARMS, _whole(old))
+    if charms and charms[0] != charms[1] and (charms[0] - charms[1]) * way <= 0:
+        return "charms", {"charms_new": int(charms[0]), "charms_old": int(charms[1])}
+    a, b = _unread_facts(new.parsed), _unread_facts(old.parsed)
+    for reason, lines, need in (("unread_old", b - a, way >= 0), ("unread_new", a - b, way <= 0)):
+        if lines and need:
+            return reason, {"stat": min(lines)[1]}
+    # last, so a skill is named only when nothing else blocks
+    if way in _skill_ways(new, old, used):
+        return "skill", _skill_data(way, new, old, used)
+    return None
+
+
+def _skill_data(way, new, old, used):
+    """reason_data of a blocking granted skill. "numbers" says what the
+    scored numbers are (a card word, never a verdict: decision 0014,
+    2026-12-24); the text module words the rest."""
+    data = {"skill_new": _skill_names(new), "skill_old": _skill_names(old)}
+    for side, granted in (("new", new.skill), ("old", old.skill)):
+        if granted:
+            data["name_" + side], data["level_" + side] = granted
+    if way:
+        data["numbers"] = "better" if way > 0 else "worse"
+    names = [s.skill[0] for s in (old, new) if s.skill]
+    if len({n.lower() for n in names}) == len(names):  # one skill is not lost or gained
+        data["uses"] = [n for n in names if n.lower() in (used or ())]
+    return data
+
+
+def _swap_note(verdict, new, old):
+    """reason_data of a passed swap to another skill: the build uses neither
+    side that is at stake, and the card says which."""
+    if not (new.complete and old.complete and new.skill and old.skill) \
+            or new.skill[0].lower() == old.skill[0].lower():
+        return {}
+    unused = new.skill[0] if verdict == DOWNGRADE else old.skill[0]
+    return {"skill_new": _skill_names(new), "skill_old": _skill_names(old),
+            "skill_unused": unused}
+
+
+def _toward(*parts):
+    """The ways (1, -1) no difference speaks against; () for a None part."""
+    if any(p is None for p in parts):
+        return ()
+    return tuple(w for w in (1, -1) if all(d * w >= 0 for p in parts for d in p))
+
+
+def _number_diffs(pair):
+    a, b = pair
+    return [a.get(k, 0) - b.get(k, 0) for k in set(a) | set(b)]
+
+
+def _ways(new, old, slot, used=None):
+    """The directions nothing on the two items speaks against, as a subset
+    of (1, -1): 1 when the checked item is equal or better in every printed
+    number (as printed, and at the quality it can reach) and on every line,
+    -1 when it is equal or worse; () when they can't be compared. `used`:
+    see _skill_ways."""
+    if new.unique or old.unique or not printed_mod.comparable(new.parsed, old.parsed):
+        return ()
+    pair = [printed_mod.numbers(s.parsed, slot) for s in (new, old)]
+    if None in pair:
+        return ()
+    at = printed_mod.at_reach(new.parsed, old.parsed, slot)
+    # quality whose effect is not known: only the side with less of it wins
+    quality = _number_diffs(at) if at else [(old.parsed.quality or 0) - (new.parsed.quality or 0)]
+    return _toward(_number_diffs(pair), quality, _line_diffs(new, old),
+                   _fact_diffs(new, old, used))
+
+
+def _over(new, old):
+    """True when two values differ by more than the sidegrade percent."""
+    return abs(new - old) > abs(old) * weights_mod.DEFAULT_SIDEGRADE["pct"] / 100.0
+
+
+def _in_everything(raw, new, old, known, gate, slot, used):
+    """The answer when one of two comparable items is equal or better in
+    everything, else None. Nothing visible speaks for the other copy, so
+    neither the DPS band nor an unscored line can turn it round."""
+    ways = _ways(new, old, slot, used)
+    if not ways or raw == {(1,): DOWNGRADE, (-1,): UPGRADE}.get(ways):
+        return None
+    if len(ways) == 2:
+        return SIDEGRADE, None, gate.quality_data()
+    v = UPGRADE if ways == (1,) else DOWNGRADE
+    shown = gate.dps and not gate.same_weapon and _PRINTED_DPS in known
+    if raw == v:
+        # the points say it; the DPS only when it says so by itself
+        return v, None, gate.data() if shown and gate.dps_way() == ways[0] \
+            else gate.quality_data()
+    a, b = printed_mod.at_reach(new.parsed, old.parsed, slot) or [
+        printed_mod.numbers(s.parsed, slot) for s in (new, old)]
+    if shown and _over(a["dps"], b["dps"]) and _over(*gate.dps):
+        return v, None, gate.data()
+    damage = gate.dps is not None and not gate.same_weapon
+    judged = (_PRINTED_DPS in known or not gate.dps) and any(
+        _over(a.get(k, 0), b.get(k, 0)) for k in set(a) | set(b))
+    judged = judged or bool(_skill_diff(new, old)) or bool(gate.block and _over(*gate.block))
+    for low in set(new.lines) | set(old.lines):
+        key = (new.lines.get(low) or old.lines.get(low))[0]
+        if _judged(key, known, gate, new, old) or not _over(
+                *(s.lines.get(low, (key, 0))[1] for s in (new, old))):
+            continue
+        if _PRINTED_DPS not in known and profile_mod.is_offence(key):
+            damage = True  # a minion build: damage lines settle nothing
+        else:
+            judged = True
+    if judged:
+        moved = gate.against(ways[0] * -1)
+        if moved and moved["defence"] in a and not _over(
+                a[moved["defence"]], b[moved["defence"]]):
+            moved = None  # its quality alone moved it
+        return v, None, moved or dict(every="better" if v == UPGRADE else "worse",
+                                      **gate.quality_data())
+    return None if damage and _PRINTED_DPS not in known else (
+        SIDEGRADE, None, gate.quality_data())
+
+
+def _settle(raw, new, old, known, gate, slot, delta, used=None):
     """Rulings 3 and 12: (verdict, reason, reason_data) with the calc off,
-    from the points verdict `raw`."""
+    from the points verdict `raw` and the points difference `delta`."""
     if new.unique or old.unique:
         return UNSURE, "unique", {}
     if gate.refuse:
         return UNSURE, gate.refuse, {}
+    sure = _in_everything(raw, new, old, known, gate, slot, used)
+    # "about the same" beside a skill that could matter is no answer
+    if sure and (sure[0] != SIDEGRADE or 0 not in _skill_ways(new, old, used)):
+        return sure[0], sure[1], dict(sure[2], **_swap_note(sure[0], new, old))
     data = gate.data()
     if gate.mixed:
         return UNSURE, "dps_mixed", data
@@ -300,24 +645,34 @@ def _settle(raw, new, old, known, gate):
             return UNSURE, "dps_mixed", data
         v = UPGRADE if way > 0 else DOWNGRADE
     moved = gate.against({UPGRADE: 1, DOWNGRADE: -1}.get(v, 0))
-    if moved:
-        return UNSURE, "defence_conflict", dict(data, **moved)
     up, down = _unscored(new, old, known, gate)
+    if moved:
+        way = printed_mod.tie_way(new.parsed, old.parsed, slot, gate) if v == SIDEGRADE else 0
+        # no other line may be lower: the defence is all that differs against
+        if way and delta * way >= 0 and way in _toward(
+                _line_diffs(new, old, gate.held), _fact_diffs(new, old, used)):
+            v = UPGRADE if way > 0 else DOWNGRADE
+            return v, None, dict(moved, **_swap_note(v, new, old))
+        return UNSURE, "defence_conflict", dict(data, **moved)
     rows = {UPGRADE: down, DOWNGRADE: up}.get(v, up + down)
     if rows:
         on_new, on_old = any(r[1] for r in rows), any(r[2] for r in rows)
         reason = ("unread_both" if on_new and on_old
                   else "unread_new" if on_new else "unread_old")
         return UNSURE, reason, {"stat": rows[0][0]}
-    return v, None, data if gate.dps and not gate.same_weapon else {}
+    fact = _fact_reason({UPGRADE: 1, DOWNGRADE: -1}.get(v, 0), new, old, used)
+    if fact:
+        return (UNSURE,) + fact
+    return v, None, dict(data if gate.dps and not gate.same_weapon else gate.quality_data(),
+                         **_swap_note(v, new, old))
 
 
 def _equipped(item):
     return {"name": item.name, "base": item.base, "rarity": item.rarity}
 
 
-def _side_of(item):
-    return _Side(item_parser.parse(item.text or ""))
+def _side_of(item, complete=True, planned=False):
+    return _Side(item_parser.parse(item.text or ""), complete, planned)
 
 
 def _rows(new_stats, old_stats, table, gate=None):
@@ -346,11 +701,12 @@ def _comp(slot, old_item, old_score, delta, rows):
             "verdict": None, "reason": None, "reason_data": {}, "stats": rows}
 
 
-def _compare(slot, new, old_item, table, known, band):
+def _compare(slot, new, old_item, table, known, band, facts):
     """One slot compared with the calc off. `band(delta, old_score)` gives
-    the points verdict; `known`: _known() of the weights in `table`."""
-    old = _side_of(old_item)
-    gate = printed_mod.compare(new.parsed, old.parsed, slot)
+    the points verdict; `known`: _known() of the weights in `table`;
+    `facts`: _facts() of the other item."""
+    old = _side_of(old_item, facts["complete"], facts["planned"])
+    gate = printed_mod.compare(new.parsed, old.parsed, slot, _whole(old))
 
     def points(stats):
         return score({k: v for k, v in stats.items() if not gate.out_of_points(k)}, table)
@@ -358,8 +714,11 @@ def _compare(slot, new, old_item, table, known, band):
     old_score = points(old.stats)
     delta = round(points(new.stats) - old_score, 4)
     c = _comp(slot, old_item, old_score, delta, _rows(new.stats, old.stats, table, gate))
+    for row in c["stats"]:
+        if not row["weighted"] and _idle(row["key"], known):
+            row["idle"] = True  # shown as "not counted for your skills"
     c["verdict"], c["reason"], c["reason_data"] = _settle(
-        band(delta, old_score), new, old, known, gate)
+        band(delta, old_score), new, old, known, gate, slot, delta, facts["used"])
     return c
 
 
@@ -378,7 +737,7 @@ def _int(value):
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def plan_ahead(build, level):
+def too_high(build, level):
     """True when `build` is planned more than PLAN_LEVELS above the
     character: its gear is no comparator and no calc runs against it.
     False when either level is unknown."""
@@ -386,10 +745,18 @@ def plan_ahead(build, level):
     return plan is not None and mine is not None and plan - mine > PLAN_LEVELS
 
 
+def plan_ahead(build, level):
+    """too_high() for the player's words: a Kindler stage (its level is
+    where it ends) is not ahead from its `current_from` level on
+    (decision 0096, STARTER-PLAN item 7)."""
+    since = _int(getattr(build, "current_from", None))
+    return too_high(build, level) and (since is None or level < since)
+
+
 def plan_item(build, slot, level):
     """The build's planned item of a slot when it is a comparator for a
     character of `level`, else None."""
-    if build is None or plan_ahead(build, level):
+    if build is None or too_high(build, level):
         return None
     item = build.equipped(slot)
     if item is None:
@@ -405,6 +772,10 @@ class _Ref:
     def __init__(self, build, baseline, level):
         self.build, self.baseline, self.level = build, baseline, level
         self.ahead = plan_ahead(build, level)
+        self.high = too_high(build, level)
+        # a plan far ahead is no evidence of what the player casts now
+        self.used = None if self.high or build is None else _used_skills(build)
+        self.idle = set()  # _idle_marks() of the weights in use
 
     def worn(self, slot):
         return self.baseline.worn(slot) if self.baseline is not None else None
@@ -420,6 +791,33 @@ class _Ref:
         if self.worn(slot) is not None:
             return SOURCE_WORN
         return SOURCE_PLAN if self.plan(slot) is not None else None
+
+
+def _complete(ref, slot):
+    """False for a worn item whose stored entry may lack facts."""
+    if ref.source(slot) != SOURCE_WORN:
+        return True
+    ask = getattr(ref.baseline, "complete", None)
+    return bool(ask(slot)) if callable(ask) else False
+
+
+def _facts(ref, slot):
+    """What _compare() knows about the item in `slot` beside its text."""
+    return {"complete": _complete(ref, slot), "planned": ref.source(slot) == SOURCE_PLAN,
+            "used": ref.used}
+
+
+def _used_skills(build):
+    """Lower names of the enabled gems of a build's enabled groups, granted
+    ones included; None when there is no list or one gem has no name."""
+    names = set()
+    for group in getattr(build, "skills", None) or ():
+        for gem in group.gems if group.enabled else ():
+            if gem.enabled and (not gem.name or gem.name == gem.skill_id):
+                return None
+            if gem.enabled:
+                names.add(gem.name.lower())
+    return names or None
 
 
 def _block(parsed, level):
@@ -504,6 +902,17 @@ def _best_pob(comps):
     return max(comps, key=lambda c: (not c.get("weapon_unusable"), c["score_delta"]))
 
 
+# reason_data keys of a trusted verdict the points did not settle
+SETTLED = ("dps_new", "dps_old", "defence", "def_new", "def_old", "every")
+
+
+def by_points(result):
+    """True when the points settled a result's answer, so its score_delta
+    can stand beside the word."""
+    data = result.get("reason_data") or {}
+    return not result.get("reason") and not any(k in data for k in SETTLED)
+
+
 def _headline(out, best):
     out.update(slot=best["slot"], verdict=best["verdict"], reason=best["reason"],
                reason_data=dict(best["reason_data"]), score_delta=best["score_delta"])
@@ -560,11 +969,18 @@ def _mods_stage(out, rows, new, calc, build, blend, cache=None):
     return _pob_out(out, comps, best, new.stats, table, mod_weights)
 
 
+# damage lines PoB can read as 0 and still be wrong about in play: Spirit, a
+# condition its build does not tick, and what an ally or minion deals
+_ZERO_UNSURE = re.compile(r"\b(spirit|while|if|when|recently|against|during|enem(y|ies)"
+                          r"|minions?|allies|companions?)\b", re.I)
+
+
 def _cached_known(weights):
-    """_known() of weights PoB measured: a 0 for a stat its DPS and EHP
-    never move for was not judged."""
+    """_known() of weights PoB measured. A 0 is a judgement for a plain
+    damage line only: life regeneration, Spirit or movement speed may matter
+    and still never move PoB's DPS and EHP."""
     return {k.lower() for k, w in weights.items()
-            if w or k.lower() not in _BLIND} | {_PRINTED_DPS}
+            if w or (profile_mod.is_offence(k) and not _ZERO_UNSURE.search(k))} | {_PRINTED_DPS}
 
 
 def _pob_band(delta, _old_score):
@@ -582,8 +998,9 @@ def _cached(out, build, slots, new, cache, blend, notice, ref):
         if not w:
             return False
         tables[s] = (w, weights_mod.lookup(w))
-    comps = [_compare(s, new, ref.equipped(s), tables[s][1], _cached_known(tables[s][0]),
-                      _pob_band) for s in slots]
+    comps = [_compare(s, new, ref.equipped(s), tables[s][1],
+                      _cached_known(tables[s][0]) | ref.idle, _pob_band, _facts(ref, s))
+             for s in slots]
     best = _best(comps)
     w, table = tables[best["slot"]]
     _headline(out, best)
@@ -604,6 +1021,11 @@ def _marks(out, ref, new, known, side, block, rows=None):
     "later" everywhere."""
     for c in out["comparisons"]:
         c["source"] = ref.source(c["slot"])
+        if c["source"] == SOURCE_PLAN and not c.get("weapon_unusable") \
+                and ref.baseline is not None and ref.baseline.hands_clash(c["slot"], new.parsed):
+            # the plan's other hand is not the player's: using this item
+            # means changing the weapon too
+            c.update(verdict=UNSURE, reason="hands_clash", reason_data={})
     out["plan"] = None
     best = next(c for c in out["comparisons"] if c["slot"] == out["slot"])
     plan = ref.plan(out["slot"])
@@ -621,8 +1043,9 @@ def _marks(out, ref, new, known, side, block, rows=None):
             weights = out["mod_weights"].get("weights") or {}
             cached = source == pobweights.SOURCE_CACHED
             p = _compare(best["slot"], new, plan, weights_mod.lookup(weights),
-                         _cached_known(weights) if cached else known,
-                         _pob_band if cached else side)
+                         _cached_known(weights) | ref.idle if cached else known,
+                         _pob_band if cached else side,
+                         {"complete": True, "planned": True, "used": ref.used})
     for c in out["comparisons"] + ([p] if p else []):
         _apply_block(c, block)
     _headline(out, best)
@@ -633,6 +1056,8 @@ def _marks(out, ref, new, known, side, block, rows=None):
 
 
 STAGE_WEIGHTS, STAGE_POB, STAGE_MODS = "weights", "pob", "mods"
+NOTICE_PLAN_AHEAD = "plan_ahead"  # the build is too far above to measure
+NOTICE_STAGE_LATER = "stage_later"  # a current plan stage ends too high
 STAGE_AUGMENT = "augment"  # TC-AUGMENT-WHATIF (decision 0093)
 STAGES = (STAGE_WEIGHTS, STAGE_POB, STAGE_MODS)  # the stages of every calc press
 
@@ -710,10 +1135,14 @@ def stages(item_text, build, weights=None, slot=None, calc=None, blend=None,
     last stage always equals evaluate(). Closing the generator early makes
     no further calc call. Same arguments as evaluate()."""
     ref = _Ref(build, baseline, level)
-    if ref.ahead:
-        calc = cache = None  # nothing is measured against a plan ahead
+    notice = delta_mod.NOTICE_OFF if calc is None else None
+    if ref.high:
+        # nothing is measured against a plan that high, calc set up or not,
+        # and the card says so
+        notice = NOTICE_PLAN_AHEAD if ref.ahead else NOTICE_STAGE_LATER
+        calc = cache = None
     final, (base, parsed, new, slots, known, side, block) = _evaluate(
-        item_text, build, weights, slot, calc, ref)
+        item_text, build, weights, slot, notice, ref)
     if final is not None:
         yield STAGE_WEIGHTS, _finish(final, parsed)
         return
@@ -812,14 +1241,15 @@ def _failed(base, err, build, slots, new, cache, blend, ref):
     return _weights_result(out, build, slots, new, cache, blend, ref)
 
 
-def _evaluate(item_text, build, weights, slot, calc, ref):
+def _evaluate(item_text, build, weights, slot, notice, ref):
     """(final, (base, parsed, new, slots, known, side, block)). `final` is
     the whole result when nothing is compared; else None and `base` is the
     hand-weight result the stages start from, before _marks(). `ref`: the
     _Ref that answers equipped(slot)."""
     stat_weights, bands = _weights_of(weights)
     table = weights_mod.lookup(stat_weights)
-    known = _known(weights)
+    ref.idle = _idle_marks(weights)
+    known = _known(weights) | ref.idle
     parsed = item_parser.parse(item_text)
 
     def side(delta, old_score):
@@ -829,13 +1259,14 @@ def _evaluate(item_text, build, weights, slot, calc, ref):
            "slot": None, "slots": [], "score": None, "score_delta": None,
            "comparisons": [], "unweighted": [], "plan": None,
            "build_loaded": build is not None, "plan_ahead": ref.ahead,
+           "calc_waits": ref.high,
            "item": {"item_class": parsed.item_class, "rarity": parsed.rarity,
                     "name": parsed.name, "base": parsed.base,
                     "item_level": parsed.item_level, "flags": dict(parsed.flags),
                     "mods": [m.to_dict() for m in parsed.mods]},
            "warnings": list(parsed.warnings),
            "calc": {"source": delta_mod.SOURCE_WEIGHTS,
-                    "notice": delta_mod.NOTICE_OFF if calc is None else None},
+                    "notice": notice},
            "mod_weights": {"source": "hand", "weights": dict(stat_weights)}}
 
     def stop(error, reason=None, data=None):
@@ -867,7 +1298,8 @@ def _evaluate(item_text, build, weights, slot, calc, ref):
         if ref.ahead:
             return stop("plan ahead", None, {"plan_level": build.level, "level": ref.level})
         return stop("slot unknown")
-    comps = [_compare(s, new, ref.equipped(s), table, known, side) for s in slots]
+    comps = [_compare(s, new, ref.equipped(s), table, known, side, _facts(ref, s))
+             for s in slots]
     out.update(ok=True, comparisons=comps)
     _headline(out, _best(comps))
     return None, (out, parsed, new, slots, known, side, block)

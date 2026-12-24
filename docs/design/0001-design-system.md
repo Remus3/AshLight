@@ -859,8 +859,8 @@ Generation rules:
     shows only after the opt-in and is named before the quiet-log state.
 13. Item check card words (TC-CARD-PARTS; review TCP-8). Mark words: the
     word that pairs the verdict mark is one of `Upgrade`, `Sidegrade`,
-    `Downgrade`, `Not for this build`, `Not yet`, `Can't tell`, `Keep`,
-    `Vendor`, `Not checked`, `Risky`, `No risky mods`; a card part that
+    `Downgrade`, `Not for this build`, `Not yet`, `Can't tell`,
+    `Better numbers`, `Worse numbers`, `Keep`, `Vendor`, `Not checked`, `Risky`, `No risky mods`; a card part that
     needs a new word adds it here first. What each word claims is in the
     amendment 2026-12-23 below. Tones: the mark's tone, the
     overlay card's verdict edge, is one of `cardparts.TONES`: `upgrade`,
@@ -935,8 +935,8 @@ Generation rules:
 - Glance rule (F-095, TD-17): a card's first line starts with its answer,
   inside the 26-character clip: the verdict word on an item check card
   (one of the section 9 rule 13 mark words: Upgrade, Sidegrade, Downgrade,
-  Not for this build, Not yet, Can't tell, Keep, Vendor, Not checked, Risky,
-  No risky mods), the price word on
+  Not for this build, Not yet, Can't tell, Better numbers, Worse numbers,
+  Keep, Vendor, Not checked, Risky, No risky mods), the price word on
   a price card (`Price:`), the buyer on a trade card (`Trade: <buyer>`),
   or one of the fixed status words of a card that has no verdict (Not an
   item, Can't compare this, Build loaded, Build not loaded, Can't check
@@ -1118,6 +1118,10 @@ unknown, too early, unusable and not judged never share one:
 - `Not yet`: the character does not meet a requirement of the item.
 - `Can't tell`: a fact is missing or not trusted; the card always gives the
   reason, and no build caveat takes the reason's place on the overlay.
+- `Better numbers`, `Worse numbers` (added 2026-12-24, decision 0014): what
+  the scored numbers say when only a granted skill, which is not scored,
+  could turn the answer round. Not a verdict: the line names the skill
+  change, the mark is `[ ]` and the tone note, as for `Can't tell`.
 - `Keep`, `Vendor`: the levelling rule only (decision 0057).
 - `Not checked`: a kind AshLight does not judge, or not an item. It is also
   the word for a code this version does not know; such a card shows no

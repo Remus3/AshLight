@@ -599,8 +599,9 @@ class Core:
         read again (the state's build summary gets a new calc_rev). AREA-AUDIT
         P7-4: the bump runs under the state lock (no read-then-write here).
         BUILD-NUMBERS-TRUTH: a followed tree takes them as its stats first."""
-        if self.builds.take_outputs():
-            self.state.set_campaign(facts=campaign.build_facts(self.builds.build))
+        self.builds.take_outputs()
+        # also when a build view took them first (it tells nobody)
+        self.state.set_campaign(facts=campaign.build_facts(self.builds.build))
         self.state.bump_calc_rev()
 
     def tick_build(self):

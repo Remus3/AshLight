@@ -140,7 +140,7 @@ def test_outage_without_cached_weights_uses_hand_weights():
 
 
 def test_cached_text_for_both_notices():
-    for notice, tail in (("off", "calc is off."), ("failed", "Try the check again.")):
+    for notice, tail in (("off", "in the AshLight window."), ("failed", "Try the check again.")):
         card = {"ok": True, "verdict": "upgrade", "slot": "Gloves", "score_delta": 1,
                 "calc": {"source": "pob_cached", "notice": notice},
                 "comparisons": [{"slot": "Gloves", "verdict": "upgrade", "score_delta": 1,

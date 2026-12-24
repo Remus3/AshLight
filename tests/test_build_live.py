@@ -294,7 +294,9 @@ def test_rescore_raises_new_upgrade_after_weights_change(tmp_path):
         core.state.apply(lvl("Sable", "Ranger", 30))
         core.tick_build()
         core.builds.load_code(RANGER_30)
-        core.weights.put({"weights": {}})
+        # points that lean the other way: nothing better in everything counts
+        core.weights.put({"weights": {"+#% to Cold Resistance": -3,
+                                      "+#% to Fire Resistance": 50}})
         core.eval_press(ADVANCED_RING.replace("Level 40", "Level 30"))
         snap = core.state.snapshot()
         assert snap["eval"]["verdict"] != "upgrade"

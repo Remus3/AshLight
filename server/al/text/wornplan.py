@@ -12,3 +12,8 @@ PLAN_NOTE = {
     "unusable": "Against your build's plan: your main skill can't use this item.",
 }
 UNNAMED = "an unnamed item"
+
+# theorycraft/cardparts/wornolder.py: the worn item was saved by an older
+# version, which did not keep its corrupted state, granted skill or sockets
+OLDER_NOTE = "For firmer answers, check each item you wear again and press \"I wear this\"."
+AS_FILED_NOTE = "Both items are compared at the quality they have now."
