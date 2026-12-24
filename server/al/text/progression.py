@@ -24,13 +24,12 @@ NO_TREE = ("Passive tree data isn't on this computer yet. Turn on web data in "
 NO_IDS = "This build's passives don't match the saved tree data. Paste the build again."
 
 # the next-up strip (at most 3 steps, in this order of kinds)
-# a Kindler plan's own order, from the passive this level's point is planned
-# for; the aim is the plan's next notable or keystone. When that passive is
-# itself one, the aim is a new one ("then toward"). An Attribute passive
-# stays "Attribute": no word says which one, no template states it.
-TAKE_NEXT = "Take next: {names}."
-TAKE_NEXT_TOWARD = "Take next: {names}, toward {toward}."
-TAKE_NEXT_THEN = "Take next: {names}, then toward {toward}."
+# a Kindler plan's own order: the one passive this level's point is planned
+# for (a level brings one point) and, when that passive leads to it, the
+# plan's next notable or keystone. An Attribute passive stays "Attribute":
+# no word says which one, no template states it.
+TAKE_NEXT = "Take next: {name}."
+TAKE_NEXT_TOWARD = "Take next: {name}, toward {toward}."
 NEXT_BAND = "Next tree: {n} more {passives}"
 GEM_NOW = "{kind} ready: {name}"
 GEM_LATER = "{kind} at level {level}: {name}"
@@ -90,16 +89,14 @@ def plural(n, one, many):
     return one if n == 1 else many
 
 
-def passive_line(names, toward, limit, chars, then=False):
-    """The Kindler passive step: `names` in plan order (repeats next to each
-    other counted), at most `limit` of them and fewer while the line would
-    pass `chars`, then the aim `toward` (None: no aim)."""
-    template = (TAKE_NEXT if not toward else TAKE_NEXT_THEN if then else TAKE_NEXT_TOWARD)
-    for count in range(limit, 0, -1):
-        text = names_line(names, count, template, template, toward=toward)
+def passive_line(name, toward, chars):
+    """The Kindler passive step: one passive and the aim `toward` it leads
+    to (None: none), left out when the line would pass `chars`."""
+    if toward:
+        text = TAKE_NEXT_TOWARD.format(name=name, toward=toward)
         if len(text) <= chars:
-            break
-    return text
+            return text
+    return TAKE_NEXT.format(name=name)
 
 
 def notables_line(names, limit, chars=116):

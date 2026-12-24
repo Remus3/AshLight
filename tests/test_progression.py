@@ -520,9 +520,8 @@ def test_the_route_answers_the_last_model(tree):
 # --- words ---------------------------------------------------------------------------
 
 def test_the_words_are_pinned_exactly():
-    assert words.TAKE_NEXT == "Take next: {names}."
-    assert words.TAKE_NEXT_TOWARD == "Take next: {names}, toward {toward}."
-    assert words.TAKE_NEXT_THEN == "Take next: {names}, then toward {toward}."
+    assert words.TAKE_NEXT == "Take next: {name}."
+    assert words.TAKE_NEXT_TOWARD == "Take next: {name}, toward {toward}."
     assert words.NOTABLES == "Your build's notables, in no order: {names}."
     assert words.NOTABLES_MORE == "Your build's notables, in no order: {names} and {n} more."
     assert words.NOTABLE_ONE == "Your build's one notable: {names}."
@@ -654,13 +653,13 @@ ROUTE = ([("Attribute", "t")] * 3 + [("Demo Damage", "s")] * 2 + [("Demo Peak", 
 
 
 @pytest.mark.parametrize("level, text", [
-    (2, "Take next: Attribute (3), toward Demo Peak."),
-    # the third point is this level's own, never skipped
-    (4, "Take next: Attribute, Demo Damage (2), toward Demo Peak."),
+    # a level brings one point, so one passive is named, never "(3)"
+    (2, "Take next: Attribute, toward Demo Peak."),
+    (4, "Take next: Attribute, toward Demo Peak."),
     (6, "Take next: Demo Damage, toward Demo Peak."),
     # the point is the notable itself: the aim after it is a new one
-    (7, "Take next: Demo Peak, then toward Demo Rush."),
-    (9, "Take next: Demo Rush, then toward Demo Oath."),
+    (7, "Take next: Demo Peak, toward Demo Rush."),
+    (9, "Take next: Demo Rush, toward Demo Oath."),
     (10, "Take next: Demo Oath."),
     (11, "Take next: Demo Tail."),
 ])
@@ -684,13 +683,79 @@ def test_the_passive_line_says_attribute_and_never_which():
         assert w not in text
 
 
-def test_a_long_passive_line_drops_a_name_before_it_cuts_one():
+def test_a_long_passive_line_drops_the_aim_before_it_cuts_a_name():
     long = "Critical Damage and reduced Armour, Evasion and Energy Shield"[:60]
-    m = _line_model([(long, "s"), ("Another Quite Long Passive Name", "s"),
-                     ("First Teachings of the Keeper", "n")], 2)
-    text = m["next"][0]["text"]
-    assert text == f"Take next: {long}, toward First Teachings of the Keeper."
-    assert len(text) <= progression.PASSIVE_CHARS
+    for aim, text in (("First Teachings of the Keeper",
+                       f"Take next: {long}, toward First Teachings of the Keeper."),
+                      ("K" * 60, f"Take next: {long}.")):
+        m = _line_model([(long, "s"), (aim, "n")], 2)
+        assert m["next"][0]["text"] == text and len(text) <= progression.PASSIVE_CHARS
+
+
+def _branch_model(order, level, links):
+    """The line over a tree with the given links; ids 1-9, notables 5 and 9."""
+    names = [("Demo " + str(i), "n" if i in (5, 9) else "s") for i in range(1, 10)]
+    doc_tree = _named_tree(names)
+    import dataclasses
+    near = {i: set() for i in list(range(1, 10)) + [100]}
+    for a, b in links:
+        near[a].add(b)
+        near[b].add(a)
+    for i, node in list(doc_tree.nodes.items()):
+        doc_tree.nodes[i] = dataclasses.replace(node, links=tuple(sorted(near[i])))
+    plan = {"class": "Warrior", "ascendancy": None, "stages": [
+        {"level": 1, "budget": 0, "passives": [{"id": i} for i in order],
+         "skills": [], "gems": [], "ascendancy": None}]}
+    return progression.build_model(tree=doc_tree, level=level, kindler={
+        "plan": plan, "stage": 0, "label": "Demo"})["next"][0]["text"]
+
+
+def test_the_aim_is_named_only_when_the_passive_leads_to_it():
+    # 100 - 1 - 2 - 5*, and a side branch 1 - 3 - 4 - 9*
+    links = [(100, 1), (1, 2), (2, 5), (1, 3), (3, 4), (4, 9)]
+    order = [1, 3, 2, 5, 4, 9]
+    assert _branch_model(order, 2, links) == "Take next: Demo 1, toward Demo 5."
+    # 3 comes before 5 in the plan but leads to 9 alone
+    assert _branch_model(order, 3, links) == "Take next: Demo 3, toward Demo 9."
+    # 5 leads nowhere further: it is named alone
+    assert _branch_model(order, 5, links) == "Take next: Demo 5."
+    # a dead end leads to nothing
+    assert _branch_model([1, 6, 2, 5], 3, links + [(1, 6)]) == "Take next: Demo 6."
+    # a detour that joins the way again is not the way: 2 already reaches 5
+    assert _branch_model([1, 2, 7, 5], 4, links + [(2, 7), (7, 5)]) == "Take next: Demo 7."
+
+
+def test_the_real_templates_name_only_an_aim_the_passive_leads_to():
+    """Every level of every template, over the cached export when this
+    computer has one: the named aim is reached from the named passive by
+    links through passives the plan has not taken yet."""
+    from server.al.theorycraft import archetypes, kindlerplan
+    path = treedata.default_path()
+    if not path.exists():
+        pytest.skip("no cached tree export")
+    doc = json.loads(path.read_bytes())
+    t = treedata.parse(doc)
+    adj = archetypes.tree_graph(doc).adj
+    checked = 0
+    table = archetypes.validate(json.loads(archetypes.PATH.read_text(encoding="utf-8")))
+    for tpl in archetypes.resolve(table, tree=archetypes.tree_graph(doc))["templates"]:
+        plan = kindlerplan.build_plan(tpl, tree=t)
+        order = progression._kindler_order(plan)
+        for i in range(len(order)):
+            text = progression._passive_step(t, plan, order[i:i + 3])
+            assert "(" not in text
+            if ", toward " not in text:
+                continue
+            aim = text.split(", toward ")[1][:-1]
+            seen, todo = {order[i]}, [order[i]]
+            while todo:
+                for o in adj[todo.pop()]:
+                    if o in order[i:] and o not in seen:
+                        seen.add(o)
+                        todo.append(o)
+            assert aim in [t.nodes[n].name for n in seen - {order[i]}], (tpl["id"], i + 2, text)
+            checked += 1
+    assert checked > 50
 
 
 def _one_tree(tree, names, level):
@@ -873,3 +938,71 @@ def test_a_relog_never_shows_another_characters_plan(kindled, used):  # noqa: F8
     _pass(core)
     back = _shown(core)
     assert back["character"] == "Emberwright" and back["source"] == ("kindler" if used else "pob")
+
+
+# --- after a login the log names nobody (state.character_doubt) ------------------------
+
+def _doubt(*lines):
+    import test_town_card as tc
+    st = tc._state()
+    tc._feed(st, tc.OPEN, *lines)
+    return st.snapshot()["character_doubt"]
+
+
+def test_a_solo_player_never_waits_after_a_login():
+    import test_town_card as tc
+    up, way = tc._up(9, tc.OLD), tc._route("G1_town", "G1_2")
+    assert _doubt() is False
+    assert _doubt(up, *way) is False
+    assert _doubt(up, tc.RELOG) is False              # one known character: his
+    assert _doubt(up, tc.RELOG, *way) is False
+    assert _doubt(up, tc.OPEN, *way) is False         # a new game run
+    # a later walk back to the first zone is no new character
+    assert _doubt(up, tc.RELOG, *way, *tc._route("G1_1")) is False
+
+
+def test_a_login_that_may_be_another_character_is_in_doubt():
+    import test_town_card as tc
+    up, first = tc._up(9, tc.OLD), tc._route("G1_1")
+    for login in (tc.RELOG, tc.OPEN):
+        # the first zone right after a login: a new character, until named
+        assert _doubt(up, login, *first) is True
+        assert _doubt(up, login, *first, *tc._route("G1_2")) is True
+        assert _doubt(up, login, *first, tc._up(2, tc.ALT)) is False
+        # two known characters: either may be the one
+        both = (up, tc.RELOG, *first, tc._up(2, tc.ALT))
+        assert _doubt(*both, login, *tc._route("G1_town")) is True
+        assert _doubt(*both, login, *tc._route("G1_town"), tc._up(10, tc.OLD)) is False
+
+
+def test_a_pinned_character_is_never_in_doubt():
+    import test_town_card as tc
+    st = tc._state()
+    st.character = tc.OLD
+    st.character_fixed = True
+    tc._feed(st, tc.OPEN, tc.RELOG, *tc._route("G1_1"))
+    assert st.snapshot()["character_doubt"] is False
+
+
+def test_a_core_restart_keeps_the_doubt(tmp_path):
+    import test_town_card as tc
+    lines = [tc.OPEN, tc._up(9, tc.OLD), *tc._route("G1_town"), tc.RELOG, *tc._route("G1_1")]
+    assert tc._restart(tmp_path, lines).snapshot()["character_doubt"] is True
+    lines[-2:] = tc._route("G1_town")
+    assert tc._restart(tmp_path, lines).snapshot()["character_doubt"] is False
+
+
+def test_the_full_core_marks_the_old_plan_doubtful_until_a_name(kindled):  # noqa: F811
+    core = kindled
+    assert core.use()[0] == 200
+    _pass(core)
+    assert core.state.snapshot()["character_doubt"] is False
+    core.say(RELOG)
+    _pass(core)
+    snap = core.state.snapshot()
+    # still Emberwright's plan in the snapshot; the page keeps it off Play
+    assert snap["progression"]["character"] == "Emberwright" and snap["character_doubt"] is True
+    core.say(_level(15, "Emberwright"))
+    _pass(core)
+    snap = core.state.snapshot()
+    assert snap["character_doubt"] is False and snap["progression"]["in_use"] is True

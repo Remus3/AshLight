@@ -26,7 +26,8 @@ PUBLISHED_KEYS = ("run_history", "price_watch", "diag")
 # list against a real snapshot).
 BUILTIN_SNAPSHOT_KEYS = frozenset((
     "version", "now", "session_started_at", "session_s", "character",
-    "character_pinned", "class", "level", "zone", "area_id", "area_level",
+    "character_pinned", "character_doubt", "class", "level", "zone",
+    "area_id", "area_level",
     "zone_entered_at", "zone_s", "in_hideout", "in_town", "deaths",
     "level_ups", "afk", "dnd", "events_seen", "recent_events",
     "trade_requests", "overlay_layout", "tailer", "game_idle", "eval",
