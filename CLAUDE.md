@@ -522,6 +522,9 @@ full text and win on any difference (decision 0110).
   hint), card time 20 / 60 / 200 s; clipboard writes only on the player's
   click (decision 0014, amended). Reverses if: design section 10 allows two
   cards or decision 0003 restricts clipboard writes.
+- VERDICT-WORDS: one word per claim, one list in text/itemcheck.py; an unknown
+  code reads Not checked; upgrade notices only from "upgrade" (decision 0014
+  amendment 2026-12-23). Reverses if: players read "Can't tell" as a failure.
 - OVL-KEY-HINT: an empty card slot shows one muted 'Ctrl+C, then <key>' line
   until a press holds an item or a build, or 3 key-known sessions; an empty
   clipboard or non-item press keeps it (decision 0014 amendments 2026-12-04
@@ -929,9 +932,9 @@ full text and win on any difference (decision 0110).
   regression.
 - Fixed cockpit: Play is a fixed 7-region cockpit; four tabs; dark by default
   with a Theme choice; the overlay stays 2 HUD lines plus one card (decision
-  0075). Reverses if: region C needs two contexts, no-scroll fails with real
-  strings at scale 1, players hunt through Settings, or the HUD covers the
-  corner map.
+  0075, amended). Reverses if: region C needs two contexts, no-scroll fails
+  with real strings at scale 1, players hunt through Settings, or the HUD
+  covers the corner map.
 - RUN-FEED-TRUTH: a dead feed asks /api/health: a 401 after a live feed says
   restarted and stops, else retry every 3 s; the overlay marks 45 s without a
   frame "offline"; a hidden page paints nothing (decision 0111). Reverses if:
@@ -963,22 +966,28 @@ full text and win on any difference (decision 0110).
   otherwise.
 - PROGRESSION-VIEW: one view from the PoB build or a Kindler plan only, trees
   drawn with AshLight's own shapes (no GGG art); region I swaps to Next up on
-  a level-up or build change; no motion (decision 0092, amended). Reverses if:
-  the export drops positions or links, PoB ids change, the swap hides the item
-  card, the 0002 budgets breach, or design 0001 allows motion.
+  a level-up or build change; no motion; a level-up names the passive its point
+  is for, in the Kindler plan's order; a generated plan not in use shows on the
+  Progression page only, never on Play; after a login that may be another
+  character, Play waits for a level-up, a death or a pin (decision 0092,
+  amended). Reverses if: the export drops positions or links, PoB ids change,
+  the swap hides the item card, the 0002 budgets breach, design 0001 allows
+  motion, Kindler plans start to count book points, or players ahead through
+  books find the names misleading.
 - TC-AUGMENT-WHATIF: with the calc on, a last press stage ranks 0091 augments
   for a free socket, at most MAX_PROBES calls and 5 s; dashboard notes only,
   never a price (decision 0093, amended). Reverses if: PoB changes augment
   types, quality normalising stops, the socket rule misleads, R7 breaches, or
   0091 reverses.
-- TC-UNCUT-GEM: an uncut gem press names, in dashboard notes only, the gems of
-  the pasted build or the Kindler plan in use that a cut can make; tier = the
+- TC-UNCUT-GEM: an uncut gem press names, in the dashboard notes and on the
+  Play and overlay item card, the gems of the pasted build or the Kindler plan
+  in use that a cut can make, never as gems the player owns; tier = the
   export's crafting_level; the skill or spirit cut of 16 gems is inferred and
   hedged; uncuttable gems are left out; a build above the player's level is a
   plan, its gem levels not socketed (decision 0094, amended). Reverses if: a
   live copy shape differs from the fixtures, repoe-fork renames the fields,
-  crafting_level leaves PoB's Tier, GGG changes cutting, or players need it on
-  the overlay.
+  crafting_level leaves PoB's Tier, or GGG changes cutting or its cut menus
+  contradict the tiers.
 - TC-GEM-UNLOCK: a level-up, or a new stage of a Kindler plan in use, gives the
   gems it opens one overlay card and a Recent twin, and a level-up at most 2
   steps; only the current character's plan counts, a level-up waits until it is
@@ -993,9 +1002,10 @@ full text and win on any difference (decision 0110).
   want both side by side, a no-items build misleads the item check, a restored
   summary differs, or the operator rules otherwise.
 - PROGRESSION-NEXTUP-ORDER: a one-spec pasted build gets no node order;
-  AshLight never orders nodes itself (decision 0097). Reverses if: PoB exports
-  an order, players want a nearest-first hint not read as a plan, or the
-  operator allows an own order.
+  AshLight never orders nodes itself; its notables are listed A to Z, "in no
+  order", never as steps (decision 0097, amended). Reverses if: PoB exports an
+  order, players want a nearest-first hint not read as a plan, players read the
+  list as a sequence, or the operator allows an own order.
 - LOOP-LANE-WT-CLEAN: tools/al_lane.py clean recycles only untracked files
   byte-identical to main in idle lane worktrees and names every kept file;
   fail safe from the tick (decision 0098). Reverses if: the kit gains its own

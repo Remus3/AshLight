@@ -141,3 +141,19 @@ level character while marked with a higher build level.
 Answer keys (decision 0094's card part value): kind, level, gems [{name,
 level, have}], more, unchecked [names], unchecked_more, inferred [names, a
 subset of unchecked], none (null, "none", "shown" or "unsure").
+
+## Amendment 2026-12-24 (VERDICT-WORDS): the names on Play and the overlay
+
+Decision: uncut gem names appear on the Play and overlay card: "Can make"
+only for gems with a known tier, "Check" for the rest, never a claim that
+the player owns a gem. This lifts the "dashboard notes only" limit above;
+the notes stay.
+
+Why: the card said "Can't compare this" where it could name the gems a cut
+is for (decision 0014 amendment 2026-12-23).
+
+Alternative: keep the names in the notes only (rejected: the player has to
+look away from the game for the one useful fact).
+
+Reverses if: live text differs from the fixtures, or cut menus contradict
+the tiers.
