@@ -100,12 +100,39 @@ SPEC = (
     ("bases", "Item bases you wear", "Finds the item bases your build wears."),
     ("waystone", "Waystones without risky mods",
      "Finds waystones without the mods that are risky for your build."),
+    ("tablet", "Precursor tablets with rewards",
+     "Finds precursor tablets with reward mods."),
+    ("relic", "Relics for the Trial",
+     "Finds relics that help your Honour or Sacred Water."),
 )
 
+# UTIL-SEARCHSTR-TABLET: what is worth finding, per pool, in order. A term is
+# the words matched in the cached snapshot's own mod line, never a word
+# written here: a want no mod carries gives no term (no digits, so a term
+# never spans a rolled number).
+WANTS = {
+    "tablet": (r"rarity of items", r"quantity of items", r"pack size",
+               r"rare monsters", r"magic monsters",
+               r"(?:quantity|chance) of waystones|waystones found"),
+    "relic": (r"maximum honour", r"honour resistance", r"honour restored|restore honour",
+              r"sacred water", r"merchant prices"),
+}
+_WANTS = {pool: tuple(re.compile(w) for w in wants) for pool, wants in WANTS.items()}
 
-def strings(build):
+
+def _pool_terms(pools, pool):
+    lines = (pools or {}).get(pool) or ()
+    low = [str(line).lower() for line in lines]
+    out = []
+    for rx in _WANTS[pool]:
+        out.extend(sorted({m.group(0) for m in map(rx.search, low) if m}))
+    return out
+
+
+def strings(build, pools=None):
     """[{"id", "label", "why", "text", "terms", "dropped"}] for the loaded
-    build; [] with no build. A string with no term is left out."""
+    build; [] with no build. A string with no term is left out. pools: the
+    tablet and relic mod wording (endgamemods), or None."""
     if build is None:
         return []
     stats = getattr(build, "stats", None)
@@ -116,6 +143,8 @@ def strings(build):
         "movement": (["movement speed"], False),
         "bases": (_bases(build), False),
         "waystone": (waystone.avoid_terms(build), True),
+        "tablet": (_pool_terms(pools, "tablet"), False),
+        "relic": (_pool_terms(pools, "relic"), False),
     }
     out = []
     for sid, label, why in SPEC:

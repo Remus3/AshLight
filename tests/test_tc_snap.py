@@ -295,9 +295,9 @@ def test_sources_policy():
     # decision 0009 (items 2, 3 amended, 4; research 0011): repoe-fork PoE2
     # files under their real names, plus GGG's own tree export, fetch-only.
     s = snapshot.SOURCES
-    # DATA-SNAP-TRIM: mods and stats have no reader, so they are not fetched
-    # by default; a dev re-check passes them explicitly.
-    assert snapshot.OPTIONAL_SOURCES["mods"] == "https://repoe-fork.github.io/poe2/mods.json"
+    # DATA-SNAP-TRIM: stats has no reader, so it is not fetched by default; a
+    # dev re-check passes it explicitly. UTIL-SEARCHSTR-TABLET: mods is read.
+    assert s["mods"] == "https://repoe-fork.github.io/poe2/mods.json"
     assert snapshot.OPTIONAL_SOURCES["stats"] == (
         "https://repoe-fork.github.io/poe2/stats_by_file.json")
     assert s["base_items"] == "https://repoe-fork.github.io/poe2/base_items.json"
@@ -315,7 +315,7 @@ def test_sources_policy():
     # ITEM-INFO-UNIQUES-PROBE: the unique item list joined SOURCES.
     assert s["uniques"] == "https://repoe-fork.github.io/poe2/uniques.json"
     assert set(s) == {"base_items", "stat_translations", "skilltree", "world_areas", "gems",
-                      "uniques", "skills", "gem_tags"}
+                      "uniques", "skills", "gem_tags", "mods"}
     assert set(snapshot.ALLOWED_HOSTS) == {"repoe-fork.github.io", "raw.githubusercontent.com"}
 
 
@@ -382,19 +382,19 @@ def test_a_changed_file_keeps_one_previous_copy(tmp_path):
     assert snapshot.keep_previous(tmp_path / "missing.json") is False
 
 
-def test_a_fresh_snapshot_and_its_manifest_list_eight_files(tmp_path):
-    # DATA-SNAP-TRIM: a default run fetches eight files (DATA-GEMS-SNAP added
+def test_a_fresh_snapshot_and_its_manifest_list_nine_files(tmp_path):
+    # DATA-SNAP-TRIM: a default run fetches nine files (DATA-GEMS-SNAP added
     # gems, ITEM-INFO-UNIQUES-PROBE uniques, ITEM-INFO-GEM-DETAIL skills and
-    # gem_tags), never mods or stats.
+    # gem_tags, UTIL-SEARCHSTR-TABLET mods), never stats.
     bodies = {u: b'{"nodes": {}}' for u in snapshot.SOURCES.values() if u}
     fake = Fake(bodies)
     out = snapshot.run(tmp_path, fetch=fake, now=1_800_000_000, contact="test-contact",
                        probes={})
     assert set(out) == {"base_items", "stat_translations", "skilltree", "world_areas",
-                        "gems", "uniques", "skills", "gem_tags"}
-    man = json.loads((tmp_path / "manifest.json").read_text(encoding="ascii"))
+                        "gems", "uniques", "skills", "gem_tags", "mods"}
+    man =json.loads((tmp_path / "manifest.json").read_text(encoding="ascii"))
     assert set(man["files"]) == set(out)
-    assert not (tmp_path / "mods.json").exists() and not (tmp_path / "stats.json").exists()
+    assert not (tmp_path / "stats.json").exists()
 
 
 def test_gems_source_lands_where_kindler_reads_it(tmp_path):

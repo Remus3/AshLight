@@ -93,3 +93,28 @@ search box rejects these strings or its limit is not 250 characters (then
 the cap changes, not the design); a zone note is found copied from a
 licensed source (then it is rewritten); a real waystone shape is not
 recognised (then the parser, not the rule table, changes).
+
+## Amendment 2026-12-24 (UTIL-SEARCHSTR-TABLET)
+
+- Decision: the build view adds two strings, precursor tablets and Trial
+  relics, with the same 250-character limit and Copy button. A term is the
+  words a short AshLight want list matches in the cached snapshot's own
+  prefix / suffix lines for those bases (decision 0009 amendment of the
+  same date); a want no mod carries gives no term, and with no snapshot
+  there is no string. The bases are picked by item_class
+  (`TowerAugmentation`, research 0065; `Relic`) and their own domain and
+  tags.
+- Not confirmed (decision 0117): the strings were not tried in game, and
+  the `Relic` class name and the file's mod shape were not checked against
+  a real download (tests use authored stand-ins). A wrong guess gives no
+  string, never a made-up term; the snapshot log line
+  `snapshot: endgame_mods: written (N tablet, M relic lines)` shows the
+  counts.
+- The row's BLOCKED reason LIVE-SEARCHSTR-FIX (research 0071) is not a gate
+  here: the row was released into the loop on 2026-12-24.
+- Alternatives: every mod line of the pool as a term - rejected: far over
+  250 characters and the string would match every tablet; terms chosen
+  from the build's numbers - rejected: tablet and relic rewards do not
+  depend on the build, so none is claimed to.
+- Reverses if: the box rejects the strings, the real pools come out empty
+  (then the class names change), or players want other wants.
