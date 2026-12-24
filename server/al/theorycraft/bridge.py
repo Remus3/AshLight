@@ -86,6 +86,7 @@ FRAME_PREFIX = "ALB1 "
 SCRIPT = Path(__file__).resolve().with_name("bridge.lua")
 DEFAULT_TIMEOUT = 60.0
 DEFAULT_START_TIMEOUT = 120.0
+RETIRE_WAIT_S = 5.0
 # AUDIT pass 2 (P2-B1): the crash-replay list keeps the last item per slot
 # (one entry per distinct text when no slot is named) and at most this many,
 # so item checks over a long session cannot grow it without bound.
@@ -695,6 +696,7 @@ class Bridge:
         # whose count is old must load its build again.
         self.sequence = threading.RLock()
         self.changes = 0
+        self._retired = False  # retire(): never starts a process again
 
     @classmethod
     def from_component(cls, environ=None, **kw):
@@ -921,6 +923,18 @@ class Bridge:
                     pass
             self._stop(kill=True)
 
+    def retire(self):
+        """close() for good (shutdown_shared): waits up to RETIRE_WAIT_S for
+        a load-to-read sequence in flight, so a press keeps its answer, and
+        never starts a process again, so none is left that nobody stops."""
+        got = self.sequence.acquire(timeout=RETIRE_WAIT_S)
+        try:
+            self._retired = True
+            self.close()
+        finally:
+            if got:
+                self.sequence.release()
+
     # -- calls --
 
     def _send(self, cmd, args, timeout):
@@ -990,6 +1004,8 @@ class Bridge:
             for attempt in (1, 2):
                 try:
                     if not self.running():
+                        if self._retired:
+                            raise BridgeUnavailable("calc stopped")
                         metrics.inc("calc.restart" if attempt == 2 else "calc.start")
                         self._start()
                         if cmd != "load_build":  # a new build replaces it
@@ -1132,4 +1148,4 @@ def shutdown_shared():
     with _SHARED_LOCK:
         b, _SHARED = _SHARED, None
     if b is not None:
-        b.close()
+        b.retire()
