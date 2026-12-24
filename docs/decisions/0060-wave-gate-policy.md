@@ -424,5 +424,25 @@ kit changes item 16c to forbid ungated file-named runs.
 - Alternatives: queue as usual (rejected: the same load again); loosen the
   limits or accept a partial proof (rejected: the calc phases must be green
   on the exact tree, or proven alone and explained, before a push).
+- Result: green on the first exclusive run; the rerun was not used.
+- With decision 0117: its wider per-test ceilings came later that day by a
+  ruling of their own, no product budget moved, and its second look at a
+  red is for the loop's own gate only, never for a merge batch.
 - Reverses if: an exclusive run is wanted as a habit (then a ruling of its
   own), or MAIN withdraws the option.
+
+## Amendment 2026-12-24 (decision 0117)
+
+- The 120 s median and 125 s soak bound on the whole suite's hold no longer
+  apply. The 260 s suite ceiling does.
+- Suite children run at normal CPU priority and SPARE_CPUS is 0. An agent's
+  own run outside the gate waits while this tree holds the gate and runs below
+  normal.
+- In the loop's own gate, a suite whose every red is a proven time limit runs
+  exactly those tests again alone, 3 times (tools/suite_confirm.py). A rescue
+  of B1 or of a test in a split stream counts as a red for the split's
+  reverses-if above; every tick names the rescues.
+- The per-test ceilings are 6 s unmarked and 30 s slow.
+- TC-LOAD-BUDGET-QUIET: quiet values not measured; the estimates of 0024 R7
+  stand, budgets unchanged.
+- Why, evidence and reverses-if: decision 0117.

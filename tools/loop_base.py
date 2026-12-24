@@ -58,6 +58,7 @@ RED_TTL_S = 2 * 3600
 KIT_CRASH_PAT = r'File "[^"\n]*fleet_suite_gate\.py", line \d+'
 KIT_CRASH_RX = re.compile(KIT_CRASH_PAT)
 GATE_RETRY = "gate retry:"
+GATE_RESCUE = "gate rescue:"  # decision 0117: a time-limit red that passed alone
 INFRA_RX = re.compile(r"SUITE-GATE:|TimeoutExpired|OSError|SubprocessError|fail closed|"
                       + KIT_CRASH_PAT)
 # Responder diet (operator 2026-10-05) + kit v8 item 14: an ORDER / FIX /

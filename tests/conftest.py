@@ -46,6 +46,12 @@ LOOP_TICK_STATE = (
     # LOOP-ADJ-GATE-RACE: a live adjudicate run's per-item lock
     "ops/loop/control/adjudicate_locks",
     "ops/loop/control/adjudicate_locks/*",
+    # a session claims, renews or releases its files at any time
+    # (.claude/skills/package/claim.py); the lock is a directory too, renamed
+    # from and to a ".wave_owned.lock.<tag>.<hex>" one beside it
+    "ops/loop/control/wave_owned.json",
+    "ops/loop/control/wave_owned.lock/*",
+    "ops/loop/control/.wave_owned.lock.*",
 )
 
 fleet_test_guard.install(globals(), root=ROOT, env_roots={},

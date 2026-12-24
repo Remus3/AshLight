@@ -37,7 +37,7 @@ tests/test_loop_wave.py, tests/test_loop_wave_hold.py.
    written, so the next work list shows it as blocked. A HEAD that cannot
    be read, or holds no such row, is no evidence: the main tree read
    decides alone.
-5. Folder hold (LOOP-WAVE-HOLD). While a wave owns folders it writes
+5. Folder hold (LOOP-WAVE-HOLD; amended 2026-12-24, last section). While a wave owns folders it writes
    ops/loop/control/wave_owned.json (wave, prefixes, time); a loop merge
    whose diff touches a held prefix parks as wave-hold and merges once the
    file is gone; a hold file older than 48 h is one checklist row and is
@@ -196,3 +196,22 @@ Gate reds of the second round, on a busy machine:
   reached that stream; it now reads it before the frame. Alternative: a
   sleep in the test (rejected: the dashboard would still miss the reload).
   Reverses if: a stream sends a second reload for one bump.
+
+## Amendment 2026-12-24: folder holds are claimed and released
+
+Changes point 5. ops/loop/control/wave_owned.json is shared: several branches
+keep claims in it. A wave no longer writes or removes the whole file. It
+claims its prefixes under the name `wave-<n>` before the first builder and
+releases them after its last suite:
+
+    python .claude/skills/package/claim.py --branch wave-<n> <prefix> ...
+    python .claude/skills/package/claim.py --release --branch wave-<n>
+
+The last release removes the file only when it has no wave number; claim.py
+keeps a file that has one, so its hand-written entries stay. The whole file
+is cleared by hand only when no package is in flight. The parking rule and the 48 h limit stay.
+
+Why: writing or removing the whole file drops the claims of other branches,
+and the loop could then merge into their files. Alternative: one hold file
+per branch (rejected: the loop reads one file). Reverses if: claims are left
+behind so often that they hold up the loop, or the kit ships its own claims.

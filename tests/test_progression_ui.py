@@ -527,9 +527,10 @@ def test_progression_opens_over_a_picked_kindler_tab():
     assert got["steps"] == [1, 3, 1]
 
 
-def test_the_overlay_gets_no_passive_line_yet():
-    """Ruling 6 (wave 83): the overlay line waits for the town card and
-    gem unlock work, and never exists for a one-tree build."""
+def test_the_overlay_page_words_no_passive_and_no_one_tree_list():
+    """LEVELUP-OVERLAY-LINE: the core words the level-up card
+    (server/al/text/levelcard.py), the overlay page shows it as it is, and a
+    one-tree build's notables never reach the overlay."""
     for p in [*(ROOT / "app" / "overlay").rglob("*.js"), ROOT / "server/al/overlayview.py",
               ROOT / "server/al/text/overlaycard.py"]:
         src = p.read_text(encoding="utf-8")
