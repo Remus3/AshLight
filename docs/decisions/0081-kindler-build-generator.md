@@ -408,8 +408,8 @@ allows_unique; decision 0115.
      live test compares both. Lightning Mastery for Lightning Attunement at
      Acts 5 and 6 failed (Spark 102 against 108, Lightning Arrow 16 against
      20) and is dropped: Attunement stays to the endgame.
-- Measured (pin v0.26.0, after points 1 to 14): 99 class, toggle and
-  level rankings. The top pick differs from the one before this amendment
+- Measured (pin v0.26.0, points 1 to 14, before Multishot I left): 99
+  class, toggle and level rankings. The top pick differs from the one before this amendment
   in 33 and the order in 76; at most 10 candidates; the slowest Generate
   took 7.2 s of its 60 s. Causes: levels 5, 25, 35 and others now score the
   stage the player sees (point 12); level 20 gems are gone; at Act 3 Spark
@@ -417,12 +417,14 @@ allows_unique; decision 0115.
   Act 1 Rain of Arrows left the templates; the witch's Sniper passes her
   Frost Mage from Acts 5 and 6 on. The numbers compare candidates; they do
   not say a build is the best one.
-- Left as authored although Path of Building scores it lower: Multishot I
-  on Spark and Lightning Arrow (Spark 197 without, 102 with, at Acts 5 and
-  6 with the old supports), and the ranger's Act 3 swap of Rain of Arrows
-  (48 if kept) for Tornado Shot (10). The score is for one target, and
-  whether to change these skills is a plan choice (rows
-  KINDLER-MULTISHOT-SCORE and KINDLER-RANGER-RAIN).
+- Multishot I left Spark and Lightning Arrow: it halved their one-target
+  score, and groups are not measured. A live test scores every authored
+  support with and without it.
+- Left as authored: the ranger's Act 3 swap of Rain of Arrows (48 if kept)
+  for Tornado Shot (10). The 48 is not comparable: Path of Building scores
+  Rain of Arrows as one enemy hit every 0.12 s without a pause, whatever
+  the arrow count or attack speed, about 7.5 hits per attack. At one hit
+  per attack it scores about 6 (row KINDLER-RANGER-RAIN).
 - Alternatives: move the pin instead (rejected: pin ruling 2026-12-23, and
   it would fix point 1 only); PoB's gem level guess for the character
   (rejected: it is a GUI default, not applied to a loaded gem); compose
