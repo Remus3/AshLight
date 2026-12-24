@@ -13,6 +13,9 @@ tree root it is given, only the dev host's own files:
   count, time), re-checked entry by entry;
 - ROADMAP.md and the row files (tools/roadmap.py load_rows), to know which
   LIVE-1 rows are still open.
+When ctx["live"] is true the ledger and probe report of the installed copy's
+data folder are merged in (tools/live_data.py, LIVE-DATA-INSTALLED), read
+only; of two probe entries for one source the newer counts.
 It never opens Client.txt and copies no raw line. An absent file is idle.
 
 Root: ctx["root"]; else this checkout, only when ctx["live"] is true; with
@@ -35,12 +38,12 @@ Findings (templates in ops/loop/watch_rows/ledger.json):
 The frame queues a key once for all time; filing (and the HALT check before
 any commit) is tools/watch_file.py's job.
 
-Report: while the ledger file exists and changed since the last copy, the
+Report: while a ledger file exists and one changed since the last copy, the
 masked `tools/live1_report.py --json` output (F-061's tool) is re-checked
 field by field (only allow-list shapes and lines survive) and written to
 ops/runtime/watch/live1_report.json; tools/al_lane.py seed_config copies that
 one file into a claimed lane worktree. The runner is ctx["live1_runner"]
-(root, ledger path) -> JSON text when given (tests), else a below-normal
+(root, ledger paths) -> JSON text when given (tests), else a below-normal
 subprocess that starts only when ctx["live"] is true.
 """
 
@@ -57,14 +60,14 @@ for _p in (str(ROOT), str(ROOT / "tools")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-LEDGER_REL = Path("ops/runtime/logshapes.json")
-PROBE_REL = Path("ops/runtime/snapshot/probe.json")
+LEDGER_NAME = "logshapes.json"             # in each state folder
+PROBE_NAME = Path("snapshot/probe.json")
 REPORT_REL = Path("ops/runtime/watch/live1_report.json")
 TOOL_REL = Path("tools/live1_report.py")
 PROBE_MAX_BYTES = 256 * 1024
 REPORT_MAX_BYTES = 256 * 1024
 RUNNER_TIMEOUT_S = 60
-SEEN_MAX = 400          # reported shape digests kept (ledger holds 200)
+SEEN_MAX = 800          # reported shape digests kept (two ledgers hold 400)
 KIND_HIT = "live1hit"
 KIND_ACCEPTED = "live1accepted"
 KIND_SHAPE = "logshape"
@@ -107,14 +110,14 @@ def _logshapes():
     return logshapes
 
 
-def load_ledger(root):
-    """The re-checked ledger (logshapes.Ledger), or None when the file is
-    absent or unreadable."""
+def load_ledger(folders):
+    """The re-checked ledgers of the state folders as one logshapes.Ledger,
+    or None when every file is absent or unreadable."""
+    import live_data
     ls = _logshapes()
-    doc = _read_json(Path(root) / LEDGER_REL, 2 * ls.MAX_BYTES)
-    if doc is None:
-        return None
-    return ls.Ledger.from_dict(doc)
+    docs = [_read_json(Path(f) / LEDGER_NAME, 2 * ls.MAX_BYTES) for f in folders]
+    found = [ls.Ledger.from_dict(doc) for doc in docs if doc is not None]
+    return live_data.merge_ledgers(found) if found else None
 
 
 def snapshot_files():
@@ -123,15 +126,18 @@ def snapshot_files():
     return {name: name.upper().replace("_", "-") for name in snapshot.SOURCES}
 
 
-def load_probe(root):
-    """[(source, time)] of the probe.json entries with verdict fail, for a
-    source of the snapshot tool's list; [] when absent or malformed."""
-    doc = _read_json(Path(root) / PROBE_REL, PROBE_MAX_BYTES)
-    rows = doc.get("sources") if doc else None
-    if not isinstance(rows, list):
-        return []
-    known = snapshot_files()
-    out = []
+def load_probe(folders):
+    """[(source, time)] of the sources of the snapshot tool's list whose
+    newest probe.json entry over the state folders has verdict fail; [] when
+    absent or malformed. Newest only: two failing copies would otherwise
+    take turns looking new."""
+    rows = []
+    for f in folders:
+        doc = _read_json(Path(f) / PROBE_NAME, PROBE_MAX_BYTES)
+        got = doc.get("sources") if doc else None
+        rows.extend(got if isinstance(got, list) else ())
+    known = snapshot_files() if rows else {}
+    newest = {}
     for e in rows:
         if not isinstance(e, dict):
             continue
@@ -141,10 +147,10 @@ def load_probe(root):
             continue
         if not (isinstance(missing, int) and not isinstance(missing, bool) and missing >= 0):
             continue
-        if verdict != FAIL:
-            continue
-        out.append((src, when if isinstance(when, str) and when.isascii() else ""))
-    return out
+        when = when if isinstance(when, str) and when.isascii() else ""
+        if src not in newest or when >= newest[src][0]:
+            newest[src] = (when, verdict)
+    return [(src, when) for src, (when, verdict) in newest.items() if verdict == FAIL]
 
 
 def open_rows(root):
@@ -250,16 +256,17 @@ def clean_report(doc):
     }
 
 
-def default_runner(root, ledger_path):
-    """stdout of tools/live1_report.py --json --file <ledger> (below normal
-    priority, no window, 60 s), or None."""
+def default_runner(root, ledger_paths):
+    """stdout of tools/live1_report.py --json, one --file per ledger (below
+    normal priority, no window, 60 s), or None."""
+    files = [arg for p in ledger_paths for arg in ("--file", str(p))]
     flags = 0
     if sys.platform == "win32":
         flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(
             subprocess, "CREATE_NO_WINDOW", 0)
     try:
         r = subprocess.run(
-            [sys.executable, str(Path(root) / TOOL_REL), "--json", "--file", str(ledger_path)],
+            [sys.executable, str(Path(root) / TOOL_REL), "--json", *files],
             cwd=str(root), capture_output=True, text=True, timeout=RUNNER_TIMEOUT_S,
             creationflags=flags, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
@@ -275,8 +282,8 @@ def _ledger_sig(path):
     return f"{st.st_mtime_ns}:{st.st_size}"
 
 
-def write_report(root, ctx, data):
-    """Refresh ops/runtime/watch/live1_report.json when the ledger changed
+def write_report(root, ctx, data, folders):
+    """Refresh ops/runtime/watch/live1_report.json when a ledger changed
     since the last copy (or the copy is gone); returns True on a write."""
     runner = ctx.get("live1_runner")
     if runner is None:
@@ -284,13 +291,14 @@ def write_report(root, ctx, data):
             return False
         runner = default_runner
     root = Path(root)
-    ledger_path = root / LEDGER_REL
-    sig = _ledger_sig(ledger_path)
+    sigs = {Path(f) / LEDGER_NAME: _ledger_sig(Path(f) / LEDGER_NAME) for f in folders}
+    ledgers = [p for p, s in sigs.items() if s is not None]
+    sig = " ".join(s or "-" for s in sigs.values())
     out = root / REPORT_REL
-    if sig is None or (data.get("report_sig") == sig and out.is_file()):
+    if not ledgers or (data.get("report_sig") == sig and out.is_file()):
         return False
     try:
-        text = runner(root, ledger_path)
+        text = runner(root, ledgers)
         doc = json.loads(text) if isinstance(text, str) and len(text) <= REPORT_MAX_BYTES \
             else None
     except Exception:  # noqa: BLE001 - a broken report never fails the source
@@ -316,7 +324,9 @@ def check(state, now, fetch, ctx):
     stamp = today.strftime("%Y%m%d")
     found = []
 
-    led = load_ledger(root)
+    import live_data
+    folders = live_data.source_dirs(root, ctx)
+    led = load_ledger(folders)
     if led is not None:
         still_open = open_rows(root)
         for item in first_hits(led):
@@ -334,11 +344,12 @@ def check(state, now, fetch, ctx):
             found.append({"kind": KIND_SHAPE, "key": "log-shape:" + stamp, "tokens": {}})
             data["shape_day"] = stamp
             data["shapes_seen"] = (seen + new)[-SEEN_MAX:]
-        write_report(root, ctx, data)
+        write_report(root, ctx, data, folders)
 
-    files = snapshot_files() if (Path(root) / PROBE_REL).is_file() else {}
+    failed = load_probe(folders)
+    files = snapshot_files() if failed else {}
     reported = dict(data.get("probe_seen") or {})
-    for src, when in load_probe(root):
+    for src, when in failed:
         last = reported.get(src)
         if isinstance(last, dict) and (last.get("time") == when or last.get("day") == stamp):
             continue

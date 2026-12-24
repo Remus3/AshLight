@@ -3,7 +3,9 @@ F-061, OPEN-01, OPEN-02, LIVE-1, TEST-LIVE-CLICKS; decision 0071).
 
 Reads AshLight's own bounded file ops/runtime/logshapes.json (written by
 server/al/plug/ledger.py while the ledger consent is on; the runtime dir
-follows AL_RUNTIME_DIR, or pass --file) and prints:
+follows AL_RUNTIME_DIR) merged with the installed copy's data/logshapes.json
+when there is one (paths.installed_data_dir, read only; row
+LIVE-DATA-INSTALLED), or the files --file names, and prints:
 
 - one verdict line per LIVE-1 item (logshapes.LIVE1_ITEMS, the
   LIVE-1-<ITEM> rows) and one for LIVE-WAYSTONE:
@@ -28,7 +30,7 @@ Text only: it never writes ROADMAP.md, docs/roadmap/ or the ledger, sends
 nothing anywhere, and never reads Client.txt or the game. Standard library
 only.
 
-Usage: python tools/live1_report.py [--file PATH] [--json]
+Usage: python tools/live1_report.py [--file PATH ...] [--json]
 Exit codes: 0 ok (also with no file yet), 2 bad arguments.
 """
 
@@ -41,7 +43,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
 
+import live_data  # noqa: E402
 from server.al import jsonfile, logshapes, paths  # noqa: E402
 from server.al.core import LEDGER_FILE  # noqa: E402
 from server.al.plug import ledger as ledger_mod  # noqa: E402
@@ -82,6 +87,12 @@ MAX_LEDGER_BYTES = 2 * logshapes.MAX_BYTES
 
 def default_path():
     return paths.runtime_dir() / LEDGER_FILE
+
+
+def default_files():
+    """The checkout's ledger, then the installed copy's when there is one."""
+    data = paths.installed_data_dir()
+    return [default_path()] + ([data / LEDGER_FILE] if data else [])
 
 
 def load(path):
@@ -179,8 +190,24 @@ def waystones(wire):
             if all(ledger_mod.is_safe_line(x) for x in k)]
 
 
-def build(path):
-    state, led, wire = load(path)
+def load_all(files):
+    """load() over several ledger files, merged; "found" when any file was,
+    else "unreadable" when any was, else "missing"."""
+    loaded = [load(p) for p in files]
+    states = [state for state, _led, _wire in loaded]
+    wire = ledger_mod.Wire(None)
+    wire.ledger = live_data.merge_ledgers(led for _state, led, _wire in loaded)
+    for _state, _led, one in loaded:
+        live_data.add_records(wire.waystones, one.waystones)
+        for k, v in one.readback.items():
+            wire.readback[k] = wire.readback[k] or v
+    state = next((s for s in ("found", "unreadable") if s in states), "missing")
+    return state, wire.ledger, wire
+
+
+def build(files):
+    """The report document of one ledger file, or of a list of them merged."""
+    state, led, wire = load_all(files if isinstance(files, (list, tuple)) else [files])
     return {
         "schema": 1,
         "ledger": state,
@@ -230,11 +257,12 @@ def render(doc):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--file", help="ledger file (default: <runtime dir>/" + LEDGER_FILE + ")")
+    ap.add_argument("--file", action="append",
+                    help="ledger file, repeat to merge several (default: <runtime dir>/"
+                         + LEDGER_FILE + " and the installed copy's)")
     ap.add_argument("--json", action="store_true", help="print the JSON document")
     args = ap.parse_args(argv)
-    path = Path(args.file) if args.file else default_path()
-    doc = build(path)
+    doc = build(args.file or default_files())
     if args.json:
         sys.stdout.write(json.dumps(doc, indent=1, ensure_ascii=True) + "\n")
     else:

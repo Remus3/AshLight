@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import live1_report  # noqa: E402
+from installed_data_util import files, two_homes  # noqa: E402
 
 P = "2026/11/17 10:00:00 1 abc [INFO Client 1] "
 T0 = 1795000000.0
@@ -229,6 +230,51 @@ def test_missing_ledger_file_prints_not_seen_and_exits_0(tmp_path):
                           capture_output=True, text=True, cwd=str(tmp_path), timeout=60)
     assert proc.returncode == 0
     assert json.loads(proc.stdout)["ledger"] == "missing"
+
+
+def test_default_report_also_reads_the_installed_copy(tmp_path, monkeypatch, capsys):
+    """LIVE-DATA-INSTALLED: with no --file the report merges the checkout's
+    ledger with the installed copy's, and never writes there."""
+    _root, runtime, data = two_homes(tmp_path, monkeypatch)
+    guild = P + "Your guild has a new thing"
+    old, new = _wire(), _wire()
+    old.ledger.observe(P + ": Emberwright has been slain.", _ev("death"), now=T0)
+    old.ledger.observe(guild, None, now=T0)
+    old.readback["zone"] = True
+    new.ledger.observe(P + ": Emberwright has been slain.", _ev("death"), now=T0 + 7200)
+    new.ledger.observe(P + "@From Someone: hi", _ev("whisper_in", text="hi"), now=T0 + 7200)
+    new.ledger.observe(guild, None, now=T0 + 7200)
+    new.readback["level"] = True
+    assert new.press(WAYSTONE) is not None
+    _write(runtime, old)
+    _write(data, new)
+    before = files(data)
+
+    assert live1_report.main(["--json"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["ledger"] == "found"
+    death = _row(doc, "DEATH")
+    assert death["hits"] == {"death": 2}
+    assert (death["first"], death["last"]) == (logshapes.hour_of(T0),
+                                               logshapes.hour_of(T0 + 7200))
+    assert _row(doc, "WHISPER")["verdict"] == live1_report.VERIFIED
+    assert _row(doc, live1_report.WAYSTONE)["verdict"] == live1_report.VERIFIED
+    assert doc["readback"]["zone"] is True and doc["readback"]["level"] is True
+    # one sighting in each file is not the ledger's own two-sighting rule
+    assert doc["new_shapes"] == [] and doc["pending_shapes"] == 1
+    assert files(data) == before
+
+    # the installed copy alone is enough
+    (runtime / "logshapes.json").unlink()
+    assert live1_report.main([]) == 0
+    out = capsys.readouterr().out
+    assert "ledger: found" in out and "LIVE-1-WHISPER: VERIFIED live" in out
+
+
+def test_default_report_without_an_installed_copy(tmp_path, monkeypatch, capsys):
+    two_homes(tmp_path, monkeypatch, installed=False)
+    assert live1_report.main([]) == 0
+    assert "ledger: missing" in capsys.readouterr().out
 
 
 def test_default_path_follows_runtime_dir(tmp_path, monkeypatch):

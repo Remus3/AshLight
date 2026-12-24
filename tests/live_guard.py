@@ -12,7 +12,14 @@ kit guard (never in a gate run).
 
 Not watched: stores a live core rewrites by itself in play (run history, map
 ladder, price watch, zone visits, session summaries, hints, Kindler tabs),
-the token and every pid / alive / request file."""
+the token and every pid / alive / request file.
+
+LIVE-DATA-INSTALLED: install() also hides this computer's own installed copy
+from the test process. paths.installed_data_dir() is None only under
+AL_RUNTIME_DIR, so a test that runs a live tool or watch source without it
+would otherwise read the player's real data. A copy a test makes under
+tmp_path is still found. A child process a test starts is not covered: pass
+it --file or AL_RUNTIME_DIR."""
 
 import os
 from pathlib import Path
@@ -20,6 +27,7 @@ from pathlib import Path
 import pytest
 
 import fleet_test_guard
+from server.al import paths
 
 LIVE_FILES = (
     "config/local.json",                    # web_data, contact, character
@@ -62,8 +70,30 @@ def guard(root, files=LIVE_FILES):
         pytest.fail(msg, pytrace=False)
 
 
+def hiding(find, homes):
+    """`find` (paths.installed_data_dir) that never returns the data folder
+    of one of `homes`, the real install homes."""
+    homes = tuple(homes)
+
+    def installed_data_dir(environ=None):
+        data = find(environ)
+        return None if data is not None and data.parent in homes else data
+    installed_data_dir.hides = homes
+    return installed_data_dir
+
+
+def hide_installed_copy():
+    """Put hiding() in place of paths.installed_data_dir, once per process."""
+    if not hasattr(paths.installed_data_dir, "hides"):
+        paths.installed_data_dir = hiding(
+            paths.installed_data_dir,
+            (paths.sidecar_root() / paths.INSTALL_DIR, paths.default_home()))
+
+
 def install(ns, root, files=LIVE_FILES):
-    """Add the autouse session fixture to a conftest's globals()."""
+    """Add the autouse session fixture to a conftest's globals() and hide the
+    computer's own installed copy."""
+    hide_installed_copy()
     root = Path(root)
 
     @pytest.fixture(scope="session", autouse=True)

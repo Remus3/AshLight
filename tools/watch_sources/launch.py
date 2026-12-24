@@ -15,6 +15,9 @@ under the tree root it is given:
   F-061): only its 'hits' counts, never a shape;
 - ROADMAP.md and the row files (tools/roadmap.py load_rows), to know which
   gate rows are still open.
+When ctx["live"] is true the run history and ledger of the installed copy's
+data folder are read too (tools/live_data.py, LIVE-DATA-INSTALLED), read
+only; an absent copy is idle.
 It never opens Client.txt and never starts a subprocess.
 
 Root: ctx["root"]; else this checkout, only when ctx["live"] is true; with
@@ -55,8 +58,8 @@ LAUNCH_DATE = _dt.date(2026, 12, 11)
 CHECK_AFTER_DAYS = 3
 UPSTREAMS = ("repoe-fork", "ggg-tree")
 MIN_VERSION = (1, 0)
-RUN_HISTORY_REL = Path("ops/runtime/run_history.json")
-LEDGER_REL = Path("ops/runtime/logshapes.json")
+RUN_HISTORY_NAME = "run_history.json"
+LEDGER_NAME = "logshapes.json"
 ACT5_KEY = "G5"
 LEDGER_ACT5 = "area.act." + ACT5_KEY
 LEDGER_SCHEMA = 1
@@ -128,10 +131,10 @@ def upstream_signal(root):
     return None
 
 
-def run_history_act5(root):
-    """True when AshLight's own run-history file holds an Act 5 split."""
+def run_history_act5(folder):
+    """True when the run-history file of a state folder holds an Act 5 split."""
     from server.al import runhistory
-    doc = _read_json(Path(root) / RUN_HISTORY_REL,
+    doc = _read_json(Path(folder) / RUN_HISTORY_NAME,
                      min(RUN_HISTORY_MAX_BYTES, getattr(runhistory, "MAX_BYTES",
                                                         RUN_HISTORY_MAX_BYTES)))
     if doc is None:
@@ -150,9 +153,9 @@ def run_history_act5(root):
     return False
 
 
-def ledger_act5(root):
-    """True when the parse ledger counts at least one Act 5 area hit."""
-    doc = _read_json(Path(root) / LEDGER_REL, LEDGER_MAX_BYTES)
+def ledger_act5(folder):
+    """True when a state folder's parse ledger counts an Act 5 area hit."""
+    doc = _read_json(Path(folder) / LEDGER_NAME, LEDGER_MAX_BYTES)
     if doc is None or doc.get("schema") != LEDGER_SCHEMA:
         return False
     hits = doc.get("hits")
@@ -174,7 +177,8 @@ def open_rows(root):
 
 
 def check(state, now, fetch, ctx):
-    root = _root(ctx or {})
+    ctx = ctx or {}
+    root = _root(ctx)
     if root is None:
         return []
     data = dict(state.get("data") or {})
@@ -195,9 +199,11 @@ def check(state, now, fetch, ctx):
             and today >= LAUNCH_DATE + _dt.timedelta(days=CHECK_AFTER_DAYS)):
         make(KIND_CHECK, "no-signal")
     if KIND_ACT5 not in made and GATE_ACT5 in still_open:
-        if run_history_act5(root):
+        import live_data
+        folders = live_data.source_dirs(root, ctx)
+        if any(run_history_act5(f) for f in folders):
             make(KIND_ACT5, "act5-seen:run-history")
-        elif ledger_act5(root):
+        elif any(ledger_act5(f) for f in folders):
             make(KIND_ACT5, "act5-seen:ledger")
     if made:
         data["made"] = made

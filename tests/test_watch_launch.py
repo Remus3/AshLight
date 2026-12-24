@@ -8,8 +8,11 @@ under tmp_path with a real git. No socket is opened and nothing touches
 the live tree."""
 
 import json
+import shutil
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -18,6 +21,7 @@ import upstream_watch as uw  # noqa: E402
 import watch_file  # noqa: E402
 import watch_rows  # noqa: E402
 
+from installed_data_util import files, two_homes  # noqa: E402
 from launch_watch_util import (  # noqa: E402
     SRC, Budget, _at, _git, _kinds, _ok, _record, _root, _sources, _tick)
 
@@ -146,6 +150,30 @@ def test_ledger_act_5_hit_flips_it_when_run_history_is_off(tmp_path):
     _tick(root, d, _at(2026, 12, 11, 13))
     _tick(root, d, _at(2026, 12, 11, 14))
     assert _kinds(root) == [("launch", "gateact5seen", "act5-seen:ledger")]
+
+
+@pytest.mark.parametrize("name, key", [("run_history.json", "act5-seen:run-history"),
+                                       ("logshapes.json", "act5-seen:ledger")])
+def test_live_tick_reads_act_5_from_the_installed_copy(tmp_path, monkeypatch, name, key):
+    """LIVE-DATA-INSTALLED: play runs on the installed copy, so on the live
+    root its run history and ledger count too, read only."""
+    root, d = _root(tmp_path), _sources(tmp_path)
+    _run_history(root, ["G1"])
+    _ledger(root, {"area.act.G1": 3})
+    src = tmp_path / "src"
+    _run_history(src, ["G1", "G5"])
+    _ledger(src, {"area.act.G5": 1})
+    _repo, _runtime, data = two_homes(tmp_path, monkeypatch)
+    shutil.copyfile(src / "ops/runtime" / name, data / name)
+    before = files(data)
+
+    _tick(root, d, _at(2026, 12, 11))  # not live: the copy is not looked at
+    assert uw.pending(root) == []
+    for hour in (13, 14):
+        uw.run_due(root, _at(2026, 12, 11, hour), directory=d,
+                   ctx={"root": root, "live": True})
+    assert _kinds(root) == [("launch", "gateact5seen", key)]
+    assert files(data) == before
 
 
 def test_three_days_past_with_no_signal_files_launch_check_once(tmp_path):

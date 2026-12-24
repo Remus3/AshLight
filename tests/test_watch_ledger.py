@@ -27,6 +27,7 @@ import live1_report  # noqa: E402
 import upstream_watch as uw  # noqa: E402
 import watch_file  # noqa: E402
 import watch_rows  # noqa: E402
+from installed_data_util import files, two_homes  # noqa: E402
 from server.al import logshapes  # noqa: E402
 
 SRC = ROOT / "tools" / "watch_sources" / "ledger.py"
@@ -264,6 +265,66 @@ def test_no_ledger_file_means_idle(tmp_path):
     mod = uw.discover(d)[0]
     assert mod["check"]({"data": {}}, _at(2026, 11, 21), None, {}) == []
     assert mod["local"]
+
+
+def test_live_tick_reads_the_installed_copy_too(tmp_path, monkeypatch):
+    """LIVE-DATA-INSTALLED: on the live root the source merges the installed
+    copy's ledger and probe report, read only; off it, it never looks."""
+    root, d = _root(tmp_path), _sources(tmp_path)
+    _repo, _runtime, data = two_homes(tmp_path, monkeypatch)
+    now = _at(2026, 11, 21, 9)
+    src = _ledger(tmp_path / "src", hits={"death": 1}, shapes=[("sys", SAFE_SHAPE, True)])
+    shutil.copyfile(src, data / "logshapes.json")
+    (data / "snapshot").mkdir()
+    probe = data / "snapshot" / "probe.json"
+
+    def write_probe(entries):
+        probe.write_text(json.dumps({"schema": 1, "sources": entries}), encoding="ascii")
+
+    # the checkout's older failure is superseded by the copy's newer pass
+    _probe(root, [_entry("base_items", "fail", "2026-11-20T09:00:00Z")])
+    write_probe([_entry("base_items", "pass", "2026-11-21T08:00:00Z", 0),
+                 _entry("world_areas", "fail", "2026-11-21T08:00:00Z")])
+    before = files(data)
+
+    def real(r, p):
+        return json.dumps(live1_report.build(p))
+
+    _tick(root, d, now, live=True, live1_runner=real)
+    assert sorted(_kinds(root)) == [
+        ("ledger", "live1hit", "live1:DEATH"),
+        ("ledger", "logshape", "log-shape:20261121"),
+        ("ledger", "snapprobe", "snap:WORLD-AREAS:20261121")]
+    rep = json.loads((root / "ops/runtime/watch/live1_report.json").read_text("ascii"))
+    assert [s["shape"] for s in rep["new_shapes"]] == [SAFE_SHAPE]
+    assert files(data) == before
+
+    other = _root(tmp_path / "b")
+    _tick(other, d, now, live1_runner=real)
+    assert uw.pending(other) == []
+
+
+def test_two_probe_failures_of_one_source_do_not_alternate(tmp_path, monkeypatch):
+    root, d = _root(tmp_path), _sources(tmp_path)
+    _repo, _runtime, data = two_homes(tmp_path, monkeypatch)
+    _probe(root, [_entry("base_items", "fail", "2026-11-20T09:00:00Z")])
+    (data / "snapshot").mkdir()
+    (data / "snapshot" / "probe.json").write_text(json.dumps({"schema": 1, "sources": [
+        _entry("base_items", "fail", "2026-11-21T08:00:00Z")]}), encoding="ascii")
+    for day in (21, 22, 23):
+        _tick(root, d, _at(2026, 11, day), live=True, live1_runner=lambda r, p: None)
+    assert _kinds(root) == [("ledger", "snapprobe", "snap:BASE-ITEMS:20261121")]
+
+
+def test_real_runner_passes_both_ledgers(tmp_path):
+    """The live subprocess path: one --file per ledger."""
+    a = _ledger(tmp_path / "a", hits={"death": 1})
+    b = _ledger(tmp_path / "b", hits={"death": 2, "whisper_in": 1})
+    from watch_sources import ledger as source
+    doc = json.loads(source.default_runner(ROOT, [a, b]))
+    items = {i["item"]: i for i in doc["items"]}
+    assert items["DEATH"]["hits"] == {"death": 3}
+    assert items["WHISPER"]["verdict"] == "VERIFIED live"
 
 
 def test_report_copy_holds_masked_shapes_only(tmp_path):
