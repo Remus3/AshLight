@@ -725,14 +725,21 @@ def test_the_way_out_is_named_only_when_the_item_can_be_filed(tmp_path):
     last.run(gloves(80))
     assert st.eval["error"] == "no build loaded" and st.eval["can_file"] is True
     assert eval_card_text(st.eval)["sentence"].endswith(
-        "To compare, check the item you wear in this slot, then pick I wear this.")
+        "Check your worn item, pick I wear this, then check this one again.")
     last.worn_on = lambda: False
     last.rerun()
     assert "I wear this" not in eval_card_text(st.eval)["sentence"]
     card = dict(st.eval, error="slot unknown", can_file=True)
     assert eval_card_text(card)["sentence"] == (
-        "Can't tell: to compare, check the item you wear in this slot, then pick "
-        "I wear this.")
+        "Can't tell: check your worn item, pick I wear this, then check this one again.")
+
+
+def test_the_way_out_is_said_once(tmp_path):
+    st, last = last_eval(tmp_path)
+    last.run(gloves(80))
+    out = eval_card_text(st.eval)
+    said_ = " ".join([out["sentence"]] + out["notes"])
+    assert st.eval["parts"]["keep"]["wear"] is True and said_.count("I wear this") == 1
 
 
 def test_a_planned_item_is_never_called_yours():
@@ -749,7 +756,7 @@ def test_the_play_card_shows_the_way_out_whole(error):
     card = {"ok": False, "error": error, "can_file": True, "item": {"name": "X"},
             "comparisons": []}
     rows = playcards.item_view({"eval": dict(card, text=eval_card_text(card))})["sentence"]
-    assert " ".join(rows).endswith("pick I wear this.") and "..." not in " ".join(rows)
+    assert " ".join(rows).endswith(" again.") and "I wear this" in " ".join(rows) and "..." not in " ".join(rows)
 
 
 def test_a_profile_is_applied_and_named(tmp_path):

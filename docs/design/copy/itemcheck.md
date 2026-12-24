@@ -112,13 +112,11 @@ a new or changed itemcheck template is edited here, not in design 0001.
   - `Can't tell - no item`, `Nothing to compare with`; `Can't tell: AshLight
     does not know what you wear there.`
 - the way out (dashboard; the slot unknown sentence also shows on Play):
-  `No build to compare`, `Plan is level <n>, not used` end with `To
-  compare, check the item you wear in this slot, then pick I wear this.`;
-  `Nothing to compare with` reads `Can't tell: to compare, check the item
-  you wear in this slot, then pick I wear this.` Play, no build: `Paste a
-  PoB code, or check the item you wear and pick I wear this.`; Play, plan
-  ahead: `Plan too high, not used. Check what you wear, then pick I wear
-  this.` Only while the worn gear
+  `No build to compare`, `Plan is level <n>, not used` end with `Check
+  your worn item, pick I wear this, then check this one again.`;
+  `Nothing to compare with` reads `Can't tell: check your worn item, pick I
+  wear this, then check this one again.` Play, no build or plan
+  ahead: the `Check your worn item` sentence alone. Only while the worn gear
   setting is on, since the button is hidden without it
 - two weapons judged by their printed DPS (calc off): head `<Verdict> vs
   <slot>`, no points; line `DPS <new>, yours <old>`; dashboard `<Verdict>:
@@ -158,8 +156,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
     `AshLight has no gem list yet, or your build names no gems.`
   - Play rows under `Gems your build plans`: `<gem>` with `can make` or
     `check in game`, over 5 the last is `+<n> more`. No line says the player owns a gem
-- levelling notes (`LEVEL_NOTES`, printed by text/levelling.py): `No
-  levelling rule fits its lines.`, `Judged on mods only; base defence is
+- levelling notes (`LEVEL_NOTES`, printed by text/levelling.py): `None
+  of its mods counts toward the levelling rule for this item.`, `Judged on mods only; base defence is
   not checked.`, `Unique: its effect is not judged.`, `Keep or vendor needs
   the item identified first.`, `Keep or vendor needs your character level
   from Client.txt.` On Play a levelling answer shows its first note as the

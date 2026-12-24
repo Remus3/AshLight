@@ -48,7 +48,7 @@ LEVEL_STATUS = {
     "no_level": ("Can't tell", "note"),
 }
 LEVEL_NOTES = {
-    "cant_tell": "No levelling rule fits its lines.",
+    "cant_tell": "None of its mods counts toward the levelling rule for this item.",
     "vendor": "Judged on mods only; base defence is not checked.",
     "unique": "Unique: its effect is not judged.",
     "unidentified": "Keep or vendor needs the item identified first.",
@@ -104,11 +104,9 @@ EVAL_ERROR_TEXT = {
 }
 # the Play card's 2 rows have no room for the paste sentence above
 NO_BUILD_PLAY = "No build loaded yet. Paste a PoB code under Build and items."
-NO_BUILD_PLAY_WORN = "Paste a PoB code, or check the item you wear and pick I wear this."
 # the way out of a gear check with nothing to compare against, said only
 # while the "I wear this" button can file the item
-WEAR_TEXT = "To compare, check the item you wear in this slot, then pick I wear this."
-PLAN_AHEAD_PLAY_WORN = "Plan too high, not used. Check what you wear, then pick I wear this."
+WEAR_TEXT = "Check your worn item, pick I wear this, then check this one again."
 WEAR_ERRORS = ("no build loaded", "plan ahead", "slot unknown")
 # error code: the mark word ("build loaded" and "share link not loaded" get
 # theirs from cardparts/buildload.py)
@@ -663,6 +661,7 @@ def eval_card_text(card, alert=None):
         word = VERDICT_WORD.get(_key(card.get("verdict")), VERDICT_FALLBACK)
     out.update(notes=[], word=word, tone=tone, answers=False)
     cardparts.words(card, out)
+    out["notes"] = [n for n in out["notes"] if n not in out["sentence"]]  # said once
     caveat = build_alert_text(alert) if card.get("ok") and not ws else None
     if caveat:
         if card.get("verdict") in COMPARED:
