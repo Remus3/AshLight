@@ -90,7 +90,9 @@ def test_live_real_templates_score_and_repeat_byte_identical(warm_bridge):
 def test_live_every_early_attack_skill_scores_above_zero(warm_bridge):
     """KINDLER-GEM-VARIANT: each attack template's named skill of the first
     zone and the first act stage scores above 0 DPS with its weapon base
-    (live finding: Mace Strike by name read 0, by skill id 5.96)."""
+    (live finding: Mace Strike by name read 0, by skill id 5.96).
+    KINDLER-RAIN-OVERLAP: a skill on OVERLAP_SKILLS is never a candidate,
+    but it still composes and scores above 0 as the main skill."""
     inputs = kindler.Sources().inputs()
     view = inputs["view"]
     if inputs["tree"] is None or not view["templates"] or not view["bases"]:
@@ -108,10 +110,15 @@ def test_live_every_early_attack_skill_scores_above_zero(warm_bridge):
             doc = kindler.generate(inputs, tab, level, calc, limit=len(skills))
             assert doc["scored"] and not doc["partial"], doc
             rows = [r for r in doc["candidates"] if r["template"] == t["id"]]
+            names = [sk["gem"]["name"] for sk in skills]
             assert sorted(r["skill"] for r in rows) == sorted(
-                sk["gem"]["name"] for sk in skills), (t["id"], level, rows)
+                n for n in names if n not in kindler.OVERLAP_SKILLS), (t["id"], level, rows)
             for r in rows:
                 assert math.isfinite(r["dps"]) and r["dps"] > 0, (t["id"], level, r)
+            for vi, name in enumerate(names):
+                if name in kindler.OVERLAP_SKILLS:
+                    xml = kindler.compose_xml(t, si, vi, kindler.tree_ids(inputs["tree"], t))
+                    assert kindler.score_xml(calc, xml)["dps"] > 0, (t["id"], level, name)
 
 
 @LIVE_CALC
