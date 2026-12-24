@@ -195,3 +195,87 @@ def test_a_gem_keeps_its_own_properties():
                  "Attack Damage: 164%\n--------\nRequires: Level 90, 157 Dex\nRequires: Bow\n")
     assert p.unread == [] and p.requirements == {"level": 90, "dex": 157}
     assert p.damage == () and p.properties["Requires"] == "Bow"
+
+
+# -- review of 7a62654d (constructed texts, as every fixture here)
+
+GEAR = ("Item Class: Gloves\nRarity: Rare\nTest Grip\nStocky Mitts\n--------\n"
+        "Armour: 15\n--------\nItem Level: 40\n--------\n%s\n")
+
+
+def test_an_unclosed_bracket_line_hides_nothing_after_it():
+    p = it.parse(GEAR % "+30 to maximum Life\n(Leech something\n+12 to Strength\n"
+                        "Adds 2 to 5(4-6) Fire Damage\n+9 to Dexterity (rune)")
+    assert [m.text for m in p.mods] == ["+30 to maximum Life", "+12 to Strength",
+                                        "Adds 2 to 5 Fire Damage", "+9 to Dexterity"]
+    assert p.unread == [{"kind": "line", "text": "(Leech something"}]
+
+
+def test_a_reminder_ends_at_its_own_bracket():
+    p = it.parse(GEAR % "+30 to maximum Life\n(Leech (of any kind)\nrecovers over time)\n"
+                        "+12 to Strength")
+    assert [m.text for m in p.mods] == ["+30 to maximum Life", "+12 to Strength"]
+    assert p.unread == []
+
+
+def test_a_header_ends_an_unclosed_bracket():
+    p = it.parse(GEAR % "{ Prefix Modifier }\n(Leech something\n{ Suffix Modifier }\n"
+                        "+12 to Strength (once)")
+    assert [m.text for m in p.mods] == ["+12 to Strength (once)"]
+    assert kinds(p) == ["line"]
+
+
+def test_a_sentence_on_plain_gear_is_unread():
+    text = GEAR % "+30 to maximum Life\nHits always do a new thing."
+    p = it.parse(text)
+    assert p.unread == [{"kind": "line", "text": "Hits always do a new thing."}]
+    assert it.parse(text.replace("Rare", "Unique")).unread == []
+
+
+@pytest.mark.parametrize("line", [
+    "Right click to drink. Can only hold charges while in belt.",
+    "Used automatically when condition is met. Can only hold charges while in belt.",
+    "Can only be equipped if you are wielding a Bow.",
+    "Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to "
+    "remove from the Socket.",
+    "Can be used in a Map Device, allowing you to enter a Map.",
+    "An old saying about the sea...",
+    '"An old saying about the sea."',
+])
+def test_known_help_and_flavour_is_not_unread(line):
+    assert it.parse(GEAR % "+30 to maximum Life" + "--------\n" + line + "\n").unread == []
+
+
+def test_an_unknown_property_is_unread_and_kept():
+    text = (GEAR % "+30 to maximum Life").replace(
+        "Armour: 15", "Armour: 15\nRunic Ward: 40\nBlock chance: 25%\n"
+                      "Grants Skill: Level 5 Test Bolt")
+    p = it.parse(text)
+    assert p.unread == [{"kind": "line", "text": "Runic Ward: 40"}]
+    assert p.properties["Runic Ward"] == "40"
+    # Path of Building's own keys (its text has no item class) are not item lines
+    pob = "Rarity: RARE\nTest Grip\nStocky Mitts\nSelected Variant: 2\nImplicits: 0\n+5 to Strength\n"
+    assert it.parse(pob).unread == []
+
+
+@pytest.mark.parametrize("value,want,unmet", [
+    ("Level 40,62 Str", {"level": 40, "str": 62}, ()),
+    ("Level 40,162 Str", {"level": 40, "str": 162}, ()),
+    ("Level 40 Str 62", {"level": 40, "str": 62}, ()),
+    ("Level 40 (unmet) Str 62 (unmet) Dex 9", {"level": 40, "str": 62, "dex": 9},
+     ("level", "str")),
+    ("Level 72, 1,012 Str", {"level": 72, "str": 1012}, ()),
+])
+def test_other_requirement_shapes(value, want, unmet):
+    p = it.parse("Item Class: Gloves\nRarity: Normal\nStocky Mitts\n--------\nRequires: "
+                 + value + "\n")
+    assert (p.requirements, p.unmet, p.unread) == (want, unmet, [])
+
+
+def test_a_number_of_thousands_of_digits_does_not_raise():
+    big = "9" * 5000
+    p = it.parse(f"Item Class: Rings\nRarity: Rare\nTest Loop\nGold Ring\n--------\n"
+                 f"Quality: +{big}%\n--------\nItem Level: {big}\n--------\n"
+                 f'{{ Prefix Modifier "Test" (Tier: {big}) }}\n+30 to maximum Life\n')
+    assert p.item_level is None and p.quality is None and p.mods[0].tier is None
+    assert kinds(p) == ["quality"]

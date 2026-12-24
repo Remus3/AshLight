@@ -6,10 +6,12 @@ no clipboard, no network, no game process, every file under tmp_path.
 """
 
 import copy
+from pathlib import Path
 
 import pytest
 
 from server.al.state import eval_card_text
+from server.al.text import wornplan
 from server.al.theorycraft import cardparts
 from server.al.theorycraft import evaluate as ev
 from server.al.theorycraft import live, model
@@ -278,9 +280,9 @@ def test_empty_baseline_with_build_matches_no_baseline(tmp_path):
 
 
 @pytest.mark.parametrize("verdict,want", [
-    ("unsure", "Against your build's plan: can't tell how it compares with its Ring 1 (Storm Loop)."),
-    ("later", "Against your build's plan: not yet, you can't use this item."),
-    ("unusable", "Against your build's plan: its main skill can't use this item."),
+    ("unsure", "Against your build's plan: can't tell how this item compares with its Ring 1 (Storm Loop)."),
+    ("later", "Against your build's plan: you can't use this item yet."),
+    ("unusable", "Against your build's plan: your main skill can't use this item."),
 ])
 def test_the_plan_line_covers_the_verdicts_that_report_no_comparison(verdict, want):
     """Wave 83 ruling 0.2: the plan carries the same verdict codes as the
@@ -294,3 +296,10 @@ def test_the_plan_line_covers_the_verdicts_that_report_no_comparison(verdict, wa
     assert out == {"notes": [want]}
     ctx["result"]["plan"]["verdict"] = "no such code"
     assert worn_part.compute(ctx) is None
+
+
+def test_the_copy_sheet_lists_every_plan_note():
+    sheet = (Path(__file__).resolve().parents[1] / "docs/design/copy/wornplan.md").read_text(
+        encoding="utf-8")
+    for line in (*wornplan.PLAN_NOTE.values(), wornplan.UNNAMED):
+        assert f"`{line}`" in sheet, line

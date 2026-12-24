@@ -37,7 +37,6 @@ plan second, so the item check can compare without a build.
 
 import copy
 import hashlib
-import math
 import threading
 from decimal import Decimal
 from pathlib import Path
@@ -62,6 +61,7 @@ NO_CHARACTER = ""  # wears made before the log names anyone
 PRINTED = (("quality", "Quality: +%s%%"), ("attacks_per_second", "Attacks per Second: %s"),
            ("armour", "Armour: %s"), ("evasion", "Evasion Rating: %s"),
            ("energy_shield", "Energy Shield: %s"), ("spirit", "Spirit: %s"))
+HANDS = ("Weapon 1", "Weapon 2")
 RECOVERY = ("life", "mana", "seconds")
 MAX_RANGES = 12  # damage ranges of one weapon
 
@@ -134,7 +134,9 @@ def clean_mods(mods):
 def _printed_number(value):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    if not math.isfinite(value) or not 0 <= value <= item_parser.MAX_FACT:
+    # the range alone also refuses nan and the infinities; isfinite() raises
+    # on an integer too large for a float
+    if not 0 <= value <= item_parser.MAX_FACT:
         return None
     value = round(value, 4)
     return int(value) if float(value).is_integer() else value
@@ -292,6 +294,19 @@ def _class_slots(item_class):
     return evaluate.slots_for_class(item_class)
 
 
+def _hands_clash(main_class, off_class):
+    """True when the two classes can't be held together. A two-handed
+    weapon leaves no other hand and a quiver goes with a bow only. The other
+    pairs the pinned Path of Building accepts (bow and wand, staff and
+    focus, talisman and sceptre, a two-handed axe, mace or sword in one
+    hand) each need a passive or a unique; the store knows neither, so they
+    clash here (decision 0052)."""
+    main, off = ((c or "").strip().lower().rstrip("s") for c in (main_class, off_class))
+    if off == "quiver":
+        return main != "bow"
+    return not _one_hand(main_class)
+
+
 def _clean_doc(doc):
     """{character: {"n": int, "slots": {slot: entry}}} in file order,
     bounded; anything bad is dropped."""
@@ -417,7 +432,11 @@ class WornGear:
     def wear(self, character, item, slot=None, build=None):
         """File `item` (item text or a ParsedItem) as the worn item of its
         slot for `character` and save. Returns the slot, or None when the
-        item is not gear (nothing changes then)."""
+        item is not gear or is not identified (nothing changes then). A
+        weapon also clears the worn item its other hand can't hold with it."""
+        item = _parsed(item)
+        if item is None or not item.identified:
+            return None
         entry = entry_of(item)
         s = self.choose_slot(character, item, slot=slot, build=build)
         if entry is None or s is None:
@@ -428,6 +447,9 @@ class WornGear:
             rows["n"] = _count(rows.get("n")) + 1
             entry["n"] = rows["n"]
             rows["slots"][s] = entry
+            hands = [(rows["slots"].get(h) or {}).get("class") for h in HANDS]
+            if s in HANDS and all(hands) and _hands_clash(*hands):
+                del rows["slots"][HANDS[1 - HANDS.index(s)]]
             self._by[name] = rows
             while len(self._by) > MAX_CHARACTERS:
                 self._by.pop(next(iter(self._by)))

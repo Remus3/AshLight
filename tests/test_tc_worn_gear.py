@@ -443,3 +443,57 @@ def test_the_rebuilt_text_has_both_name_lines_of_a_rare_or_unique():
         assert wg.as_item(wg.entry_of(text)).name is None
     magic = wg.item_text(wg.entry_of(MAGIC_BOOTS))
     assert wg.NAME_LINE not in magic and "\nExample Boots\n" in magic
+
+
+# -- review of 7a62654d
+
+@pytest.mark.parametrize("big", [int("9" * 401), -int("9" * 401), 1e300, float("nan"),
+                                 float("inf"), float("-inf")])
+def test_absurd_stored_numbers_never_stop_the_load(tmp_path, big):
+    entry = {"class": "Bows", "rarity": "RARE", "base": "Short Bow", "n": big,
+             "mods": [{"text": "+5 to Strength", "section": "explicit"}],
+             "printed": {**{k: big for k, _line in wg.PRINTED},
+                         "damage": [{"type": "fire", "min": big, "max": big}],
+                         "flask_recovery": {"life": big, "mana": 5, "seconds": big}}}
+    p = tmp_path / "worn_gear.json"
+    p.write_text(json.dumps({"schema": big, "characters": {
+        "Tester": {"n": big, "slots": {"Weapon 1": entry}}}}), encoding="utf-8")
+    worn = wg.WornGear(p).worn("Tester")["Weapon 1"]
+    assert worn["printed"] == {"flask_recovery": {"mana": 5}}
+
+
+def _held(item_class, tag="a"):
+    return ("Item Class: %s\nRarity: Rare\nTest %s\nTest Base\n--------\nItem Level: 40\n"
+            "--------\n+5 to Strength\n" % (item_class, tag))
+
+
+@pytest.mark.parametrize("first,second,left", [
+    ("Shields", "Two Hand Maces", {"Weapon 1": "Two Hand Maces"}),
+    ("Two Hand Maces", "Shields", {"Weapon 2": "Shields"}),
+    ("Foci", "Staves", {"Weapon 1": "Staves"}),
+    ("Quivers", "Bows", {"Weapon 1": "Bows", "Weapon 2": "Quivers"}),
+    ("Bows", "Quivers", {"Weapon 1": "Bows", "Weapon 2": "Quivers"}),
+    ("Quivers", "Crossbows", {"Weapon 1": "Crossbows"}),
+    ("Crossbows", "Quivers", {"Weapon 2": "Quivers"}),
+    ("Quivers", "One Hand Maces", {"Weapon 1": "One Hand Maces"}),
+    ("Bows", "Shields", {"Weapon 2": "Shields"}),
+    ("Wands", "Foci", {"Weapon 1": "Wands", "Weapon 2": "Foci"}),
+])
+def test_a_filed_weapon_clears_the_hand_it_cannot_share(tmp_path, first, second, left):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held("Rings"))
+    assert w.wear("Tester", _held(first)) and w.wear("Tester", _held(second))
+    for store in (w, wg.WornGear(tmp_path / "worn_gear.json")):
+        got = {s: e["class"] for s, e in store.worn("Tester").items()}
+        assert got.pop("Ring 1") == "Rings"
+        assert got == left
+
+
+def test_an_unidentified_item_is_never_filed(tmp_path):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held("Gloves"))
+    before = w.worn("Tester")
+    text = "Item Class: Gloves\nRarity: Rare\nStocky Mitts\n--------\nUnidentified\n"
+    assert w.wear("Tester", text) is None
+    assert w.wear("Tester", text, slot="Gloves") is None
+    assert w.worn("Tester") == before
