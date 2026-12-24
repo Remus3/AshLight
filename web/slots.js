@@ -14,7 +14,8 @@
    - contextMode(state, mapOk): the one mode of region C, first match.
    - feedRows(trades, events): the 5 feed slots, open trades first.
    - noticePick(queue, sizeClass): the one notice of region N and "+N more".
-   - buildLine(state): the 4 states of region B.
+   - buildLine(state): the 4 alert states of region B (the core's
+     playview.py adds ahead and doubt).
    - keptChecks(items, build, sizeClass): the best checks of region U.
    - layout(view, sizeClass): each region's content height against its
      track (the line-box arithmetic of 3.4), and the column sums.
@@ -228,6 +229,8 @@
 
   var BUILD_STATES = {
     fits: { glyph: "[+]", word: "Build fits", tone: "neutral" },
+    ahead: { glyph: "[-]", word: "Plan is ahead", tone: "idle" },
+    doubt: { glyph: "[-]", word: "New login", tone: "idle" },
     old: { glyph: "[?]", word: "Old build", tone: "warn" },
     wrong_class: { glyph: "[?]", word: "Wrong class", tone: "warn" },
     none: { glyph: "[ ]", word: "No build", tone: "idle" }

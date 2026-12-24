@@ -573,8 +573,9 @@ Event semantics (Play feed, Run > Recent and the overlay card):
 - a new row says "new" at the start of its right-hand segment for 60 s
   ("new, 2m"); the row's own sentence is not changed.
 - build state words (TD-15, region B): "Build fits" `[+]`, "Old build"
-  `[?]` and "Wrong class" `[?]`, both with `status-warn`, "No build"
-  `[ ]`; the kit word `stale` is not used for "Old build".
+  `[?]` and "Wrong class" `[?]`, both with `status-warn`, "Plan is ahead"
+  `[-]` and "New login" `[-]`, both idle, "No build" `[ ]`; the kit word
+  `stale` is not used for "Old build".
 - stale data: while the log is idle or AshLight cannot be reached, strip
   values, timers and feed rows use `text-muted` and the zone sub line says
   "frozen <time>".
