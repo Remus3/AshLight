@@ -61,6 +61,10 @@ remaining steps and repeats nothing destructive.
 - Running agents / lane runs are NOT killed; record each as in flight with its
   progress file and ETA.
 
+- Release the file claims of every branch this session merged or dropped:
+  `python .claude/skills/package/claim.py --release --branch <branch>`.
+  A branch still in flight keeps its claims.
+
 ### 4. Paperwork
 
 - `ROADMAP.md` (one writer, once a session): run

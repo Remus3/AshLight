@@ -33,10 +33,12 @@ claims hook refuses an owner id held in a shell variable). `<OWNER>` is
    `HOLD python ops/fleet_kit/fleet_suite_gate.py run --owner <OWNER> -- python tools/suite_run.py`,
    then `python .claude/skills/package/quiet.py -- npm test --prefix app` and `python tools/leak_sweep.py --tree`.
    Read the counts. While it runs, prepare the next batch in another worktree.
-4. **Red:** run the failing files on each branch tip (`quiet.py --` in
-   front of the command), revert the culprit's
-   merge on the integration branch (`LOCK git revert --no-edit -m 1 <merge>`)
-   and run the suite again. The rest of the batch still lands.
+4. **Red:** run the failing files on each branch tip to find the culprit.
+   Files with a `timing` or `calc` test go through the suite gate, the others
+   behind `python .claude/skills/package/quiet.py --`. A small fix found at
+   once is committed on the integration branch; otherwise revert the culprit's
+   merge there (`LOCK git revert --no-edit -m 1 <merge>`) and defer it. Either
+   way repeat the whole of step 3: main moves only on a green suite.
 5. **Move main**, from the main checkout, then read it back:
 
    ```bash
@@ -46,6 +48,9 @@ claims hook refuses an owner id held in a shell variable). `<OWNER>` is
 
    Refused because main moved: merge main into the integration branch and
    repeat step 3.
+6. **Release** the claims of each branch that landed, never a deferred one's:
+   `python .claude/skills/package/claim.py --release --branch <branch>`.
+   Name the paths too when the package held them by hand.
 
 Report the merge commits, the suite counts, anything deferred with its
 failing test, and the tree the suite passed on (`git rev-parse main^{tree}`),

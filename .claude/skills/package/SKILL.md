@@ -21,7 +21,10 @@ python .claude/skills/package/claim.py <path> ...
 ```
 
 It prints `already held` for a path another package claimed first: read that
-package's branch before you edit the file, or leave the file to it.
+package's branch before you edit the file, or leave the file to it. A missing
+or stale hold file is started new. The claim belongs to your branch and ends
+when the integrator releases it after the merge; if you drop the work, run
+`python .claude/skills/package/claim.py --release` yourself.
 
 **Progress**, at the start and after each step (pct 100 and `done` at the end):
 
@@ -38,11 +41,13 @@ it. Start this with `run_in_background` and do other work until it exits; no
 status polling is needed.
 
 ```bash
-python tools/test_select.py > "<S>-sel.txt"; grep -E '^(changed|npm|estimate)' "<S>-sel.txt"
-sed -n 's/^run-ungated: //p' "<S>-sel.txt" | grep -v '^none' | python .claude/skills/package/quiet.py -- bash > "<S>-ungated.log" 2>&1
-sed -n 's/^run-gated: //p' "<S>-sel.txt" | grep -v '^none' | sed 's/<OWNER>/<your id>/' | bash > "<S>-gated.log" 2>&1
-tail -3 "<S>-ungated.log" "<S>-gated.log"
+python tools/test_select.py
+AL_FUZZ_S=0.1 python .claude/skills/package/quiet.py -- python -m pytest -q <ungated files> > "<S>-ungated.log" 2>&1
+AL_FUZZ_S=0.1 python ops/fleet_kit/fleet_suite_gate.py run --owner <OWNER> -- python -m pytest -q <gated files> > "<S>-gated.log" 2>&1
 ```
+
+Type the `run-ungated:` and `run-gated:` commands out like this; piped into a
+shell, the claims hook cannot see them.
 
 Run the `npm:` line too when it is not `none`. Read the passed and failed
 counts, not only the exit code. A gate exit of 3 with no test output means the

@@ -37,16 +37,89 @@ def test_there_are_at_most_four_skills():
     assert 1 <= len(FILES) <= 4
 
 
-def test_claim_keeps_the_hold_file_and_adds_only_new_paths(tmp_path):
+HOUR = 3600.0
+NOW = 1_800_000_000.0
+
+
+def _hold(root, prefixes, age_h, **more):
+    p = root / "ops" / "loop" / "control" / "wave_owned.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    stamp = _load("package/claim.py").iso(NOW - age_h * HOUR)
+    p.write_text(json.dumps({"wave": 7, "prefixes": prefixes, "time": stamp, **more}, indent=1),
+                 encoding="ascii")
+    return p, stamp
+
+
+def _doc(p):
+    return json.loads(p.read_text(encoding="ascii"))
+
+
+def test_claim_adds_new_paths_and_keeps_the_rest(tmp_path):
     claim = _load("package/claim.py")
-    hold = tmp_path / "wave_owned.json"
-    hold.write_text('{\n "wave": 7,\n "prefixes": [\n  "web",\n  "a/b.py"\n ],\n "time": "old"\n}',
-                    encoding="ascii")
-    rows = claim.claim(hold, ["web/app.js", "a/b.py", "a/b.pyx"], "now")
+    p, _ = _hold(tmp_path, ["web", "a/b.py"], 1, note="kept")
+    rows, _ = claim.claim(tmp_path, "one", ["web/app.js", "a/b.py", "a/b.pyx"], NOW)
     assert rows == [("web/app.js", True), ("a/b.py", True), ("a/b.pyx", False)]
-    assert json.loads(hold.read_text("ascii")) == {
-        "wave": 7, "prefixes": ["web", "a/b.py", "a/b.pyx"], "time": "now"}
-    assert list(tmp_path.iterdir()) == [hold]
+    doc = _doc(p)
+    assert doc["prefixes"][:2] == ["web", "a/b.py"] and "a/b.pyx" in doc["prefixes"]
+    assert (doc["wave"], doc["note"], doc["time"]) == (7, "kept", claim.iso(NOW))
+    assert list(p.parent.iterdir()) == [p]
+
+
+def test_claim_of_held_paths_leaves_the_time_alone(tmp_path):
+    claim = _load("package/claim.py")
+    p, old = _hold(tmp_path, ["web", "a.py"], 47)
+    claim.claim(tmp_path, "one", ["web/app.js", "a.py"], NOW)
+    assert _doc(p)["time"] == old
+
+
+def test_claim_replaces_a_stale_hold_instead_of_reviving_it(tmp_path):
+    claim = _load("package/claim.py")
+    p, _ = _hold(tmp_path, ["web", "a.py"], 49)
+    rows, note = claim.claim(tmp_path, "one", ["a.py"], NOW)
+    assert rows == [("a.py", False)] and "49 h old" in note
+    assert _doc(p)["prefixes"] == ["a.py"] and _doc(p)["wave"] is None
+
+
+def test_claim_starts_a_hold_file_and_the_last_release_removes_it(tmp_path):
+    claim = _load("package/claim.py")
+    claim.claim(tmp_path, "one", ["a.py"], NOW)
+    p = tmp_path / claim.HOLD_REL
+    assert _doc(p)["prefixes"] == ["a.py"]
+    assert claim.release(tmp_path, "one", [], NOW) == (["a.py"], [])
+    assert not p.exists()
+
+
+def test_claim_refuses_an_unreadable_hold_file(tmp_path):
+    claim = _load("package/claim.py")
+    p, _ = _hold(tmp_path, ["web"], 1)
+    p.write_text('{"wave": 7, "pref', encoding="ascii")
+    with pytest.raises(ValueError):
+        claim.claim(tmp_path, "one", ["a.py"], NOW)
+    assert p.read_text(encoding="ascii") == '{"wave": 7, "pref'
+
+
+def test_an_old_claim_of_one_branch_ends_while_the_file_stays_fresh(tmp_path):
+    claim = _load("package/claim.py")
+    p, _ = _hold(tmp_path, ["web"], 1)
+    claim.claim(tmp_path, "gone", ["a.py"], NOW)
+    claim.claim(tmp_path, "one", ["b.py"], NOW + 40 * HOUR)
+    claim.claim(tmp_path, "one", ["c.py"], NOW + 49 * HOUR)
+    assert _doc(p)["prefixes"] == ["web", "b.py", "c.py"]
+
+
+def test_release_drops_only_the_callers_own_paths(tmp_path):
+    claim = _load("package/claim.py")
+    p, old = _hold(tmp_path, ["web", "hand.py"], 1)
+    claim.claim(tmp_path, "one", ["a.py", "both.py", "web/x.js"], NOW)
+    claim.claim(tmp_path, "two", ["both.py", "b.py"], NOW)
+    assert claim.release(tmp_path, "one", [], NOW + 5) == (["a.py", "web/x.js"], ["both.py"])
+    assert _doc(p)["prefixes"] == ["web", "hand.py", "both.py", "b.py"]
+    assert _doc(p)["time"] == claim.iso(NOW)
+    # named paths: an entry no branch recorded goes, another branch's stays
+    assert claim.release(tmp_path, "one", ["hand.py", "b.py", "web/y.js"], NOW + 5) == (
+        ["hand.py"], ["b.py", "web/y.js"])
+    assert claim.release(tmp_path, "two", [], NOW + 5) == (["both.py", "b.py"], [])
+    assert _doc(p)["prefixes"] == ["web"]
 
 
 def test_claim_refuses_a_path_outside_the_repo():
@@ -84,8 +157,21 @@ def test_quiet_waits_for_the_gate_and_gives_up_at_the_deadline():
 
 def test_quiet_starts_nothing_when_the_gate_cannot_be_read(monkeypatch):
     quiet = _load("package/quiet.py")
-    monkeypatch.setattr(quiet, "GATE", ROOT / "no_such_gate.py")
+
+    def broken(*_):
+        raise OSError("gate folder")
+    monkeypatch.setattr(quiet.gate, "gate_state", broken)
     assert quiet.main(["--", "no-such-command"]) == 3
+
+
+def test_quiet_knows_its_tree_by_the_gates_own_name(monkeypatch):
+    quiet = _load("package/quiet.py")
+    row = {"tree": quiet.gate.tree_name(str(ROOT)), "label": "suite_run.py"}
+    state = {"holders": [{"tree": "Another", "label": "x"}]}
+    monkeypatch.setattr(quiet.gate, "gate_state", lambda *_: state)
+    assert quiet.holder() is None
+    state["holders"].append(row)
+    assert quiet.holder() == "suite_run.py"
 
 
 def test_scripts_that_start_a_browser_or_pob_ask_the_gate_first():

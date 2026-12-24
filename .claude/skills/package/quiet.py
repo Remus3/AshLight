@@ -9,7 +9,6 @@ Exit 3 = the gate stayed busy or could not be read; nothing was started.
 Never wrap a fleet_suite_gate.py command in it: the gate queues by itself.
 """
 
-import json
 import shutil
 import subprocess
 import sys
@@ -17,18 +16,20 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-GATE = ROOT / "ops" / "fleet_kit" / "fleet_suite_gate.py"
-TREE = "AshLight"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "ops" / "fleet_kit"))
+
+import fleet_suite_gate as gate  # noqa: E402
+
 POLL_S = 10
 BELOW_NORMAL = 0x00004000  # BELOW_NORMAL_PRIORITY_CLASS
 
 
 def holder():
-    """The label of the AshLight run that holds the gate, or None."""
-    r = subprocess.run([sys.executable, "-B", str(GATE), "status", "--json"],
-                       capture_output=True, text=True, timeout=60, check=True)
-    for row in json.loads(r.stdout)["holders"]:
-        if row["tree"] == TREE:
+    """The label of this tree's run that holds the gate, or None."""
+    d, mine = gate.gate_dir(), gate.tree_name(str(ROOT))
+    for row in gate.gate_state(d, gate.live_slots(d))["holders"]:
+        if row["tree"] == mine:
             return row["label"] or "a gated run"
     return None
 
@@ -55,7 +56,7 @@ def enter(wait_s=1800):
     try:
         if not wait_free(wait_s):
             return False
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"quiet: the suite gate could not be read ({type(exc).__name__}); "
               "nothing started", file=sys.stderr)
         return False
