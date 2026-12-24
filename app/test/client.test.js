@@ -335,11 +335,12 @@ test("launcher runs the repo's own scripts, hidden, never detached", async () =>
   assert.match(run.args[run.args.indexOf("-File") + 1], /scripts[\\/]run\.ps1$/);
   assert.deepEqual(run.args.slice(-3), ["-NoBrowser", "-Port", "8961"]);
   assert.match(stop.args[stop.args.indexOf("-File") + 1], /scripts[\\/]stop\.ps1$/);
+  assert.equal(stop.args[stop.args.length - 1], "-Detach");
   for (const c of calls) {
     assert.equal(c.opts.windowsHide, true);
-    // REL-TRAY-QUIT-CORE: stop.ps1 runs detached so the client's exit
-    // (libuv's kill-on-close job) does not kill it
-    assert.equal(c.opts.detached, c === stop);
+    // CLIENT-QUIT-STOP-SCRIPT: PowerShell spawned with detached true exits 0
+    // without running; stop.ps1 -Detach outlives the client instead
+    assert.equal(c.opts.detached, false);
     assert.equal(c.opts.stdio, "ignore");
     assert.ok(c.args.includes("Hidden"));
   }

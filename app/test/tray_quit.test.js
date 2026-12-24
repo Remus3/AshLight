@@ -4,9 +4,11 @@
    stop.ps1 was spawned with detached false, which on Windows puts it in
    libuv's kill-on-close job object, and app.quit() right after killed it
    before it wrote stop.request or a run.log line. Now stopAll writes
-   <data>/stop.request itself, synchronously, before anything else, and
-   stop.ps1 runs detached. Nothing real is started here: spawn is a fake
-   and the homes are temp folders. */
+   <data>/stop.request itself, synchronously, before anything else.
+   CLIENT-QUIT-STOP-SCRIPT: stop.ps1 starts through its -Detach switch
+   (PowerShell spawned with detached true never ran it); a real quit is in
+   tests/test_client_quit_stop.py. Nothing real is started here: spawn is a
+   fake and the homes are temp folders. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const os = require("node:os");
@@ -38,7 +40,7 @@ function checkoutRepo(t) {
 
 const ENV = { SystemRoot: "C" + ":" + "\\Windows", PATH: "" };
 
-test("stopAll in an installed home writes data/stop.request before stop.ps1, and detaches it", (t) => {
+test("stopAll in an installed home writes data/stop.request before stop.ps1 -Detach", (t) => {
   const h = installedHome(t);
   const stopFile = path.join(h.data, "stop.request");
   const seen = [];
@@ -52,9 +54,9 @@ test("stopAll in an installed home writes data/stop.request before stop.ps1, and
   assert.equal(fs.readFileSync(stopFile, "utf8").trim(), "stop");
   assert.equal(seen[0].args[seen[0].args.indexOf("-File") + 1], path.join(h.root, "scripts", "stop.ps1"));
   assert.equal(seen[0].opts.cwd, h.root);
-  // detached: outside libuv's kill-on-close job, so the client's exit
-  // does not kill stop.ps1
-  assert.equal(seen[0].opts.detached, true);
+  // PowerShell spawned with detached true gets no console and exits 0 unrun
+  assert.equal(seen[0].args[seen[0].args.length - 1], "-Detach");
+  assert.equal(seen[0].opts.detached, false);
   assert.equal(seen[0].opts.windowsHide, true);
   assert.equal(seen[0].opts.stdio, "ignore");
 });
@@ -83,12 +85,13 @@ test("tray Quit in an installed-copy home: stop.request is on disk before the cl
   const h = installedHome(t);
   const stopFile = path.join(h.data, "stop.request");
   const order = [];
-  const realSpawn = childProcess.spawn;
-  childProcess.spawn = (exe, args, opts) => {
-    order.push("spawn:" + (opts && opts.detached === true ? "detached" : "attached"));
-    return { pid: 77, unref() {} };
+  const lines = [];
+  const realSpawn = childProcess.spawnSync;
+  childProcess.spawnSync = (exe, args) => {
+    order.push("spawn:" + args[args.length - 1]);
+    return { pid: 0, status: null, error: Object.assign(new Error("x"), { code: "EACCES" }) };
   };
-  t.after(() => { childProcess.spawn = realSpawn; });
+  t.after(() => { childProcess.spawnSync = realSpawn; });
   const electron = {
     app: {
       getPath: () => os.tmpdir(),
@@ -97,11 +100,12 @@ test("tray Quit in an installed-copy home: stop.request is on disk before the cl
   };
   const client = Client.createClient({
     electron: electron, http: {}, repo: h.root, port: 8962, readToken: () => "",
-    runtimeDir: h.data, log: () => {}, argv: ["electron.exe", "app", "--client"],
+    runtimeDir: h.data, log: (m) => { lines.push(m); }, argv: ["electron.exe", "app", "--client"],
     toggleOverlay() {}, overlayVisible: () => true, restartOverlay() {}, overlayBounds: () => null
   });
   client.quit();
-  assert.deepEqual(order, ["spawn:detached", "quit:requested"]);
+  assert.deepEqual(order, ["spawn:-Detach", "quit:requested"]);
+  assert.deepEqual(lines, ["client: stop.ps1 did not start (EACCES)"]);
 });
 
 /* AUDIT-61-QUIT-BALLOON (audit 2026-12-03 P2-2): a tray Quit closes the

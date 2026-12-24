@@ -14,14 +14,33 @@
   next start. Exit 1 when anything is left running.
 .PARAMETER TimeoutSec
   How long to wait for the clean exit before forcing it.
+.PARAMETER Detach
+  Start this script again as its own process and exit at once (0 when it
+  started, 1 when not). The client's tray Quit uses it
+  (CLIENT-QUIT-STOP-SCRIPT, app\client\launcher.js stopAll): the client's
+  own child ends with the client, a child of that child does not. The second
+  process shares this one's hidden console, so no window opens.
 #>
 [CmdletBinding()]
 param(
-    [int]$TimeoutSec = 15
+    [int]$TimeoutSec = 15,
+    [switch]$Detach
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
+
+if ($Detach) {
+    try {
+        $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        Start-Process -FilePath $ps -NoNewWindow -ArgumentList (
+            '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $PSCommandPath +
+            '" -TimeoutSec ' + $TimeoutSec)
+    } catch {
+        exit 1
+    }
+    exit 0
+}
 
 $Repo = Split-Path -Parent $PSScriptRoot
 # REL-RUNTIME-SCRIPTS: Python and the paths from scripts\al_env.ps1 only
