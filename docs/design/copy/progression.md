@@ -28,8 +28,8 @@ test_the_copy_sheet_lists_every_template).
   characters, wrapped on the page): `Take next: {name}, toward {toward}.`,
   the aim being the nearest notable or keystone ahead in the plan that this
   passive leads to; `Take next: {name}.` when it leads to none. An
-  Attribute passive stays `Attribute`: which one is never said, because no
-  template states it.
+  Attribute passive stays `Attribute` here; only the Kindler Passives page
+  names the pick (decision 0081 amendment 2026-12-24).
 - `Next tree: {n} more {passives}` (passive / passives).
 - `{kind} ready: {name}` and `{kind} at level {level}: {name}`, kind `Gem`
   or `Support`.

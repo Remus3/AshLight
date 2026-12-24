@@ -11,8 +11,8 @@ together. tests/test_level_card.py pins every line below.
 
 No line says the player took a passive or owns a gem: the passive is the
 one the Kindler plan in use puts this level's point in, the gems are the
-plan's. The plan does not say which attribute an `Attribute` passive is,
-so no line does.
+plan's. An `Attribute` passive stays `Attribute` here; only the Kindler
+Passives page names the pick (decision 0081 amendment 2026-12-24).
 
 ## Templates (each line at most 26 characters)
 

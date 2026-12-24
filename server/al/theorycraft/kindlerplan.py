@@ -23,6 +23,11 @@ a plan document, stage by stage from levelling to maps:
   carries its "kind": "levelling", or "endgame" for the last stage of
   decision 0115 point 1, whose passives are its whole own tree and whose
   point count is its own (not the running count);
+- KINDLER-ATTRIBUTE-PICK (theorycraft.attrpick): an Attribute passive that
+  the planned gems or weapon need carries "attribute" ("Str", "Dex" or
+  "Int"), and each stage "attribute_need": "met", "short" (still lacking
+  after its picks) or "" (a requirement the cached exports do not state,
+  or no tree data; then no node is named);
 - per-slot item focus. With the calc on, the stats of the non-weapon
   slots are ranked by Path of Building's per-mod weights (decision 0024,
   delta.mod_weights on one probe carrier item, `focus_weights`); stats
@@ -58,7 +63,7 @@ import threading
 
 from .. import acts, hotreload
 from ..text import kindler as words
-from . import archetypes, basetypes, delta, kindler
+from . import archetypes, attrpick, basetypes, delta, kindler
 
 CACHE_MAX = 16
 CARRIER_SLOT = "Amulet"
@@ -222,9 +227,19 @@ def _applies(fit, skill, supports):
         if isinstance(got, dict) else {}
 
 
-def _node(tree, nid):
+def _node(tree, nid, picks=None):
     name = tree.name(nid) if tree is not None else None
-    return {"id": nid, "name": name}
+    out = {"id": nid, "name": name}
+    if picks and nid in picks:
+        out["attribute"] = picks[nid]
+    return out
+
+
+def _gem_char_level(gem, stage):
+    """The character level a stage's skill gem needs at its planned gem
+    level (kindler.GEM_LEVEL_NEEDS)."""
+    level = gem.get("gem_level") or kindler.gem_level_at(stage["level"])
+    return kindler.GEM_LEVEL_NEEDS[min(level, len(kindler.GEM_LEVEL_NEEDS)) - 1]
 
 
 def _spec_ids(stage):
@@ -233,13 +248,14 @@ def _spec_ids(stage):
     return list(stage["passives"]) + (list(asc["nodes"]) if asc else [])
 
 
-def respec_advice(levelling, endgame, tree=None):
+def respec_advice(levelling, endgame, tree=None, had=None, picks=None):
     """KINDLER-RESPEC-ADVICE (decision 0115 point 3): the set difference
     between the levelling spec (every levelling stage's nodes, first
     appearance order) and the endgame spec, as {"refund", "take",
     "refund_count", "take_count"}. Refund = in levelling, not endgame (levelling
     order); take = in endgame, not levelling (the endgame list's order). No
-    search and no order of its own."""
+    search and no order of its own. `had` / `picks`: the attribute picks
+    ({node id: attribute}) of the levelling and the endgame spec."""
     have = []
     for st in levelling:
         for n in _spec_ids(st):
@@ -248,8 +264,8 @@ def respec_advice(levelling, endgame, tree=None):
     want = _spec_ids(endgame)
     refund = [n for n in have if n not in want]
     take = [n for n in dict.fromkeys(want) if n not in have]
-    return {"refund": [_node(tree, n) for n in refund],
-            "take": [_node(tree, n) for n in take],
+    return {"refund": [_node(tree, n, had) for n in refund],
+            "take": [_node(tree, n, picks) for n in take],
             "refund_count": len(refund), "take_count": len(take)}
 
 
@@ -264,7 +280,8 @@ def build_plan(template, weights=None, fit=None, tree=None, note=""):
     # minions); an attack weapon is only what the score assumes
     sceptre = weapon["name"] if (weapon.get("checked") and weapon.get("item_class")
                                  == words.SCEPTRE_CLASS) else ""
-    for st in template["stages"]:
+    attrs = attrpick.stage_picks(template, tree, _gem_char_level, archetypes.ENDGAME)
+    for st, attr in zip(template["stages"], attrs):
         skills = []
         for sk in st["skills"]:
             fits = _applies(fit, sk["gem"]["name"], [s["name"] for s in sk["supports"]])
@@ -286,7 +303,8 @@ def build_plan(template, weights=None, fit=None, tree=None, note=""):
             "attributes_short": bool(st.get("attributes_short")),
             "gems": [dict(_gem(g), action=g["action"], trigger=dict(st["trigger"]),
                           **{"for": g["for"]}) for g in st["gems"]],
-            "passives": [_node(tree, n) for n in st["passives"]],
+            "attribute_need": attr["need"],
+            "passives": [_node(tree, n, attr["picks"]) for n in st["passives"]],
             "points": points,
             "budget": archetypes.point_budget(st["level"], st.get("bonus_points") or 0),
             "ascendancy": None if asc is None else {
@@ -296,7 +314,8 @@ def build_plan(template, weights=None, fit=None, tree=None, note=""):
         if kind == archetypes.ENDGAME:
             levelling = [s for s in template["stages"]
                          if (s.get("kind") or archetypes.LEVELLING) != archetypes.ENDGAME]
-            stages[-1]["respec"] = respec_advice(levelling, st, tree)
+            had = {n: a for x in attrs[:len(stages) - 1] for n, a in x["picks"].items()}
+            stages[-1]["respec"] = respec_advice(levelling, st, tree, had, attr["picks"])
     return {"template": template["id"], "label": template["label"],
             "class": template["class"], "ascendancy": template.get("ascendancy"),
             "focus": FOCUS_POB if weights is not None else FOCUS_AUTHORED,

@@ -463,7 +463,7 @@ def test_base_index_keeps_released_weapon_bases_only():
     idx = _bases()
     assert sorted(idx) == ["iron maul", "oak mallet", "twig bow"]
     assert idx["oak mallet"] == {"name": "Oak Mallet", "item_class": "Two Hand Mace",
-                                 "level": 1}
+                                 "level": 1, "needs": (0, 0, 0)}
     assert idx["twig bow"]["item_class"] == "Bow"
     # an unreleased base, an amulet and a caster wand are no attack weapon
     assert not {"glass mallet", "bead amulet", "ash wand"} & set(idx)
@@ -479,6 +479,8 @@ def test_base_index_repeat_name_keeps_lowest_level():
     idx = ar.base_index(doc)
     assert idx["iron maul"]["level"] == 12
     assert idx["bare maul"]["level"] is None
+    # an attribute requirement the export does not state is unknown, not 0
+    assert idx["bare maul"]["needs"] is None and idx["iron maul"]["needs"] is None
 
 
 def test_load_bases_missing_or_broken_is_none(tmp_path):
@@ -497,7 +499,8 @@ def test_resolve_checks_the_weapon_against_the_snapshot():
     view = ar.resolve(table, bases=_bases())
     assert view["bases"] is True
     assert view["templates"][0]["weapon"] == {
-        "name": "Oak Mallet", "item_class": "Two Hand Mace", "level": 1, "checked": True}
+        "name": "Oak Mallet", "item_class": "Two Hand Mace", "level": 1,
+        "needs": (0, 0, 0), "checked": True}
     assert not [n for n in view["notes"] if "weapon" in n]
 
 

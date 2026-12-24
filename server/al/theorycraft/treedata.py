@@ -149,8 +149,11 @@ def _str(value):
 
 class TreeData:
     def __init__(self, nodes, classes, ascendancy_ids=None, class_map=None,
-                 asc_order=None, attr_hashes=None, arcs=None):
+                 asc_order=None, attr_hashes=None, arcs=None, class_attrs=None):
         self.nodes = nodes      # int id -> Node
+        # KINDLER-ATTRIBUTE-PICK: lower class name -> the export's own start
+        # (Str, Dex, Int); a class that does not state all three is left out
+        self.class_attrs = dict(class_attrs or {})
         # TREE-INGAME-LOOK: (low id, high id) -> (x, y), the centre of the
         # orbit arc the export draws that link along (`edges` orbitX /
         # orbitY); a link not listed is a straight line
@@ -274,9 +277,13 @@ def parse(doc):
     asc_names = {}  # ascendancy id -> name
     class_map = {}  # ascendancy name -> class name (TC-ASC-FROM-TREE)
     asc_order = {}  # class name -> ascendancy names in order (TC-TREE-URL)
+    class_attrs = {}  # lower class name -> start (Str, Dex, Int)
     for c in doc.get("classes") if isinstance(doc.get("classes"), list) else ():
         cname = _str(c.get("name")) if isinstance(c, dict) else None
         classes.append(cname)
+        start = tuple(_id(c.get(k)) for k in ("base_str", "base_dex", "base_int")) if cname else ()
+        if cname and None not in start:
+            class_attrs.setdefault(cname.lower(), start)
         ascs = c.get("ascendancies") if isinstance(c, dict) else None
         order = []
         for a in ascs if isinstance(ascs, list) else ():
@@ -325,7 +332,8 @@ def parse(doc):
     for aid, name in asc_names.items():
         asc_ids.setdefault(name, aid)
     return TreeData(nodes, tuple(classes), asc_ids, class_map, asc_order,
-                    _attr_hashes(doc.get("skillOverrides")), _arcs(doc.get("edges")))
+                    _attr_hashes(doc.get("skillOverrides")), _arcs(doc.get("edges")),
+                    class_attrs)
 
 
 # TC-TREE-URL: the export's generic attribute overrides (the choice an
