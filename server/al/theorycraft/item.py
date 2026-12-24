@@ -55,7 +55,9 @@ _NUM = r"[+-]?\d+(?:\.\d+)?"
 # text "+(40-60)", read at {range:r}, default the midpoint).
 _ROLL_RE = re.compile(r"(?<=\d)\((" + _NUM + r")-(" + _NUM + r")\)")
 _BARE_RANGE_RE = re.compile(r"(?<![\d)])\((" + _NUM + r")-(" + _NUM + r")\)")
-_POB_RANGE_RE = re.compile(r"\{range:\s*([0-9]*\.?[0-9]+)\s*\}", re.I)
+# bounded and with one way to match: "[0-9]*\.?[0-9]+" is quadratic on digits
+_POB_RANGE_RE = re.compile(
+    r"\{range:\s{0,8}([0-9]{1,9}(?:\.[0-9]{1,30})?|\.[0-9]{1,30})\s{0,8}\}", re.I)
 DEFAULT_RANGE = 0.5
 # flask / charm property lines that carry numbers but are not mods
 # AUDIT pass 2 (P2-I2): no ".*\d.*" (quadratic backtracking on a long line);

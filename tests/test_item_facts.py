@@ -326,3 +326,24 @@ def test_waystone_monster_counts_are_known():
     p = it.parse("Item Class: Waystones\nRarity: Normal\nTest Waystone\n--------\n"
                  "Magic Monsters: +20% (augmented)\nRare Monsters: +10% (augmented)\n")
     assert p.unread == [] and len(p.properties) == 2
+
+
+def _cpu(call):
+    start = time.process_time()
+    out = call()
+    return out, time.process_time() - start
+
+
+@pytest.mark.parametrize("lead", ["{range:", "{range: ", "{range:1.", "{range:."])
+def test_a_range_mark_with_thousands_of_digits_is_cheap(lead):
+    # it was about 40 s of processor time, and is a few ms
+    p, cpu = _cpu(lambda: it.parse(GEAR % (lead + "9" * 60000 + '"}+(40-60) to maximum Life')))
+    assert cpu < 3
+    assert p.mods[0].text == "+50 to maximum Life"
+
+
+@pytest.mark.parametrize("mark,want", [("0", 40), ("1", 60), (".5", 50), (" 0.25 ", 45),
+                                       ("0.50000000000000001", 50), ("5.", 50), ("x", 50)])
+def test_a_range_mark_reads_as_before(mark, want):
+    p = it.parse(GEAR % ("{range:%s}+(40-60) to maximum Life" % mark))
+    assert p.mods[0].text == f"+{want} to maximum Life"
