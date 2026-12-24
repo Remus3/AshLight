@@ -666,10 +666,14 @@ sub-agents are not headless runs.
 3. The tick re-reads the row from HEAD immediately before a dispatch
    (inside the tick lock) and skips it when the word BLOCKED appeared
    since the work list was built (AUTO-06).
-4. Folder hold: a session writes `ops/loop/control/wave_owned.json`
-   (wave number, folder prefixes, time) at wave start and removes it at
-   wave end. The review worker parks an item whose diff touches a held
-   prefix as state `wave-hold` and merges it when the file is gone; a
+4. Folder hold: a session claims its folder prefixes in
+   `ops/loop/control/wave_owned.json` at wave start and releases them at
+   wave end, both with `.claude/skills/package/claim.py` under the name
+   `wave-<n>`. Other branches keep claims in the same file, so it is
+   cleared whole only when no package is in flight (decision 0055,
+   amended 2026-12-24). The review worker parks an item whose diff touches
+   a held prefix as state `wave-hold` and merges it when the prefix is
+   free; a
    file older than 48 h is reported in the checklist, not obeyed
    silently.
 5. Shared ground: both sides commit through the kit git lock; the loop
