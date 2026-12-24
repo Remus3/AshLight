@@ -1398,7 +1398,7 @@
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Mastery",
+        "Lightning Attunement",
         "Multishot I"
        ]
       },
@@ -1421,11 +1421,6 @@
      ],
      "gems": [
       {
-       "name": "Lightning Mastery",
-       "action": "swap",
-       "for": "Lightning Attunement"
-      },
-      {
        "name": "Multishot I",
        "action": "pick"
       }
@@ -1434,7 +1429,7 @@
       "Spark": 13,
       "Pierce I": 1,
       "Elemental Penetration": 1,
-      "Lightning Mastery": 1,
+      "Lightning Attunement": 1,
       "Multishot I": 1,
       "Arc": 13,
       "Chain I": 1,
@@ -1523,7 +1518,7 @@
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Mastery",
+        "Lightning Attunement",
         "Multishot I"
        ]
       },
@@ -1555,7 +1550,7 @@
       "Spark": 16,
       "Pierce I": 1,
       "Elemental Penetration": 1,
-      "Lightning Mastery": 1,
+      "Lightning Attunement": 1,
       "Multishot I": 1,
       "Arc": 16,
       "Chain I": 1,
@@ -1655,7 +1650,7 @@
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Mastery",
+        "Lightning Attunement",
         "Multishot I"
        ]
       },
@@ -1682,7 +1677,7 @@
       "Spark": 20,
       "Pierce I": 1,
       "Elemental Penetration": 1,
-      "Lightning Mastery": 1,
+      "Lightning Attunement": 1,
       "Multishot I": 1,
       "Arc": 20,
       "Chain I": 1,
@@ -3255,7 +3250,7 @@
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Mastery",
+        "Lightning Attunement",
         "Multishot I"
        ]
       },
@@ -3271,11 +3266,6 @@
      ],
      "gems": [
       {
-       "name": "Lightning Mastery",
-       "action": "swap",
-       "for": "Lightning Attunement"
-      },
-      {
        "name": "Multishot I",
        "action": "pick"
       }
@@ -3284,7 +3274,7 @@
       "Lightning Arrow": 13,
       "Pierce I": 1,
       "Elemental Penetration": 1,
-      "Lightning Mastery": 1,
+      "Lightning Attunement": 1,
       "Multishot I": 1,
       "Tornado Shot": 13,
       "Concentrated Area": 1,
@@ -3372,7 +3362,7 @@
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Mastery",
+        "Lightning Attunement",
         "Multishot I"
        ]
       },
@@ -3397,7 +3387,7 @@
       "Lightning Arrow": 16,
       "Pierce I": 1,
       "Elemental Penetration": 1,
-      "Lightning Mastery": 1,
+      "Lightning Attunement": 1,
       "Multishot I": 1,
       "Tornado Shot": 16,
       "Concentrated Area": 1,
@@ -3499,7 +3489,7 @@
        "supports": [
         "Pierce I",
         "Elemental Penetration",
-        "Lightning Mastery",
+        "Lightning Attunement",
         "Multishot I"
        ]
       },
@@ -3519,7 +3509,7 @@
       "Lightning Arrow": 20,
       "Pierce I": 1,
       "Elemental Penetration": 1,
-      "Lightning Mastery": 1,
+      "Lightning Attunement": 1,
       "Multishot I": 1,
       "Tornado Shot": 20,
       "Concentrated Area": 1,

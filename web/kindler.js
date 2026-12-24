@@ -1111,18 +1111,19 @@
   }
 
   /* A page body is a list of rows ({head}, {para}, {li, list, cls, rows});
-     parts() cuts it into card parts of at most PART_ROWS rows, so a page
+     parts() cuts it into card parts of at most PART_ROWS (or `room`) rows, so a page
      never grows or clips its card (design A); a heading never ends a part,
      and a list cut in two goes on numbered from where it stopped. */
   function head(text) { return { head: text, rows: 1 }; }
   function para(text, cls) { return { para: text, cls: cls || "row-body", rows: 1 }; }
 
-  function parts(rows) {
+  function parts(rows, room) {
+    var max = room || PART_ROWS;
     var out = [[]], used = 0;
     rows.forEach(function (r, i) {
       var last = out[out.length - 1];
       var need = r.rows + (r.head && rows[i + 1] ? rows[i + 1].rows : 0);
-      if (last.length && used + need > PART_ROWS) { out.push([]); used = 0; last = out[out.length - 1]; }
+      if (last.length && used + need > max) { out.push([]); used = 0; last = out[out.length - 1]; }
       last.push(r);
       used += r.rows;
     });
@@ -1322,7 +1323,9 @@
     s.bodyKey = key;
     while (body.firstChild) { body.removeChild(body.firstChild); }
     var cut = parts(s.page === "passives" ? bodyPassives(s, st)
-      : s.page === "items" ? bodyItems(s, st) : bodySkills(s, st));
+      : s.page === "items" ? bodyItems(s, st) : bodySkills(s, st),
+      // the attribute note under these pages takes one row
+      s.page === "passives" || (s.page === "skills" && st.attributesShort) ? PART_ROWS - 1 : PART_ROWS);
     s.parts = cut.length;
     s.part = Math.max(0, Math.min(s.part, cut.length - 1));
     paintRows(s, body, cut[s.part]);

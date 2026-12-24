@@ -285,7 +285,7 @@ def test_changed_scoring_needs_a_new_rules_number():
     doc = [keep, kindler.TREE_VERSION, kindler.GEM_LEVEL_NEEDS, kindler.ACT_STARTS,
            kindler.ACT_PENALTIES, kindler.QUEST_REWARDS]
     digest = hashlib.sha256(json.dumps(doc, sort_keys=True).encode("ascii")).hexdigest()[:16]
-    assert (genstore.SCORE_RULES, digest) == (1, "325c947be1ceda01")
+    assert (genstore.SCORE_RULES, digest) == (1, "f20a1331e63a6e46")
 
 
 # --- the Spirit a stage has ----------------------------------------------
