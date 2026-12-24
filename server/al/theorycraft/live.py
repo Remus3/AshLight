@@ -156,6 +156,7 @@ class LastEval:
         # its press is still the newest (checked under `_publish`).
         self.staged = bool(staged)
         self._gen = 0
+        self._unshown = None  # (press time,) of a press with no card yet
         self._publish = threading.Lock()
         self._cond = threading.Condition()
         self._job = None
@@ -277,7 +278,7 @@ class LastEval:
             self.rescore()
         return filed
 
-    def run(self, text, slot=None, keep_time=False, at=None):
+    def run(self, text, slot=None, keep_time=False, at=None, after=None):
         """`at`: the press time (PRICE-1-WIRE shares it with the price
         check of the same press); None stamps now. The card gains
         `upgrade`: the offline upgrade-search link doc, or None (TC-UPGRADE).
@@ -285,13 +286,24 @@ class LastEval:
         TC-PRESS-STAGED-LIVE: staged, it returns the first stage's result
         (the weights card; no calc call) and the worker publishes the later
         stages as updates that keep this card's time. Not staged, it
-        returns the last stage (evaluate()'s result), as before."""
+        returns the last stage (evaluate()'s result), as before.
+
+        `after`: a press generation; None is returned and nothing runs when
+        it is no longer the newest one (rerun())."""
         calc = self.calc() if callable(self.calc) else None
-        with self._publish:
+        keeps = keep_time
+        with self._publish, self._lock:
+            if after is not None and after != self._gen:
+                return None
             self._gen += 1
             gen = self._gen
-        with self._lock:
             self._input = (text, slot)
+            if not keep_time:
+                self._unshown = (at,)
+            elif self._unshown is not None:
+                # it takes over a press that has no card yet: this card is
+                # the press's first one, with the press's time
+                keeps, at = False, self._unshown[0]
         build = self.builds.build
         baseline = self.baseline(build)
         as_filed = set()
@@ -310,7 +322,7 @@ class LastEval:
             result = None
             for _name, result in stages:
                 pass
-            press.publish(tc_evaluate.STAGE_MODS, result, False, keep_time, at, force=True)
+            press.publish(tc_evaluate.STAGE_MODS, result, False, keeps, at, force=True)
         else:
             name, result = next(stages)
             # more stages follow only with the calc on, a build and a
@@ -318,7 +330,7 @@ class LastEval:
             # ahead, is scored by the weights)
             pending = (calc is not None and build is not None and bool(result.get("ok"))
                        and not result.get("calc_waits"))
-            press.publish(name, result, pending, keep_time, at)
+            press.publish(name, result, pending, keeps, at)
             if pending:
                 self._queue(press, stages, name)
             else:
@@ -351,21 +363,27 @@ class LastEval:
         if calc is None:
             return None
 
+        def swapped(s, item_text):
+            """What a swap of `item_text` into `s` really puts in, as_is."""
+            return (item_text, False) if baseline is None \
+                else baseline.compared(s, item_text, text)
+
         def call(b, swaps):
             with self._lock:
                 wanted = self._input == (text, slot)
             if self._closed or not wanted or not specfollow.same_build(self.builds.build, build):
                 raise delta_mod.CalcError("a newer press took over")
             fn = calc
-            if baseline is not None and swaps:
+            if swaps:
                 swaps = dict(swaps)
                 for s in swaps:
-                    swaps[s], as_is = baseline.compared(s, swaps[s], text)
+                    swaps[s], as_is = swapped(s, swaps[s])
                     if as_is:
                         as_filed.add(s)
                         fn = getattr(calc, "as_is", None) or calc
             return fn(b, swaps)
 
+        call.swapped = swapped  # pobweights: what a weight was measured on
         return call
 
     def _outdated(self, press):
@@ -395,11 +413,12 @@ class LastEval:
         calc call); rerun() then has no item to re-score. `card`: published
         with set_eval(card, at=at) under the same lock, and `result` kept as
         last_result. Returns the new press generation."""
-        with self._lock:
-            self._input = None
         with self._publish:
+            with self._lock:
+                self._input = None
             self._gen += 1
             gen = self._gen
+            self._unshown = None
             if card is not None:
                 self.state.set_eval(card, at=at)
                 self.last_result = result
@@ -460,7 +479,7 @@ class LastEval:
                 if self._outdated(press):
                     # never a failure on the card: the item is checked again
                     # as things are now
-                    self.rerun()
+                    self.rerun(press.gen)
                     return
                 # "pob" has the probes still to come, and a "mods" stage
                 # marked augment pending the augment stage (TC-AUGMENT-WHATIF);
@@ -603,16 +622,20 @@ class LastEval:
             delta = result.get("score_delta") if result.get("ok") else result.get("score")
         return value_mod.value_of(note, delta, snap)
 
-    def rerun(self):
+    def rerun(self, gen=None):
         """Re-score the last item (weights or build changed). The card keeps
         its time, so the overlay does not show it again. Staged, it is a new
-        press generation: the older press's pending stages are cancelled."""
-        with self._lock:
+        press generation: the older press's pending stages are cancelled.
+        A press made meanwhile stands: it already sees what changed, and the
+        item before it is not run again. `gen`: the press to start again
+        (default the newest one)."""
+        with self._publish, self._lock:
             last = self._input
+            gen = self._gen if gen is None else gen
         self.rescore()  # BUILD-LIVE: the checked items too
         if last is None:
             return None
-        return self.run(last[0], last[1], keep_time=True)
+        return self.run(last[0], last[1], keep_time=True, after=gen)
 
 
 class _Press:
@@ -654,13 +677,15 @@ class _Press:
         return card
 
     def publish(self, name, result, pending, keep_time, at, force=False):
-        """Publish one stage's card while this press is the newest (force:
-        the inline path, not staged). Returns False for a stale press."""
+        """Publish one stage's card while this press is the newest (force,
+        the inline path: also after close()). Returns False for a stale
+        press."""
         last = self.last
         card = self.card(name, result, pending)
         with last._publish:
-            if not force and not last.current(self.gen):
+            if self.gen != last._gen if force else not last.current(self.gen):
                 return False
+            last._unshown = None
             last.state.set_eval(card, keep_time=keep_time, at=at)
             self.result = result
             last.last_result = result
