@@ -121,3 +121,13 @@ game run (kept for the life of the core), and a resume scan stopped at its
 32 MB cap before the session start. Reverses if: the once-a-minute write
 costs overlay budget, the sticky drift note misfires in normal play, or a
 waystone key outside the known list proves to hold player text.
+
+## Amendment 2026-12-23 (ENGINE-PARSER-UNKNOWN-BODY-CAP, self-fill SF-20261221-ENGINE)
+
+The parser keeps at most 640 characters (parser.UNKNOWN_BODY_CAP) of an
+unmatched system line, so the ledger, langguard and the bus history never
+carry the whole line. The row offers 256 as an example; the cap must stay
+above logshapes.LONG_LINE (512), or a cut long body would class as a
+"system" shape and be masked instead of only counted. Alternatives: 256
+(rejected for that reason); no cap (rejected, the row's defect). Reverses
+if: LONG_LINE rises to 640 or more, or a reader needs the whole body.
