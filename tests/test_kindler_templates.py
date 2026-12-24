@@ -377,6 +377,21 @@ def test_every_stage_adds_passives_within_budget(table):
             assert total <= archetypes.point_budget(st["level"], st["bonus_points"])
 
 
+def test_no_attribute_point_delays_a_notable_that_does_not_need_it(table, tree):
+    """KINDLER-TRUTH: the plan names what each point is for, so inside a
+    levelling stage an Attribute node with a notable still to come is the
+    step right before a node it links to, never a detour."""
+    raw = json.loads(Path(treedata.default_path()).read_bytes())["nodes"]
+    for t in table["templates"]:
+        for st in _levelling(t):
+            ids = st["passives"]
+            last = max((i for i, n in enumerate(ids) if raw[str(n)].get("isNotable")),
+                       default=-1)
+            for i, n in enumerate(ids[:max(last, 0)]):
+                if raw[str(n)]["name"] == "Attribute":
+                    assert ids[i + 1] in tree.adj[n], (t["id"], st["id"], n)
+
+
 def test_no_bonus_points_are_claimed(table):
     """Quest passive points are left out (no permitted source names them)."""
     for t in table["templates"]:

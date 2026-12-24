@@ -327,3 +327,60 @@ allows_unique; decision 0115.
   player could not find those gems in game.
 - Reverses if: a later export restores a name, or a live copy shows a
   different one.
+
+## Amendment 2026-12-23 (KINDLER-TRUTH, closes KINDLER-TREE-VERSION)
+
+- Decision: Kindler scores a stage as PoB would for a character of that
+  stage. PoB stays the only calculator; the 12 candidates and 60 s stand.
+  1. The Spec carries treeVersion "1_0" (kindler.TREE_VERSION). Without
+     it PoB loads its oldest tree, 0_1, while the routes are authored on
+     the 1.0 export. A test fails when the pinned PoB's newest tree is
+     another one, or when a route node or link differs between the cached
+     export and that tree.
+  2. A skill gem scores at the gem level the stage authors, else at the
+     highest level a character of the stage's level can use, by the
+     levelRequirement rows in the pinned PoB skill data. Supports have one
+     level. This replaces FULL_GEM_LEVEL 20 (also named in decision 0083).
+  3. The Config block sets PoB's own elemental resistance penalty for the
+     stage's act (0 in Act 1 to -50 in Act 6, -60 from area level 65) and
+     ticks a check-box quest reward only once the stage's level reaches
+     its area. Choice rewards stay at PoB's default, nothing.
+  4. A scored result names the stage and the gear it assumes: "<label>
+     (Act 1, no gear)" or "(Act 1, Wooden Club, no other gear)". After a
+     core start the stored result is named the same way.
+  5. No template names a skill gem above the gem level its stage allows
+     (crafting_level of the cached gems export), a gem with no
+     crafting_level (Mace Strike is the weapon's own attack, Skeletal
+     Warrior comes with a sceptre), or a support before the stage level
+     reaches the item level the cached base_items gives the uncut support
+     gem of its tier. The last is an AshLight planning rule, not a claim
+     about where or when a gem drops; no player text says so.
+  6. Trial 1 moves to Act 2 (Trial of the Sekhemas, area G2_13, level 22)
+     and trial 2 to Act 3 (Trial of Chaos, area G3_10, level 38), both
+     from the cached world_areas. Trials 3 and 4 stay on interludes and
+     maps: no permitted source places them.
+  7. An Attribute node with a notable still to come in its stage is the
+     step right before a node it links to. Two came earlier than needed
+     (warrior 54811 before Shockwaves, ranger 42250 before Savagery) and
+     move later in their own stage; no stage total and no score changes.
+- Measured (pin v0.26.0): 99 class, toggle and level-band rankings, top
+  pick changed in 21, at most 10 candidates. Causes: at levels
+  41 to 50 Spark (139) now passes Arc (119): on tree 1_0 the two are close,
+  and either the stage's gem level or the new third support puts Spark
+  ahead; Mace Strike, Skeletal
+  Warrior and the Act 1 Rain of Arrows left the templates; early minion
+  numbers came from level 20 minions. The numbers compare candidates; they
+  do not say a build is the best one.
+- Alternatives: move the pin instead (rejected: pin ruling 2026-12-23, and
+  it would fix point 1 only); PoB's gem level guess for the character
+  (rejected: it is a GUI default, not applied to a loaded gem); compose
+  assumed gear per act (rejected: invented items); drop early stage numbers
+  (rejected: the ranking needs them).
+- Stays approximate: no gear beyond a starter weapon; one level per stage;
+  the pin's quest list predates 1.0; the witch's skeletons need more Spirit
+  than a character without a sceptre has, and PoB scores them anyway; Acts
+  5 and 6 share one stage scored with the Act 5 penalty.
+- Reverses if: a PoB pin adds a newer tree (then the routes are checked
+  first), changes levelRequirement, the penalty list or the reward names;
+  the crafting_level field leaves the export; a permitted source places a
+  trial elsewhere; or players read the gear note as gear advice.

@@ -59,6 +59,8 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
   unique item, so it was not scored.` or ` <label>, <label> need a unique
   item, so they were not scored.`
 - Scored: `<label>: <dps> DPS, <ehp> EHP. Scored by Path of Building.`
+  The server's label states the stage and the gear the numbers assume (Server words,
+  scored_label).
 - Not scored: `<label>: <reason>.` with the reason `not scored (calc off).
   Turn the calc on in Settings, Checks` (calc off), `not scored. The
   passive tree data is still loading` (no tree), `not scored. Path of
@@ -137,6 +139,12 @@ server/al/theorycraft/kindler.py; pinned by tests/test_kindler_data.py
   the engine's result, the plan and the Generate route never carry them.
   tests/test_kindler_data.py (test_weapon_note_never_reaches_a_player)
   pins this.
+- Name on a scored result line (scored_label, KINDLER-TRUTH): the
+  template's label, the stage scored and the gear its numbers assume:
+  `<label> (<stage>, <weapon base>, no other gear)` for a template with a
+  checked weapon base, else `<label> (<stage>, no gear)`. The stage is
+  left out when the table no longer has it. An unscored result keeps the
+  plain label. After a core start the stored result is named the same way.
 - The validator check() (archetypes.py) writes its problems and notes
   inline. They are for tests and the template package only, because
   check() is never called at run time, so they are not player words and

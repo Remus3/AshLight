@@ -124,7 +124,11 @@ def post_generate(req, query, extra):
         if op == "plan":
             return req._json(200, _plan(req.server.core, engine, tab_id), extra)
         if op == "read":
-            doc = engine.last(tab_id)
+            # KINDLER-TRUTH: after a core start the stored summary names its
+            # template, stage and gear, not the bare template id
+            doc = engine.last(tab_id) or kindler.from_summary(
+                engine.store.tab(tab_id).get("result"),
+                engine.sources.inputs()["view"]["templates"])
             state = "running" if engine.running() == tab_id else (
                 "done" if doc is not None else "none")
             return req._json(200, {"state": state, "result": doc}, extra)

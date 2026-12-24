@@ -8,13 +8,19 @@ Opt-in like the other live calc tests: each carries the calc mark
 (tc_live_util.LIVE_CALC) and skips while the optional calc component, the
 PoB GUI reference or the cached tree export is absent."""
 
+import copy
+import json
 import math
 
 import pytest
 
 import tc_live_util
 from tc_live_util import LIVE_CALC
-from server.al.theorycraft import calcwire, genstore, kindler
+from server.al import paths
+from server.al.theorycraft import (archetypes, calcwire, datacredit, genstore, kindler,
+                                   pobtext)
+
+TEMPLATE_IDS = [t["id"] for t in archetypes.load(archetypes.PATH)["templates"]]
 
 
 @LIVE_CALC
@@ -55,8 +61,7 @@ def test_live_real_templates_score_and_repeat_byte_identical(warm_bridge):
     # attack template (melee, bow) scores above 0 DPS: its best variant
     # (live finding: the mace template's Boneshatter read 0 with no
     # weapon). KINDLER-GEM-VARIANT: every named skill of the early stages
-    # scores too, Mace Strike included (its name matches several PoB weapon
-    # variants; the composer names the one skill id the weapon picks).
+    # scores too.
     if not inputs["view"]["bases"]:
         return
     attack = {t["id"] for t in inputs["view"]["templates"]
@@ -92,7 +97,6 @@ def test_live_every_early_attack_skill_scores_above_zero(warm_bridge):
     calc = calcwire.make_calc(lambda: warm_bridge)
     attack = [t for t in view["templates"] if set(t["toggles"]) & {"melee", "bow"}]
     assert attack
-    variant_gems = 0
     for t in attack:
         toggle = sorted(set(t["toggles"]) & {"melee", "bow"})[0]
         tab = {"class": t["class"],
@@ -100,7 +104,6 @@ def test_live_every_early_attack_skill_scores_above_zero(warm_bridge):
         for level in (5, 20):
             si = kindler.stage_index(t, kindler.level_band(level))
             skills = t["stages"][si]["skills"]
-            variant_gems += sum(1 for sk in skills if sk["gem"].get("skill_id"))
             doc = kindler.generate(inputs, tab, level, calc, limit=len(skills))
             assert doc["scored"] and not doc["partial"], doc
             rows = [r for r in doc["candidates"] if r["template"] == t["id"]]
@@ -108,5 +111,57 @@ def test_live_every_early_attack_skill_scores_above_zero(warm_bridge):
                 sk["gem"]["name"] for sk in skills), (t["id"], level, rows)
             for r in rows:
                 assert math.isfinite(r["dps"]) and r["dps"] > 0, (t["id"], level, r)
-    # the pinned PoB Gems.lua was read: Mace Strike carries its skill id
-    assert variant_gems, "no skill id composed; check the Gems.lua pin"
+
+
+@LIVE_CALC
+@pytest.mark.slow  # one PoB build through the live calc (TEST-SLOW-BUDGET)
+def test_live_a_gem_with_weapon_variants_scores_by_its_skill_id(warm_bridge):
+    """KINDLER-GEM-VARIANT: Mace Strike is the weapon's own attack, so no
+    template names it since KINDLER-TRUTH; the composer still names the one
+    PoB skill id the weapon picks for such a gem."""
+    sources = kindler.Sources()
+    view = sources.inputs()["view"]
+    tree = sources.inputs()["tree"]
+    mace = [t for t in view["templates"] if (t["weapon"] or {}).get("checked")
+            and "melee" in t["toggles"]]
+    if tree is None or not mace:
+        pytest.skip("cached tree export, template table or base_items absent")
+    pins = json.loads(paths.tc_pins_file().read_text(encoding="ascii"))
+    variants = pobtext.load_gem_variants(pobtext.checkout_root(pins), pins)
+    table = copy.deepcopy(archetypes.load(archetypes.PATH))
+    raw = next(t for t in table["templates"] if t["id"] == mace[0]["id"])
+    raw["stages"][0].update(skills=[{"name": "Mace Strike", "sockets": 0, "supports": []}],
+                            gem_levels={"Mace Strike": 2})
+    bases = archetypes.load_bases(datacredit.cache_dir() / "base_items.json")
+    t = next(x for x in archetypes.resolve(table, bases=bases, variants=variants)["templates"]
+             if x["id"] == raw["id"])
+    assert t["stages"][0]["skills"][0]["gem"].get("skill_id"), "check the Gems.lua pin"
+    calc = calcwire.make_calc(lambda: warm_bridge)
+    got = kindler.score_xml(calc, kindler.compose_xml(t, 0, 0, kindler.tree_ids(tree, t)))
+    assert got["dps"] > 0
+
+
+@LIVE_CALC
+@pytest.mark.slow  # one PoB build per template stage (TEST-SLOW-BUDGET)
+@pytest.mark.parametrize("tid", TEMPLATE_IDS)
+def test_live_every_stage_uses_its_act_settings_and_fitting_supports(warm_bridge, tid):
+    """KINDLER-TRUTH: PoB loads the authored tree, the act's resistance
+    penalty, the quest rewards of the areas done, and takes every authored
+    support on its skill."""
+    inputs = kindler.Sources().inputs()
+    if inputs["tree"] is None or not inputs["view"]["templates"]:
+        pytest.skip("cached tree export or template table absent")
+    calc = calcwire.make_calc(lambda: warm_bridge)
+    for t in (x for x in inputs["view"]["templates"] if x["id"] == tid):
+        ids = kindler.tree_ids(inputs["tree"], t)
+        for si, st in enumerate(t["stages"]):
+            where = (t["id"], st["id"])
+            xml = kindler.compose_xml(t, si, 0, ids)
+            fit = calcwire.build_fit(calc, kindler._Xml(xml))
+            for sk in st["skills"]:  # not the skills an ascendancy node grants
+                rows = fit.get(sk["gem"]["name"], {})
+                assert set(rows) >= {s["name"] for s in sk["supports"]}, (where, rows)
+                assert all(rows.values()), (where, sk["gem"]["name"], rows)
+            if st["id"] == "first_zone":
+                raw = calc.raw(kindler._Xml(xml), ["FireResist", "Spirit"])
+                assert raw["FireResist"] == 0 and raw["Spirit"] <= 1, (where, raw)

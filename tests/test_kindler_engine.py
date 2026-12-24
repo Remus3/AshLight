@@ -153,7 +153,10 @@ def test_compose_xml_uses_the_export_ids_and_cumulative_nodes():
     assert [g.get("nameSpec") for g in groups[0].findall("Gem")] == [
         "Ground Crack", "Brute Force", "Echo Strike"]
     assert groups[0].get("includeInFullDPS") == "true"
-    assert all(g.get("level") == "20" and g.get("quality") == "0"
+    # KINDLER-TRUTH: the active gem at the stage's level, a support at 1
+    assert [g.get("level") for g in groups[0].findall("Gem")] == [
+        str(kindler.gem_level_at(12)), "1", "1"]
+    assert all(g.get("quality") == "0"
                for g in groups[0].findall("Gem"))
 
 
@@ -390,6 +393,15 @@ def test_route_generate_and_read(tmp_path):
     req = _Req(core, {"id": tab})
     plug.post_generate(req, {}, None)
     assert req.sent[1]["state"] == "done"  # same key: the cached result
+    # KINDLER-TRUTH: a restarted core reads the stored summary under the
+    # same name, stage and gear, not under the bare template id
+    label = core.kindler.last(tab)["best"]["label"]
+    assert label.startswith("Hammer warrior (")
+    core.kindler._last.clear()
+    req = _Req(core, {"id": tab, "op": "read"})
+    plug.post_generate(req, {}, None)
+    assert req.sent[1]["state"] == "done"
+    assert req.sent[1]["result"]["best"]["label"] == label
 
 
 @pytest.mark.parametrize("body", [{"id": 5}, {"id": "k1", "op": "x"},
