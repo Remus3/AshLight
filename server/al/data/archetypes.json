@@ -215,8 +215,7 @@
       13241,
       48670,
       41646,
-      14091,
-      54811
+      14091
      ],
      "ascendancy": {
       "trial": 1,
@@ -670,9 +669,7 @@
       64327,
       41657,
       45992,
-      17029,
-      6015,
-      35426
+      17029
      ],
      "ascendancy": {
       "trial": 4,
@@ -1580,9 +1577,7 @@
       24958,
       52464,
       8045,
-      51871,
-      41877,
-      33463
+      51871
      ],
      "ascendancy": {
       "trial": 4,
@@ -1784,6 +1779,7 @@
     "minion"
    ],
    "defence": "hybrid",
+   "weapon": "Rattling Sceptre",
    "constraints": {"no_uniques": true},
    "src": "AshLight-authored. Node ids from snapshot:skilltree (GGG tree export), gem names from snapshot:base_items, support fit from PoB-PoE2 gem data at the pinned commit.",
    "checked": "2026-12-23",
@@ -2520,8 +2516,7 @@
       62677,
       59362,
       50720,
-      30523,
-      45885
+      30523
      ],
      "ascendancy": {
       "trial": 4,

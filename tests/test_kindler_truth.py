@@ -14,6 +14,7 @@ The checkout and the caches are optional: a missing one skips its test. PoB
 files are read as text, never run; nothing is fetched.
 """
 
+import hashlib
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -21,7 +22,9 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from server.al import acts, paths
-from server.al.theorycraft import archetypes, datacredit, kindler, pobtext, treedata
+from server.al.plug import kindler as plug
+from server.al.theorycraft import (archetypes, datacredit, gemdetail, genstore, kindler,
+                                   kindlerplan, pobtext, treedata)
 
 TABLE = archetypes.load(archetypes.PATH)
 STAGES = [(t, st) for t in TABLE["templates"] for st in t["stages"]]
@@ -200,23 +203,119 @@ def test_the_act_starts_match_the_cached_world_areas():
 
 # --- the gear a result assumes ------------------------------------------
 
-def test_a_scored_result_names_the_gear_it_assumes():
-    cand = {"template": {"id": "t", "label": "Hammer", "stages": [
-        {"id": "s", "label": "S", "skills": [{"gem": {"name": "G"}}]}],
-        "weapon": {"name": "Wooden Club", "checked": True}},
-            "variant": 0, "stage": 0, "skill": "G"}
-    assert kindler._entry(cand)["label"] == "Hammer"
+def _cand(weapon):
+    stages = [{"id": "s", "label": "Act 2", "level": 31, "skills": [
+        {"gem": {"name": "Slam"}}, {"gem": {"name": "Quake"}}]}]
+    return {"template": {"id": "t", "label": "Slams and more", "class": "Warrior",
+                         "stages": stages, "weapon": weapon},
+            "variant": 1, "stage": 0, "skill": "Quake"}
+
+
+def test_a_scored_result_names_what_was_scored():
+    """The class, the one skill scored, the stage with its level and the
+    gear: never a skill the scored stage lacks."""
+    cand = _cand({"name": "Wooden Club", "checked": True})
+    assert kindler._entry(cand)["label"] == "Slams and more"
     assert kindler._entry(cand, {"dps": 1.0, "ehp": 2.0})["label"] == (
-        "Hammer (S, Wooden Club, no other gear)")
+        "Warrior Quake (Act 2, level 31, Wooden Club only)")
     for weapon in (None, {"name": "Glass Mallet", "checked": False}):
-        cand["template"]["weapon"] = weapon
-        assert kindler._entry(cand, {"dps": 1.0, "ehp": 2.0})["label"] == "Hammer (S, no gear)"
-    summ = {"template": "t", "stage": "s", "scored": True}
-    assert kindler.from_summary(summ, [cand["template"]])["best"]["label"] == "Hammer (S, no gear)"
-    summ["stage"] = "gone"
-    assert kindler.from_summary(summ, [cand["template"]])["best"]["label"] == "Hammer (no gear)"
-    summ["scored"] = False
-    assert kindler.from_summary(summ, [cand["template"]])["best"]["label"] == "Hammer"
+        assert kindler._entry(_cand(weapon), {"dps": 1.0, "ehp": 2.0})["label"] == (
+            "Warrior Quake (Act 2, level 31, no gear)")
+
+
+def _summ(**over):
+    return dict({"template": "t", "at": 5, "stage": "s", "variant": 1, "scored": True,
+                 "partial": False, "dps": 999.0, "ehp": 888.0, "stale": False, "key": "",
+                 "rules": genstore.SCORE_RULES}, **over)
+
+
+def _restored(**over):
+    return kindler.from_summary(_summ(**over), [_cand(None)["template"]])["best"]["label"]
+
+
+def test_a_restored_result_is_named_like_a_new_one():
+    assert _restored() == "Warrior Quake (Act 2, level 31, no gear)"
+    for over in ({"stage": "gone"}, {"variant": 5}, {"scored": False}):
+        assert _restored(**over) == "Slams and more", over
+
+
+def test_a_score_from_older_rules_shows_no_numbers(tmp_path):
+    """A score v0.10.0 stored has no rules mark: the view holds no number
+    and says so, the plan keeps its template, the file keeps the old
+    fields, and a new Generate's summary counts as current."""
+    old = _summ()
+    del old["rules"]
+    path = tmp_path / "gen_builds.json"
+    tab = {"id": "k1", "label": "", "class": "", "league": "", "toggles": {}, "template": "",
+           "follow": True, "candidates": 1}
+    path.write_text(json.dumps({"schema": genstore.SCHEMA, "shown": "k1", "next": 4, "tabs": [
+        dict(tab, result=old), dict(tab, id="k2", result=_summ(rules=genstore.SCORE_RULES - 1)),
+        dict(tab, id="k3", result=_summ())]}), encoding="ascii")
+    store = genstore.GenStore(path)
+    one, two, new = [t["result"] for t in store.view()["tabs"]]
+    for res in (one, two):
+        assert res["outdated"] is True and res["scored"] is False
+        assert res["dps"] is None and res["ehp"] is None and res["template"] == "t"
+    assert "outdated" not in new and new["dps"] == 999.0
+    assert store.tab("k1")["result"]["dps"] == 999.0  # the stored fields stay
+    for res in (one, store.tab("k1")["result"]):
+        doc = kindler.from_summary(res, [_cand(None)["template"]])
+        assert doc["best"]["label"] == "Slams and more" and doc["best"]["stage"] == "s"
+    doc = {"best": dict(kindler._entry(_cand(None), {"dps": 1.0, "ehp": 2.0})),
+           "scored": True, "partial": False, "key": "a" * 64}
+    store.set_result("k1", kindler.summary(doc, 7), 1)
+    assert "outdated" not in store.view()["tabs"][0]["result"]
+
+
+def test_changed_scoring_needs_a_new_rules_number():
+    """Stored scores are told apart by genstore.SCORE_RULES. When this
+    digest changes, a stored score no longer matches a new one: raise
+    SCORE_RULES and update the digest."""
+    keep = [[t["id"], t["class"], t["ascendancy"], t["weapon"],
+             [[s["id"], s["trigger"], s["level"], s["skills"], s["gem_levels"],
+               sorted(s["passives"]), s["ascendancy"]] for s in t["stages"]]]
+            for t in TABLE["templates"]]
+    doc = [keep, kindler.TREE_VERSION, kindler.GEM_LEVEL_NEEDS, kindler.ACT_STARTS,
+           kindler.ACT_PENALTIES, kindler.QUEST_REWARDS]
+    digest = hashlib.sha256(json.dumps(doc, sort_keys=True).encode("ascii")).hexdigest()[:16]
+    assert (genstore.SCORE_RULES, digest) == (1, "325c947be1ceda01")
+
+
+# --- the Spirit a stage has ----------------------------------------------
+
+def test_the_planned_minions_fit_the_spirit_of_the_stage():
+    """Base cost only (the live test asks PoB with the supports): a
+    sceptre's own 100 Spirit and the Spirit quest rewards of the stage."""
+    bases = _cached("base_items.json")
+    look = gemdetail.GemDetails(datacredit.cache_dir() / gemdetail.DIR_NAME).lookup
+    if look(gemdetail.key("Skeletal Sniper"), 1) is None:
+        pytest.skip("no cached gem details")
+    rewards = {"questAct 1FreythornKing In The Mists": 30, "questAct 3Azak BogIgnagduk": 30,
+               "questInterlude 3Kriar VillageLythara": 40}
+    sceptres = {b["name"] for b in bases.values() if b.get("item_class") == "Sceptre"}
+    for t, st in STAGES:
+        have = 100 if t["weapon"] in sceptres else 0
+        have += sum(rewards.get(n, 0) for n, on in kindler.config_inputs(st)[1:] if on)
+        cost = sum((look(gemdetail.key(s["name"]), st["gem_levels"][s["name"]]) or {})
+                   .get("spirit") or 0 for s in st["skills"])
+        assert cost <= have, (_where(t, st), cost, have)
+
+
+# --- when a gem becomes usable -------------------------------------------
+
+def test_the_plan_card_says_when_a_gem_becomes_usable():
+    """The gem package's known levels (plug/gemunlock.py level_index) fill
+    the plan's gem steps; without the calc there is no level to say."""
+    view = archetypes.resolve(TABLE)["templates"]
+    ranger = next(t for t in view if t["id"] == "ranger_lightning_arrow")
+    known = {"rain of arrows": {"name": "Rain of Arrows", "level": 31}}
+    plan = plug._with_levels(kindlerplan.build_plan(ranger), known)
+    rows = {g["name"]: g for st in plan["stages"] for g in st["gems"]}
+    assert (rows["Rain of Arrows"]["level"], rows["Rain of Arrows"]["checked"]) == (31, True)
+    assert rows["Elemental Penetration"]["level"] is None
+    for none in (None, {}):
+        plan = plug._with_levels(kindlerplan.build_plan(ranger), none)
+        assert all(g["level"] is None for st in plan["stages"] for g in st["gems"])
 
 
 # --- gems the player can have -------------------------------------------

@@ -467,9 +467,9 @@ def test_plan_view_checks_every_field_and_drops_weights(run, fx):
     # KINDLER-GEM-LEVELS: the authored gem level rides on the gem's part
     assert levelled == [{"text": "Pick up "}, {"item": "Arc", "level": 7}, {"text": ""}]
     assert p["gemLevels"] == [[9, [1, None], None]]
-    assert pick == [{"text": "Pick up "}, {"item": "Spark"}, {"text": ", usable from level 3"}]
+    assert pick == [{"text": "Pick up "}, {"item": "Spark"}, {"text": ", from Lv 3"}]
     assert swap == [{"text": "Swap "}, {"item": "Spark"}, {"text": " for "}, {"item": "Arc"},
-                    {"text": ", planned for level 8"}]
+                    {"text": ", planned for Lv 8"}]
     assert drop == [{"text": "Drop "}, {"item": "Arc"}]
     assert bare == [{"text": "Pick up "}, {"item": "Arc"}, {"text": ""}]
     assert p["ordinals"] == ["first", "second", "", "", ""]
@@ -550,7 +550,7 @@ def test_item_focus_and_passive_pages(run, fx):
     assert it["creditHidden"] is False
     ps = run["passives"]
     assert ps["prevented"] is True and ps["focus"] == "kindler-page-passives"
-    assert ps["creditHidden"] is True
+    assert ps["creditHidden"] is False  # attribute needs are not checked
     st = fx["plan"]["stages"][at]
     assert ps["body"]["text"].startswith("%d passives to take, in this order. %d of %d points planned so far."
                                          % (len(st["passives"]), st["points"], st["budget"]))

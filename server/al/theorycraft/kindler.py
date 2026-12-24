@@ -484,14 +484,17 @@ def rank(scored):
     return out
 
 
-def scored_label(template, stage_id):
-    """The template's label with the stage scored and the gear its numbers
-    assume: the checked weapon base alone, else no gear
-    (words.scored_label). A stage that left the table is not named."""
-    stage = next((st["label"] for st in template["stages"] if st["id"] == stage_id), "")
+def scored_label(template, stage_id, variant):
+    """words.scored_label of a scored row: the skill `variant` of the stage,
+    the checked weapon base alone or no gear. The template's plain label
+    when the stage or skill left the table."""
+    st = next((x for x in template["stages"] if x["id"] == stage_id), None)
+    if st is None or not 0 <= variant < len(st["skills"]):
+        return template["label"]
     weapon = template.get("weapon")
     checked = isinstance(weapon, dict) and weapon.get("checked")
-    return words.scored_label(template["label"], stage,
+    return words.scored_label(template["class"], st["skills"][variant]["gem"]["name"],
+                              st["label"], st["level"],
                               weapon["name"] if checked else None)
 
 
@@ -500,7 +503,7 @@ def _entry(cand, numbers=None):
     row = {"template": t["id"], "label": t["label"], "variant": cand["variant"],
            "skill": cand["skill"], "stage": t["stages"][cand["stage"]]["id"]}
     if numbers is not None:
-        row["label"] = scored_label(t, row["stage"])
+        row["label"] = scored_label(t, row["stage"], row["variant"])
         row.update(dps=_num(numbers["dps"]), ehp=_num(numbers["ehp"]))
     return row
 
@@ -584,7 +587,8 @@ def summary(doc, at):
     out = {"template": best["template"], "at": int(at),
            "dps": best.get("dps") if scored else None,
            "ehp": best.get("ehp") if scored else None,
-           "partial": bool(doc.get("partial")), "scored": scored, "key": doc["key"]}
+           "partial": bool(doc.get("partial")), "scored": scored, "key": doc["key"],
+           "rules": genstore.SCORE_RULES}
     # decision 0096: the best row's stage and variant, so a restart can
     # restore the plan from the summary (from_summary) with no Generate
     if isinstance(best.get("stage"), str):
@@ -608,8 +612,11 @@ def from_summary(summ, templates):
     stage = summ.get("stage")
     if not any(st["id"] == stage for st in t["stages"]):
         stage = t["stages"][-1]["id"] if t["stages"] else None
-    label = scored_label(t, summ.get("stage")) if summ.get("scored") else t["label"]
-    row = {"template": t["id"], "label": label, "variant": summ.get("variant") or 0,
+    summ = genstore.shown_result(summ)  # older scoring rules: no scored name
+    variant = summ.get("variant") or 0
+    label = (scored_label(t, summ.get("stage"), variant) if summ.get("scored")
+             else t["label"])
+    row = {"template": t["id"], "label": label, "variant": variant,
            "skill": None, "stage": stage}
     return {"key": summ.get("key") or "", "band": None, "scored": bool(summ.get("scored")),
             "partial": bool(summ.get("partial")), "candidates": [row], "best": row,
