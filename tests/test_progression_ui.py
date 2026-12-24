@@ -420,6 +420,11 @@ process.stdin.on("end", () => {
   out.unused = at("B", sums.unused);      // a generated plan B does not use
   P.setOpen(doc, true, false); P.paint(doc, snap = Object.assign({}, snap));
   out.source = t("pg-source");
+  out.heads = [t("pg-next-h"), t("pg-skills-h")];
+  out.how = doc.getElementById("pg-next").children.map((c) => [c.textContent, /muted/.test(c.className)]);
+  const body2 = doc.getElementById("pg-body");
+  out.body = [!body2.hidden]; at("C", sums.unused); out.body.push(!body2.hidden);
+  at("B", sums.unused); out.body.push(!body2.hidden);
   out.back = at("A", sums.a21);
   process.stdout.write(JSON.stringify(out));
 });
@@ -442,6 +447,9 @@ def test_play_never_shows_a_plan_of_another_character():
     away = {"mode": "off", "mini": False, "offer": False}
     assert got["relog"] == away and got["unused"] == away
     assert got["source"] == "Kindler tab Demo, not in use for this character"
+    assert got["heads"] == ["Not in use", "First stage skills"]
+    assert got["how"] == [[progression.words.NOT_IN_USE, False]]
+    assert got["body"] == [True, False, True]  # away while it names another character
     assert got["back"]["mini"] or got["back"]["offer"]
 
 

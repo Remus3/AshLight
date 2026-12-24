@@ -119,6 +119,8 @@ Shown in place of the ascendancy drawing when there is nothing to draw
 - Builds row button: `Progression` (aria-pressed while open).
 - Heading `Progression`; the source line and ` - Level {n}` beside it;
   button `Back to build`.
+- A plan not in use for this character heads its first two side parts
+  `Not in use` and `First stage skills`.
 - Column headings: `Next up`, `Skills and supports`, `Ascendancy`
   (`Ascendancy: {name}` when known), `Points`.
 - Hover line: `Click a passive to plan it. Drag to move. Click, then scroll to zoom.`;

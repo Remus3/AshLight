@@ -98,6 +98,8 @@
     back: "Back to build",
     next: "Next up",
     skills: "Skills and supports",
+    notInUse: "Not in use",
+    firstSkills: "First stage skills",
     asc: "Ascendancy",
     points: "Points",
     tip: "Click a passive to plan it. Drag to move. Click, then scroll to zoom.",
@@ -346,9 +348,9 @@
     return box;
   }
 
-  function fillSteps(doc, list, steps, empty, cap, cls) {
+  function fillSteps(doc, list, steps, empty, cap, cls, none) {
     var want = steps.slice(0, cap);
-    if (!want.length) { want = [{ kind: "none", text: empty || "" }]; }
+    if (!want.length) { want = [{ kind: none || "none", text: empty || "" }]; }
     while (list.children.length > want.length) { list.removeChild(list.lastChild); }
     while (list.children.length < want.length) { list.appendChild(el(doc, "li", cls)); }
     want.forEach(function (st, i) {
@@ -504,6 +506,7 @@
     note.hidden = true;
     card.appendChild(note);
     var body = el(doc, "div", "pg-body");
+    body.id = "pg-body";
     var c1 = el(doc, "div", "pg-col pg-col-tree");
     var label = el(doc, "p", "row-meta pg-wrap");
     label.id = "pg-tree-label";
@@ -540,11 +543,11 @@
     c1.appendChild(legend);
     var c2 = el(doc, "div", "pg-col pg-col-side");
     c2.id = "pg-side";
-    c2.appendChild(h3(doc, WORDS.next));
+    c2.appendChild(h3(doc, WORDS.next, "pg-next-h"));
     var next = el(doc, "ul", "pg-list");
     next.id = "pg-next";
     c2.appendChild(next);
-    c2.appendChild(h3(doc, WORDS.skills));
+    c2.appendChild(h3(doc, WORDS.skills, "pg-skills-h"));
     var skills = el(doc, "ul", "pg-list");
     skills.id = "pg-skills";
     c2.appendChild(skills);
@@ -875,7 +878,7 @@
       rows = rows.concat({ kind: "more", text: WORDS.more.replace("{n}", String(all.length - rows.length)) });
     }
     fillSteps(doc, doc.getElementById("pg-next"), rows, (sum && sum.empty) || "", STEPS + 1,
-      "row-body pg-wrap pg-step");
+      "row-body pg-wrap pg-step", sum && sum.in_use === false ? "use" : "none");
   }
 
   /* Fill the skill and point rows, then give rows back (skills first,
@@ -910,6 +913,12 @@
     var m = S.model;
     setText(doc.getElementById("pg-source"),
       sum ? sum.source_line + (sum.in_use === false ? "" : " - " + levelWord(sum.level)) : "");
+    /* a plan not in use has no next step, and shows its first stage's skills */
+    var unused = !!(sum && sum.in_use === false);
+    setText(doc.getElementById("pg-next-h"), unused ? WORDS.notInUse : WORDS.next);
+    setText(doc.getElementById("pg-skills-h"), unused ? WORDS.firstSkills : WORDS.skills);
+    /* the moment after a relog: the last character's plan is not drawn */
+    show(doc.getElementById("pg-body"), !!sum || !(snap && snap.progression));
     var note = doc.getElementById("pg-note");
     setText(note, (sum && sum.note) || (m && m.note) || "");
     show(note, !!note.textContent);
