@@ -103,3 +103,48 @@ record that survives a restart.
 
 The operator rules local item-derived files unwanted, or a stored
 baseline is shown to leak names or paths.
+
+## Amendment 2026-12-23 (wave 83 rulings 3, 4 and 13, package PARSE)
+
+Decision:
+
+1. The store keeps the item's printed numbers. An entry may carry
+   "printed": the damage ranges (type, min, max), attacks per second,
+   armour, evasion, energy shield, Spirit, flask recovery (life, mana,
+   seconds) and quality. Numbers only, each 0 to 1,000,000, at most 12
+   damage ranges, the damage type one of six fixed words. Item 2's list of
+   what is never kept stands: no item name, raw text, requirements, item
+   level or note.
+2. All or nothing for damage: one bad range drops every range of that
+   weapon, in the parser and in the store, so nobody adds up half a weapon.
+3. An entry from before this amendment has no "printed" key and still
+   loads; its numbers read as unknown until the player files the item again.
+   The file schema stays 1: an older version ignores the new key.
+4. The rebuilt text (item 8) prints the numbers as the game's own property
+   lines, so item.parse() reads the same facts back. Path of Building gets
+   that text too: with the calc on it now also sees the worn item's quality.
+   A rare or unique is rebuilt with the fixed name line "Worn item" in front
+   of its base. Without it Path of Building refused every worn rare and
+   unique ("PoB did not recognise the item"), so a worn compare never had
+   its numbers and TC-WORN-GAP (decision 0106) had none to rank. Proven
+   live on the pinned Path of Building: DPS and EHP equal the copied text's.
+5. "I wear this" shows on any gear check, also on one with nothing to
+   compare against (no build loaded, plan ahead, slot unknown), and on
+   flasks and charms, which are worn but never judged. It does not show on
+   an unidentified item, an item the character cannot use yet, a jewel, a
+   waystone, or a price with no item check. The button then says "Saved as
+   worn" or "Not saved. Try again." until the next press.
+
+Alternatives: store the DPS alone (the page could not say which part
+differs, and a later rule may need the parts); store the raw property lines
+(free text on disk); a second stats path beside the rebuilt text (item 8's
+reason against it stands); the core sends a can_wear field (nobody ever set
+the one the card read, so the button had never shown; the eval already
+holds every fact the rule needs).
+
+Why: worn gear is the only comparison a levelling player without a close
+build gets, and a weapon's or armour's base numbers are most of its worth.
+
+Reverses if: a stored number is shown to identify an item or a player, a
+damage line shape is lost on the way through the store, or players file
+items by mistake from cards with no comparison.

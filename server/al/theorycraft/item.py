@@ -6,9 +6,16 @@ Path of Building item text kept in a build (no separators, `Implicits: N`,
 `{tag}` prefixes). It never reads the clipboard itself: the caller hands it
 text taken from the one per-press read (decision 0003).
 
-English client strings only. Unknown lines and sections are ignored, never
-fatal; anything odd goes to `warnings`. A first line that is neither
-`Item Class:` nor `Rarity:` sets `wrong_language` / not an item.
+The facts an item prints (requirements and their "(unmet)" marks, damage
+ranges, attacks per second, defences, Spirit, flask recovery) are fields of
+ParsedItem. This module does no arithmetic on them and gives no verdict
+(ruling 3 of wave 83: theorycraft/evaluate.py does).
+
+English client strings only. Unknown lines are never fatal: a fact line or
+a plain gear line that does not parse goes to `unread`; reminder, help and
+flavour text is ignored; anything else odd goes to `warnings`. A first line
+that is neither `Item Class:` nor `Rarity:` sets `wrong_language` / not an
+item.
 """
 
 import re
@@ -62,7 +69,32 @@ _POB_PREFIX_RE = re.compile(r"^(?:\{[^{}]*\})+")
 _ADV_HEADER_RE = re.compile(r"^\{\s(.*)\s\}$")
 _PROP_RE = re.compile(r"^([A-Z][A-Za-z0-9 '()/-]{0,40}):\s*(.*)$")
 _TIER_RE = re.compile(r"\((?:Tier|Rank):\s*(\d+)\)")
-_REQUIRES_RE = re.compile(r"(\d+)\s+(Str|Dex|Int)\b|Level\s+(\d+)", re.I)
+# PARSE: a printed number ("1,012") and the marks after it ("(augmented)")
+_PNUM = r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)"
+_MARKS = r"((?:\s*\((?:augmented|unmet)\))*)"
+UNMET = "(unmet)"
+_REQ_LEVEL_RE = re.compile(r"Level:?\s+" + _PNUM + _MARKS, re.I)
+_REQ_ATTR_RE = re.compile(
+    _PNUM + _MARKS + r"\s+(Str(?:ength)?|Dex(?:terity)?|Int(?:elligence)?)" + _MARKS, re.I)
+_FACT_RE = re.compile(r"\+?" + _PNUM + r"%?" + _MARKS)
+_DAMAGE_RE = re.compile(_PNUM + r"-" + _PNUM + _MARKS + r"(?:\s*\(([a-z]+)\))?" + _MARKS, re.I)
+_RECOVER_RE = re.compile(_PNUM + _MARKS + r"\s+(Life|Mana)", re.I)
+_RECOVERS_RE = re.compile(
+    r"((?:" + _PNUM + _MARKS + r"\s+(?:Life|Mana)(?:\s+and\s+)?){1,2})"
+    r"(?:\s+over\s+" + _PNUM + _MARKS + r"\s+Seconds?)?", re.I)
+DAMAGE_TYPES = ("physical", "fire", "cold", "lightning", "chaos", "elemental")
+# property name -> ParsedItem field ("Evasion": Path of Building's name)
+_FACT_KEYS = {"armour": "armour", "evasion rating": "evasion", "evasion": "evasion",
+              "energy shield": "energy_shield", "spirit": "spirit",
+              "attacks per second": "attacks_per_second"}
+MAX_FACT = 10 ** 6  # a printed number over this is no item's number
+MAX_UNREAD, MAX_UNREAD_TEXT = 20, 200
+PLAIN_RARITIES = ("NORMAL", "MAGIC", "RARE")  # their lines hold no flavour text
+# the advanced text ends a line that never scales with " EM-DASH Unscalable
+# Value"; any one to three signs pass as the dash (no public paste kept it)
+_UNSCALABLE_RE = re.compile(r"(?<=\S) [^\w\s]{1,3} Unscalable Value$", re.I)
+# a named option and its range: "Legacy of Topaz(Amethyst-Topaz)"
+_WORD_RANGE_RE = re.compile(r"(?<=[A-Za-z])\([A-Z][A-Za-z' ]{0,40}-[A-Z][A-Za-z' ]{0,40}\)")
 
 
 def _places(text):
@@ -158,12 +190,43 @@ class ParsedItem:
     # MATH-MAGIC-BASE: how `base` was found (theorycraft.basetypes); None
     # when the item text names the base itself (normal / rare / unique)
     base_source: str = None
+    # PARSE: "Superior" / "Exceptional" when the name line carried it
+    base_prefix: str = None
+    # PARSE: the printed facts; None / () when the text prints none or the
+    # line did not parse (then it is in `unread`)
+    unmet: tuple = ()  # of "level" / "str" / "dex" / "int": marked "(unmet)"
+    damage: tuple = ()  # {"type": DAMAGE_TYPES, "min", "max"}; all or nothing
+    damage_unread: bool = False  # a damage line did not parse
+    attacks_per_second: float = None
+    armour: float = None
+    evasion: float = None
+    energy_shield: float = None
+    spirit: float = None
+    flask_recovery: dict = None  # {"life" and / or "mana", "seconds" if printed}
+    unread: list = field(default_factory=list)  # {"kind", "text"}
+
+    @property
+    def identified(self):
+        return not self.flags.get("unidentified")
+
+    @property
+    def cannot_use(self):
+        """The game's own "You cannot use this item" line was there."""
+        return bool(self.flags.get("cannot_use"))
+
+    @property
+    def required_level(self):
+        return self.requirements.get("level")
+
+    def note_unread(self, kind, text):
+        if len(self.unread) < MAX_UNREAD:
+            self.unread.append({"kind": kind, "text": text[:MAX_UNREAD_TEXT]})
 
     @property
     def display_name(self):
         if self.rarity == MAGIC and self.name:
             return self.name  # the magic name line already holds the base
-        return " ".join(x for x in (self.name, self.base) if x) or None
+        return " ".join(x for x in (self.name, self.base_prefix, self.base) if x) or None
 
     def to_dict(self):
         return {"is_item": self.is_item, "item_class": self.item_class,
@@ -173,7 +236,16 @@ class ParsedItem:
                 "rune_sockets": self.rune_sockets, "properties": dict(self.properties),
                 "mods": [m.to_dict() for m in self.mods], "flags": dict(self.flags),
                 "note": self.note, "advanced": self.advanced,
-                "base_source": self.base_source, "warnings": list(self.warnings)}
+                "base_source": self.base_source, "warnings": list(self.warnings),
+                "base_prefix": self.base_prefix, "identified": self.identified,
+                "cannot_use": self.cannot_use, "required_level": self.required_level,
+                "unmet": list(self.unmet), "damage": [dict(d) for d in self.damage],
+                "damage_unread": self.damage_unread,
+                "attacks_per_second": self.attacks_per_second, "armour": self.armour,
+                "evasion": self.evasion, "energy_shield": self.energy_shield,
+                "spirit": self.spirit,
+                "flask_recovery": dict(self.flask_recovery) if self.flask_recovery else None,
+                "unread": [dict(u) for u in self.unread]}
 
 
 def looks_like_item(text):
@@ -254,12 +326,16 @@ def _parse_header(text):
 
 def _mod(line, header, implicit_left, at=DEFAULT_RANGE):
     """A Mod from a stat line, or None when it is not one."""
+    # the suffix can stand before or after a "(tag)"
+    line = _UNSCALABLE_RE.sub("", line)
     tag_m = _TAG_RE.search(line)
     section = None
     if tag_m:
         section = tag_m.group(1).lower().replace(" ", "_")
-        line = line[:tag_m.start()].rstrip()
+        line = _UNSCALABLE_RE.sub("", line[:tag_m.start()].rstrip())
     rolled = strip_rolls(line, at)
+    if "(" in rolled:
+        rolled = _WORD_RANGE_RE.sub("", rolled)
     values = tuple(n for n in (_number(v) for v in _NUM_RE.findall(rolled)) if n is not None)
     text = re.sub(r"\s{2,}", " ", rolled).strip()
     if not text:
@@ -308,13 +384,21 @@ def roll_ranges(line):
     return tuple(out)
 
 
+# tags of lines that stand on their own, never a second line of a modifier
+_OWN_TAGS = ("rune", "added rune", "enchant")
+
+
 def _body(item, lines, state):
     """Classify the lines of one non-header section."""
     header = None
     in_reqs = False
+    in_reminder = False
     section_has_mods = False
     for raw in lines:
         line = raw
+        if in_reminder:  # a reminder text over several lines
+            in_reminder = not line.endswith(")")
+            continue
         adv = _ADV_HEADER_RE.match(line)
         if adv:
             item.advanced = True
@@ -328,6 +412,12 @@ def _body(item, lines, state):
         low = line.lower()
         if line.startswith("(") and line.endswith(")"):
             continue  # reminder text
+        if line.startswith("(") and ")" not in line:
+            in_reminder = True
+            continue
+        if low.startswith(CANNOT_USE):
+            item.flags["cannot_use"] = True
+            continue
         if line.endswith(".") and header is None and not _has_tag(line):
             continue  # flavour, help or description text: mods carry no full stop
         flask = _FLASK_PROP_RE.match(line)
@@ -335,6 +425,8 @@ def _body(item, lines, state):
             flask = None
         if flask and any(k in (item.item_class or "").lower() for k in ("flask", "charm")):
             item.properties[flask.group(1)] = flask.group(2).strip()
+            if flask.group(1) == "Recovers":
+                _recovers(item, line, flask.group(2).strip())
             continue
         if low in STATUS_LINES:
             item.flags[STATUS_LINES[low]] = True
@@ -351,12 +443,18 @@ def _body(item, lines, state):
             klow = key.lower()
             if in_reqs and klow in ("level", "str", "dex", "int"):
                 item.requirements[klow] = _first_int(value)
+                if UNMET in value.lower():
+                    item.unmet += (klow,)
+            elif klow == "requires" and item.rarity == "GEM" and not _NUM_RE.search(value):
+                item.properties[key] = value  # "Requires: Bow", no character fact
             elif klow == "requires":
                 _requires(item, value)
             elif klow == "item level":
                 item.item_level = _first_int(value)
             elif klow == "quality" or klow.startswith("quality ("):
                 item.quality = _first_int(value)
+                if item.quality is None:
+                    item.note_unread("quality", line)
             elif klow == "sockets":
                 item.sockets = value
                 item.rune_sockets = sum(1 for c in value.upper() if c == "S")
@@ -368,13 +466,21 @@ def _body(item, lines, state):
                 item.requirements["level"] = _first_int(value)
             else:
                 item.properties[key] = value
+                _fact(item, klow, value, line)
             continue
         mod = None
         if header is not None or _NUM_RE.search(line) or section_has_mods \
                 or _TAG_RE.search(line) or state.get("implicits"):
+            tag_m = _TAG_RE.search(line)
+            if header is not None and tag_m and section_has_mods \
+                    and tag_m.group(1).lower() in _OWN_TAGS:
+                header = None  # a rune or enchant line is never a second line
+            # a modifier can print several lines: its header holds until the
+            # next header or the end of the section
             mod = _mod(line, header, state.get("implicits", 0) > 0, at)
-        header = None
         if mod is None:
+            if item.rarity in PLAIN_RARITIES:
+                item.note_unread("line", line)
             continue  # flavour or help text
         if state.get("implicits", 0) > 0 and not _TAG_RE.search(raw):
             state["implicits"] -= 1
@@ -392,12 +498,68 @@ def _first_int(text):
     return int(m.group(0)) if m else None
 
 
+def _printed(text):
+    """A printed number ("1,012", "1.68"), or None when it is none."""
+    n = _number(text.replace(",", ""))
+    return n if n is not None and n <= MAX_FACT else None
+
+
 def _requires(item, value):
-    for m in _REQUIRES_RE.finditer(value):
-        if m.group(3):
-            item.requirements["level"] = int(m.group(3))
-        else:
-            item.requirements[m.group(2).lower()] = int(m.group(1))
+    """"Level 72, 149 (unmet) Str": every part is a fact or is unread."""
+    for part in re.split(r",\s+", value):
+        level = _REQ_LEVEL_RE.fullmatch(part)
+        attr = None if level else _REQ_ATTR_RE.fullmatch(part)
+        m = level or attr
+        n = _printed(m.group(1)) if m else None
+        if n is None:
+            item.note_unread("requirement", part)
+            continue
+        key = "level" if level else attr.group(3)[:3].lower()
+        item.requirements[key] = n
+        if UNMET in part.lower() and key not in item.unmet:
+            item.unmet += (key,)
+
+
+def _fact(item, key, value, line):
+    """Read a printed number property into its field (else `unread`)."""
+    name = _FACT_KEYS.get(key)
+    if name is not None:
+        m = _FACT_RE.fullmatch(value)
+        n = _printed(m.group(1)) if m else None
+        setattr(item, name, n)
+        if n is None:
+            item.note_unread(name, line)
+    elif key.endswith(" damage") and item.rarity != "GEM":
+        _damage(item, key[:-len(" damage")], value, line)
+
+
+def _damage(item, kind, value, line):
+    """The ranges of one damage line. One bad line leaves no damage at all,
+    so nobody sums half a weapon."""
+    parts = []
+    for part in re.split(r",\s+", value):
+        m = _DAMAGE_RE.fullmatch(part)
+        dtype = ((m.group(4) or kind) if m else kind).lower()
+        lo, hi = (_printed(m.group(1)), _printed(m.group(2))) if m else (None, None)
+        if lo is None or hi is None or lo > hi or dtype not in DAMAGE_TYPES:
+            item.note_unread("damage", line)
+            item.damage, item.damage_unread = (), True
+            return
+        parts.append({"type": dtype, "min": lo, "max": hi})
+    if not item.damage_unread:
+        item.damage += tuple(parts)
+
+
+def _recovers(item, line, value):
+    """A flask's "Recovers 155 (augmented) Mana over 3 Seconds"."""
+    m = _RECOVERS_RE.fullmatch(value)
+    got = {k.lower(): _printed(n) for n, _marks, k in _RECOVER_RE.findall(m.group(1))} if m else {}
+    if m and m.group(4) is not None:
+        got["seconds"] = _printed(m.group(4))
+    if not got or None in got.values():
+        item.note_unread("recovery", line)
+        return
+    item.flask_recovery = dict(item.flask_recovery or {}, **got)
 
 
 # MATH-MAGIC-BASE: the snapshot base list provider ({lower: name} or None),
@@ -430,6 +592,15 @@ def _magic_base(item, names):
         item.name, item.base, item.base_source = line, base, source
 
 
+def _quality_word(item, names):
+    """A white or unidentified item's one name line can start with
+    "Superior" (quality) or "Exceptional": no part of the base type."""
+    if item.name or not item.base or not (item.rarity == "NORMAL" or not item.identified):
+        return
+    item.base, item.base_prefix = basetypes.strip_quality_word(
+        item.base, _names() if names is None else names)
+
+
 def parse(text, names=None):
     """A ParsedItem from item text. Never raises on content. `names`: the
     snapshot base list for MATH-MAGIC-BASE (default: the registered one)."""
@@ -448,6 +619,10 @@ def parse(text, names=None):
         return item
     item.is_item = True
     leftover = _header(item, sections[0])
+    if item.cannot_use and item.base is None and not leftover and len(sections) > 1:
+        # the "You cannot use this item" line can close its own section; the
+        # names then open the next one
+        leftover = _header(item, sections.pop(1))
     state = {}
     if leftover:
         _body(item, leftover, state)
@@ -456,4 +631,5 @@ def parse(text, names=None):
     if item.base is None:
         item.warnings.append("no base type line")
     _magic_base(item, names)
+    _quality_word(item, names)
     return item
