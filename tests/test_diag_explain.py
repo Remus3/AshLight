@@ -168,6 +168,35 @@ def test_press_row_verdict_comes_from_the_card(real_core):
         "pass", "The item was checked. Verdict: Upgrade.")
 
 
+def test_press_verdict_only_from_the_card_of_that_press(real_core):
+    """CHECKS-PRESS-VERDICT-PAIR: a press publishes its card before its
+    metric, so Checks can see the old press record next to the new card."""
+    from server.al.theorycraft import codec
+    from tc_eval_fixtures import EVAL_BUILD_XML, RARE_GLOVES
+    core = real_core
+    verdict = "The item was checked. Verdict: Upgrade."
+    core.builds.load_code(codec.encode(EVAL_BUILD_XML))
+    assert _press_detail(core, RARE_GLOVES) == ("pass", verdict)
+    # a re-score keeps the card's press time: still that press's verdict
+    core.last_eval.rerun()
+
+    def detail():
+        fact = explain.press_fact(core)
+        return fact, explain.press_row(fact, time.time())["detail"].split("). ", 1)[1]
+    assert detail()[1] == verdict
+    # inside the next press: its card is out, its metric is not
+    at = core.state.eval["at"] + 5.0
+    core.state.set_eval(dict(core.state.eval), at=at)
+    fact, text = detail()
+    assert "verdict" not in fact and text == "The item was checked."
+    # that press's own metric arrives: the pair matches again
+    metrics.emit("press", outcome="item", ms=1.0, at=at)
+    assert detail()[1] == verdict
+    # a press that failed before it had a time never takes a card's verdict
+    metrics.emit("press", outcome="item", ms=1.0, at=None)
+    assert "verdict" not in detail()[0]
+
+
 def test_copy_order_words_agree():
     """Hover, Ctrl+C, let go of Ctrl, then the key; AshLight never copies."""
     from server.al import hints
