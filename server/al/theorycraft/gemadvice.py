@@ -10,16 +10,19 @@ the screen or the game, and nothing is fetched or sent. No snapshot or no
 build answers nothing; a field the snapshot lacks is never guessed.
 
 - table(doc): {match key: {"name", "kind", "tier", "max_level", "need"}}
-  from a parsed gems document. kind: an explicit gem_type of skill /
-  support / spirit, else is_support, else a persistent / meta / spirit tag
-  (spirit), else a SupportGem base item id (support), else skill. tier:
-  the snapshot's gem_tier / tier, None when it names none. need: the
-  level requirement (archetypes._gem_level). Unreleased and legacy
-  entries are skipped.
+  from a parsed gems document. tier: the export's crafting_level, the
+  lowest uncut gem level that makes the gem; None for 0 or no value (the
+  export names no cut for it). kind: _kind(). max_level: the highest
+  per_level level, 1 for a support without one (a support cut makes a gem
+  with no level to raise), else None. need: the level requirement
+  (archetypes._gem_level); the 2026-12 export states none, so it is None
+  for every gem there and nothing unlocks by level (decision 0095
+  amendment 2026-12-23). Unreleased and legacy entries are skipped.
 - index(path): table() of the cached snapshot, re-read on change.
-- pob_gems(build) / stage_gems(rows): the build's gems as
+- pob_gems(build, player) / stage_gems(rows): the build's gems as
   [{"name", "level", "on", "skill_id"}] (on: enabled group and gem;
-  level: PoB's gem level, None for a Kindler stage).
+  level: PoB's gem level, None for a Kindler stage and for a build made
+  for a higher character level than the player's: a plan, not a socket).
 - parse_uncut(text): {"kind", "level"} of an uncut gem item text.
 - cut_options(text, gems, tab): which build gems a level N cut can make
   and the build does not show as socketed at that level yet.
@@ -48,6 +51,11 @@ _NAME_RE = re.compile(r"^uncut\s+(skill|support|spirit)\s+gem"
                       r"(?:\s*\(\s*level\s+(\d{1,2})\s*\))?\s*$", re.I)
 _LEVEL_RE = re.compile(r"^level:\s*(\d{1,2})\b", re.I)
 _SPIRIT_TAGS = ("persistent", "meta", "spirit")
+# Tiers only uncut skill gems have in the export: all 232 tiered gems with no
+# spirit tag sit here, the persistent buffs at 4, 8 and 14. A persistent
+# minion or a meta totem at one of these is a skill gem cut (decision 0094
+# amendment 2026-12-23).
+_SKILL_TIERS = (1, 3, 5, 7, 9, 11, 13)
 _SKIP_STATES = ("unreleased", "legacy")
 
 
@@ -119,37 +127,34 @@ def _tags(entry):
     return out
 
 
+def _tier(entry):
+    return _num(entry.get("crafting_level"))
+
+
 def _kind(entry):
+    """skill / support / spirit: which uncut gem makes this gem. A support
+    by gem_type, is_support or its base item id; spirit by gem_type or a
+    spirit tag, unless its tier is one only skill cuts have; else skill
+    (the export's own word there is "active")."""
     explicit = entry.get("gem_type")
-    if isinstance(explicit, str) and explicit.strip().lower() in KINDS:
-        return explicit.strip().lower()
-    if entry.get("is_support") is True:
-        return "support"
-    if _tags(entry) & set(_SPIRIT_TAGS):
-        return "spirit"
+    explicit = explicit.strip().lower() if isinstance(explicit, str) else None
     base = entry.get("base_item")
     bid = base.get("id") if isinstance(base, dict) else None
-    if isinstance(bid, str) and "supportgem" in bid.lower():
+    if (explicit == "support" or entry.get("is_support") is True
+            or (isinstance(bid, str) and "supportgem" in bid.lower())):
         return "support"
+    if explicit != "skill" and (explicit == "spirit" or _tags(entry) & set(_SPIRIT_TAGS)):
+        return "skill" if _tier(entry) in _SKILL_TIERS else "spirit"
     return "skill"
-
-
-def _tier(entry):
-    for holder in (entry, entry.get("base_item"), entry.get("static")):
-        if not isinstance(holder, dict):
-            continue
-        for field in ("gem_tier", "tier"):
-            value = _num(holder.get(field))
-            if value is not None:
-                return value
-    return None
 
 
 def _max_level(entry):
     per = entry.get("per_level")
     levels = [n for n in (_num(k) for k in (per if isinstance(per, dict) else ()))
               if n is not None]
-    return max(levels) if levels else None
+    if levels:
+        return max(levels)
+    return 1 if _kind(entry) == "support" else None
 
 
 def _released(entry):
@@ -161,7 +166,9 @@ def _released(entry):
 def table(doc):
     """{match key: {"name", "kind", "tier", "max_level", "need"}} from a
     parsed repoe-fork style gems document; unreadable or unreleased entries
-    are skipped. A name seen twice keeps the lowest tier and need."""
+    are skipped. A name seen twice (a gem and a skill an item or passive
+    grants) reads as the entry with a tier, then as the lowest tier; two
+    of one sort keep the lowest need."""
     out = {}
     for entry in doc.values() if isinstance(doc, dict) else ():
         if not isinstance(entry, dict) or not _released(entry):
@@ -173,12 +180,16 @@ def table(doc):
         row = {"name": name, "kind": _kind(entry), "tier": _tier(entry),
                "max_level": _max_level(entry), "need": archetypes._gem_level(entry)}
         old = out.get(key)
-        if old is None:
+        if old is None or (old["tier"] is None and row["tier"] is not None):
             out[key] = row
             continue
-        for field in ("tier", "need"):
-            if row[field] is not None and (old[field] is None or row[field] < old[field]):
-                old[field] = row[field]
+        if old["tier"] is not None:
+            if row["tier"] is None:
+                continue
+            if row["tier"] < old["tier"]:
+                out[key], row = row, old
+        needs = [r["need"] for r in (out[key], row) if r["need"] is not None]
+        out[key]["need"] = min(needs) if needs else None
     return out
 
 
@@ -236,10 +247,16 @@ def _clean(name):
     return name if 0 < len(name) <= NAME_MAX else None
 
 
-def pob_gems(build):
+def pob_gems(build, player=None):
     """[{"name", "level", "on", "skill_id"}] of a PoB build's active skill
-    set, in build order; [] without a build."""
+    set, in build order; [] without a build. With the `player` character
+    level known and the build's own level above it, the build is a plan
+    ahead of the player: its gem levels say nothing about what is socketed
+    now, so every level reads None."""
     out = []
+    made_for = _num(getattr(build, "level", None), CHAR_MAX)
+    player = _num(player, CHAR_MAX)
+    ahead = made_for is not None and player is not None and made_for > player
     for group in getattr(build, "skills", None) or ():
         group_on = getattr(group, "enabled", True) is not False
         for gem in getattr(group, "gems", None) or ():
@@ -248,7 +265,7 @@ def pob_gems(build):
                 continue
             level = getattr(gem, "level", None)
             out.append({"name": name,
-                        "level": level if _num(level) is not None else None,
+                        "level": level if _num(level) is not None and not ahead else None,
                         "on": group_on and getattr(gem, "enabled", True) is not False,
                         "skill_id": getattr(gem, "skill_id", None)})
             if len(out) >= MAX_GEMS:
@@ -292,7 +309,7 @@ def cut_options(text, gems, tab):
 
     A build gem of the uncut's kind counts when the snapshot names it. Its
     tier (when the snapshot has one) must be at most N; a gem with no tier
-    in the snapshot goes to "unchecked" (named, never claimed makeable).
+    in the snapshot (crafting_level 0: a skill no uncut gem makes) goes to "unchecked" (named, never claimed makeable).
     The level made is N clamped to the gem's highest snapshot level. have
     is the build's shown socketed level (0 when disabled or unknown); a gem
     already shown at that level is left out."""

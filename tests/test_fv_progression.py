@@ -43,7 +43,7 @@ def _gem(name, tier=None, need=None, support=False):
            "is_support": support, "tags": ["support"] if support else ["spell"],
            "per_level": {str(i): {"requirements": {"level": i * 3}} for i in range(1, 21)}}
     if tier is not None:
-        doc["gem_tier"] = tier
+        doc["crafting_level"] = tier
     if need is not None:
         doc["requirements"] = {"level": need}
     return doc

@@ -24,6 +24,7 @@ is read and nothing is sent.
 """
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -53,7 +54,9 @@ def _xml(*gems, disabled=()):
 
 
 def _doc(needs, supports=()):
-    """A repoe-fork shaped gems snapshot: {name: level requirement}."""
+    """A gems document that states level requirements, as {name: level}. The
+    cached export does not (see the export-shape test below): this is the
+    shape a level source has to give before a card can show."""
     return {f"Metadata/Items/Gems/{'Support' if n in supports else 'Skill'}Gem{i}": {
         "base_item": {"display_name": n, "release_state": "released"},
         "is_support": n in supports, "requirements": {"level": lv}}
@@ -128,6 +131,21 @@ def test_unlocked_names_the_gems_the_new_level_now_meets():
     odd = gemadvice.table({"x": {"base_item": {"display_name": "Odd"}}})
     assert odd["odd"]["need"] is None
     assert gemunlock.unlocked(1, 2, ["Odd"], odd) == []
+
+
+def test_the_export_shape_states_no_level_so_nothing_unlocks():
+    """The cached export has no level requirement (decision 0095 amendment
+    2026-12-23): the tier is known, the character level is not, and a tier
+    is never read as one."""
+    doc = json.loads((Path(__file__).parent / "fixtures" / "gems_shape" / "gems.json")
+                     .read_text(encoding="ascii"))
+    tab = gemadvice.table(doc)
+    assert tab["frost lance"]["tier"] == 5
+    gems = [r["name"] for r in tab.values()]
+    for level in range(2, 101):
+        assert gemunlock.unlocked(level - 1, level, gems, tab) == []
+    build = _build("Frost Lance", "Sharp Edge")
+    assert gemunlock.next_steps(_ctx(5, build), tab) == []
 
 
 def test_card_and_row_words_fit_and_name_every_gem():
@@ -342,7 +360,6 @@ def test_step_words_are_pinned_and_fit_52():
 
 
 def test_the_copy_sheet_lists_every_template():
-    from pathlib import Path
     sheet = (Path(__file__).resolve().parents[1] / "docs" / "design" / "copy"
              / "gemunlock.md").read_text(encoding="ascii")
     for name in dir(words):

@@ -40,7 +40,7 @@ def _table(ctx):
 def _gems(ctx):
     build = ctx.get("build")
     if build is not None:
-        return gemadvice.pob_gems(build)
+        return gemadvice.pob_gems(build, ctx.get("level"))
     fn = ctx.get("plan_gems")
     try:
         got = fn() if callable(fn) else None

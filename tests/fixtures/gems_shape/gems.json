@@ -1,0 +1,479 @@
+{
+ "Metadata/Items/Gems/SkillGemEmberBolt": {
+  "base_item": {
+   "display_name": "Ember Bolt",
+   "id": "Metadata/Items/Gems/SkillGemEmberBolt",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 1,
+  "crafting_types": [
+   "Elemental"
+  ],
+  "gem_type": "active",
+  "grants_skills": [
+   "EmberBoltPlayer"
+  ],
+  "icon_dds_file": "Art/Example/SkillGemEmberBolt.dds",
+  "recommended_supports": [
+   "Metadata/Items/Gems/SupportGemSharpEdge"
+  ],
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 100,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": null,
+  "tags": [
+   "intelligence",
+   "grants_active_skill",
+   "spell",
+   "fire"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SkillGemFrostLance": {
+  "base_item": {
+   "display_name": "Frost Lance",
+   "id": "Metadata/Items/Gems/SkillGemFrostLance",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 5,
+  "crafting_types": [
+   "Elemental"
+  ],
+  "gem_type": "active",
+  "grants_skills": [
+   "FrostLancePlayer"
+  ],
+  "icon_dds_file": "Art/Example/SkillGemFrostLance.dds",
+  "recommended_supports": [
+   "Metadata/Items/Gems/SupportGemSharpEdge"
+  ],
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 100,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": null,
+  "tags": [
+   "intelligence",
+   "grants_active_skill",
+   "spell",
+   "cold"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SkillGemStormCall": {
+  "base_item": {
+   "display_name": "Storm Call",
+   "id": "Metadata/Items/Gems/SkillGemStormCall",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 13,
+  "crafting_types": [
+   "Elemental"
+  ],
+  "gem_type": "active",
+  "grants_skills": [
+   "StormCallPlayer"
+  ],
+  "icon_dds_file": "Art/Example/SkillGemStormCall.dds",
+  "recommended_supports": [
+   "Metadata/Items/Gems/SupportGemSharpEdge"
+  ],
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 100,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": null,
+  "tags": [
+   "intelligence",
+   "grants_active_skill",
+   "spell",
+   "lightning"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SkillGemAshWard": {
+  "base_item": {
+   "display_name": "Ash Ward",
+   "id": "Metadata/Items/Gems/SkillGemAshWard",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 4,
+  "crafting_types": [
+   "Elemental"
+  ],
+  "gem_type": "active",
+  "grants_skills": [
+   "AshWardPlayer"
+  ],
+  "icon_dds_file": "Art/Example/SkillGemAshWard.dds",
+  "recommended_supports": [
+   "Metadata/Items/Gems/SupportGemSharpEdge"
+  ],
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 100,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": null,
+  "tags": [
+   "buff",
+   "intelligence",
+   "grants_active_skill",
+   "persistent"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SkillGemBoneArcher": {
+  "base_item": {
+   "display_name": "Bone Archer",
+   "id": "Metadata/Items/Gems/SkillGemBoneArcher",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 3,
+  "crafting_types": [
+   "Elemental"
+  ],
+  "gem_type": "active",
+  "grants_skills": [
+   "BoneArcherPlayer"
+  ],
+  "icon_dds_file": "Art/Example/SkillGemBoneArcher.dds",
+  "recommended_supports": [
+   "Metadata/Items/Gems/SupportGemSharpEdge"
+  ],
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 100,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": null,
+  "tags": [
+   "intelligence",
+   "grants_active_skill",
+   "minion",
+   "persistent"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SkillGemEchoTotem": {
+  "base_item": {
+   "display_name": "Echo Totem",
+   "id": "Metadata/Items/Gems/SkillGemEchoTotem",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 7,
+  "crafting_types": [
+   "Elemental"
+  ],
+  "gem_type": "spirit",
+  "grants_skills": [
+   "EchoTotemPlayer"
+  ],
+  "icon_dds_file": "Art/Example/SkillGemEchoTotem.dds",
+  "recommended_supports": [
+   "Metadata/Items/Gems/SupportGemSharpEdge"
+  ],
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 100,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": null,
+  "tags": [
+   "intelligence",
+   "grants_active_skill",
+   "totem",
+   "meta"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SkillGemCinderPact": {
+  "base_item": {
+   "display_name": "Cinder Pact",
+   "id": "Metadata/Items/Gems/SkillGemCinderPact",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 8,
+  "crafting_types": [
+   "Elemental"
+  ],
+  "gem_type": "spirit",
+  "grants_skills": [
+   "CinderPactPlayer"
+  ],
+  "icon_dds_file": "Art/Example/SkillGemCinderPact.dds",
+  "recommended_supports": [
+   "Metadata/Items/Gems/SupportGemSharpEdge"
+  ],
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 100,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": null,
+  "tags": [
+   "buff",
+   "intelligence",
+   "grants_active_skill",
+   "persistent",
+   "meta"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SkillGemRelicFlare": {
+  "base_item": {
+   "display_name": "Relic Flare",
+   "id": "Metadata/Items/Gems/SkillGemRelicFlare",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 0,
+  "crafting_types": null,
+  "gem_type": "active",
+  "grants_skills": [
+   "RelicFlarePlayer"
+  ],
+  "icon_dds_file": "Art/Example/SkillGemRelicFlare.dds",
+  "recommended_supports": [
+   "Metadata/Items/Gems/SupportGemSharpEdge"
+  ],
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 0,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": null,
+  "tags": [
+   "grants_active_skill",
+   "spell",
+   "fire"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SkillGemStaffQuickRelease": {
+  "base_item": {
+   "display_name": "Quick Release",
+   "id": "Metadata/Items/Gems/SkillGemStaffQuickRelease",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 0,
+  "crafting_types": null,
+  "gem_type": "active",
+  "grants_skills": [
+   "StaffQuickReleasePlayer"
+  ],
+  "icon_dds_file": "Art/Example/SkillGemStaffQuickRelease.dds",
+  "recommended_supports": [
+   "Metadata/Items/Gems/SupportGemSharpEdge"
+  ],
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 0,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": null,
+  "tags": [
+   "grants_active_skill",
+   "buff",
+   "persistent"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SupportGemQuickRelease": {
+  "base_item": {
+   "display_name": "Quick Release",
+   "id": "Metadata/Items/Gems/SupportGemQuickRelease",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 1,
+  "crafting_types": [
+   "Elemental"
+  ],
+  "gem_type": "support",
+  "grants_skills": [
+   "SupportQuickReleasePlayer"
+  ],
+  "icon_dds_file": "Art/Example/SupportGemQuickRelease.dds",
+  "is_lineage": false,
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 100,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": "Supports [Spell|Spells] of the example.",
+  "tags": [
+   "support",
+   "spell"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SupportGemSharpEdge": {
+  "base_item": {
+   "display_name": "Sharp Edge",
+   "id": "Metadata/Items/Gems/SupportGemSharpEdge",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 2,
+  "crafting_types": [
+   "Elemental"
+  ],
+  "gem_type": "support",
+  "grants_skills": [
+   "SupportSharpEdgePlayer"
+  ],
+  "icon_dds_file": "Art/Example/SupportGemSharpEdge.dds",
+  "is_lineage": false,
+  "requirement_weights": {
+   "dexterity": 100,
+   "intelligence": 0,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": "Supports [Attack|Attacks] of the example.",
+  "tags": [
+   "support",
+   "attack"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SupportGemHeavyHand": {
+  "base_item": {
+   "display_name": "Heavy Hand",
+   "id": "Metadata/Items/Gems/SupportGemHeavyHand",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 4,
+  "crafting_types": [
+   "Elemental"
+  ],
+  "gem_type": "support",
+  "grants_skills": [
+   "SupportHeavyHandPlayer"
+  ],
+  "icon_dds_file": "Art/Example/SupportGemHeavyHand.dds",
+  "is_lineage": false,
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 0,
+   "strength": 100
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": "Supports [Attack|Attacks] of the example.",
+  "tags": [
+   "support",
+   "attack"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/SupportGemOldBloodline": {
+  "base_item": {
+   "display_name": "Old Bloodline",
+   "id": "Metadata/Items/Gems/SupportGemOldBloodline",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 0,
+  "crafting_types": null,
+  "gem_type": "support",
+  "grants_skills": [
+   "SupportOldBloodlinePlayer"
+  ],
+  "icon_dds_file": "Art/Example/SupportGemOldBloodline.dds",
+  "is_lineage": true,
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 0,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": "Supports any [Skill|Skills] of the example.",
+  "tags": [
+   "support"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ },
+ "Metadata/Items/Gems/UniqueSkillGemFrostLance": {
+  "base_item": {
+   "display_name": "Frost Lance",
+   "id": "Metadata/Items/Gems/UniqueSkillGemFrostLance",
+   "release_state": "released"
+  },
+  "color": "b",
+  "crafting_level": 0,
+  "crafting_types": null,
+  "gem_type": "active",
+  "grants_skills": [
+   "UniqueFrostLancePlayer"
+  ],
+  "icon_dds_file": "Art/Example/UniqueSkillGemFrostLance.dds",
+  "recommended_supports": [
+   "Metadata/Items/Gems/SupportGemSharpEdge"
+  ],
+  "requirement_weights": {
+   "dexterity": 0,
+   "intelligence": 0,
+   "strength": 0
+  },
+  "skill_name": null,
+  "support_name": null,
+  "support_text": null,
+  "tags": [
+   "grants_active_skill",
+   "spell",
+   "cold"
+  ],
+  "tutorial_video": null,
+  "ui_image": null
+ }
+}
