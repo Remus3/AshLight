@@ -412,3 +412,17 @@ kit changes item 16c to forbid ungated file-named runs.
   queue was about 16 runs deep, near the gate's wait limit).
 - Reverses if: a selection holds a test the whole suite deselects, or
   batch reds often cannot be traced to one package.
+
+## Amendment 2026-12-24 (BATCH-GATE-EXCLUSIVE, session 83 ruling)
+
+- Decision: the merge gate of the session 83 batch (f6a23006) runs with the
+  kit's `--exclusive` option, plus one rerun if needed. No standing use.
+- Why: FLEET item 16 c provides it for a suite that needs the whole box. Two
+  gates of this batch went red mostly on time limits while other suites
+  shared the box, and a third red costs every tree more slots than one
+  exclusive run.
+- Alternatives: queue as usual (rejected: the same load again); loosen the
+  limits or accept a partial proof (rejected: the calc phases must be green
+  on the exact tree, or proven alone and explained, before a push).
+- Reverses if: an exclusive run is wanted as a habit (then a ruling of its
+  own), or MAIN withdraws the option.
