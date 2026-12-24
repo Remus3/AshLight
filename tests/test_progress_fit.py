@@ -360,7 +360,8 @@ def test_failures_catch_each_cut():
 
 
 def test_the_figures_match_the_play_fit_harness():
-    src = (ROOT / "tests" / "test_play_fit.py").read_text(encoding="utf-8")
+    src = "\n".join((ROOT / "tests" / n).read_text(encoding="utf-8")
+                    for n in ("play_fit_util.py", "test_play_fit.py"))
     found = {}
     for node in ast.parse(src).body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and \
