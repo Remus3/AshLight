@@ -1,7 +1,7 @@
 /* PLAY-TD-11-CONTEXT (web/context.js, TD-11, F-068, F-124): region C shows
    exactly one context for the zone - the guide, the town search string, the
    map block or the zone name - from snap.play.context and ALSlots
-   contextMode. It fits its track (228 px, 212 compact) in every mode it
+   contextMode. It fits its track (228 px, 208 compact) in every mode it
    paints, the town row comes and goes with the zone, no build means no
    row, and Copy writes the exact string (at most 250 characters) only on
    the player's click. Never a clipboard read, never ALTabs.notify. */
@@ -256,7 +256,7 @@ test("region C fits its track in guide, town, map and none modes (full and compa
     }
   }
   assert.equal(S.trackSet("full").tracks.c, 228);
-  assert.equal(S.trackSet("compact").tracks.c, 212);
+  assert.equal(S.trackSet("compact").tracks.c, 208);
   assert.equal(S.trackSet("full").rows.c, C.ROWS);
   assert.equal(S.trackSet("compact").rows.c, C.ROWS_COMPACT);
   // the line boxes the arithmetic assumes: title 26 (20 px / 600), rows 22,

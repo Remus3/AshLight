@@ -338,11 +338,9 @@ checkout runs on the dev port.
 
 ## Public-repo hygiene (guarded push)
 
-- Publishing is ordered (operator orders 2026-11-17 and 2026-11-18;
-  decision 0046 lifts the 2026-11-16 local-only order). The GitHub
-  repository is created private and flipped to public when the gates of
-  `docs/plan/04-go-public.md` hold. Once it exists its address is the one
-  value in tracked `config/public_repo.json`.
+- The GitHub repository is public since 2026-11-27 (operator orders
+  2026-11-17 and 2026-11-18; decision 0046). Its address is the one value
+  in tracked `config/public_repo.json`.
 - Push policy: only `main` and `v<major>.<minor>.<patch>[-<pre>]` release
   tags (on a commit, operator tagger) leave this machine, each
   to the same name on `origin`, always as
@@ -421,7 +419,7 @@ of the HALT check.
 
 ## Session workflow
 
-- Start: read `AL-NEXT-SESSION.txt`, this file, `ROADMAP.md`, `git log -10`;
+- Start: read `AL-NEXT-SESSION.txt`, `ROADMAP.md`, `git log -10`;
   triage `moon_sync_inbox/` with `fleet_inbox.classify()`; list dated
   BLOCKED rows past their date with
   `python tools/roadmap.py blocked --past`; print the
@@ -524,6 +522,9 @@ full text and win on any difference (decision 0110).
   hint), card time 20 / 60 / 200 s; clipboard writes only on the player's
   click (decision 0014, amended). Reverses if: design section 10 allows two
   cards or decision 0003 restricts clipboard writes.
+- VERDICT-WORDS: one word per claim, one list in text/itemcheck.py; an unknown
+  code reads Not checked; upgrade notices only from "upgrade" (decision 0014
+  amendment 2026-12-23). Reverses if: players read "Can't tell" as a failure.
 - OVL-KEY-HINT: an empty card slot shows one muted 'Ctrl+C, then <key>' line
   until a press holds an item or a build, or 3 key-known sessions; an empty
   clipboard or non-item press keeps it (decision 0014 amendments 2026-12-04
@@ -532,8 +533,8 @@ full text and win on any difference (decision 0110).
   the key complain it returned, real items read as "not an item", or 3
   sessions prove too few.
 - Price check: shares the item-check hotkey; contact only in gitignored
-  config/local.json (write-only, never echoed; default the issues page once
-  public); prices from poe.ninja only, trade as a link (decisions 0015, 0016,
+  config/local.json (write-only, never echoed; default the project's issues
+  page); prices from poe.ninja only, trade as a link (decisions 0015, 0016,
   0017, amended). Reverses if: GGG / poe.ninja drop the contact ask, price
   check needs its own hotkey, or the overlay may fetch.
 - Trade: no trade2 call; the app only builds a trade-search URL the user opens
@@ -644,9 +645,11 @@ full text and win on any difference (decision 0110).
 - UTIL-MULTICHAR: per-character keys from the player's own Client.txt; a
   switch only on the first level-up / death after a game start or relog by a
   name not seen joining or leaving, never mid-session; a configured character
-  never switches; names stay local (decision 0038, amended). Reverses if: a
-  login line names the character, party play misfiles splits, plain reconnects
-  misfile runs, or names must not be stored.
+  never switches; zones entered while a login's character is in doubt stay
+  unnamed until its level-up, death or pin; names stay local (decision 0038,
+  amended). Reverses if: a login line names the character, party play misfiles
+  splits, plain reconnects misfile runs or blank the guide often, or names
+  must not be stored.
 - RUN-CHARACTER-PIN: the 'This is my character' toggle pins the shown
   character via token-gated POST /api/character (only a seen name);
   tick_config re-reads it each pass (decision 0038 amendment 2026-12-04).
@@ -699,10 +702,12 @@ full text and win on any difference (decision 0110).
   needs its own cap or check, or the per-table notes misfire.
 - ZONE-GUIDE: one guide file in AshLight's own words, facts only from
   attributed snapshots, GGG exports, own log observations and operator-pasted
-  text, unsure facts left out; every campaign area has a goal or a skip
-  (decision 0043, amended). Reverses if: a licence objection, verified quest
-  log lines, the operator rules it unwanted or pastes skipped text (OA-37), or
-  a skipped area needs a guide.
+  text, unsure facts left out; every campaign area has a goal or a skip; a
+  town gives no level advice and names the next zone only from zones this
+  character entered, else none (decision 0043, amended). Reverses if: a
+  licence objection, verified quest log lines, the operator rules it unwanted
+  or pastes skipped text (OA-37), a skipped area needs a guide, or a town
+  names a branch too early or leaves players stuck.
 - BUILD-LIVE: one build per character, swapped by the tick and hot-reloaded;
   checked items in memory only, re-scored into upgrade notices; ggg_api is a
   no-request stub (decision 0045, amended). Reverses if: 0038 reverses, a
@@ -715,8 +720,8 @@ full text and win on any difference (decision 0110).
   release.yml stops reading the sums line.
 - Execution model: docs/plan/packages.json (tools/plan_check.py) is the plan
   of record; waves of disjoint files; one integrator per wave writes
-  ROADMAP.md, CLAUDE.md, the hand-off and indexes; 0047-0076 reserved for
-  packages (decision 0077). Reverses if: subsets escape past 10 percent,
+  ROADMAP.md, CLAUDE.md, the hand-off and indexes; 0047-0076 are used
+  package numbers (decision 0077). Reverses if: subsets escape past 10 percent,
   schema 1 cannot express a change, the loop and a session work one row, or
   the kit forbids ungated runs.
 - Ultraplan rulings: Q-01 to Q-28, A-01 to A-03, the LE rulings and R1 to R6
@@ -927,9 +932,9 @@ full text and win on any difference (decision 0110).
   regression.
 - Fixed cockpit: Play is a fixed 7-region cockpit; four tabs; dark by default
   with a Theme choice; the overlay stays 2 HUD lines plus one card (decision
-  0075). Reverses if: region C needs two contexts, no-scroll fails with real
-  strings at scale 1, players hunt through Settings, or the HUD covers the
-  corner map.
+  0075, amended). Reverses if: region C needs two contexts, no-scroll fails
+  with real strings at scale 1, players hunt through Settings, or the HUD
+  covers the corner map.
 - RUN-FEED-TRUTH: a dead feed asks /api/health: a 401 after a live feed says
   restarted and stops, else retry every 3 s; the overlay marks 45 s without a
   frame "offline"; a hidden page paints nothing (decision 0111). Reverses if:
@@ -961,32 +966,46 @@ full text and win on any difference (decision 0110).
   otherwise.
 - PROGRESSION-VIEW: one view from the PoB build or a Kindler plan only, trees
   drawn with AshLight's own shapes (no GGG art); region I swaps to Next up on
-  a level-up or build change; no motion (decision 0092, amended). Reverses if:
-  the export drops positions or links, PoB ids change, the swap hides the item
-  card, the 0002 budgets breach, or design 0001 allows motion.
+  a level-up or build change; no motion; a level-up names the passive its point
+  is for, in the Kindler plan's order; a generated plan not in use shows on the
+  Progression page only, never on Play; after a login that may be another
+  character, Play waits for a level-up, a death or a pin (decision 0092,
+  amended). Reverses if: the export drops positions or links, PoB ids change,
+  the swap hides the item card, the 0002 budgets breach, design 0001 allows
+  motion, Kindler plans start to count book points, or players ahead through
+  books find the names misleading.
 - TC-AUGMENT-WHATIF: with the calc on, a last press stage ranks 0091 augments
   for a free socket, at most MAX_PROBES calls and 5 s; dashboard notes only,
   never a price (decision 0093, amended). Reverses if: PoB changes augment
   types, quality normalising stops, the socket rule misleads, R7 breaches, or
   0091 reverses.
-- TC-UNCUT-GEM: an uncut gem press names, in dashboard notes only, the build's
-  gems a cut can make, untiered ones as unchecked (decision 0094). Reverses
-  if: a live copy shape differs from the fixtures, repoe-fork renames the
-  fields, GGG changes cutting, or players need it on the overlay.
-- TC-GEM-UNLOCK: on a level-up, newly usable pasted-build gems get one overlay
-  card and a Recent twin, plus at most 2 Progression steps, never claiming
-  ownership (decision 0095). Reverses if: the cap hides steps, level
-  requirements change, the level-up line changes, or players want it for
-  Kindler plans.
+- TC-UNCUT-GEM: an uncut gem press names, in the dashboard notes and on the
+  Play and overlay item card, the gems of the pasted build or the Kindler plan
+  in use that a cut can make, never as gems the player owns; tier = the
+  export's crafting_level; the skill or spirit cut of 16 gems is inferred and
+  hedged; uncuttable gems are left out; a build above the player's level is a
+  plan, its gem levels not socketed (decision 0094, amended). Reverses if: a
+  live copy shape differs from the fixtures, repoe-fork renames the fields,
+  crafting_level leaves PoB's Tier, or GGG changes cutting or its cut menus
+  contradict the tiers.
+- TC-GEM-UNLOCK: a level-up, or a new stage of a Kindler plan in use, gives the
+  gems it opens one overlay card and a Recent twin, and a level-up at most 2
+  steps; only the current character's plan counts, a level-up waits until it is
+  loaded; levels only from the pinned PoB curve with the calc on, a second
+  curve or bad hash gives none; never claims ownership or attributes (decision
+  0095, amended). Reverses if: the cap hides steps, the level-up line changes,
+  stage cards prove noisy, PoB relicenses or reshapes, a game menu contradicts
+  a level, or repoe-fork publishes requirements.
 - ACTIVE-BUILD-PICK: one active build source per character, pasted build or a
   Kindler plan, set only by the player's click via token-gated
   /api/build-source; a new paste wins (decision 0096). Reverses if: players
   want both side by side, a no-items build misleads the item check, a restored
   summary differs, or the operator rules otherwise.
 - PROGRESSION-NEXTUP-ORDER: a one-spec pasted build gets no node order;
-  AshLight never orders nodes itself (decision 0097). Reverses if: PoB exports
-  an order, players want a nearest-first hint not read as a plan, or the
-  operator allows an own order.
+  AshLight never orders nodes itself; its notables are listed A to Z, "in no
+  order", never as steps (decision 0097, amended). Reverses if: PoB exports an
+  order, players want a nearest-first hint not read as a plan, players read the
+  list as a sequence, or the operator allows an own order.
 - LOOP-LANE-WT-CLEAN: tools/al_lane.py clean recycles only untracked files
   byte-identical to main in idle lane worktrees and names every kept file;
   fail safe from the tick (decision 0098). Reverses if: the kit gains its own

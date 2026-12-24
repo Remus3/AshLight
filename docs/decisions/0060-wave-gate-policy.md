@@ -395,3 +395,34 @@ kit changes item 16c to forbid ungated file-named runs.
   B14 5.20 ms red were load, not regression; SPLIT_TIMING and SPLIT_CALC
   stay True, no budget or bound moves.
 - Read back: the sidecar Logs soak-20261205 run1..3 logs and summary.
+
+## Amendment 2026-12-24 (BATCH-GATE-COVERS, session 83 ruling)
+
+- Decision: when a package's gated selection has not started and its merge
+  batch gets a full gate, the batch gate covers that selection, and the
+  package withdraws its queued run. If the batch gate reds, the integrator
+  finds the package at fault, takes it out and gates the rest again. One
+  full gate per batch.
+- Why: the whole suite holds the same tests. Checked 2026-12-24 by
+  collection: the phases of tools/suite_run.py collected 8051 + 5 + 6 + 15
+  = 8077 test ids, the same set as one plain collection, none missing. A
+  test that skips by itself (an opt-in switch, no calc component) skips in
+  a package's selection too.
+- Alternative: run every selection and then the batch gate (rejected: the
+  queue was about 16 runs deep, near the gate's wait limit).
+- Reverses if: a selection holds a test the whole suite deselects, or
+  batch reds often cannot be traced to one package.
+
+## Amendment 2026-12-24 (BATCH-GATE-EXCLUSIVE, session 83 ruling)
+
+- Decision: the merge gate of the session 83 batch (f6a23006) runs with the
+  kit's `--exclusive` option, plus one rerun if needed. No standing use.
+- Why: FLEET item 16 c provides it for a suite that needs the whole box. Two
+  gates of this batch went red mostly on time limits while other suites
+  shared the box, and a third red costs every tree more slots than one
+  exclusive run.
+- Alternatives: queue as usual (rejected: the same load again); loosen the
+  limits or accept a partial proof (rejected: the calc phases must be green
+  on the exact tree, or proven alone and explained, before a push).
+- Reverses if: an exclusive run is wanted as a habit (then a ruling of its
+  own), or MAIN withdraws the option.

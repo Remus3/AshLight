@@ -21,7 +21,10 @@
    PLAY-TD-21A-SETTINGS-RAIL (TD-21): Checks is section 1 of the Settings
    rail (web/rail.js), no longer a fold. #checks.open is rail.js's
    accessor, so setting it shows the section. The rows page instead of
-   folding: ROWS_PAGE (12) a page, Prev / Next only on a press (#checks-
+   folding: at most ROWS_PAGE (12) a page, and fewer when rows wrap, so the
+   box stays inside the rail's 448 px and the section's own pager under it
+   is never cut off (LAYOUT-CLIP-FIX: the row heights are measured, again
+   when the list changes size); Prev / Next only on a press (#checks-
    pager; the pressed button is never re-created or disabled, an end one
    says aria-disabled="true" and does nothing); a new failure shows the
    page holding the first failing row. Every row stays in #checks-list;
@@ -120,6 +123,7 @@
   // PLAY-TD-21A-SETTINGS-RAIL: rows a page, and the rail button whose
   // press shows the section (and builds the preview)
   var ROWS_PAGE = 12;
+  var BOX_PX = 448;   // web/rail.js MAX_PX: the most a section page holds, at s = 1
   var OPENER = "rail-checks";
   var DISMISS_KEY = "al.lang.dismissed";
   // TC-CALC-OPTIN-BUTTON: the calc row's button and its three lines
@@ -220,7 +224,8 @@
      a reload until it clears and begins again. */
   var held = { dismissed: undefined, wired: false };
   var state = { store: null, client: undefined, calc: "", calcRow: null, calcNodes: null,
-                page: 0, rows: [], rowNodes: [], inClient: false };
+                first: 0, starts: [0], rows: [], rowNodes: [], inClient: false,
+                observer: null };
   Object.defineProperty(state, "dismissed", {
     enumerable: true,
     get: function () { return held.dismissed; },
@@ -330,15 +335,35 @@
     }
   }
 
-  /* One page of `rows`: {rows, index, pages, label, hasPrev, hasNext};
-     index clamped; label "1-12 of 16" ("" when one page holds them all). */
-  function rowsPage(rows, index) {
+  /* The first row of each page for the measured row heights (px, in
+     order): at most ROWS_PAGE rows and at most `max` px a page. A row
+     taller than `max` is a page alone; a height of 0 (nothing laid out
+     yet) leaves the row count alone to decide. */
+  function pageStarts(heights, max) {
+    var starts = [0];
+    var used = 0;
+    heights.forEach(function (h, i) {
+      var first = starts[starts.length - 1];
+      if (i > first && (i - first >= ROWS_PAGE || (max > 0 && used + h > max))) {
+        starts.push(i);
+        used = 0;
+      }
+      used += h;
+    });
+    return starts;
+  }
+
+  /* One page of `rows`: {rows, from, index, pages, label, hasPrev,
+     hasNext}; index clamped; label "1-12 of 16" ("" when one page holds
+     them all). starts: pageStarts() (ROWS_PAGE rows a page without it). */
+  function rowsPage(rows, index, starts) {
     rows = Array.isArray(rows) ? rows : [];
-    var pages = Math.max(1, Math.ceil(rows.length / ROWS_PAGE));
+    var at = starts || pageStarts(rows.map(function () { return 0; }), 0);
+    var pages = at.length;
     var i = Math.max(0, Math.min(typeof index === "number" ? index : 0, pages - 1));
-    var from = i * ROWS_PAGE;
-    var to = Math.min(rows.length, from + ROWS_PAGE);
-    return { rows: rows.slice(from, to), index: i, pages: pages,
+    var from = at[i];
+    var to = i + 1 < pages ? at[i + 1] : rows.length;
+    return { rows: rows.slice(from, to), from: from, index: i, pages: pages,
              label: pages > 1 ? (from + 1) + "-" + to + " of " + rows.length : "",
              hasPrev: i > 0, hasNext: i < pages - 1 };
   }
@@ -389,12 +414,38 @@
     return showPage(doc);
   }
 
+  function heightOf(n) { return n && typeof n.offsetHeight === "number" ? n.offsetHeight : 0; }
+
+  /* Page the rows by their real heights at this width and text size. */
+  function measure(doc) {
+    var view = doc.defaultView;
+    var rem = view && typeof view.getComputedStyle === "function"
+      ? parseFloat(view.getComputedStyle(doc.documentElement).fontSize) / 16 : 1;
+    state.rowNodes.forEach(function (li) { li.hidden = false; });
+    var bar = doc.getElementById("checks-pager");
+    if (bar) { bar.hidden = false; }
+    // what the box holds besides the rows: summary, pager, margins
+    // (scrollHeight: the box is folded to 0 px while another page shows)
+    var box = doc.getElementById("checksbox");
+    var rest = Math.max(heightOf(box), (box && box.scrollHeight) || 0) -
+      state.rowNodes.reduce(function (sum, li) { return sum + heightOf(li); }, 0);
+    var room = BOX_PX * (rem || 1) - Math.max(0, rest);
+    state.starts = pageStarts(state.rowNodes.map(heightOf), room);
+  }
+
+  /* The page that holds row state.first. */
+  function pageNow() {
+    var i = state.starts.length - 1;
+    while (i > 0 && state.starts[i] > state.first) { i -= 1; }
+    return rowsPage(state.rows, i, state.starts);
+  }
+
   /* The shown page: rows off it carry hidden (out of view and out of the
      accessibility tree, still in the list), and the pager under them. */
   function showPage(doc) {
-    var p = rowsPage(state.rows, state.page);
-    state.page = p.index;
-    var from = p.index * ROWS_PAGE;
+    measure(doc);
+    var p = pageNow();
+    var from = p.from;
     var to = from + p.rows.length;
     state.rowNodes.forEach(function (li, i) {
       var off = i < from || i >= to;
@@ -411,10 +462,10 @@
 
   /* Prev / Next: the only way the rows page changes; an end does nothing. */
   function turnRows(doc, step) {
-    var p = rowsPage(state.rows, state.page);
+    var p = pageNow();
     var next = p.index + step;
     if (next < 0 || next >= p.pages) { return p; }
-    state.page = next;
+    state.first = state.starts[next];
     return showPage(doc);
   }
 
@@ -459,7 +510,7 @@
     state.inClient = !!client;
     if (newFail) {
       for (var i = 0; i < m.rows.length; i++) {
-        if (m.rows[i].word === MARK.fail.word) { state.page = Math.floor(i / ROWS_PAGE); break; }
+        if (m.rows[i].word === MARK.fail.word) { state.first = i; break; }
       }
     }
     renderRows(doc);
@@ -575,7 +626,16 @@
         if (!fold.open) { buildReport(doc, api, said); }
       });
     }
-    state.page = 0;
+    state.first = 0;
+    // a list that got a width (the section shows), a new width or a taller
+    // row pages again; the same heights give the same pages, so it settles
+    var view = doc.defaultView;
+    var list = doc.getElementById("checks-list");
+    if (state.observer) { state.observer.disconnect(); state.observer = null; }
+    if (list && view && typeof view.ResizeObserver === "function") {
+      state.observer = new view.ResizeObserver(function () { showPage(doc); });
+      state.observer.observe(list);
+    }
     var prev = doc.getElementById("checks-prev");
     var next = doc.getElementById("checks-next");
     if (prev) { prev.addEventListener("click", function () { turnRows(doc, -1); }); }
@@ -633,5 +693,5 @@
            TAILS_QUERY: TAILS_QUERY, TAILS_LABEL: TAILS_LABEL, READY_TAILS: READY_TAILS,
            CALC_BUTTON: CALC_BUTTON, CALC_PENDING: CALC_PENDING, CALC_OK: CALC_OK,
            CALC_FAILED: CALC_FAILED, _state: state,
-           ROWS_PAGE: ROWS_PAGE, OPENER: OPENER, rowsPage: rowsPage };
+           ROWS_PAGE: ROWS_PAGE, OPENER: OPENER, rowsPage: rowsPage, pageStarts: pageStarts };
 }));

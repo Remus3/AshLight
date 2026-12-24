@@ -374,6 +374,25 @@ test("checks rows: 12 a page, Prev / Next only on a press, ends do nothing", () 
   assert.equal(few.ids["checks-pager"].hidden, true);
 });
 
+test("checks rows: a page holds what its measured heights allow (LAYOUT-CLIP-FIX)", () => {
+  assert.deepEqual(ck.pageStarts([], 100), [0]);
+  assert.deepEqual(ck.pageStarts([33, 33, 33, 33], 100), [0, 3]);
+  assert.deepEqual(ck.pageStarts([90, 33, 300, 33], 100), [0, 1, 2, 3], "a tall row is alone");
+  assert.deepEqual(ck.pageStarts(new Array(30).fill(1), 100), [0, 12, 24], "never over 12");
+  assert.deepEqual(ck.pageStarts(new Array(13).fill(0), 100), [0, 12], "nothing laid out yet");
+  const doc = fakeDoc();
+  ck.wire(doc, () => ({ diag: MANY }), null, null, reportApi(REPORT, []));
+  const ok = Object.assign({}, MANY, { failed: 0,
+    checks: MANY.checks.map((c) => Object.assign({}, c, { status: "pass", fix: null })) });
+  ck.paint(doc, { diag: ok });
+  // rows of 60 px: 7 fit 448 (the fake box has no height of its own)
+  doc.ids["checks-list"].children.forEach((li) => { li.offsetHeight = 60; });
+  doc.ids["checks-next"].listeners.click();
+  assert.equal(doc.ids["checks-count"].textContent, "8-14 of 16", "row 13 stays on show");
+  doc.ids["checks-prev"].listeners.click();
+  assert.equal(doc.ids["checks-count"].textContent, "1-7 of 16");
+});
+
 test("checks rows: a new failure shows the page with the first failing row", () => {
   const doc = fakeDoc();
   ck.wire(doc, () => ({ diag: MANY }), null, null, reportApi(REPORT, []));

@@ -388,7 +388,12 @@ def town_block(snap):
         after = _name(zg.get("after"))
         if nxt and after:
             # TOWN-CARD-FIX: entered, maybe not finished
-            guide.append(_row(f"After {after}: {nxt}.", kind="next", names=(after, nxt)))
+            text = f"After {after}: {nxt}."
+            if len(text) <= CAP_ROW:
+                guide.append(_row(text, kind="next", names=(after, nxt)))
+            else:  # two long names: one row each, never cut
+                guide += [_row(f"After {after}:", kind="next", names=(after,)),
+                          _row(f"{nxt}.", kind="next", names=(nxt,))]
         elif nxt:
             guide.append(_row(f"Next: {nxt}.", kind="next", names=(nxt,)))
     if not guide and not hideout:

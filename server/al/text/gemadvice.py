@@ -15,7 +15,17 @@ WORDS_MAX = 20
 CUT_MAKES = "A level {level} {kind} cut can make your build's {names}."
 CUT_MAKES_MORE = "A level {level} {kind} cut can make your build's {names} and {n} more."
 CUT_MAKES_COUNT = "A level {level} {kind} cut can make {n} {gems} of your build."
-CUT_NONE = "No {kind} gem of your build needs a level {level} cut."
+# gems AshLight places by their tier, not by the list's word: always hedged
+CUT_SHOULD = "A level {level} {kind} cut should make your build's {names}, so check in game."
+CUT_SHOULD_MORE = ("A level {level} {kind} cut should make your build's {names} and {n} more, "
+                   "so check in game.")
+CUT_SHOULD_COUNT = ("A level {level} {kind} cut should make {n} {gems} of your build, "
+                    "so check in game.")
+# nothing to name: none at all, all shown in the build already, not sure
+CUT_NONE = "A level {level} {kind} cut makes none of your build's gems."
+CUT_SHOWN = "Your build already shows every gem a level {level} {kind} cut can make for it."
+CUT_NONE_UNSURE = ("A level {level} {kind} cut should make none of your build's gems, "
+                   "so check in game.")
 CUT_UNCHECKED = "The skill gem list gives no tier for {names}, so check the cut in game."
 CUT_UNCHECKED_COUNT = ("The skill gem list gives no tier for {n} {gems}, so check the cut "
                        "in game.")
@@ -57,35 +67,42 @@ def _count(value, field):
     return n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else 0
 
 
+def _made(value, names, extra, templates):
+    """One note for these names and `extra` more, or None for none: every
+    name, else as many as fit with a count, else the count alone."""
+    if not names:
+        return None
+    one, more, count = templates
+    said = {"level": value.get("level"), "kind": value["kind"]}
+    for keep in range(len(names), 0, -1):
+        rest = len(names) - keep + extra
+        line = (more.format(names=", ".join(names[:keep]), n=rest, **said) if rest
+                else one.format(names=join(names), **said))
+        if _fits(line):
+            return line
+    total = len(names) + extra
+    return count.format(n=total, gems=plural(total), **said)
+
+
 def cut_notes(value):
     """The dashboard notes of one uncut gem answer (gemadvice.cut_options),
-    [] for a value that is not one."""
+    [] for a value that is not one. Gems placed by AshLight's reading get
+    their own hedged note, never the "can make" one."""
     if not isinstance(value, dict) or value.get("kind") not in ("skill", "support", "spirit"):
         return []
-    kind, level = value["kind"], value.get("level")
-    names = _names(value.get("gems"))
-    extra = _count(value, "more")
-    unsure = _names(value.get("unchecked"))
+    inferred = _names(value.get("inferred"))
+    unsure = [n for n in _names(value.get("unchecked")) if n not in inferred]
     unsure_extra = _count(value, "unchecked_more")
-    out = []
-    if names:
-        line = None
-        for keep in range(len(names), 0, -1):
-            rest = len(names) - keep + extra
-            cand = (CUT_MAKES_MORE.format(level=level, kind=kind, names=", ".join(names[:keep]),
-                                          n=rest)
-                    if rest else CUT_MAKES.format(level=level, kind=kind, names=join(names)))
-            if _fits(cand):
-                line = cand
-                break
-        total = len(names) + extra
-        out.append(line or CUT_MAKES_COUNT.format(level=level, kind=kind, n=total,
-                                                  gems=plural(total)))
-    elif not unsure:
-        out.append(CUT_NONE.format(kind=kind, level=level))
-    if unsure:
+    out = [line for line in (
+        _made(value, _names(value.get("gems")), _count(value, "more"),
+              (CUT_MAKES, CUT_MAKES_MORE, CUT_MAKES_COUNT)),
+        _made(value, inferred, 0, (CUT_SHOULD, CUT_SHOULD_MORE, CUT_SHOULD_COUNT))) if line]
+    if unsure or unsure_extra:
         line = None if unsure_extra else CUT_UNCHECKED.format(names=join(unsure))
         total = len(unsure) + unsure_extra
         out.append(line if line and _fits(line)
                    else CUT_UNCHECKED_COUNT.format(n=total, gems=plural(total)))
+    if not out:
+        out.append({"shown": CUT_SHOWN, "unsure": CUT_NONE_UNSURE}.get(
+            value.get("none"), CUT_NONE).format(level=value.get("level"), kind=value["kind"]))
     return out

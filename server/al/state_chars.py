@@ -130,6 +130,31 @@ class CharsMixin:
         # new: that login was a relog or began in the first zone.
         self._visits_doubt = False
         self._visits_new = False
+        # LEVELUP-POINT (decision 0092 amendment 2026-12-24): a login no name
+        # line followed yet; no zone yet since it; it began in the first zone.
+        self._login_open = self._login_fresh = self._login_first = False
+
+    def _login(self):
+        """A game start or a relog. Caller holds the lock."""
+        self._login_open = self._login_fresh = True
+        self._login_first = False
+
+    def _login_zone(self, first):
+        """The first zone after a login settles whether it began in the
+        first zone, so a new character; later zones say nothing more.
+        Caller holds the lock."""
+        if self._login_fresh:
+            self._login_fresh, self._login_first = False, first
+
+    def _plan_doubt(self):
+        """True while the character being played may not be the one the
+        plans and numbers are of: from a login to the first name line
+        when another character is known, or when the login began in the
+        first zone (a new one). A solo player's own relog is in no doubt.
+        Caller holds the lock."""
+        return bool(self._login_open and not self.character_fixed and (
+            self._login_first or self._other_visits()
+            or any(n != self.character for n in self._parked)))
 
     def _visits_login(self, new):
         """A login whose character the log does not name. `new`: a relog, or
@@ -151,6 +176,7 @@ class CharsMixin:
         """The current character is known to be the one playing: the unnamed
         zones are its own. Caller holds the lock."""
         self._visits_doubt = self._visits_new = False
+        self._login_open = self._login_fresh = self._login_first = False
         self.visits.claim(self.character)
 
     def _view_chars(self, now):
@@ -158,6 +184,7 @@ class CharsMixin:
         return {"character": self.character,
                 # RUN-CHARACTER-PIN: the picker's pin is pressed
                 "character_pinned": self.character_fixed,
+                "character_doubt": self._plan_doubt(),
                 # UTIL-MULTICHAR: every character's numbers, current first
                 "characters": self._characters_view(now)}
 
@@ -393,6 +420,8 @@ class CharsMixin:
         for name, zones in tmp.visits.by_name.items():
             self.visits.of("" if name in joined else name).merge(zones)
         self.visits.version += 1
+        for f in ("_login_open", "_login_fresh", "_login_first"):
+            setattr(self, f, getattr(tmp, f))
         if not tmp._visits_doubt:
             return
         name = tmp.character
