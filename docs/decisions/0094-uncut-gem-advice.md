@@ -67,3 +67,74 @@ The live copy shape differs from both fixture shapes (then fix the parser
 from the captured sample), repoe-fork names the tier or kind under another
 field, GGG changes how uncut gems cut, or players need the advice on the
 overlay card itself.
+
+## Amendment 2026-12-23 (GEM-ADVICE-DATA): the tier is `crafting_level`
+
+Defect: point 6 read the tier from `gem_tier` / `tier`. The repoe-fork
+poe2 export has neither, so none of its 1406 gem names had a tier and
+every press said "check the cut in game", or, wrongly, "No skill gem of
+your build needs a level 5 cut." The tests passed because their snapshot
+was invented with a `gem_tier` (and `is_support`, `per_level`,
+`requirements`) the export has never had.
+
+Decision:
+
+1. Tier = the export's `crafting_level`. Evidence (cache and PoB pin
+   v0.26.0, both read 2026-12-23): it equals PoB's Gems.lua `Tier` for
+   all 1243 gem ids the two share. PoB is only the check, not a source.
+   By name one skill seems to differ, Skeletal Sniper: PoB gives that name
+   to two ids, tier 1 and tier 0. The export's `crafting_level` 0 has
+   `crafting_types` null.
+2. A name on several entries (a gem, and a skill an item or passive
+   grants) reads as the entry with a tier, then the lowest tier.
+3. Kind: gem_type words are `active`, `support`, `spirit`. A gem with a
+   spirit tag or gem_type `spirit` counts as a skill gem cut when its tier
+   is 1, 3, 5, 7, 9, 11 or 13. INFERENCE, not stated by the export: all
+   232 tiered gems with no spirit tag have one of those tiers, the
+   persistent buffs 4, 8 or 14. It decides 16 gems: the skeletal minions,
+   Tame Beast, Bind Spectre and the meta attacks and totems.
+4. A support has one level (the export's skill details; the uncut support
+   gem's text names no level), so the level made is 1, not N.
+5. A build made for a higher character level than the player's is a plan:
+   its gem levels are not read as socketed. Before, a level 90 build with
+   level 20 gems told a level 21 player that no gem needed the cut.
+   With either level unknown, PoB's levels count as before.
+6. Words unchanged. Test fixtures use the export's real field names with
+   invented values (tests/fixtures/gems_shape/; decision 0009 item 1 bars
+   an excerpt).
+
+Alternatives: read the tier from PoB's Gems.lua (needs the calc, and
+gives the same number); leave the 16 gems as spirit (the press would then
+say a spirit cut makes them); keep PoB levels as socketed for every build
+(wrong for every pasted levelling plan).
+
+Reverses if (added): `crafting_level` stops matching PoB's Tier, a live
+uncut gem menu contradicts point 3, or players import their own lower
+level character while marked with a higher build level.
+
+### Review fixes, same day
+
+7. Point 3's 16 gems are flagged in the data (table row `inferred`) and
+   always hedged: "A level 5 skill cut should make your build's Skeletal
+   Frost Mage, so check in game." They are in the answer's `unchecked`,
+   named again in `inferred`, and never in `gems` or the "can make" note.
+8. A gem no uncut gem makes is left out, not shown as "check the cut": a
+   `crafting_level` of 0 with no `crafting_types` (a granted skill, a
+   default attack) and a lineage support (`is_lineage`). 689 entries. Only
+   a gem with no `crafting_level` at all still says the list gives no tier.
+9. "No skill gem of your build needs a level 3 cut." read as "your build
+   needs no cut". Now "A level 3 skill cut makes none of your build's
+   gems."; when the build lists each such gem at that level already,
+   "Your build already shows every gem a level 3 skill cut can make for
+   it."; on a spirit press with one of the 16 in the build, the hedged
+   "should make none of your build's gems, so check in game."
+10. PoB marks a skill group that an item, a passive or the default attack
+   grants with a `source` attribute; its first gem is the granted skill.
+   model.SkillGroup keeps it and gemadvice.pob_gems leaves that one gem
+   out, so a granted skill that shares a gem's name is never advised.
+11. A Kindler plan in use is read from its stage, not from the build
+   composed from it: that one holds every gem at level 20 for scoring.
+
+Answer keys (decision 0094's card part value): kind, level, gems [{name,
+level, have}], more, unchecked [names], unchecked_more, inferred [names, a
+subset of unchecked], none (null, "none", "shown" or "unsure").

@@ -49,3 +49,56 @@ state hook), moved onto the one gem helper of decision 0094.
 The 2-step cap hides needed steps in play, GGG changes gem level
 requirements so the snapshot level misleads, the level-up line format
 changes, or players want the steps for a Kindler plan too.
+
+## Amendment 2026-12-23 (GEM-ADVICE-DATA, GEM-LEVEL-POB): levels from PoB
+
+Gem character levels from the pinned PoB curve, calc only.
+
+Fact: the cached repoe-fork poe2 export states no character level
+requirement for any gem (0 of 1406 names). So on real data the unlock
+card, its Recent row and the steps of this decision had never shown. The
+tests passed on an invented snapshot that states levels; fixtures now use
+the export's own field names with invented values.
+
+Decision (adjudicator ruling 11 of wave 83, under decision 0091's
+conditions):
+
+1. Source: `levelRequirement` in PoB's src/Data/Skills/act_dex.lua,
+   act_int.lua and act_str.lua, read as text and never run, each file
+   pinned by SHA-256 in config/tc_pins.json pob2_files, only while the calc
+   component is on; at most 4 MB a file (the largest is 2 MB, so decision
+   0091's 1 MB cap for ModRunes.lua does not apply). Path of Building is
+   credited in the view's note. PoB's exporter takes the field from the game's gem level progression as the
+   player level a gem of level N needs, and PoB compares it with the
+   character level.
+2. Method: the three files must hold exactly one non-zero curve
+   (pobtext.parse_level_curve). A gem's level is the curve at its tier, the
+   gem level of its lowest cut (decision 0094). At v0.26.0: tier 3 level 6,
+   4 level 10, 5 level 14, 7 level 22, 8 level 26, 9 level 31, 11 level 41,
+   13 level 52, 14 level 58. A second curve, a missing file or a wrong hash
+   gives no levels at all. Gem names are never joined to PoB's.
+3. A 0 is unknown, not "none": tier 1 gems and every support never open.
+4. Without the calc: no card, no row, no level-based step; the Progression
+   view says "Gem levels need the calc." once. The curve is not bundled and
+   a template's stage levels are never used for it.
+5. A Kindler plan in use counts too: its current stage's gems, less the one
+   the plan's own gem step already names. This lifts the pasted-build-only
+   rule above.
+6. Words: "Plan gem at level N", "Level N opens your plan's X; attributes
+   are not checked."; no line says "usable". A gem whose cut AshLight only
+   infers (decision 0094) is hedged ("Check: X"). The caps stand: one card
+   and one row a level-up, at most 2 steps.
+7. A pasted build's gem rows show their level, so the view can also say
+   which plan gem comes next ("Gem at level 22: X"). A met level still
+   reads "level 14", never "ready"; an inferred gem stays "unchecked".
+
+Alternatives: hardcode the curve (bundled game data, decision 0009); join
+PoB's skills by name (names collide); stay silent; present the inferred
+gems as certain.
+
+Why: it is the only permitted source found, and refusing on any second
+curve fails safe. Not proven in game yet: no level has been compared with
+a gem's own tooltip.
+
+Reverses if (added): PoB relicenses or reshapes the files, a game menu
+contradicts a level or a cut type, or repoe-fork publishes requirements.

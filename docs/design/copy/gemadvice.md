@@ -23,7 +23,18 @@ B and C`; a non-ASCII character in a name is dropped.
   (names joined with ", " and cut until the sentence fits 20 words)
 - `A level {level} {kind} cut can make {n} {gems} of your build.` (when no
   name fits; `gem` for 1, else `gems`)
-- `No {kind} gem of your build needs a level {level} cut.`
+- `A level {level} {kind} cut should make your build's {names}, so check in game.`
+  (its own note, for the gems whose cut AshLight reads from their tier
+  because the list does not say; never mixed into the "can make" note)
+- `A level {level} {kind} cut should make your build's {names} and {n} more, so check in game.`
+- `A level {level} {kind} cut should make {n} {gems} of your build, so check in game.`
+- `A level {level} {kind} cut makes none of your build's gems.` (only when
+  no other note applies)
+- `Your build already shows every gem a level {level} {kind} cut can make for it.`
+  (in place of the line above, when the build lists each such gem at that
+  level or higher)
+- `A level {level} {kind} cut should make none of your build's gems, so check in game.`
+  (a spirit press when one of the hedged gems is in the build)
 - `The skill gem list gives no tier for {names}, so check the cut in game.`
   (a second note for build gems the list gives no tier; never claimed
   makeable)

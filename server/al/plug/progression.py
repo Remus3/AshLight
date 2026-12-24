@@ -43,6 +43,7 @@ itself). Nothing is sent to the game or anywhere else.
 import threading
 import time
 
+from ..text.gemunlock import LEVELS_FROM, NEED_CALC
 from ..theorycraft import kindlerplan, progression
 
 ORDER = 120  # after plug/kindler.py (ORDER 110) made core.kindler
@@ -193,7 +194,13 @@ class Holder:
             self._kindler_tab() if build is None else None)
         gems = self._gems()
         guide = getattr(st, "zone_guide", None)
-        sig = (quick, id(tree), tab, id(gems), id(guide))
+        # GEM-LEVEL-POB: gem levels come from the calc component's files
+        feeder = getattr(self.core, "gem_unlock", None)
+        no_levels = levels = None
+        if feeder is not None and (build is not None or tab is not None):
+            no_levels, levels = feeder.needs_calc(), feeder.level_index()
+        gems = levels or gems
+        sig = (quick, id(tree), tab, id(gems), id(guide), no_levels)
         if sig == self._sig:
             return False
         self._sig = sig
@@ -201,6 +208,17 @@ class Holder:
             build=build, tree=tree, level=quick[1], area_id=quick[2], zone=quick[3],
             guide=guide, kindler=self._kindler(tab), gems=gems,
             picker=spec_picker(self.core), prev=self.model, kinds=self._kinds())
+        said = (NEED_CALC if no_levels
+                else LEVELS_FROM if levels and model["source"] == "pob" else None)
+        if levels and model["source"] == "pob":
+            # only the level is known, never the attributes: "level 14", not "ready"
+            for row in model["skills"]:
+                for g in [row] + row["supports"]:
+                    g["ready"] = False
+            progression._lines(model["skills"])
+        if said and model["skills"]:
+            model["note"] = (model["note"] + " " + said).strip()
+            model["key"] = progression.digest(model)
         with self._lock:
             self.model = model
             self._last_tree = tree

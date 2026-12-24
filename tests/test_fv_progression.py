@@ -37,24 +37,21 @@ UNCUT_SKILL_10 = (FIX / "uncut_skill_10.txt").read_text(encoding="ascii")
 CHAR = "Demowisp"
 
 
-def _gem(name, tier=None, need=None, support=False):
+def _gem(name, tier=None, support=False):
     doc = {"base_item": {"display_name": name, "release_state": "released",
                          "id": "Metadata/Items/Gems/" + name.replace(" ", "")},
            "is_support": support, "tags": ["support"] if support else ["spell"],
-           "per_level": {str(i): {"requirements": {"level": i * 3}} for i in range(1, 21)}}
+           "per_level": {str(i): {} for i in range(1, 21)}}
     if tier is not None:
-        doc["gem_tier"] = tier
-    if need is not None:
-        doc["requirements"] = {"level": need}
+        doc["crafting_level"] = tier
     return doc
 
 
 # synthetic, names invented (decision 0094 / 0095 fixture rule)
 GEMS_DOC = {
-    "Metadata/Items/Gems/SkillGemEmberBolt": _gem("Ember Bolt", tier=1, need=1),
-    "Metadata/Items/Gems/SkillGemFrostLance": _gem("Frost Lance", tier=5, need=7),
-    "Metadata/Items/Gems/SupportGemSharpEdge": _gem("Sharp Edge", tier=2, need=1,
-                                                    support=True),
+    "Metadata/Items/Gems/SkillGemEmberBolt": _gem("Ember Bolt", tier=1),
+    "Metadata/Items/Gems/SkillGemFrostLance": _gem("Frost Lance", tier=5),
+    "Metadata/Items/Gems/SupportGemSharpEdge": _gem("Sharp Edge", tier=2, support=True),
 }
 
 TREE = pf.tree()
@@ -175,16 +172,17 @@ def test_f3_tree_spec_follows_the_level_up(leveled_up):
     assert m["next"][0] == {"kind": "passive", "text": "Next tree: 15 more passives"}
 
 
-def test_f4_gem_unlock_card_row_and_step(leveled_up):
+def test_f4_no_gem_card_or_step_without_the_calc(leveled_up):
+    """GEM-LEVEL-POB: the demo core has no calc component, so no gem has a
+    known level: no card, no row, no step, and one line saying why. The card
+    itself is tests/test_tc_gem_unlock.py."""
     demo = leveled_up
-    st = demo.wait_for(lambda: (lambda s: s if _where(s.get("card"), "Frost Lance")
-                                else None)(demo.state()), 10)
-    assert st, "no gem unlock card in the card slot: " + str(
-        _where(demo.state(), "Frost Lance"))
-    assert _where(st.get("recent_events"), "Frost Lance"), "no Recent row"
     m = demo.prog()
-    assert any(s["kind"] == "gem-unlock" and "Frost Lance" in s["text"] for s in m["next"]), \
-        m["next"]
+    assert not any(s["kind"] == "gem-unlock" for s in m["next"]), m["next"]
+    assert m["note"].endswith("Gem levels need the calc.")
+    st = demo.state()
+    assert not _where(st.get("card"), "Frost Lance")
+    assert not _where(st.get("recent_events"), "Frost Lance")
 
 
 def test_f5_uncut_gem_advice(leveled_up):

@@ -17,7 +17,7 @@
     "lua_sha256": "b1c6d2fc05c2000994406b89102e9244f2aa4a1225e6d9c9456e24bbbefd7dc0"
   },
   "pob2_files": {
-    "_doc": "Decision 0037 amendment (MATH-TRADESTAT-POB) and decision 0083 point 3 (ITEM-INFO-POB-TEXT). sha256 of single files inside the pinned pob2 checkout that AshLight reads as data (never runs): TradeSiteStats.lua for trade stat ids, WorldAreas.lua and every src/Data/Uniques/<slot>.lua holding a Source line for the item info popover's where-found rows (server/al/theorycraft/pobtext.py), and Gems.lua for Kindler's per-variant skill ids (KINDLER-GEM-VARIANT, pobtext.load_gem_variants), and ModRunes.lua for augment effects, values and slot rules (decision 0091, DATA-AUGMENT-POB-TEXT, pobtext.load_augments), and src/Modules/ConfigOptions.lua for the enemy exposure options PoB flag-gates (decision 0100 item 4, TC-ROT-GATES, theorycraft/pobconfig.py). Outside the setup pin digest. Re-read and update with every pob2 pin move (tools/tc_drift.py re-hashes each entry); tests/test_tc_pob_drift_guard.py fails on a mismatch and when a Uniques slot file with a Source line has no entry.",
+    "_doc": "Decision 0037 amendment (MATH-TRADESTAT-POB) and decision 0083 point 3 (ITEM-INFO-POB-TEXT). sha256 of single files inside the pinned pob2 checkout that AshLight reads as data (never runs): TradeSiteStats.lua for trade stat ids, WorldAreas.lua and every src/Data/Uniques/<slot>.lua holding a Source line for the item info popover's where-found rows (server/al/theorycraft/pobtext.py), and Gems.lua for Kindler's per-variant skill ids (KINDLER-GEM-VARIANT, pobtext.load_gem_variants), and ModRunes.lua for augment effects, values and slot rules (decision 0091, DATA-AUGMENT-POB-TEXT, pobtext.load_augments), and src/Modules/ConfigOptions.lua for the enemy exposure options PoB flag-gates (decision 0100 item 4, TC-ROT-GATES, theorycraft/pobconfig.py), and src/Data/Skills/act_dex.lua, act_int.lua and act_str.lua for the character level a gem level needs (GEM-LEVEL-POB, decision 0095 amendment 2026-12-23, pobtext.load_level_curve). Outside the setup pin digest. Re-read and update with every pob2 pin move (tools/tc_drift.py re-hashes each entry); tests/test_tc_pob_drift_guard.py fails on a mismatch and when a Uniques slot file with a Source line has no entry.",
     "src/Data/TradeSiteStats.lua": {
       "sha256": "e332b70a2c707c60bc67f34993861dae4f9978638801c7043ad623da89af4f00",
       "size": 1298778,
@@ -36,6 +36,21 @@
     "src/Data/ModRunes.lua": {
       "sha256": "fe76a92022c678e75fd1f66ebab123e4d3530e7e6149979aa4fb9779be2ad20d",
       "size": 335913,
+      "commit": "3d6df1a6600976d50131baa5698e606f31e51db5"
+    },
+    "src/Data/Skills/act_dex.lua": {
+      "sha256": "dc44a042b5979f89d3c7fc791000324af0cbb4578d2c45d34e334b3f509559e1",
+      "size": 748320,
+      "commit": "3d6df1a6600976d50131baa5698e606f31e51db5"
+    },
+    "src/Data/Skills/act_int.lua": {
+      "sha256": "3b56617bca91bb4b656bd8db25e9ed1bdd53cc8828cf2c8cfe214b06b0f5c666",
+      "size": 1958482,
+      "commit": "3d6df1a6600976d50131baa5698e606f31e51db5"
+    },
+    "src/Data/Skills/act_str.lua": {
+      "sha256": "038f31f8e3b7d2d8506d742900a4aa62391d48116c259bd154703efb5f18b1ee",
+      "size": 1700326,
       "commit": "3d6df1a6600976d50131baa5698e606f31e51db5"
     },
     "src/Modules/ConfigOptions.lua": {
