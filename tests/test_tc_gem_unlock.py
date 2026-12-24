@@ -657,17 +657,17 @@ def test_a_kindler_view_names_the_source_of_its_levels(tmp_path, monkeypatch):
 def kindled(full):
     """The full core after Emberwright generated a Kindler plan (its stages
     hold Hammer Swing and Ground Crack, both open at level 14)."""
-    import test_build_source as tbs
+    import build_source_util as util
     gems = _doc({"Hammer Swing": 5, "Ground Crack": 5, "Flame Wall": 5, "Frost Bomb": 5})
     full.gem_unlock.path.write_text(json.dumps(gems) + " ", encoding="utf-8")
-    full.kindler.sources = full.kindler_plan.sources = tbs.FixedSources(tbs._inputs())
-    full.tc_calc = tbs.CountCalc()
+    full.kindler.sources = full.kindler_plan.sources = util.FixedSources(util.kindler_inputs())
+    full.tc_calc = util.CountCalc()
     full.say(RELOG, _level(13, "Emberwright"))
     full.tick_all()
     full.tab = full.gen_builds.add(cls="Warrior")
     full.kindler.generate(full.tab, wait=True)
     full.tick_all()
-    full.use = lambda: tbs._post(full, {"use": "kindler", "id": full.tab})
+    full.use = lambda: util.post_source(full, {"use": "kindler", "id": full.tab})
     return full
 
 
