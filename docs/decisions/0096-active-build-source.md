@@ -25,7 +25,8 @@ No control made a Kindler plan the build in use.
    0038's bound, the oldest choice leaves), one .bak, a Saver retry (the
    "build choice" unsaved row), not in the settings export, not cleared
    by Clear run history. A choice whose tab is gone or has no result
-   reads as the pasted build and the file is left as it is.
+   reads as the pasted build; the choice of a closed tab is dropped
+   (STARTER-PLAN item 4).
 2. Set only by the player's click through the token-gated plug route
    (server/al/plug/buildsource.py): GET /api/build-source, POST
    {"use": "pasted"} or {"use": "kindler", "id": <tab>} for the character
@@ -94,5 +95,100 @@ The active build, pasted or a Kindler plan, feeds the item check only
 within 5 levels of the character, and an empty planned slot is unknown,
 never "nothing worn". A Kindler plan with no items therefore never makes an
 item an upgrade; the worn item judges, or the card says it can't tell
-(decision 0024 amendment of this date). This answers the second line of
+(decision 0024 amendment of this date). Which Kindler stage counts as
+current: STARTER-PLAN item 7 below. This answers the second line of
 "Reverses if" above. Reverses if: that amendment does.
+
+## Amendment 2026-12-24 (STARTER-PLAN, wave 83 rulings 2 and 8)
+
+Also amends decision 0081 (who starts a Generate) and 0045 (the strip word).
+
+Decision:
+
+1. One click for a player with no build. Region B shows one button, "Use a
+   <Class> starter plan", in the paste button's place when there is no
+   pasted build, no chosen plan and no plan to switch to, the log has named
+   the class, a template fits that class, the passive tree is cached and a
+   Kindler tab is free. The click (POST /api/starter-plan, an empty body,
+   server/al/plug/starter.py) makes a Kindler tab "<Class> starter", runs one
+   Generate and puts the plan in use for the character that clicked.
+   Nothing is generated or picked without the click.
+2. While it works row 2 counts the time against the 60 s budget in 5 s
+   steps; past the budget it says so. With the calc off the plan is there
+   within the click and the line says it is not scored. A run that made
+   nothing says so and offers the click again, on the same tab. A missing
+   passive tree or 6 used tabs is named before the click, with no button
+   that would fail.
+3. A build pasted, or a plan chosen, while the run works wins.
+4. A plan belongs to the character it was made for. source.json gains an
+   optional "made" map (tab id to character name; at most 12), not the
+   Kindler tabs file, because that one is in the settings export. "Use
+   Kindler plan" is offered only for a plan made for this character, or for
+   one of unknown maker whose class is known to fit. A
+   Generate on the Kindler tab notes its character too, only once the run
+   has a result (told by the run, not by the clock); made during a login
+   in doubt its maker is unknown. A new plan on a tab ends every other
+   character's choice of it: that character reads "A new plan took your
+   plan's tab." and gets its button back ("lost" in source.json, until its
+   next choice). A closed tab or Clear run history drops the choices and
+   makers of its tabs, so a stored choice never hides the button. A run
+   that ends after a relog is filed under the character that clicked. The
+   published views name their character and Play shows neither while the
+   snapshot names another one.
+5. After a login that may be another character (`character_doubt`, decision
+   0092 amendment of this date) region B reads "New login" or "No build",
+   with no build name and no plan button. When the log knew a character
+   before that login, one button settles it at once: row 2 reads "<name>? Level
+   up, or pin it." and "Pin it" posts the pin (POST
+   /api/character, decision 0038; its tooltip says it holds until it is
+   freed on Run). A name in the button ran out of the region at 1024 px.
+   A
+   login that began in the first zone is a new character: no pin. With nobody known, row 2 is "Level up once so AshLight knows you." A click on
+   any plan is refused meanwhile, or it would be filed under the last
+   character's name.
+6. The name of the build in use has a row to itself beside a button: at
+   1024 px row 1 has room for the state word and the button only, and the
+   name was cut to "Kindler: Ki...". With no button it stays in row 1 and
+   row 2 says how the plan was scored.
+7. A pasted plan more than 5 levels above the character reads "Plan is
+   ahead" (ruling 2). A Kindler stage's level is where the stage ends, so it
+   is current when the character is inside the stage's own range or its place
+   (zone, act, area level) picked the stage, and within 5 levels as before;
+   a place the character has outgrown (its level is past the end of the
+   stage that place picks) no longer picks when a later stage fits the
+   level: the level then does, so a level
+   21 character back in an Act 1 zone keeps the Act 2 stage;
+   only a pinned stage above its range reads ahead. The line names a Kindler
+   plan by its stage ("Kindler: Sorceress starter, Act 2"), never the end
+   level. A current stage lends weights and lets the worn item judge, but no
+   calc and no cached PoB weights are used until its end is at most 5 levels
+   up: its tree and gems are not the character's yet, and a wrong
+   "Downgrade" sells a good item while "Can't tell" costs a look
+   (adjudicator ruling 2026-12-24, a departure from ruling 2 as written).
+8. A Kindler plan is no gear. The weapon base in its XML is there for PoB's
+   scoring only and is dropped from the build the item check compares with;
+   any weapon was an upgrade over the bare club or bow of the warrior and
+   ranger plans. With nothing worn on file a check answers with the
+   levelling rule (decision 0057), and row 2 then says "Check a worn
+   item, pick I wear this." until this character's first worn item is filed;
+   after that the worn item is compared, slot by slot.
+9. A generated plan of the wrong class or level names its own remedy, not
+   the paste line. A new Kindler tab starts with the class being played.
+
+Alternatives: every Kindler stage current (rejected: a pinned endgame stage
+is not); its strict range only (rejected: a new character in Act 1 would read
+ahead); the calc on a stage up to 15 levels ahead, with or without a caveat
+(rejected: item 7); composing the scoring build at the character's own level
+(a follow-up row, new composing code); generate by itself (rejected: 0081 and this decision need a
+click); a button that opens the Kindler tab (rejected: four more clicks); an
+offer from the last character's class while in doubt (rejected: it may be
+another character's plan); the maker in the Kindler tabs file (rejected: a
+character name would leave with a settings export).
+
+Reverses if: a place-picked stage misleads an under-levelled character; most
+starter-plan checks end in "Can't tell" in play, or the scoring build is
+composed at the character's level (then the calc is allowed); players can't
+tell which levels a stage covers; players read the template's verdicts as their own build's; the
+wait line misleads on a slow machine; players pin the
+wrong character from region B; or 0092's
+character_doubt goes.

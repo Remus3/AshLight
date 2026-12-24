@@ -87,6 +87,8 @@ SETUP_STEPS = (("build", "your build"), ("prices", "prices"), ("overlay", "the o
 # -- build line (design 0001 section 6, TD-15; web/slots.js BUILD_STATES) ----
 BUILD_WORDS = {
     "fits": ("done", "Build fits"),
+    "ahead": ("idle", "Plan is ahead"),
+    "doubt": ("idle", "New login"),
     "old": ("needs-operator", "Old build"),
     "wrong_class": ("needs-operator", "Wrong class"),
     "none": ("pending", "No build"),
@@ -102,6 +104,11 @@ BUILD_CALC_OFF = "Checks use your stat weights."
 # (words in server/al/text/buildsource.py, copy sheet buildsource.md)
 BUILD_KINDLER_NAME = source_words.KINDLER_NAME
 BUILD_SRC_KINDLER = source_words.SRC_KINDLER
+# wave 83 ruling 2: a plan more than this far above the character is ahead
+# (the same margin as theorycraft/evaluate.py, checked by test)
+PLAN_LEVELS = 5
+WEAR_ERRORS = ("plan ahead", "slot unknown")  # a check with nothing to compare with
+BUILD_AHEAD = "Its gear is not compared yet."
 BUILD_SRC_PASTED = source_words.SRC_PASTED
 BUILD_USE_KINDLER = source_words.USE_KINDLER
 BUILD_USE_PASTED = source_words.USE_PASTED
@@ -569,8 +576,84 @@ def build_fix(snap):
     return BUILD_FIX
 
 
+def _mine(snap, key):
+    """snap[key], or {} while it still names another character (a relog,
+    until that view's next tick)."""
+    view = _dict(snap.get(key))
+    owner, who = view.get("character"), snap.get("character")
+    return {} if owner and who and owner != who else view
+
+
+def _source_note(snap, src):
+    """Row 2 of a Kindler plan in use: how it was scored. For an unscored
+    one the calc as it is now says why, else the old result would. A plan
+    holds no gear, so once a check found nothing to compare with the row
+    says how to file what is worn, until the first item is filed."""
+    ev = _dict(snap.get("eval"))
+    if (src.get("worn") is False and ev.get("can_file") is True
+            and ev.get("error") in WEAR_ERRORS):
+        return source_words.WEAR
+    note = src.get("note")
+    if note not in ("scored", "partial", "outdated", "no_score"):
+        calc = _dict(_checks(snap).get("calc")).get("status")
+        if _dict(snap.get("sources")).get("calc_on") is False or calc == "off":
+            note = "calc_off"
+        else:
+            note = "calc_missing" if calc == "fail" else "unscored"
+    return source_words.NOTE_ROW[note]
+
+
+def _starter_row(snap, starter):
+    """STARTER-PLAN: (row 2, switch, can_paste) of region B while no build
+    is loaded and the starter plan has something to say, else None."""
+    state, cls = starter.get("state"), _name(starter.get("cls"))
+    if state in ("offer", "failed") and cls:
+        row2 = source_words.STARTER_OFFER if state == "offer" else source_words.STARTER_FAILED
+        if state == "offer" and _mine(snap, "build_source").get("lost") is True:
+            row2 = source_words.REPLACED
+        return row2, {"label": source_words.STARTER_USE.format(cls=cls), "use": "starter",
+                      "id": None}, False
+    if state == "working":
+        gone, budget = _int(starter.get("elapsed")), _int(starter.get("budget"))
+        if gone is None or budget is None:
+            row2 = source_words.STARTER_MAKING
+        elif gone >= budget:
+            row2 = source_words.STARTER_LATE
+        else:
+            row2 = source_words.STARTER_WAIT.format(s=gone, budget=budget)
+        return row2, None, False
+    if state == "tree":
+        off = _dict(_checks(snap).get("web_data")).get("status") == "off"
+        return (source_words.STARTER_TREE_OFF if off else source_words.STARTER_TREE), None, True
+    if state == "full":
+        return source_words.STARTER_FULL, None, True
+    return None
+
+
+def _unnamed(snap):
+    """True while the log has read a zone but named no character yet."""
+    return (bool(_name(snap.get("zone"))) and not snap.get("character")
+            and _dict(snap.get("tailer")).get("consented") is True)
+
+
 def build_view(snap):
+    if snap.get("character_doubt") is True:
+        # a login that may be another character: the last one's plan, its
+        # switch and its starter button all wait for the next name line
+        state = "doubt" if _dict(snap.get("build")).get("loaded") is True else "none"
+        kit, word = BUILD_WORDS[state]
+        who = _name(snap.get("character"))
+        if who and _dict(snap.get("build_source")).get("new_login") is not True:
+            # one click settles it when the last character is the one playing
+            return {"state": state, "kit": kit, "glyph": _glyph(kit), "word": word,
+                    "row1": "", "row2": source_words.PIN_ROW.format(name=who), "can_paste": False,
+                    "switch": {"label": source_words.PIN, "use": "pin",
+                               "id": who, "title": source_words.PIN_TITLE.format(name=who)}}
+        return {"state": state, "kit": kit, "glyph": _glyph(kit), "word": word, "row1": "",
+                "row2": source_words.WHO, "can_paste": state == "none", "switch": None}
     build = _dict(snap.get("build"))
+    if _dict(snap.get("build_source")) and not _mine(snap, "build_source"):
+        build = {}  # the view on show is still another character's
     alert = _dict(snap.get("build_alert"))
     kind = alert.get("kind")
     if build.get("loaded") is not True or kind == "missing":
@@ -580,9 +663,15 @@ def build_view(snap):
     elif kind == "level":
         state = "old"
     else:
-        state = "fits"
+        plan, level = _int(build.get("level")), _int(snap.get("level"))
+        ahead = plan is not None and level is not None and plan - level > PLAN_LEVELS
+        # a Kindler stage's level is where it ends: inside its own range, or
+        # picked by the player's place, it is the current one
+        since = _int(_mine(snap, "build_source").get("current_from"))
+        ahead = ahead and (since is None or level < since)
+        state = "ahead" if ahead else "fits"
     kit, word = BUILD_WORDS[state]
-    src = _dict(snap.get("build_source"))
+    src = _mine(snap, "build_source")
     kindler = src.get("use") == "kindler" and state != "none"
     offer = _dict(src.get("offer"))
     # FIX-FV-KINDLER-1: the chosen plan waits on data; the pasted build
@@ -593,9 +682,14 @@ def build_view(snap):
     if state != "none":
         name = _name(build.get("ascendancy")) or _name(build.get("class_name")) or "Build"
         if kindler:
-            name = BUILD_KINDLER_NAME + (_name(src.get("label")) or BUILD_SRC_KINDLER)
+            name = _name(src.get("label")) or BUILD_SRC_KINDLER
+            if not name.startswith("Kindler"):  # a tab's usual name says it already
+                name = BUILD_KINDLER_NAME + name
         lvl = _int(build.get("level"))
         row1 = f"{name}, level {lvl}" if lvl is not None else name
+        stage = _name(src.get("stage")) if kindler else None
+        if stage:
+            row1 = f"{name}, {stage}"
     # ACTIVE-BUILD-PICK (decision 0096): one switch between the pasted
     # build and a Kindler plan, hidden when there is nothing to switch to
     switch = None
@@ -604,22 +698,45 @@ def build_view(snap):
     elif not kindler and not waiting and isinstance(offer.get("id"), str):
         switch = {"label": BUILD_USE_KINDLER, "use": "kindler", "id": offer["id"]}
     # the waiting line yields to the old / wrong class fix (design review N4)
-    if waiting and state in ("fits", "none"):
+    named = False
+    starter = None
+    if state == "none" and switch is None and not waiting:
+        starter = _starter_row(snap, _mine(snap, "starter_plan"))
+    if waiting and state in ("fits", "ahead", "none"):
         web_off = _dict(_checks(snap).get("web_data")).get("status") == "off"
         row2 = (BUILD_WAITING_OFF if web_off else BUILD_WAITING)[wait]
-    elif state == "fits" and kindler:
-        row2 = BUILD_SRC_KINDLER
-    elif state == "fits" and switch is not None:
-        row2 = BUILD_SRC_PASTED
+    elif starter is not None:
+        row2, switch, can_paste = starter
+        return {"state": state, "kit": kit, "glyph": _glyph(kit), "word": word, "row1": "",
+                "row2": clip(row2, CAP_BUILD_ROW), "can_paste": can_paste, "switch": switch}
+    elif src.get("lost") is True and not kindler and state in ("none", "fits", "ahead"):
+        row2 = source_words.REPLACED
+        if state != "none" and switch is not None:
+            named = True
+            row2 = source_words.REPLACED_USING.format(build=row1)
+    elif state in ("fits", "ahead") and switch is not None:
+        # row 1 holds the state word and the button, so the name of the
+        # build in use has row 2 to itself (a name: never cut here)
+        named = True
+        row2 = row1 if kindler else f"{BUILD_SRC_PASTED}: {row1}"
+    elif state in ("fits", "ahead") and kindler:
+        row2 = _source_note(snap, src)
+    elif state == "ahead":
+        row2 = BUILD_AHEAD
     elif state == "fits":
         calc = _dict(snap.get("sources")).get("calc_on") is True
         row2 = BUILD_CALC_ON if calc else BUILD_CALC_OFF
     elif state == "none" and switch is not None:
         row2 = BUILD_PASTE_TOO
+    elif state == "none" and _unnamed(snap):
+        row2 = source_words.WHO
+    elif kindler:
+        row2 = source_words.KINDLER_WRONG if state == "wrong_class" else source_words.KINDLER_OLD
     else:
         row2 = build_fix(snap)
     return {"state": state, "kit": kit, "glyph": _glyph(kit), "word": word,
-            "row1": row1, "row2": clip(row2, CAP_BUILD_ROW),
+            "row1": "" if named else row1,
+            "row2": row2 if named else clip(row2, CAP_BUILD_ROW),
             "can_paste": state == "none" and switch is None, "switch": switch}
 
 

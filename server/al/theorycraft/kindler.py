@@ -294,8 +294,9 @@ def _with_held(doc, templates, cls, toggles):
 
 def stage_index(template, here):
     """The scored stage: the one the plan page and Play show for `here`
-    (kindlerplan.current_stage: the place first, else the first stage that
-    ends at or above the level); the last stage when nothing is known."""
+    (kindlerplan.current_stage: the place first, unless the character has
+    outgrown that stage, else the first stage that ends at or above the
+    level); the last stage when nothing is known."""
     from . import kindlerplan  # it imports this module
     cur = kindlerplan.current_stage(template, here)
     return cur["stage"] if cur is not None else len(template["stages"]) - 1

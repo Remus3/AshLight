@@ -113,6 +113,7 @@ ROUTES = {
     ("POST", "/api/character"): (HEADER, 4096),  # RUN-CHARACTER-PIN plug route
     ("POST", "/api/gen-builds"): (HEADER, 4096),  # KINDLER-STORE plug route
     ("POST", "/api/build-source"): (HEADER, 4096),  # ACTIVE-BUILD-PICK plug route
+    ("POST", "/api/starter-plan"): (HEADER, 4096),  # STARTER-PLAN plug route
     ("POST", "/api/kindler-generate"): (HEADER, 4096),  # KINDLER-ENGINE plug route
     ("POST", "/api/wear"): (HEADER, 256 * 1024),  # TC-WORN-WIRE: the eval body cap
     ("POST", "/api/hotkeys"): (HEADER, 4096),  # HOTKEYS-LIVE (OVL-KEYS-CORE)

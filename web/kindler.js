@@ -68,7 +68,7 @@
       root.ALApp.register({
         name: api.NAME,
         order: api.ORDER,
-        paint: function (snap) { api.paintLeagues(); api.follow(snap); api.useSource(snap); },
+        paint: function (snap) { api.paintLeagues(); api.follow(snap); api.useSource(snap); api.playing(snap); },
         wire: function () {
           var host = root.ALApp.host;
           var store = null;
@@ -461,7 +461,7 @@
       chain: Promise.resolve(), poll: null, buttons: {}, leagueKey: "",
       mode: "tools", here: null, plans: {}, planKeys: {}, planSeq: 0, planLeft: 0,
       stageAt: {}, page: PLAN_PAGES[0][0], bodyKey: "", part: 0, parts: 1, partAt: "",
-      useSrc: null
+      useSrc: null, cls: ""
     };
     S = s;
     try {
@@ -830,7 +830,7 @@
       if (s.ctl.say) { s.ctl.say(s.model.fullText); }
       return Promise.resolve(false);
     }
-    return change(s, { op: "add" }).then(function (ok) {
+    return change(s, s.cls ? { op: "add", "class": s.cls } : { op: "add" }).then(function (ok) {
       if (!ok) {
         if (s.model.full && note) { note.textContent = s.model.fullText; note.hidden = false; }
         return false;
@@ -1453,6 +1453,15 @@
     return null;
   }
 
+  /* STARTER-PLAN (wave 83 ruling 8): the base class of the character being
+     played (the snapshot's starter_plan.cls), "" while it is not known;
+     a new Kindler tab starts with it instead of "Any class". */
+  function playing(s, snap) {
+    var p = obj(snap) ? obj(snap.starter_plan) : null;
+    s.cls = p && snap.character_doubt !== true && p.character === snap.character &&
+      CLASSES.indexOf(p.cls) >= 0 ? p.cls : "";
+  }
+
   function useSource(s, snap) {
     var src = sourceOf(snap);
     if (!src) { return; }
@@ -1634,6 +1643,7 @@
     hereOf: hereOf,
     follow: function (snap) { if (S) { followPlay(S, snap); } },
     useSource: function (snap) { if (S) { useSource(S, snap); } },
+    playing: function (snap) { if (S) { playing(S, snap); } },
     useForPlay: function (which) { return useForPlay(S, which); },
     sourceOf: sourceOf, USE_WORDS: USE_WORDS,
     hideKeepingPlace: hideKeepingPlace, USE_NEXT: USE_NEXT,
