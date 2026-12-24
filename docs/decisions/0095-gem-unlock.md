@@ -138,6 +138,18 @@ contradicts a level or a cut type, or repoe-fork publishes requirements.
 14. A gem row's character level reads "from Lv 14" beside "gem level 3". It
    holds before and after the level is met; "needs level 14" was clearer
    about neither and overflowed the Progression card at 1024x700.
+15. GEM-STAGE-RELOG, 2026-12-24 (amends point 9): a level-up can itself move
+   a Kindler plan to its next stage, with no zone line yet. The gems it
+   opens there join that level-up's card and row on the next core pass.
+   When the first zone line of a plan places a stage that holds a gem the
+   last level-up opened, that gem gets the "New plan stage" card and row;
+   other gems of that first stage stay silent. The zone of before a relog
+   places no stage, since it may be another character's. All only for the
+   plan in use at the level-up, so putting a plan in use stays silent.
+   Alternatives: announce every open gem of the first stage seen (names
+   gems the player has long had); wait for the zone line (the level-up's
+   card time may be over). Reverses if: a level-up's gem is named twice, or
+   a gem of a stage the player has not reached is named too early.
 
 Alternatives: load the new character's plan inside the log event (file
 reads under the state lock); drop the level-up (its due gem is lost);

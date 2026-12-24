@@ -133,11 +133,19 @@ class CharsMixin:
         # LEVELUP-POINT (decision 0092 amendment 2026-12-24): a login no name
         # line followed yet; no zone yet since it; it began in the first zone.
         self._login_open = self._login_fresh = self._login_first = False
+        # GEM-STAGE-RELOG: the zone generation at the last login
+        self._login_gen = None
 
     def _login(self):
         """A game start or a relog. Caller holds the lock."""
         self._login_open = self._login_fresh = True
         self._login_first = False
+        self._login_gen = self._zone_gen
+
+    def zone_before_login(self):
+        """GEM-STAGE-RELOG: True from a relog until its first zone line: the
+        zone fields are still those of before it, maybe another character's."""
+        return self._login_gen == self._zone_gen
 
     def _login_zone(self, first):
         """The first zone after a login settles whether it began in the

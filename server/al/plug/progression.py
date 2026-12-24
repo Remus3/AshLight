@@ -93,7 +93,7 @@ class Holder:
         self.clock = clock
         self.model = None
         self._owner = None   # the character the model was made for
-        self._stage = None   # (plan key, stage index) of a Kindler model
+        self._stage = None   # (plan key, stage index or None) of a Kindler model in use
         self._in_use = False  # that plan is the one this character put in use
         self._quick = None
         self._sig = None
@@ -181,9 +181,15 @@ class Holder:
             stage = cur["stage"] if cur else None
             # placed by where the player is, not by the character level alone
             # (the login screen) or a hideout's own area level
-            placed = bool(cur and cur["by"] in PLACED_BY
+            # or the zone of before a relog, which may be another character's
+            placed = bool(cur and cur["by"] in PLACED_BY and not self._old_zone()
                           and "hideout" not in (here["area_id"] or "").lower())
         return {"plan": plan, "stage": stage, "label": tab[1], "placed": placed}
+
+    def _old_zone(self):
+        """True from a login until its first zone line."""
+        fn = getattr(getattr(self.core, "state", None), "zone_before_login", None)
+        return bool(callable(fn) and fn())
 
     # -- the tick
     def tick(self):
@@ -191,7 +197,7 @@ class Holder:
         build = self._build()
         owner = getattr(getattr(self.core, "builds", None), "character", ANY)
         quick = (id(build), getattr(st, "level", None), getattr(st, "area_id", None),
-                 getattr(st, "zone", None), owner)
+                 getattr(st, "zone", None), owner, self._old_zone())
         now = self.clock()
         if quick == self._quick and now < self._next_full:
             return False
@@ -243,8 +249,8 @@ class Holder:
             self.model = model
             self._owner = owner
             self._in_use = chosen is not None
-            self._stage = ((tab[0], tab[3]), plan["stage"]) if (
-                chosen is not None and plan and plan.get("placed")) else None
+            self._stage = ((tab[0], tab[3]), plan["stage"] if plan.get("placed") else None) if (
+                chosen is not None and plan) else None
             self._last_tree = tree
             self._full = None
         # with nothing to show the snapshot gets no "progression" key at
@@ -264,8 +270,8 @@ class Holder:
             return self.model
 
     def shown(self):
-        """(model, the character it was made for, (plan key, stage index) or
-        None, True when its Kindler plan is the one that character put in
+        """(model, the character it was made for, (plan key, stage index, None
+        while no zone of this login placed it) or None, True when its Kindler plan is the one that character put in
         use): what plug/gemunlock.py announces from. With no build the view
         shows the first generated plan, whoever made it: never announced."""
         with self._lock:

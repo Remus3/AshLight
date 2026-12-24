@@ -621,3 +621,113 @@ def test_a_plan_put_in_use_starts_silent_and_then_counts(kindled):
     assert _texts(core) == []
     core.say(_level(14, "Emberwright"))
     assert len(_texts(core)) == 1 and "Flame Wall" not in _texts(core)[0]
+
+
+# -- a relog whose level line comes before any zone line (GEM-STAGE-RELOG) ------
+
+
+GROUND = "Level 7 opens your plan's Ground Crack; attributes are not checked."
+
+
+def _zone(core, area, level, name):
+    core.say({"type": "area_generated", "area_id": area, "area_level": level, "seed": 1},
+             {"type": "scene_changed", "scene": name})
+
+
+def _at_level_6(core):
+    """Emberwright's plan in use at level 6, the last of its first stage; the
+    next stage (to level 12, placed by Act 2) brings Ground Crack, which
+    opens at level 7. No zone line yet."""
+    core.gem_unlock.path.write_text(json.dumps(_doc(
+        {"Hammer Swing": 1, "Ground Crack": 5, "Flame Wall": 5, "Frost Bomb": 5})) + "  ",
+        encoding="utf-8")
+    core.gem_unlock.levels.curve = {5: 7}
+    assert core.use()[0] == 200
+    core.state.level = 6
+    _pass(core)
+
+
+@pytest.mark.parametrize("login", [RELOG, {"type": "log_opened"}])
+def test_a_level_line_before_the_zone_line_names_the_next_stages_gem_once(kindled, login):
+    core = kindled
+    _at_level_6(core)
+    core.say(login, _level(7, "Emberwright"))
+    _pass(core)
+    assert _gem_steps(core) == ["Level 7 opens Ground Crack, if attributes allow"]
+    assert _texts(core) == [GROUND]
+    card = core.state.snapshot()["card"]
+    assert card["kind"] == "gem" and "Ground Crack" in card["line2"] + card["line3"]
+    _zone(core, "G2_1", 16, "Second Act Zone")
+    _pass(core)
+    _pass(core)
+    assert _texts(core) == [GROUND]
+    # the same lines again: nothing new
+    core.say(login, _level(7, "Emberwright"))
+    _pass(core)
+    _zone(core, "G2_1", 16, "Second Act Zone")
+    _pass(core)
+    assert _texts(core) == [GROUND]
+
+
+def test_a_zone_line_that_places_the_next_stage_names_the_new_levels_gem_once():
+    st, clock = _state(build_gems=None)
+
+    def show(stage, *gems):
+        st.set_gem_unlock(gems=list(gems), owner="Emberwright", stage=("p", stage))
+    _feed(st, clock, _level(14), at=T0)
+    show(None, "Spark")                  # placed by level alone: no zone yet
+    st.apply(dict(RELOG, recv_ts=T0 + 40))
+    _feed(st, clock, _level(15), at=T0 + 50)
+    show(None, "Spark")
+    assert _rows(st) == []
+    clock.t = T0 + 90                    # the level-up's own card time is over
+    show(1, "Spark", "Arcane Surge", "Frost Bomb")
+    text = ("Your plan's new stage adds Arcane Surge, already open at level 15; "
+            "attributes are not checked.")
+    assert [r["text"] for r in _rows(st)] == [text]  # Frost Bomb opened earlier
+    card = _card(st, T0 + 90)
+    assert (card["head"], card["line2"], card["line3"]) == ("New plan stage: 1 gem",
+                                                            "Arcane Surge", "")
+    show(1, "Spark", "Arcane Surge", "Frost Bomb")
+    _feed(st, clock, _level(15))
+    show(1, "Spark", "Arcane Surge", "Frost Bomb")
+    assert len(_rows(st)) == 1
+
+
+@pytest.mark.parametrize("before", [None, ("q", None)])
+def test_a_plan_put_in_use_after_the_level_up_stays_silent(before):
+    st, clock = _state(build_gems=None)
+    st.set_gem_unlock(gems=["Spark"], owner="Emberwright", stage=before)
+    _feed(st, clock, _level(13), _level(14))
+    st.set_gem_unlock(gems=["Frost Bomb"], owner="Emberwright", stage=("p", None))
+    st.set_gem_unlock(gems=["Frost Bomb"], owner="Emberwright", stage=("p", 1))
+    assert _rows(st) == []
+
+
+def test_two_level_lines_before_the_plan_is_read_lose_no_gem():
+    st, clock = _state(build_gems=None)
+    _feed(st, clock, _level(13))
+    st.set_gem_unlock(gems=["Spark"], owner="Emberwright", stage=("p", None))
+    _feed(st, clock, _level(14), _level(15))
+    st.set_gem_unlock(gems=["Frost Bomb", "Arcane Surge"], owner="Emberwright",
+                      stage=("p", None))
+    assert [r["text"] for r in _rows(st)] == [
+        "Level 15 opens your plan's Frost Bomb and Arcane Surge; attributes are not checked."]
+
+
+def test_the_last_characters_zone_never_places_the_next_ones_stage(kindled):
+    core = kindled
+    _at_level_6(core)
+    core.say(RELOG, _level(13, "Frostwright"))
+    _zone(core, "G2_1", 16, "Second Act Zone")
+    _pass(core)
+    core.say(RELOG, _level(7, "Emberwright"))
+    _pass(core)
+    assert core.state.area_id == "G2_1"  # still Frostwright's
+    assert core.progression.shown()[2][1] is None
+    assert _texts(core) == [GROUND]
+    # her own zone line, even of the same area, places it; nothing twice
+    _zone(core, "G2_1", 16, "Second Act Zone")
+    _pass(core)
+    assert core.progression.shown()[2][1] == 1
+    assert _texts(core) == [GROUND]
