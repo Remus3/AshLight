@@ -57,6 +57,8 @@ _COUNT_RX = re.compile(r"^[= ]*(?:\d+ \w+(?:, \d+ \w+)*|no tests ran).* in [0-9.
 _BROKEN_RX = re.compile(r"suite ceiling; find|worker '?gw\d+'? crashed|crashed while running|"
                         r"INTERNALERROR|failed to run:")
 _PASSED_RX = re.compile(r"^PASSED (\S+)\s*$", re.M)
+_EXIT_RX = re.compile(r"suite_run: phase \S+ exit ")
+RESCUED = "suite_confirm: passed alone"  # the start of every rescue line
 
 # The time assertions of the timing tests: the source line that pytest marks
 # with '>'. A new or reworded one is not rescued until it is listed here
@@ -278,6 +280,25 @@ def confirm(root, results, env, before, out, run=run_once, changed=changed_paths
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         say(f"no second look: {type(exc).__name__}")
         return False
-    for i in ids:  # one line each: the gate's cut tail must keep every start
+    for i in ids:  # one line each: short_tail drops whole lines and counts them
         say(f"passed alone {PASSES} times, the red was load: {i}")
     return True
+
+
+def short_tail(stdout, limit):
+    """GATE-TAIL-RESCUE-LINES: the verdict lines of a rescued suite's whole
+    output (each phase's count and exit line), then as many rescue lines as fit
+    in `limit` chars, then how many were left out. None when nothing was
+    rescued. The verdict lines are never cut; LEDGER_REL names every test."""
+    lines = [ln.rstrip() for ln in (stdout or "").splitlines()]
+    rescued = [ln for ln in lines if ln.startswith(RESCUED)]
+    if not rescued:
+        return None
+    verdicts = [ln for ln in lines if _COUNT_RX.match(ln) or _EXIT_RX.match(ln)]
+    for n in range(len(rescued), -1, -1):
+        left = len(rescued) - n
+        note = [f"{RESCUED} too, ids left out here: {left}"] if left else []
+        text = "\n".join(verdicts + rescued[:n] + note)
+        if len(text) <= limit:
+            break
+    return text

@@ -264,14 +264,16 @@ def gate_tail(stdout, stderr="", pytest=False):
     output still ENDS with the ids and the count line. LOOP-TRUNC: for a
     pytest gate (`pytest`) the ids block of EVERY phase's summary, read from
     the whole stdout before any cut, goes between the two, so 9 to 15 long
-    FAILED lines or a later phase's output cannot hide a failing id."""
+    FAILED lines or a later phase's output cannot hide a failing id. A suite
+    with rescued tests goes through suite_confirm.short_tail: every verdict
+    line stays, the list of rescued ids shrinks."""
     out = stdout or ""
     block = ids_block(out) if pytest else ""
     hits = list(SUMMARY_RX.finditer(out))
     if hits:
         out = out[hits[-1].end():]
     err = last_lines(stderr, 500)
-    body = last_lines(out, GATE_TAIL_MAX)
+    body = suite_confirm.short_tail(stdout, GATE_TAIL_MAX) or last_lines(out, GATE_TAIL_MAX)
     return "\n".join(part for part in (err, block, body) if part)
 
 
@@ -428,7 +430,7 @@ def _gates(cwd, run=_loop_gate, meter=LoadMeter):
         if rc != 0:
             return False, "".join(retries) + f"{cmd} rc={rc} {load.text()}".rstrip() + f"\n{tail}"
         retries += [f"{GATE_RESCUE} {ln}\n" for ln in (tail or "").splitlines()
-                    if ln.startswith("suite_confirm: passed alone")]
+                    if ln.startswith(suite_confirm.RESCUED)]
     return True, "".join(retries) + f"gates green ({len(cmds)}, {src})"
 
 

@@ -339,6 +339,51 @@ def test_a_rescue_shows_in_the_tick(tmp_path):
     assert "test_real_loop_body_10_s_worst_case_under_half_percent x2" in line
 
 
+SAID = "suite_confirm: passed alone 3 times, the red was load: "
+
+
+def _rescued_suite(ids):
+    """(stdout, its verdict lines) of a loop suite whose red `ids` were rescued."""
+    phases = [("parallel", 0, "9000 passed, 3 skipped in 140.12s\n"),
+              ("timing-rest", 1, _red(ids)),
+              ("timing-calc", 0, "slow-test budget: 5 worst\n" * 80 + "12 passed in 80.00s\n")]
+    text = "".join(f"suite_run: phase {name} output:\n{out}suite_run: phase {name} exit {rc}\n"
+                   for name, rc, out in phases)
+    verdicts = ["9000 passed, 3 skipped in 140.12s", "suite_run: phase parallel exit 0",
+                f"{len(ids)} failed, 3 passed in 2.00s", "suite_run: phase timing-rest exit 1",
+                "12 passed in 80.00s", "suite_run: phase timing-calc exit 0"]
+    return text + "".join(f"{SAID}{i}\n" for i in ids), verdicts
+
+
+def test_ten_long_rescued_ids_keep_every_verdict_line_and_count_the_rest(tmp_path):
+    import al_loop
+    ids = [f"tests/test_math_e2e_live.py::test_{'long_name_' * 7}{i}" for i in range(10)]
+    text, verdicts = _rescued_suite(ids)
+    tail = al_loop.gate_tail(text, "", pytest=True)
+    lines = tail.splitlines()
+    assert [ln for ln in lines if ln in verdicts] == verdicts
+    named = [ln for ln in lines if ln.startswith(SAID)]
+    assert named == [SAID + i for i in ids[:len(named)]] and 0 < len(named) < 10
+    left_out = f"suite_confirm: passed alone too, ids left out here: {10 - len(named)}"
+    assert lines[-1] == left_out
+    body = lines[lines.index(verdicts[0]):]
+    assert len("\n".join(body)) <= al_loop.GATE_TAIL_MAX
+    # the tick prints one line for each rescue line, the count line too
+    (tmp_path / "ops" / "loop").mkdir(parents=True)
+    (tmp_path / "ops" / "loop" / "gates.txt").write_text("python tools/suite_run.py\n")
+    ok, detail = al_loop._gates(tmp_path, run=lambda _a, _c: (0, tail))
+    assert ok and [ln for ln in detail.splitlines() if ln.startswith(al_loop.GATE_RESCUE)] == [
+        f"{al_loop.GATE_RESCUE} {ln}" for ln in [*named, left_out]]
+
+
+def test_rescued_ids_that_fit_are_all_named_with_no_count(tmp_path):
+    import al_loop
+    text, verdicts = _rescued_suite([ID, E2E])
+    lines = al_loop.gate_tail(text, "", pytest=True).splitlines()
+    assert lines[-2:] == [SAID + ID, SAID + E2E] and set(verdicts) <= set(lines)
+    assert not any("left out" in ln for ln in lines)
+
+
 def _ledger(root, ages, node=ID):
     p = root / gate_rescue.LEDGER_REL
     p.parent.mkdir(parents=True, exist_ok=True)
