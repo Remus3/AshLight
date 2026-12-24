@@ -408,6 +408,50 @@ it, and then checks B10.
   again with per-process figures (then a row for the named process); or the
   margin under B10 private (about 5 MB) proves too small and the smoke flaps.
 
+## Tray-only margin under B10 (CLIENT-TRAY-RAM-MARGIN, 2026-12-24)
+
+Amended 2026-12-24: B10 is unchanged and no release-on-close step is added.
+The row asked for 10 MB of room under B10 with the companion closed, or a
+record of what was tried. This is the record.
+
+- Start: the Electron 45.8.2 trial read 197.0 MB summed working set after
+  the close (45.7.0: 194.2 MB).
+- Measured with Electron 45.5.0, the only build the lane could run, so the
+  figures compare the steps with each other and say nothing new about 45.8.2.
+  Not confirmed on 45.8.2.
+- Method: the shape of `test_live_client_companion_closed_holds_b10`, one run
+  per step unless said, the peak sample 14 to 20 s after the start, the close
+  at 9 s, each step 1 s after the close or set at start.
+- Unchanged client, four runs: 185.9, 188.4, 189.0, 191.8 MB working set
+  (spread 5.9 MB) and 107.9 to 119.6 MB private. 2 processes in every run of
+  every step.
+- On close, working set in MB: clear the companion session's HTTP and code
+  caches, storage caches, host and auth caches and connections 188.0; forced
+  garbage collection in the main process, three runs, 185.7, 188.0, 189.5;
+  purge and critical memory pressure on the overlay page through the
+  debugger 195.6, with the collection 194.2; rebuild the overlay window
+  192.9.
+- At start, working set in MB: no HTTP cache 191.2; a cacheless companion
+  partition 187.9; V8 optimize-for-size in the renderers 191.0, in the main
+  process 189.4; one raster thread and a 32 MB GPU memory cap 187.7;
+  low-end device mode 192.3, with the collection and the pressure 196.3.
+- Finding: no step moves the total by more than the spread of the unchanged
+  client, and none gives the 7 MB the 45.8.2 figure needs. After the close
+  the browser process holds about 111 to 115 MB and the overlay renderer 74
+  to 81 MB. The closed window's renderer has already exited; what stays is
+  in Chromium, and no tried Electron call returned it.
+- Alternatives: ship the collection on close (its three runs overlap the
+  unchanged client's, so it is not a shown gain); restart the whole client
+  after a close (the tray icon would blink and a start costs more than it
+  saves); a native working-set trim (a new dependency, and it moves pages
+  out without releasing memory); raising B10 (the row forbids it).
+- Why: a step whose effect cannot be told from noise adds code and no room.
+  The daily live smoke still checks B10 after the close, so a breach reds by
+  itself.
+- Reverses if: the closed shape reds on a quiet host, an Electron major
+  changes what stays after a close (measure again), or a release call is
+  found that gains more than the run-to-run spread over repeated runs.
+
 ## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
 
 The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
