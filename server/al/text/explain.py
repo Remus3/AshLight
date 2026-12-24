@@ -32,6 +32,16 @@ STUCK_FIX = ("Choose Restart overlay in AshLight's tray menu. If it stays stuck,
 # -- last item check
 LABEL_PRESS = "Last item check"
 PRESS_DETAIL = "Pressed at {clock} ({age}). {text}"
+# CHECKS-NO-PRESS-YET: before the first press since the core started
+PRESS_NONE = ("AshLight has not seen an item check key press since it "
+              "started. Hover an item, press Ctrl+C, let go of Ctrl, then "
+              "press {key}. If nothing happens, press \"Change a key\" "
+              "under Settings, Keys and pick another.")
+PRESS_NO_KEY = ("No item check key is bound. The Item check hotkey row says how "
+                "to fix it.")
+PRESS_KEY_UNKNOWN = ("AshLight has not seen an item check key press since it "
+                     "started. If the key does nothing, quit AshLight from the "
+                     "tray if it is there, then open its Start Menu shortcut.")
 PRESS_WORDS = {
     "item": ("pass", "The item was checked."),
     "build": ("pass", "A build was loaded from the copied text."),

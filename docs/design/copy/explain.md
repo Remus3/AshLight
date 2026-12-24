@@ -30,6 +30,16 @@ changed template is edited in both places together.
 - last item check (`LABEL_PRESS` `Last item check`; detail
   `PRESS_DETAIL` `Pressed at <HH:MM> (<age>). <outcome text>`; age `under 5 min ago`,
   `<n> min ago` in 5 minute steps, `<n> h ago`, `<n> days ago`):
+  - no press yet, key bound (note, `PRESS_NONE`): `AshLight has not seen an
+    item check key press since it started. Hover an item, press Ctrl+C, let
+    go of Ctrl, then press <key>. If nothing happens, press "Change a key"
+    under Settings, Keys and pick another.`
+  - no press yet, key refused (note, `PRESS_NO_KEY`): `No item check key
+    is bound. The Item check hotkey row says how to fix it.`
+  - no press yet, key not known (note, `PRESS_KEY_UNKNOWN`): `AshLight has
+    not seen an item check key press since it started. If the key does
+    nothing, quit AshLight from the tray if it is there, then open its
+    Start Menu shortcut.`
   - item (pass): `The item was checked.`; with the card's verdict word
     (`PRESS_VERDICT`, also for an unscored press whose card has one):
     `The item was checked. Verdict: <word>.` (Upgrade, Sidegrade,
