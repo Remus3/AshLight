@@ -439,6 +439,9 @@ class LastEval:
         """Hand a press's remaining stages to the worker; the pending job of
         an older press is dropped (its generator closed: no calc call)."""
         with self._cond:
+            if press.gen != self._gen:  # overtaken: the newer press's job stays
+                stages.close()
+                return
             old, self._job = self._job, None
             closed = self._closed
             if not closed:
