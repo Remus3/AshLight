@@ -12,7 +12,9 @@ surface; there is no second status page.
   (in 5 minute steps under an hour, so the view does not change every
   minute) and its outcome, from the core's own `press` metric
   (RUN-METRICS-SITES), with the card's verdict word (PRESS_VERDICTS only,
-  never item text). No row before the first press.
+  never item text). Before the first press a note row names the bound key
+  (the client's hotkeys.json), or says none is bound
+  (CHECKS-NO-PRESS-YET): a key that never registers leaves a sign.
 - Calc in use: the calc at run time (not only installed), from the
   bridge's own `calc` metric and its outcome counters. Only while the calc
   is on and after its first calculation.
@@ -50,7 +52,8 @@ from ..text.explain import (  # noqa: F401  (re-exported: plug/explain.<name>)
     CALC_WORKING, DAY_S, FALLBACK, FIX_CALC_SETUP, FIX_CALC_SLOW,
     LABEL_CALC, LABEL_LINES, LABEL_OVERLAY, LABEL_PRESS, LABEL_RESTARTS,
     LINES_FAIL, LINES_FIX, LINES_PASS, OVERLAY_WORDS, PRESS_DETAIL,
-    PRESS_FIX, PRESS_VERDICT, PRESS_VERDICTS, PRESS_WORDS, RESTARTS_FIX,
+    PRESS_FIX, PRESS_KEY_UNKNOWN, PRESS_NO_KEY, PRESS_NONE, PRESS_VERDICT,
+    PRESS_VERDICTS, PRESS_WORDS, RESTARTS_FIX,
     RESTARTS_TEXT, STUCK_FIX, STUCK_TEXT, age_words)
 from ..text.itemcheck import eval_card_text
 
@@ -233,6 +236,28 @@ def press_row(rec, now, localtime=time.localtime):
     return row
 
 
+def bound_key(core):
+    """The item check key the client says it registered, "" when it was
+    refused, None when not known (no client file, or unreadable)."""
+    rt = core.hotkeys_runtime()  # re-read only when its stat changes
+    if not rt:
+        return None
+    if rt["eval"]["registered"] is False:
+        return ""
+    return rt["eval"]["key"]
+
+
+def waiting_row(key, overlay):
+    """The row before the first press. With the client not running
+    (overlay False) its runtime file is stale: the key is not known."""
+    if overlay is False or key is None:
+        detail = PRESS_KEY_UNKNOWN
+    else:
+        detail = PRESS_NONE.format(key=key) if key else PRESS_NO_KEY
+    return {"id": ROW_PRESS, "label": LABEL_PRESS, "status": "note",
+            "detail": detail}
+
+
 # -- calc in use
 def calc_row(rec, calc_on):
     if calc_on is not True or not isinstance(rec, dict):
@@ -378,14 +403,18 @@ def restarts_row(fact, localtime=time.localtime):
 def facts(core, now):
     return {"explain_overlay": overlay_fact(core, now),
             "explain_press": press_fact(core),
+            "explain_press_key": bound_key(core),
             "explain_calc": last("calc"),
             "explain_lines": lines_fact(core),
             "explain_restarts": restarts_fact(core, now)}
 
 
 def rows(f, now):
+    press = f.get("explain_press")
     out = [overlay_row(f.get("explain_overlay"), now),
-           press_row(f.get("explain_press"), now),
+           waiting_row(f["explain_press_key"], f.get("overlay"))
+           if press is None and "explain_press_key" in f
+           else press_row(press, now),
            calc_row(f.get("explain_calc"), f.get("calc_on")),
            lines_row(f.get("explain_lines")),
            restarts_row(f.get("explain_restarts"))]

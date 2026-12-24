@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from server.al import diag, keepalive, logshapes, metrics, parser, plug
+from server.al import diag, hotkeys, keepalive, logshapes, metrics, parser, plug
 from server.al.core import Core
 from server.al.plug import explain
 
@@ -24,7 +24,8 @@ BLANK = chr(13) + chr(10)  # an empty log line
 def _core(tmp_path, wire=None):
     rt = tmp_path / "runtime"
     rt.mkdir(parents=True, exist_ok=True)
-    return SimpleNamespace(runtime=rt, ledger_wire=wire)
+    return SimpleNamespace(runtime=rt, ledger_wire=wire,
+                           hotkeys_runtime=lambda: hotkeys.read_runtime(rt))
 
 
 def _iso(at):
@@ -320,6 +321,56 @@ def test_rows_pass_the_plug_row_shape(tmp_path):
     assert explain.rows({}, now) == []
 
 
+def _keys_file(core, bound, registered=True):
+    doc = {"keys": {"eval": {"bound": bound, "want": "Alt+Shift+E",
+                             "registered": registered, "fallback": False}},
+           "overlay": {"user_on": True}}
+    (Path(core.runtime) / "hotkeys.json").write_text(json.dumps(doc), encoding="ascii")
+
+
+def _press_rows(core, **facts):
+    now = time.time()
+    f = dict(explain.facts(core, now), **facts)
+    return [r for r in explain.rows(f, now) if r["id"] == "item_key_press"]
+
+
+def test_no_press_row_names_the_bound_key(tmp_path):
+    """CHECKS-NO-PRESS-YET: a key that never registers leaves a sign."""
+    core = _core(tmp_path)
+    explain.attach(core)
+    _keys_file(core, "Ctrl+Shift+F9")
+    (row,) = _press_rows(core, overlay=True)
+    assert row == {"id": "item_key_press", "label": "Last item check", "status": "note",
+                   "detail": explain.PRESS_NONE.format(key="Ctrl+Shift+F9")}
+    assert "Ctrl+Shift+F9" in row["detail"]
+    assert plug._row(row) == dict(row, fix=None)
+
+
+def test_no_press_row_says_no_key_is_bound(tmp_path):
+    core = _core(tmp_path)
+    explain.attach(core)
+    def want(detail):
+        return [{"id": "item_key_press", "label": "Last item check",
+                 "status": "note", "detail": detail}]
+
+    unknown = want(explain.PRESS_KEY_UNKNOWN)
+    assert _press_rows(core) == unknown               # no client file
+    _keys_file(core, None, registered=False)          # the key was refused
+    assert _press_rows(core, overlay=True) == want(explain.PRESS_NO_KEY)
+    _keys_file(core, "Alt+Shift+E")                   # a stale file, client gone
+    assert _press_rows(core, overlay=False) == unknown
+
+
+def test_first_press_replaces_the_no_press_row(tmp_path):
+    core = _core(tmp_path)
+    explain.attach(core)
+    _keys_file(core, "Alt+Shift+E")
+    assert _press_rows(core)[0]["detail"] == explain.PRESS_NONE.format(key="Alt+Shift+E")
+    metrics.emit("press", outcome="item", ms=2.0)
+    (row,) = _press_rows(core)
+    assert row["status"] == "pass" and row["detail"].startswith("Pressed at ")
+
+
 def test_player_sentences_live_in_the_text_module_and_copy_sheet():
     from server.al.text import explain as text
     from tests import test_structure
@@ -334,6 +385,8 @@ def test_player_sentences_live_in_the_text_module_and_copy_sheet():
     sheet = sheet.replace("` `", " ")
     words = [t for _, t in text.OVERLAY_WORDS.values()]
     words += [t for _, t in text.PRESS_WORDS.values()]
+    words += [text.PRESS_NONE.replace("{key}", "<key>"), text.PRESS_NO_KEY,
+              text.PRESS_KEY_UNKNOWN]
     words += [t.replace(" " + text.FALLBACK, "") for _, t in text.CALC_WORDS.values()]
     words += [text.FALLBACK, text.STUCK_TEXT, text.STUCK_FIX, text.PRESS_FIX,
               text.FIX_CALC_SLOW, text.FIX_CALC_SETUP, text.LINES_PASS,

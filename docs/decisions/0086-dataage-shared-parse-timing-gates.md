@@ -95,3 +95,69 @@ them).
 
 Reverses if: either fails on a quiet machine with only this diff; then file a
 regression row and bisect.
+
+## Note 2026-12-24 - CHECKS-NO-PRESS-YET gate findings
+
+Decision: the 19 refute round 1 gate failures of row CHECKS-NO-PRESS-YET that
+the loop reported as passing on main stand with no code, test or budget
+change. They are in:
+
+- tests/test_ledger_files.py (1)
+- tests/test_leak_sweep.py (1)
+- tests/test_live_verdicts.py (1: test_file_stays_bounded_and_ascii)
+- tests/test_loop_adjudicate_merge.py (10)
+- tests/test_loop_failed_park.py (6)
+
+Why: all five files passed whole on this tree, merge state included (97
+tests), and again in one process after tests/test_diag_explain.py (118 tests
+with tests/test_ascii_lf.py). The diff changes the Checks press row, its text,
+their test and two design records. The named tests work on their own scratch
+folders and git repositories or on the verdict store, and none reads the
+changed row or text. The gate ran at 92 percent CPU on average. The cause of
+the red run is not established: its tracebacks were not available to this run.
+
+The same gate log also names one full-stack, one live calc and two calc timing
+tests. The loop did not report them as passing on main; they were not rerun.
+
+Alternatives: change the tests or add a rerun (rejected, nothing to fix was
+reproduced and they stay the loop's gate); revert the row (rejected, none of
+the named tests reaches it).
+
+Reverses if: any of the 19 fails again on a quiet machine with only this diff;
+then file a regression row and bisect.
+
+Refute round 2: the finding is `python tools/suite_run.py: TimeoutExpired`
+(the loop's gate limit is GATE_TIMEOUT_S, 1800 s, in tools/loop_base.py).
+
+Decision: it stands with no code, test, budget or timeout change.
+
+Why: the added path is a stat-gated, size-bounded file read and two string
+choices, with no loop, lock, subprocess or socket. The touched test file
+passed with tests/test_ascii_lf.py and tests/test_design_gate.py (29 tests,
+1.25 s). Which test or wait used the time is not established: the whole suite
+is the loop's gate and this run had no read access to its logs.
+
+Alternatives: raise the gate limit (rejected, it would hide a hang for every
+row); revert the row (rejected, nothing ties the timeout to it).
+
+Reverses if: the suite times out again on a quiet machine with this diff and
+not on main; then bisect and file a regression row.
+
+Refute round 3: eleven gate failures (one full-stack, three live calc, three
+calc timing, three budget and one dashboard timing test), with the gate log
+showing 96 percent CPU on average and a 100 percent peak.
+
+Decision: they stand with no code, test or budget change.
+
+Why: all eleven passed on this tree, merge state included. The full-stack,
+live calc and calc timing files passed whole (16 tests). The budget and
+dashboard timing files gave 18 passed and 1 failed:
+test_full_tree_frame_cost_and_ram_ceiling measured 9.48 ms against 8 ms.
+Run alone it then passed at 6.49 ms. It times web/panels/tree.js on a
+generated tree, and this diff changes neither.
+
+Alternatives: raise the budgets or add a rerun (rejected, it would hide a
+real regression); revert the row (rejected, nothing ties these tests to it).
+
+Reverses if: any of the eleven fails again on a quiet machine with this diff
+and not on main; then bisect and file a regression row.
