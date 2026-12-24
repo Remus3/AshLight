@@ -4,10 +4,10 @@ is judged as the current plan; the calc waits until its end is near."""
 import dataclasses
 
 import judge_fixtures as jf
+from judge_fixtures import CountingCalc, check, gloves, worn
 from server.al import state
 from server.al.text import itemcheck as words
 from server.al.theorycraft import evaluate, live, model, store, weights, worngear
-from test_item_judge import CountingCalc, check, gloves, worn
 
 
 @dataclasses.dataclass(frozen=True)

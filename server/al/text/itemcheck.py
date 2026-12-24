@@ -106,8 +106,13 @@ EVAL_ERROR_TEXT = {
 NO_BUILD_PLAY = "No build loaded yet. Paste a PoB code under Build and items."
 # the way out of a gear check with nothing to compare against, said only
 # while the "I wear this" button can file the item
-WEAR_TEXT = "Check your worn item, pick I wear this, then check this one again."
-WEAR_ERRORS = ("no build loaded", "plan ahead", "slot unknown")
+WEAR_TEXT = "Check what you wear here, pick I wear this, then check this again."
+# error code: the same with its reason, in the 2 rows of the Play card
+WEAR_PLAY = {
+    "no build loaded": "No build. Check what you wear here, pick I wear this, then recheck.",
+    "plan ahead": "Plan too high. Check what you wear here, pick I wear this, recheck.",
+    "slot unknown": "Your worn item is unknown. Check it, pick I wear this, then recheck.",
+}
 # error code: the mark word ("build loaded" and "share link not loaded" get
 # theirs from cardparts/buildload.py)
 ERROR_WORD = {
@@ -136,7 +141,7 @@ REASON_LINE = {
     "dps_mixed": "DPS does not settle it",
     "defence_conflict": "Base numbers disagree",
     "two_handed": "Off-hand counts too",
-    "hands_clash": "Your weapon must change",
+    "hands_clash": "Both hands would change",
 }
 REASON_UNKNOWN_LINE = "See the dashboard"
 # the first sentence fits the 2 rows of the Play card
@@ -149,10 +154,11 @@ REASON_TEXT = {
     "dps_mixed": "the printed DPS does not settle it.",
     "defence_conflict": "the base numbers and the mods point different ways.",
     "two_handed": "only one of the two weapons needs both hands. The off-hand counts too.",
-    "hands_clash": "it does not go with the weapon you wear, so both hands would change.",
+    "hands_clash": "it can't be held with what your other hand holds now.",
 }
 REASON_UNKNOWN_TEXT = "AshLight can't compare these two items."
 DPS_TEXT = "DPS alone does not decide it: {new}, {other} {old}."
+TRADE_TEXT = "one defence is higher and another lower. {name}: {new}, {other} {old}."
 DEFENCE_TEXT = "the mods alone do not decide it. {name}: {new}, {other} {old}."
 # a comparison Path of Building scored, dashboard only: the bridge raises both
 # items to the quality they can still reach
@@ -263,7 +269,9 @@ def _unsure_text(reason, data, comp, slot):
             text = DEFENCE_TEXT.format(name=name, new=_num_text(new), old=_num_text(old),
                                        other=other)
             line, more = _trade_text(_dict(data.get("trade")), short, new < old, line, other)
-            text += more
+            if more:
+                text = TRADE_TEXT.format(name=name, new=_num_text(new), old=_num_text(old),
+                                         other=other) + more
     if reason in ("dps_mixed", "defence_conflict"):
         text += _quality_text(data, other)
     if reason != "unread_old" and _dict(comp.get("equipped")):
@@ -341,10 +349,8 @@ def _error_text(card):
             got = (got[0], line if len(line) <= LINE_FIT else got[1],
                    f"Can't tell: your plan is level {plan} and you are level {level}. "
                    "Its gear is not compared.")
-    if code in WEAR_ERRORS and card.get("can_file") is True:
-        text = (got[2] + " " + WEAR_TEXT if code != "slot unknown"
-                else f"{VERDICT_WORD['unsure']}: " + WEAR_TEXT[0].lower() + WEAR_TEXT[1:])
-        got = got[:2] + (text,)
+    if code in WEAR_PLAY and card.get("can_file") is True:
+        got = got[:2] + (got[2] + " " + WEAR_TEXT,)
     return got
 
 
@@ -500,8 +506,8 @@ def _weapon_type_calc(best):
             f"in {slot}.")
 
 
-ROLLS_TEXT = {"better": "some of it is better and nothing on it is worse.",
-              "worse": "some of it is worse and nothing on it is better."}
+ROLLS_TEXT = {"better": "no number or mod on it is worse, and some are better.",
+              "worse": "no number or mod on it is better, and some are worse."}
 
 
 def _compare_sentence(comp):
@@ -562,8 +568,8 @@ CALC_NOTICE_TEXT = {
             "the calc\" under Settings, Checks in the AshLight window."),
     "plan_ahead": ("Scored with your stat weights. DPS and EHP are not shown because "
                    "your build is planned for a much higher level."),
-    "stage_later": ("Scored with your stat weights. DPS and EHP are not shown until you "
-                    "are within 5 levels of the end of this stage of your plan."),
+    "stage_later": ("Scored with your stat weights. DPS and EHP show once you are "
+                    "within 5 levels of this stage's end."),
     "failed": ("Scored with your stat weights. DPS and EHP are not shown because "
                "Path of Building could not be reached. Try the check again."),
     # MATH-DPS-SANITY (decision 0032): PoB answered numbers that make no

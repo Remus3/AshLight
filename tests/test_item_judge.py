@@ -10,7 +10,8 @@ import json
 
 import pytest
 
-from judge_fixtures import (CHARACTER, build, gloves, item, planned, ring, wand, weapon, worn)
+from judge_fixtures import (CHARACTER, CountingCalc, build, check, gloves, item,
+                            planned, ring, wand, weapon, worn)
 from server.al import playcards
 from server.al.state import eval_card_text
 from server.al.theorycraft import evaluate as ev
@@ -23,10 +24,6 @@ from server.al.theorycraft import worngear as wg
 SPEAR_94 = weapon("Spears", "Example Spear", 50, 62, 1.68, "+10 to Dexterity")
 SPEAR_42 = weapon("Spears", "Other Spear", 20, 30, 1.68, "+10 to Dexterity")
 REQ_22 = "Requires: Level 22"
-
-
-def check(text, the_build=None, base=None, **kw):
-    return ev.evaluate(text, the_build, baseline=base, **kw)
 
 
 def vs(tmp_path, new, old, slot, **kw):
@@ -347,11 +344,11 @@ def test_an_answer_without_points_says_what_settled_it(tmp_path):
     regen = vs(tmp_path, gloves(40, REGEN % 6.1), gloves(40, REGEN % 4.2), "Gloves")
     out = eval_card_text(regen)
     assert (out["head"], out["line"]) == ("Upgrade vs Gloves", "Nothing on it is worse")
-    assert out["sentence"].startswith("Upgrade: some of it is better and nothing on it is worse. ")
+    assert out["sentence"].startswith("Upgrade: no number or mod on it is worse, and some are better. ")
     back = eval_card_text(vs(tmp_path, gloves(40, REGEN % 4.2), gloves(40, REGEN % 6.1),
                              "Gloves"))
     assert back["line"] == "Nothing on it is better"
-    for r, want in ((tie, "Armour 90, yours 50"), (regen, "nothing on it is worse")):
+    for r, want in ((tie, "Armour 90, yours 50"), (regen, "with nothing worse")):
         n = buildlive.notice(r, {}, None)
         assert upgrade_notice_text(n)["line"].endswith(", %s." % want)
         assert "point" not in playcards._gain(n)
@@ -490,18 +487,6 @@ def test_an_empty_or_unknown_slot_is_no_comparator():
     r = check(ring(80), build(21, Ring_2=planned("Example Ring", "+10 to maximum Life")))
     assert [c["slot"] for c in r["comparisons"]] == ["Ring 2"]
     assert check(gloves(80), None)["error"] == "no build loaded"
-
-
-class CountingCalc:
-    def __init__(self, dps=100.0, unusable=False):
-        self.calls, self.dps, self.unusable = 0, dps, unusable
-
-    def __call__(self, the_build, swaps):
-        self.calls += 1
-        out = {"dps": self.dps if swaps else 100.0, "ehp": 1000.0}
-        if self.unusable and any("Checked" in t for t in swaps.values()):
-            out["weapon_unusable"] = {"skill": "Example Shot"}
-        return out
 
 
 def test_a_plan_ahead_runs_no_calc_and_the_worn_item_judges(tmp_path):
@@ -733,13 +718,14 @@ def test_the_way_out_is_named_only_when_the_item_can_be_filed(tmp_path):
     last.run(gloves(80))
     assert st.eval["error"] == "no build loaded" and st.eval["can_file"] is True
     assert eval_card_text(st.eval)["sentence"].endswith(
-        "Check your worn item, pick I wear this, then check this one again.")
+        "Check what you wear here, pick I wear this, then check this again.")
     last.worn_on = lambda: False
     last.rerun()
     assert "I wear this" not in eval_card_text(st.eval)["sentence"]
     card = dict(st.eval, error="slot unknown", can_file=True)
     assert eval_card_text(card)["sentence"] == (
-        "Can't tell: check your worn item, pick I wear this, then check this one again.")
+        "Can't tell: AshLight does not know what you wear there. "
+        "Check what you wear here, pick I wear this, then check this again.")
 
 
 def test_the_way_out_is_said_once(tmp_path):
@@ -758,14 +744,6 @@ def test_a_planned_item_is_never_called_yours():
     out = eval_card_text(live.compact(r))
     assert out["line"] == "Armour up, ES down" and "Energy shield: 0, plan 85" in out["sentence"]
     assert "yours" not in out["sentence"]
-
-
-@pytest.mark.parametrize("error", ["no build loaded", "slot unknown", "plan ahead"])
-def test_the_play_card_shows_the_way_out_whole(error):
-    card = {"ok": False, "error": error, "can_file": True, "item": {"name": "X"},
-            "comparisons": []}
-    rows = playcards.item_view({"eval": dict(card, text=eval_card_text(card))})["sentence"]
-    assert " ".join(rows).endswith(" again.") and "I wear this" in " ".join(rows) and "..." not in " ".join(rows)
 
 
 def test_a_profile_is_applied_and_named(tmp_path):
@@ -1006,6 +984,7 @@ def test_a_defence_trade_names_both_sides(tmp_path):
     out = eval_card_text(live.compact(r))
     assert out["line"] == "Armour up, ES down"
     assert "Energy shield: 0, yours 60. Armour: 90, yours 0." in out["sentence"]
+    assert "one defence is higher and another lower." in out["sentence"]
 
 
 # -- the review of 686ee276: signs, quality, ties, facts, idle lines ----------------
@@ -1032,7 +1011,7 @@ def test_signed_numbers_of_one_line_are_compared_as_signed():
     assert ev._line_diffs(a, a) == []
 
 
-QUALITY_20 = "Quality: +20%\nArmour: %d"
+QUALITY_20 = "Quality: +20%%\nArmour: %d"
 
 
 def test_quality_alone_never_decides(tmp_path):
@@ -1173,3 +1152,16 @@ def test_a_line_no_gem_can_use_does_not_block(tmp_path):
     # and an item better in everything still counts it
     p, q = sides(ring(41), ring(40, MINION_LEVELS))
     assert ev._ways(p, q, "Ring 1") == ()
+
+
+@pytest.mark.parametrize("error,start", [
+    ("no build loaded", "No build."), ("plan ahead", "Plan too high."),
+    ("slot unknown", "Your worn item is unknown.")])
+def test_play_names_the_reason_beside_the_way_out(tmp_path, error, start):
+    st, last = last_eval(tmp_path)
+    last.run(gloves(80))
+    card = dict(st.eval, error=error, can_file=True)
+    card["text"] = dict(eval_card_text(card), answers=False)
+    view = playcards.item_view({"eval": card})
+    assert view["full"].startswith(start) and "I wear this" in view["full"]
+    assert len([r for r in view["sentence"] if r]) <= 2 and "..." not in " ".join(view["sentence"])

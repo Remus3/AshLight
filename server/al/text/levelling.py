@@ -19,7 +19,7 @@ HEAD_MAX = HEAD_FIT  # design 0001 section 9 rule 6; 26 since CARD-LINE-LIMIT-FL
 SHORT = {"unique": "unique", "no_level": "level unknown", "unidentified": "identify it"}
 # the head after "<word> - " per verdict "why"; "count" has its own form
 HEADS = {"one": "1 good line", "low": "low rolls", "unread": "unread line",
-         "bonus": "base bonus", "none": "no key lines"}
+         "bonus": "base bonus", "none": "no mod counts"}
 EMPTY_SLOT = "If that slot is empty, wear it."
 WEAR = WEAR_TEXT
 NOTES_MAX = 4
@@ -75,7 +75,7 @@ def verdict_note(value):
     if why == "plain":
         return f"{word}: a white item has no added mods to judge."
     if why == "notable":
-        return f"{word}: it has {value['notable']}, so it is not called Vendor."
+        return f"{word}: it has {value['notable']}, so it may be worth keeping."
     if why == "unread":
         return f"{word}: AshLight could not read one of its lines."
     if why == "missed":

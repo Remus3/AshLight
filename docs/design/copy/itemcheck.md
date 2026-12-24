@@ -51,8 +51,10 @@ a new or changed itemcheck template is edited here, not in design 0001.
   `<DPS|Armour|Evasion|ES|Spirit> <new>, yours <old>`, dashboard
   `<word>: printed <line>. Its other mods do not change that.`; better or
   worse in everything: line `Nothing on it is worse` / `Nothing on it is
-  better`, dashboard `Upgrade: some of it is better and nothing on it is
-  worse.` / `Downgrade: some of it is worse and nothing on it is better.`
+  better`, dashboard `Upgrade: no number or mod on it is worse, and
+  some are better.` / `Downgrade: no number or mod on it is better, and some
+  are worse.`; notice `Replaces <item>, with nothing worse.`; Play's kept
+  row `with no loss`
 - can't tell, two items (`unsure`): head `Can't tell vs <slot>` (over 26:
   `Can't tell`); the line is the reason; dashboard `Can't tell: <reason>`:
   - `New mod not scored`: `this item has a mod that is not scored. It
@@ -74,15 +76,15 @@ a new or changed itemcheck template is edited here, not in design 0001.
     <old>.`; over 26 `Base numbers disagree`; no numbers `the base
     numbers and the mods point different ways.`
   - one defence up, another down: line `<up> up, <down> down`, the
-    dashboard adds `<Armour|Evasion|Energy shield>: <new>, yours <old>.`
+    dashboard `one defence is higher and another lower.` and both pairs,
+    `<Armour|Evasion|Energy shield>: <new>, yours <old>.`
   - the DPS and defence reasons add `Quality differs: <new>%, yours
     <old>%.` when it does (the numbers are compared as printed); so do
     a verdict from points and one from better rolls (calc off)
   - `Off-hand counts too`: `only one of the two weapons needs both hands.
     The off-hand counts too.`
-  - `Your weapon must change`: `it does not go with the weapon you wear,
-    so both hands would change.` (a planned off-hand beside a worn
-    two-hander)
+  - `Both hands would change`: `it can't be held with what your other hand
+    holds now.` (either hand)
   - any other reason `See the dashboard`: `AshLight can't compare these two
     items.`
   - every reason but the old mod one then names the other side: `Compared
@@ -114,12 +116,13 @@ a new or changed itemcheck template is edited here, not in design 0001.
     is far above your level.`)
   - `Can't tell - no item`, `Nothing to compare with`; `Can't tell: AshLight
     does not know what you wear there.`
-- the way out (dashboard; the slot unknown sentence also shows on Play):
-  `No build to compare`, `Plan is level <n>, not used` end with `Check
-  your worn item, pick I wear this, then check this one again.`;
-  `Nothing to compare with` reads `Can't tell: check your worn item, pick I
-  wear this, then check this one again.` Play, no build or plan
-  ahead: the `Check your worn item` sentence alone. Only while the worn gear
+- the way out: the dashboard sentence of `No build to compare`, `Plan is
+  level <n>, not used` and `Nothing to compare with` ends with `Check what
+  you wear here, pick I wear this, then check this again.` Play, in the
+  same order: `No build. Check what you wear here, pick I wear this, then
+  recheck.`, `Plan too high. Check what you wear here, pick I wear this,
+  recheck.`, `Your worn item is unknown. Check it, pick I wear this, then
+  recheck.` Only while the worn gear
   setting is on, since the button is hidden without it
 - two weapons judged by their printed DPS (calc off): head `<Verdict> vs
   <slot>`, no points; line `DPS <new>, yours <old>`; dashboard `<Verdict>:
@@ -206,8 +209,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
   of Building could not be reached. Try the check again.` (failed), or
   `Scored with your stat weights. DPS and EHP are not shown because your
   build is planned for a much higher level.` (plan ahead, calc on or off);
-  `Scored with your stat weights. DPS and EHP are not shown until you are
-  within 5 levels of the end of this stage of your plan.` (a current
+  `Scored with your stat weights. DPS and EHP show once you are within 5
+  levels of this stage's end.` (a current
   Kindler stage that ends more than 5 levels up, calc on or off); with
   PoB scoring, uncounted mods read `Not counted (the mod has no number):
   <mods>.`

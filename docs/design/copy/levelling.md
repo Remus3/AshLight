@@ -16,7 +16,7 @@ Overlay head, at most 26 characters:
   drops
 - `Vendor - no added mods` (a white item)
 - `Can't tell - ` with `1 good line`, `low rolls`, `plain base`, `base bonus`,
-  `unread line`, `no key lines`, `unique`, `identify it` or `level unknown`;
+  `unread line`, `no mod counts`, `unique`, `identify it` or `level unknown`;
   with a line the rule does not judge (`Can't tell - cast speed`); with a
   missed must check (`Can't tell - no move speed`)
 
@@ -31,7 +31,7 @@ First note (also the Play sentence):
 - `Under <min> for level <lv>: <line>.`; added damage `Under <min> average for
   level <lv>: <line>.`
 - `Can't tell: no line reaches a levelling threshold for level <lv>.`
-- `Can't tell: it has <label>, so it is not called Vendor.`
+- `Can't tell: it has <label>, so it may be worth keeping.`
 - `Can't tell: AshLight could not read one of its lines.`
 - `Can't tell: it lacks <label> <min>+, which this levelling rule needs at
   level <lv>.`
@@ -43,7 +43,7 @@ Further notes:
 - `Thresholds met: <label> <min>+, ...`
 - `Nearest: <label> <have>, under <min> for level <lv>.` (while too few are met;
   beside `Thresholds met` it starts `Next closest:`)
-- `Check your worn item, pick I wear this, then check this one again.` (any Can't tell with
+- `Check what you wear here, pick I wear this, then check this again.` (any Can't tell with
   the worn gear switch on; not for a unique, an unidentified item or an
   unknown level)
 - `If that slot is empty, wear it.` (a white item)

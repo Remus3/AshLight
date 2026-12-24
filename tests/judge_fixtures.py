@@ -3,6 +3,7 @@ JUDGE, wave 83). Invented names and rolls; the line shapes follow research
 0003, the mod wordings the audited ones. No real item, nothing fetched.
 """
 
+from server.al.theorycraft import evaluate as ev
 from server.al.theorycraft import model
 from server.al.theorycraft import worngear as wg
 
@@ -63,3 +64,19 @@ def worn(tmp_path, the_build=None, complete=True, **gear):
     base = wg.Baseline(store, CHARACTER, the_build)
     base.complete = lambda slot: complete
     return base
+
+
+def check(text, the_build=None, base=None, **kw):
+    return ev.evaluate(text, the_build, baseline=base, **kw)
+
+
+class CountingCalc:
+    def __init__(self, dps=100.0, unusable=False):
+        self.calls, self.dps, self.unusable = 0, dps, unusable
+
+    def __call__(self, the_build, swaps):
+        self.calls += 1
+        out = {"dps": self.dps if swaps else 100.0, "ehp": 1000.0}
+        if self.unusable and any("Checked" in t for t in swaps.values()):
+            out["weapon_unusable"] = {"skill": "Example Shot"}
+        return out

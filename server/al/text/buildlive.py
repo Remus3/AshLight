@@ -108,7 +108,7 @@ def _upgrade_delta(n):
     fact = printed_line(n, n.get("against"))
     rolls = rolls_line(n)
     if fact or rolls:
-        return fact or rolls[0].lower() + rolls[1:]
+        return fact or "with nothing worse"  # only an upgrade is in the list
     d = n.get("score_delta") or 0
     if n.get("source") in ("pob", "pob_cached"):
         return _signed(d) + "%"
