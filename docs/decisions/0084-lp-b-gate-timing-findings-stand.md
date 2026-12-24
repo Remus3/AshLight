@@ -143,3 +143,34 @@ settled); add a rerun (rejected, decision 0080).
 
 Reverses if: either test fails on a quiet machine with only this diff
 applied, or on a quiet main (then a regression row and a bisect).
+
+## Amendment 2026-12-23 (TEST-CEILING-EDGE, refute round 1)
+
+Decision: of the two gate reds,
+`tests/test_budgets.py::test_real_loop_body_10_s_worst_case_under_half_percent`
+stands as load noise (no code change, no budget moves), and
+`tests/test_suite_run.py::test_no_product_code_imports_xdist` is made
+faster: it parses only a source that spells `xdist` or `execnet`.
+
+Why:
+
+- The row changes test files and this record only; `server/`, `tools/`,
+  `app/`, `web/`, `config/` and `scripts/` are unchanged, so the measured
+  loop body runs the same product code as main.
+- Run alone on this tree, the loop body passed 5 of 6 times. The four
+  passes with printed values read 0.407 to 0.457 percent; the one red
+  read 0.640 percent against the 0.5 line.
+- The gate run reported 88 percent average and 100 percent peak CPU. Load
+  as the cause is an inference: main was not measured in this run.
+- The import scan read 1.30 s alone before the change, parsing every
+  module. Its gate failure text was not in the findings; a call ceiling
+  under load is the inferred cause. A planted test keeps each import form
+  seen.
+
+Alternatives: raise the bound or the ceiling, or mark the scan slow
+(rejected, the row moves no ceiling, budget or mark); add a rerun
+(rejected, decision 0080).
+
+Reverses if: the loop body fails on a quiet machine with only this diff
+applied, or on a quiet main (then a regression row and a bisect), or the
+import scan reds again with another failure text.

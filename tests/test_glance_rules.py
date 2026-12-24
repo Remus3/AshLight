@@ -278,6 +278,16 @@ BANNED = [
                          r"|SystemSounds|\b(webkit)?AudioContext\b|\bnew\s+Audio\s*\("
                          r"|<audio\b|\bspeechSynthesis\b|\\x07|\\u0007")),
 ]
+# A cheap gate in front of each slow pattern: every match of a BANNED pattern
+# holds one of its needles in the casefolded text, so a file without one is
+# skipped. A new alternative in BANNED needs its needle here.
+NEEDLES = {
+    "notification": ("notification", "toast"),
+    "tray balloon": ("balloon",),
+    "taskbar flash": ("flash", "requestuser", "dock"),
+    "beep": ("beep",),
+    "sound": ("sound", "audio", "speechsynthesis", "\\x07", "\\u0007"),
+}
 
 # (relpath, banned id, count, anchor within ANCHOR_LINES above the hit,
 #  text that must follow on the hit line or the next 2 lines, reason)
@@ -320,7 +330,10 @@ def scan(root):
         except OSError:
             continue
         lines = text.splitlines()
+        low = text.casefold()
         for bid, rx in BANNED:
+            if not any(n in low for n in NEEDLES[bid]):
+                continue
             for m in rx.finditer(text):
                 lno = text.count("\n", 0, m.start()) + 1
                 hits.append((rel, bid, lno, lines))
@@ -386,6 +399,32 @@ def test_scan_catches_planted_calls(tmp_path):
     found = violations(tmp_path, allow=[])
     for rel in planted:
         assert any(f.startswith(rel + ":") for f in found), (rel, found)
+
+
+def test_every_banned_word_passes_its_needle_gate(tmp_path):
+    words = {
+        "notification": ["Notification", "ToastNotification", "Toasty",
+                         "BurntToast"],
+        "tray balloon": ["displayBalloon", "ShowBalloonTip", "BalloonTipText"],
+        "taskbar flash": ["flashFrame", "FLASHWINDOW", "FlashWindowEx",
+                          "requestUserAttention", "dock . bounce"],
+        "beep": ["beep", "MessageBeep", "BEEP"],
+        "sound": ["winsound", "playsound", "PlaySound", "SoundPlayer",
+                  "SystemSounds", "AudioContext", "webkitAudioContext",
+                  "new  Audio (", "<audio", "speechSynthesis", "\\x07",
+                  "\\u0007"],
+    }
+    assert set(words) == set(NEEDLES) == {b for b, _ in BANNED}
+    (tmp_path / "app").mkdir()
+    want = set()
+    for bid, rx in BANNED:
+        for i, word in enumerate(words[bid]):
+            assert rx.search(word), (bid, word)
+            rel = "app/%s_%d.js" % (bid.replace(" ", "_"), i)
+            (tmp_path / rel).write_text(word + "\n", encoding="utf-8")
+            want.add((rel, bid))
+    got = {(rel, bid) for rel, bid, _, _ in scan(tmp_path)}
+    assert want <= got, want - got
 
 
 def test_allow_entries_name_a_reason():
