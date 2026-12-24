@@ -48,7 +48,7 @@ a new or changed itemcheck template is edited here, not in design 0001.
   AshLight has no verdict for this item.`; an unknown error: `Can't check
   this item`, `See the dashboard`, `AshLight could not check this item.`
 - settled by a printed number, not by points: head `<word> vs <slot>`, line
-  `<DPS|Armour|Evasion|ES|Spirit> <new>, yours <old>`, dashboard
+  `<DPS|Armour|Evasion|ES|Spirit|Block> <new>, yours <old>`, dashboard
   `<word>: printed <line>. Its other mods do not change that.`; better or
   worse in everything: line `Nothing on it is worse` / `Nothing on it is
   better`, dashboard `Upgrade: no number or mod on it is worse, and
@@ -110,6 +110,9 @@ a new or changed itemcheck template is edited here, not in design 0001.
     are not scored.`; no numbers `Rune sockets differ`, `the rune sockets
     differ, and empty ones are not scored.` Neither is said of a worn item
     saved before these facts were kept
+  - `Charm slots <n>, yours <n>`: `the charm slot count is <new>, yours
+    <old>. Charm slots are not scored.`; no numbers `Charm slots differ`,
+    `the charm slots differ and are not scored.`
   - any other reason `See the dashboard`: `AshLight can't compare these two
     items.`
   - every reason but the old mod one then names the other side: `Compared

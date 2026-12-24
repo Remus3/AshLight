@@ -148,6 +148,7 @@ REASON_LINE = {
     "hands_clash": "Both hands would change",
     "skill": "Granted skill differs",
     "sockets": "Rune sockets differ",
+    "charms": "Charm slots differ",
 }
 REASON_UNKNOWN_LINE = "See the dashboard"
 # the first sentence fits the 2 rows of the Play card
@@ -163,12 +164,14 @@ REASON_TEXT = {
     "hands_clash": "it can't be held with what your other hand holds now.",
     "skill": "the granted skills differ and are not scored.",
     "sockets": "the rune sockets differ, and empty ones are not scored.",
+    "charms": "the charm slots differ and are not scored.",
 }
 REASON_UNKNOWN_TEXT = "AshLight can't compare these two items."
 SKILL_TEXT = "it grants {new}, {other} {old}."
 SKILL_UNSCORED = " Skills are not scored."
 SKILL_USED = " Your build uses {names}."
 SOCKETS_TEXT = "the rune socket count is {new}, {other} {old}. Empty ones are not scored."
+CHARMS_TEXT = "the charm slot count is {new}, {other} {old}. Charm slots are not scored."
 DPS_TEXT = "DPS alone does not decide it: {new}, {other} {old}."
 TRADE_TEXT = "one defence is higher and another lower. {name}: {new}, {other} {old}."
 DEFENCE_TEXT = "the mods alone do not decide it. {name}: {new}, {other} {old}."
@@ -325,11 +328,13 @@ def _unsure_text(reason, data, comp, slot):
                 if isinstance(uses, (list, tuple)) else []
             if names:
                 text += SKILL_USED.format(names=_and(names))
-    if reason == "sockets":
-        new, old = _number(data.get("sockets_new")), _number(data.get("sockets_old"))
-        line = _pair_line("Sockets {new}, %s {old}" % other, new, old, line)
+    if reason in ("sockets", "charms"):
+        label, count = (("Sockets", SOCKETS_TEXT) if reason == "sockets"
+                        else ("Charm slots", CHARMS_TEXT))
+        new, old = _number(data.get(reason + "_new")), _number(data.get(reason + "_old"))
+        line = _pair_line("%s {new}, %s {old}" % (label, other), new, old, line)
         if new is not None and old is not None:
-            text = SOCKETS_TEXT.format(new=_num_text(new), old=_num_text(old), other=other)
+            text = count.format(new=_num_text(new), old=_num_text(old), other=other)
     if reason == "defence_conflict" and _key(data.get("defence")) in DEFENCES:
         short, name = DEFENCES[data["defence"]]
         new, old = _number(data.get("def_new")), _number(data.get("def_old"))
@@ -608,6 +613,7 @@ def _compare_sentence(comp):
     if rolls_line(data):
         return (f"{verdict}: {ROLLS_TEXT[data['every']]}"
                 + _quality_text(data, other_word(comp.get("source")))
+                + _swap_text(data, other_word(comp.get("source")))
                 + COMPARED_TEXT.format(yours=yours, name=name))
     quality = (_quality_text(data, other_word(comp.get("source")))
                + _swap_text(data, other_word(comp.get("source"))))

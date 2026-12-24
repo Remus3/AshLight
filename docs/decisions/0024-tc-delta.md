@@ -396,7 +396,9 @@ this order; the first that applies gives the answer.
    skill blocks only when the loaded build uses the skill at stake, and
    always with no build or no whole gem list: adjudicator ruling),
    fewer rune sockets with fewer empty ones ("sockets"; a filled one is
-   scored by its rune line), and unread property lines such as Runic Ward.
+   scored by its rune line), charm slots ("charms"), and unread property
+   lines such as Runic Ward. A shield's printed block chance is one more
+   defence: the same 20 percent gate, better-in-everything and tie rules.
    A worn entry saved before the store kept these facts makes no such
    claim: the points decide, as before.
 
@@ -463,8 +465,11 @@ Choices the rulings left open:
   condition the build does not tick.
 - The same granted skill at known levels is one more number in the
   better-in-everything comparison; a different, dropped, gained or
-  unknown-level skill still keeps the item out of it (adjudicator ruling;
+  unknown-level skill keeps the item out of it where it is at stake (adjudicator ruling;
   reverses if a higher granted level proves worse in play or in PoB).
+- A skill difference that cannot turn a direction round (no gem of the
+  loaded build uses the skill at stake) does not switch off the
+  better-in-everything and armour tie rules for it.
 - A granted skill that alone blocks a verdict reads "Better numbers" or
   "Worse numbers" with the skill change named; the code stays unsure
   (decision 0014 amendment 2026-12-24).

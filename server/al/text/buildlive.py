@@ -71,7 +71,8 @@ def other_word(source):
 
 # a defence code: (short word, name)
 DEFENCES = {"armour": ("Armour", "Armour"), "evasion": ("Evasion", "Evasion"),
-            "es": ("ES", "Energy shield"), "spirit": ("Spirit", "Spirit")}
+            "es": ("ES", "Energy shield"), "spirit": ("Spirit", "Spirit"),
+            "block": ("Block", "Block chance")}
 ROLLS = {"better": "Nothing on it is worse", "worse": "Nothing on it is better"}
 
 

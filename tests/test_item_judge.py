@@ -251,7 +251,11 @@ def test_a_granted_skill_must_be_the_same_on_both():
     assert ev._ways(bolt, side("Level 4 Example Bolt"), "Weapon 1") == (1,)
     for other in ("Level 5 Example Hex", "Example Bolt"):
         assert ev._ways(bolt, side(other), "Weapon 1") == ()
-    assert ev._ways(bolt, side(""), "Weapon 1") == ()
+        assert ev._ways(bolt, side(other), "Weapon 1", {"example spark"}) == (
+            (1, -1) if "Hex" in other else ())
+    # gained: a downgrade could be wrong; lost: an upgrade could
+    assert ev._ways(bolt, side(""), "Weapon 1") == (1,)
+    assert ev._ways(side(""), bolt, "Weapon 1") == (-1,)
 
 
 def test_two_bases_compare_only_where_the_base_hides_nothing(tmp_path):
@@ -1381,4 +1385,108 @@ def test_an_added_line_that_is_no_gain_blocks_the_upgrade(tmp_path, bad):
     "Hits against you have 20% reduced Critical Damage Bonus",
     "5% chance to Blind Enemies on Hit with Attacks"])
 def test_an_added_gain_the_weights_do_not_read_blocks_nothing(tmp_path, good):
+    assert said(vs(tmp_path, ring(70, good), ring(40), "Ring 1")) == ("upgrade", None)
+
+
+# -- the last review: a skill not at stake, block chance, charm slots ---------------
+
+SPARK_BUILD = dataclasses.replace(build(21), skills=(model.SkillGroup(
+    gems=(model.Gem(name="Example Spark", skill_id="X"),)),))
+
+
+def test_a_skill_not_at_stake_blocks_no_shortcut():
+    def glove(armour, skill):
+        return item("Gloves", "Example Gloves", "Armour: %d" % armour, skill, "Item Level: 20",
+                    "+40 to maximum Life")
+
+    def spear(aps, skill):
+        return item("Spears", "Example Spear", "Physical Damage: 20-30\nAttacks per Second: "
+                    "%.2f" % aps, skill, "Item Level: 20", "+40 to maximum Life")
+    for slot, better, other in (("Gloves", glove(130, CHAOS), glove(100, DRAIN)),
+                                ("Weapon 1", spear(1.38, CHAOS), spear(1.2, DRAIN))):
+        up = as_worn(better, slot, other, SPARK_BUILD, level=21)
+        assert said(up) == ("upgrade", None)
+        assert ("It grants level 9 Chaos Bolt, yours level 9 Mana Drain. Your build does not "
+                "use Mana Drain.") in text_of(up)["sentence"]
+        assert said(as_worn(other, slot, better, SPARK_BUILD, level=21)) == ("downgrade", None)
+        assert as_worn(better, slot, other, level=21)["verdict"] == "unsure"  # no build
+    # the same numbers and another skill: nothing says which is better
+    same = as_worn(glove(100, CHAOS), "Gloves", glove(100, DRAIN), level=21)
+    assert said(same) == ("unsure", "skill")
+    gained = as_worn(glove(100, CHAOS), "Gloves", glove(100, "Item Level: 20"), level=21)
+    assert said(gained) == ("unsure", "skill")
+
+
+def shield(life, block, armour=100):
+    return item("Shields", "Example Shield", "Armour: %d%s" % (
+        armour, "" if block is None else "\nBlock chance: %d%% (augmented)" % block),
+        "Item Level: 20", "+%d to maximum Life" % life)
+
+
+def test_block_chance_is_a_printed_number():
+    r = full(shield(70, 20), shield(40, 30), "Weapon 2")
+    assert said(r) == ("unsure", "defence_conflict")
+    assert text_of(r)["line"] == "Block 20, yours 30"
+    assert "Block chance: 20, yours 30." in text_of(r)["sentence"]
+    assert buildlive.notice(r, {"text": "x", "slot": None}, None) is None
+    assert said(full(shield(40, 30), shield(70, 20), "Weapon 2")) == ("unsure",
+                                                                      "defence_conflict")
+    # inside the 20 percent band the points stand, as for armour
+    assert said(full(shield(70, 27), shield(40, 30), "Weapon 2")) == ("upgrade", None)
+    # better or worse in everything, block alone included
+    assert said(full(shield(70, 30), shield(40, 20), "Weapon 2")) == ("upgrade", None)
+    assert said(full(shield(40, 30), shield(40, 20), "Weapon 2")) == ("upgrade", None)
+    assert said(full(shield(40, 20), shield(40, 30), "Weapon 2")) == ("downgrade", None)
+    assert said(full(shield(41, 27), shield(40, 30), "Weapon 2"))[0] != "upgrade"
+    # a trade between armour and block names both
+    r = full(shield(40, 20, 150), shield(40, 30, 100), "Weapon 2")
+    assert said(r) == ("unsure", "defence_conflict")
+    assert text_of(r)["line"] == "Armour up, Block down"
+
+
+def test_a_shield_against_a_focus_loses_its_block(tmp_path):
+    focus = item("Foci", "Example Focus", "Energy Shield: 100", "Item Level: 20",
+                 "+70 to maximum Life")
+    old = item("Shields", "Example Shield", "Energy Shield: 100\nBlock chance: 25%",
+               "Item Level: 20", "+40 to maximum Life")
+    assert said(full(focus, old, "Weapon 2")) == ("unsure", "defence_conflict")
+    # an older worn entry and a plan that print none say nothing about it
+    r = check(shield(70, 20), base=worn(tmp_path, complete=False, Weapon_2=shield(40, None)))
+    assert said(r) == ("upgrade", None)
+    b = build(21, Weapon_2=planned("Example Shield\nArmour: 100", "+40 to maximum Life"))
+    assert said(check(shield(10, 30), b, level=21)) == ("downgrade", None)
+
+
+def belt(life, slots, base="Example Belt"):
+    return item("Belts", base, *(["Charm Slots: %d" % slots] if slots else []),
+                "Item Level: 20", "+%d to maximum Life" % life)
+
+
+def test_a_lost_charm_slot_blocks_the_upgrade(tmp_path):
+    for base in ("Example Belt", "Other Belt"):
+        r = full(belt(70, 1, base), belt(40, 2), "Belt")
+        assert said(r) == ("unsure", "charms")
+        assert text_of(r)["line"] == "Charm slots 1, yours 2"
+        assert "the charm slot count is 1, yours 2. Charm slots are not scored." in (
+            text_of(r)["sentence"])
+    assert said(full(belt(70, None), belt(40, 1), "Belt")) == ("unsure", "charms")
+    assert said(full(belt(10, 2), belt(40, 1), "Belt")) == ("unsure", "charms")
+    assert said(full(belt(70, 2), belt(40, 1), "Belt")) == ("upgrade", None)
+    r = check(belt(70, 1), base=worn(tmp_path, complete=False, Belt=belt(40, 2)))
+    assert said(r) == ("upgrade", None)
+
+
+@pytest.mark.parametrize("bad", [  # shapes of the pinned mod data
+    "Reserves 15% of Life", "+10% chance to be Poisoned", "+10% chance to be Ignited",
+    "20% increased effect of Curses on you", "20% increased Elemental Ailment Duration on you",
+    "20% increased Stun Duration on you", "20% increased Effect of Exposure on you"])
+def test_harm_the_mod_data_holds_blocks_the_upgrade(tmp_path, bad):
+    assert said(vs(tmp_path, ring(70, bad), ring(40), "Ring 1")) == ("unsure", "unread_new")
+    reduced = bad.replace("increased", "reduced")
+    if reduced != bad:
+        assert said(vs(tmp_path, ring(70, reduced), ring(40), "Ring 1")) == ("upgrade", None)
+
+
+def test_a_chance_to_avoid_is_no_harm(tmp_path):
+    good = "10% chance to Avoid being Poisoned"
     assert said(vs(tmp_path, ring(70, good), ring(40), "Ring 1")) == ("upgrade", None)

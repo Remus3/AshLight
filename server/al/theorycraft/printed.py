@@ -104,6 +104,33 @@ def defences(parsed):
     return {k: v or 0 for k, v in got.items()}
 
 
+_SHIELDS = ("shield", "buckler", "targe")
+
+
+def printed_property(parsed, name):
+    """The number of a "<name>: 25% (augmented)" property line, or None."""
+    text = next((v for k, v in parsed.properties.items() if k.lower() == name), "")
+    m = re.match(r"\d+(?:\.\d+)?", text)
+    return float(m.group()) if m else None
+
+
+def pair(new, old, name, whole):
+    """The printed number `name` of both items, 0 for one that prints none.
+    None when neither does, or when the other item prints none and is not
+    known `whole` (an older worn entry, a build's own text)."""
+    a, b = printed_property(new, name), printed_property(old, name)
+    if (a is None and b is None) or (b is None and not whole):
+        return None
+    return a or 0, b or 0
+
+
+def block(new, old, whole):
+    """pair() of the block chance when a shield is one of the two."""
+    if not any(_class(p).split(" ")[-1] in _SHIELDS for p in (new, old)):
+        return None
+    return pair(new, old, "block chance", whole)
+
+
 def same_base(new, old):
     a, b = (" ".join((p.base or "").lower().split()) for p in (new, old))
     return bool(a) and a == b
@@ -122,6 +149,7 @@ class Gate:
     same_weapon: bool = False  # both print the very same weapon numbers
     mixed: bool = False  # two weapons whose DPS can't settle it
     moved: list = field(default_factory=list)  # (defence, new, old), over the band
+    block: tuple = None  # (new, old) printed block chance of a shield
     quality: tuple = None  # (new, old) when a printed number counted and they differ
     _held: tuple = ()  # patterns of the lines the printed numbers hold
     _out: tuple = ()  # patterns of the lines left out of the points
@@ -258,8 +286,11 @@ def tie_way(new, old, slot, gate):
         return 0
     pairs = [(numbers(new, slot), numbers(old, slot))]
     at = at_reach(new, old, slot)
-    if at is None or not _moved(*({k: v for k, v in x.items() if k != "spirit"} for x in at)):
+    if at is None or not (gate.block and _moved(*({"block": v} for v in gate.block)) or _moved(
+            *({k: v for k, v in x.items() if k != "spirit"} for x in at))):
         return 0  # the quality made the difference, or may have
+    if gate.block:
+        pairs.append(tuple({"block": v} for v in gate.block))
     ways = {(v > 0) - (v < 0) for a, b in pairs + [at]
             for v in (a.get(k, 0) - b.get(k, 0) for k in set(a) | set(b))}
     return 0 if {1, -1} <= ways else 1 if 1 in ways else -1
@@ -279,8 +310,8 @@ def _quality(new, old):
     return (a, b) if a != b else None
 
 
-def compare(new, old, slot):
-    """The Gate of two parsed items in `slot`."""
+def compare(new, old, slot, whole=True):
+    """The Gate of two parsed items in `slot`. `whole`: see pair()."""
     a, b = kind(new, slot), kind(old, slot)
     ha, hb = hands(new), hands(old)
     if ha and hb and ha != hb:
@@ -309,5 +340,9 @@ def compare(new, old, slot):
             if ARMOUR in (a, b) and not same_base(new, old):
                 return Gate(refuse=BASE_MISSING)
             return Gate()
-        return Gate(moved=_moved(x, y), quality=_quality(new, old), _held=(_LOCAL_DEFENCE,))
+        shield = block(new, old, whole)
+        if shield:
+            x, y = dict(x, block=shield[0]), dict(y, block=shield[1])
+        return Gate(moved=_moved(x, y), quality=_quality(new, old), block=shield,
+                    _held=(_LOCAL_DEFENCE,))
     return Gate()
