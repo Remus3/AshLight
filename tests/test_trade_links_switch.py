@@ -23,9 +23,11 @@ from server.al import diag, jsonfile, ninja, playcards, settingsio, upgrade
 from server.al.core import Core
 from server.al.plug import tradelinks
 from server.al.state import SessionState
+from server.al.theorycraft import live
 from server.al.text.price import (PRICE_OLD_S, PRICE_TEXT, hide_trade_links,
                                   price_card_text)
 
+import judge_fixtures as jf
 from tc_eval_fixtures import EVAL_BUILD_XML, RARE_GLOVES, UNIQUE_STAFF
 from waystone_fixtures import RICH
 
@@ -425,3 +427,75 @@ def test_the_web_data_answer_says_a_release_build_has_no_prices(srv, core, monke
     assert off["blocked"] == "web data off"
     # the off reason comes first, so the copy kind has its own key
     assert doc["price_source"] is off["price_source"] is not release
+
+
+# -- every card kind of the item judge ----------------------------------------
+
+def _skill_wand(skill, life):
+    return jf.item("Wands", "Volatile Wand", "Grants Skill: Level 5 " + skill,
+                   "Item Level: 20", "+%d to maximum Life" % life)
+
+
+def _shield(life, block):
+    return jf.item("Shields", "Example Shield", "Armour: 100\nBlock chance: %d%%" % block,
+                   "Item Level: 20", "+%d to maximum Life" % life)
+
+
+def _belt(life, slots):
+    return jf.item("Belts", "Example Belt", "Charm Slots: %d" % slots, "Item Level: 20",
+                   "+%d to maximum Life" % life)
+
+
+# (new, slot, worn, the card's word, its overlay line or None)
+KINDS = {
+    "better": (_skill_wand("Chaos Bolt", 70), "Weapon 1", _skill_wand("Mana Drain", 40),
+               "Better numbers", "You lose Mana Drain"),
+    "worse": (_skill_wand("Chaos Bolt", 10), "Weapon 1", _skill_wand("Mana Drain", 40),
+              "Worse numbers", "You lose Mana Drain"),
+    "block": (_shield(70, 20), "Weapon 2", _shield(40, 30), "Can't tell", "Block 20, yours 30"),
+    "charms": (_belt(70, 1), "Belt", _belt(40, 2), "Can't tell", "Charm slots 1, yours 2"),
+    "upgrade": (jf.gloves(80), "Gloves", jf.gloves(20), "Upgrade", None),
+    "downgrade": (jf.gloves(20), "Gloves", jf.gloves(80), "Downgrade", None),
+    "sidegrade": (jf.gloves(40), "Gloves", jf.gloves(40), "Sidegrade", None),
+    "later": (jf.gloves(80, needs="Requires: Level 60"), "Gloves", jf.gloves(20),
+              "Not yet", None),
+}
+
+
+@pytest.mark.parametrize("kind", sorted(KINDS))
+def test_no_item_card_keeps_a_trade_link_while_off(kind):
+    new, slot, old, word, line = KINDS[kind]
+    result = jf.as_worn(new, slot, old, jf.build(21), level=21)
+    st = SessionState()
+    now = time.time()
+    st.set_eval(dict(live.compact(result), upgrade={"url": URL, "slot": slot}), at=now)
+    st.set_price(_card(), at=now)
+    on = st.snapshot()
+    assert on["eval"]["text"]["word"] == on["play"]["item"]["word"] == word
+    assert line is None or on["eval"]["text"]["line"] == line
+    assert [x["label"] for x in on["play"]["item"]["links"]] == [
+        playcards.TRADE_LINK, playcards.UPGRADE_LINK]
+    st.set_trade_links(False)
+    off = st.snapshot()
+    doc = json.dumps(off, default=str)
+    assert SITE not in doc and "Trade link ready" not in doc
+    assert off["play"]["item"]["links"] == [] and off["price"] is None
+    # the verdict and its words are untouched
+    assert off["eval"]["text"] == on["eval"]["text"]
+    assert off["play"]["item"]["word"] == word and off["card"]["head"]
+
+
+def test_a_real_press_with_a_skill_card_holds_no_link(core):
+    """The whole way: a planned wand with another skill, pressed."""
+    from server.al.theorycraft import codec
+    plan = jf.planned("Volatile Wand", "Grants Skill: Level 5 Mana Drain", "+40 to maximum Life")
+    core.builds.load_code(codec.encode(
+        '<PathOfBuilding2><Build level="21" className="Ranger" ascendClassName="None"/>'
+        '<Items activeItemSet="1"><Item id="1">\n%s\n</Item><ItemSet id="1">'
+        '<Slot name="Weapon 1" itemId="1"/></ItemSet></Items></PathOfBuilding2>' % plan))
+    core.eval_press(_skill_wand("Chaos Bolt", 70))
+    off = core.state.snapshot()
+    assert off["eval"]["text"]["word"] == "Better numbers"
+    assert SITE not in json.dumps([off, core.builds.snapshot()], default=str)
+    core.set_trade_links(True)
+    assert SITE in core.state.snapshot()["eval"]["upgrade"]["url"]
