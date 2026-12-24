@@ -103,6 +103,9 @@ class BuildStore:
         # PoB measured for this build (core sets the MATH-WEIGHTS cache's
         # fallback); None uses the health gaps only
         self.weights_for = None
+        # UTIL-SEARCHSTR-TABLET: callable() -> the cached tablet and relic
+        # mod wording (plug/endgamemods), or None: no such strings
+        self.endgame = None
         # TC-UPGRADE-PER-SLOT: callable(base, slot, weights) -> the offline
         # trade-search link doc for a "look for next" row (core binds
         # upgrade.slot_link to the league and the trade id index); None
@@ -543,7 +546,8 @@ class BuildStore:
                 "build": b.to_dict(tree_data) if b else None,
                 "code": b.to_code() if b else None, "load_error": self.load_error,
                 # UTIL-SEARCHSTR (decision 0030): copied only on a click
-                "search_strings": searchstr.strings(b),
+                "search_strings": searchstr.strings(
+                    b, _safe(self.endgame) if callable(self.endgame) else None),
                 # MATH-BUILD-HEALTH / MATH-NEXT-LOOK: PoB's own numbers only
                 # (decision 0004); rebuilt on every read, so a new build or a
                 # new PoB weight shows with no click

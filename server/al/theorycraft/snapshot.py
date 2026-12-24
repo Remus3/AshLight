@@ -164,14 +164,16 @@ SOURCES = {
     # ITEM-INFO-CORE (decision 0083): unique item list for the item info
     # popover; reader server/al/iteminfo.py (uniques_from_doc).
     "uniques": REPOE_POE2 + "uniques.json",
+    # UTIL-SEARCHSTR-TABLET (decision 0009 amendment 2026-12-24): tablet and
+    # relic mod wording; read only by this tool (endgamemods.refresh).
+    "mods": REPOE_POE2 + "mods.json",
 }
 
-# DATA-SNAP-TRIM: two files with no reader (about 27 MB) are not fetched by
-# default. A dev re-check of the waystone mod pool passes
-# sources=dict(SOURCES, **OPTIONAL_SOURCES) to run() explicitly. Copies
-# already in a cache are left alone, never deleted by the tool.
+# DATA-SNAP-TRIM: a file with no reader (about 14 MB) is not fetched by
+# default. A dev re-check passes sources=dict(SOURCES, **OPTIONAL_SOURCES)
+# to run() explicitly. A copy already in a cache is left alone, never
+# deleted by the tool.
 OPTIONAL_SOURCES = {
-    "mods": REPOE_POE2 + "mods.json",
     "stats": REPOE_POE2 + "stats_by_file.json",
 }
 
@@ -557,8 +559,10 @@ def main(argv=None, environ=None, fetch=http_fetch, contact=None, web_data=None)
                  runtime=paths.runtime_dir(), log_dir=paths.sidecar_dir("Logs", env))
     for name in sorted(result):
         print(f"snapshot: {name}: {result[name]}")
-    from . import gemdetail  # lazy: only a full run derives the gem files
-    print(f"snapshot: gem_details: {gemdetail.refresh(directory, load_manifest(directory))}")
+    from . import endgamemods, gemdetail  # lazy: only a full run derives files
+    manifest = load_manifest(directory)
+    print(f"snapshot: gem_details: {gemdetail.refresh(directory, manifest)}")
+    print(f"snapshot: endgame_mods: {endgamemods.refresh(directory, manifest)}")
     failed = any(v.startswith("error") for v in result.values())
     return 1 if (failed and args.strict) else 0
 

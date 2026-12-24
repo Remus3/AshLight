@@ -59,8 +59,9 @@ PROBES = {
     # (item_class, name, drop_level, release_state)
     "base_items": {"kind": "object", "min": 1000,
                    "fields": ("name", "item_class", "drop_level", "release_state")},
-    # no reader yet: type and size only
-    "mods": {"kind": "object", "min": 4000, "fields": ()},
+    # endgamemods.derive (tablet and relic affix wording)
+    "mods": {"kind": "object", "min": 4000,
+             "fields": ("text", "domain", "generation_type", "spawn_weights")},
     "stats": {"kind": "object", "min": 5000, "fields": ()},
     # tradestats.build_index (trade_stats rows)
     # weights_min: the fewest DEFAULT_WEIGHTS keys that must map (the

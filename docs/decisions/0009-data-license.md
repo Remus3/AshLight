@@ -300,3 +300,22 @@ Ruled by the adjudicator agent (CLAUDE.md FLEET item 1).
 - Reverses if: decision 0013 changes, or setup time with the fetch
   becomes a problem for players.
 - Tests: tests/test_setup_snapshot.py.
+
+## Amendment 2026-12-24 (UTIL-SEARCHSTR-TABLET)
+
+- Decision: repoe-fork `mods.json` (about 13 MB, already permitted by
+  item 2) moves from OPTIONAL_SOURCES into SOURCES: it is fetched under the
+  same web_data opt-in, cache, User-Agent, conditional requests and 24 h
+  gate. Its reader is `theorycraft/endgamemods.py`: the snapshot tool
+  writes the tablet and relic wording lines to `endgame_mods.json` in the
+  same cache, and the core reads only that file. Nothing is bundled or
+  tracked. `stats_by_file.json` stays optional.
+- Alternatives: (b) write the tablet and relic wording by hand in the
+  repo - rejected: the row asks for the snapshot's wording and a hand list
+  goes stale each patch; (c) the core parses mods.json - rejected: too big
+  for the core in play (decision 0002).
+- Why: one opt-in, zero clicks, and the wording follows each patch.
+- Reverses if: repoe-fork reshapes mods.json or forbids the use, the
+  derived strings stay empty or wrong in play, or the extra download is
+  not wanted.
+- Tests: tests/test_searchstr.py, tests/test_tc_snap.py.
