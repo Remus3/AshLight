@@ -75,7 +75,7 @@ def load_hosts(path=None):
     hosts = doc.get("hosts") if isinstance(doc, dict) else None
     if not isinstance(hosts, list):
         return ()
-    return tuple(h for h in hosts if isinstance(h, str) and _HOST.match(h))
+    return tuple(h for h in hosts if isinstance(h, str) and _HOST.fullmatch(h))
 
 
 class LazyHosts:
@@ -154,7 +154,7 @@ def clean_row(row, hosts, with_id=True):
     out = {"kind": kind, "label": clean_label(row["label"]),
            "text": clean_text(kind, row["text"], hosts)}
     if with_id:
-        if not isinstance(row["id"], str) or not _ID.match(row["id"]):
+        if not isinstance(row["id"], str) or not _ID.fullmatch(row["id"]):
             raise SearchError(BAD_BODY)
         out = dict({"id": row["id"]}, **out)
     return out

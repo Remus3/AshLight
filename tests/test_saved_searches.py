@@ -186,6 +186,21 @@ def test_file_bounds_drop_bad_rows(tmp_path):
         assert _store(tmp_path).view()["entries"] == [], bad
 
 
+def test_trailing_newline_id_and_host_are_refused(tmp_path):
+    # '$' also matches before a trailing newline; the checks use fullmatch
+    row = {"id": "s1\n", "kind": "search", "label": "a", "text": "b"}
+    with pytest.raises(savedsearches.SearchError):
+        savedsearches.clean_row(row, HOSTS)
+    good = dict(row, id="s1")
+    assert savedsearches.clean_row(good, HOSTS) == good
+    doc = {"schema": 1, "entries": [row, dict(good, id="s2", text="c")]}
+    assert [r["id"] for r in savedsearches.clean(doc, HOSTS)] == ["s2"]
+    hosts_file = tmp_path / "link_hosts.json"
+    hosts_file.write_text(json.dumps({"hosts": ["poe.ninja\n", "poe.ninja"]}),
+                          encoding="ascii")
+    assert savedsearches.load_hosts(hosts_file) == ("poe.ninja",)
+
+
 def test_damaged_file_is_restored_from_its_bak(tmp_path):
     path = tmp_path / "saved_searches.json"
     _store(tmp_path).add("search", "keep", "me")
