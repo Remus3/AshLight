@@ -122,6 +122,23 @@ test("the core's filter check sentence follows the saved line (UTIL-FILTER-CHECK
   assert.equal(plain.told.at(-1), m.savedText("b-ashlight.filter"));
 });
 
+test("a long answer pages between words and drops none (FILTER-MERGE-PAGE-FIT)", () => {
+  assert.deepEqual(m.pages("", "compact"), []);
+  const short = m.savedText("My Filter-ashlight.filter") +
+    " AshLight checked your filter and found nothing to report.";
+  assert.deepEqual(m.pages(short, "compact"), [short]);
+  const long = short + " word".repeat(150);
+  for (const size of ["compact", "full"]) {
+    const got = m.pages(long, size);
+    assert.ok(got.length > 1, size);
+    assert.equal(got.join(" "), long, size);
+  }
+  assert.ok(m.pages(long, "compact").length > m.pages(long, "full").length);
+  /* a word wider than a line still leaves room for its rows */
+  const wide = m.pages("W".repeat(70) + " " + "a ".repeat(200).trim(), "compact");
+  assert.ok(wide[0].length < m.pages("a ".repeat(200).trim(), "compact")[0].length + 70);
+});
+
 test("file name: only the core's safe name, else a fallback", () => {
   assert.equal(m.fileName('attachment; filename="a b-ashlight.filter"'), "a b-ashlight.filter");
   assert.equal(m.fileName('attachment; filename="../x"'), "filter-ashlight.filter");
