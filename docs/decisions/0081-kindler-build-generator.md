@@ -369,8 +369,8 @@ allows_unique; decision 0115.
      links to had no use the plan can name: six are dropped (warrior 54811
      in Act 2, five at maps), and those points stay free.
   8. A stored summary carries "rules" (genstore.SCORE_RULES). A score with a
-     lower number or none (v0.10.0 and before) shows no numbers: "an older
-     version of AshLight scored this. Press Generate for a new score." The
+     lower number or none (v0.10.0 and before) shows no numbers: "imported
+     or older score. Press Generate for a new one." The
      file keeps the old fields, so an older AshLight still loads it. A
      test holds a digest of the scoring inputs next to the number.
   9. The witch plans with a sceptre (Rattling Sceptre, a level 1 base with
@@ -387,6 +387,9 @@ allows_unique; decision 0115.
      calc component. A gem that plug/gemunlock.py's level index puts at
      another level names none. A support names none: the export has no
      level for it. A gem that works from the start names none.
+     Skeletal Arsonist (6) and Skeletal Frost Mage (14) do: the snapshot
+     reader infers only which uncut gem makes them, their crafting_level is
+     the export's own and the pinned PoB skill data has the same levels.
   11. Gem attribute needs are not checked, and the Passives page says so. The
      cached gem data has no requirement field. By PoB's own formula, as a
      one-off estimate, the witch from Act 2 on and the ranger's endgame have

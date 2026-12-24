@@ -101,11 +101,13 @@ def _known_levels(table, index):
     kindler.GEM_LEVEL_NEEDS (no calc component needed). `table` is
     gemadvice.index(). A gem that plug/gemunlock.py's level_index() `index`
     puts at another level is left out, and so is a support (the export has
-    no level for one) and a gem that works from the start."""
+    no level for one) and a gem that works from the start. An
+    "inferred" kind (skill or spirit cut) does not touch the level: both
+    follow the one curve."""
     out = {}
     for row in (table or {}).values():
         tier, name = row["tier"], row["name"].lower()
-        if row["kind"] == "support" or row["inferred"] or not isinstance(tier, int) \
+        if row["kind"] == "support" or not isinstance(tier, int) \
                 or not 2 <= tier <= len(kindler.GEM_LEVEL_NEEDS):
             continue
         level = kindler.GEM_LEVEL_NEEDS[tier - 1]

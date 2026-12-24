@@ -61,8 +61,8 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
 - Scored: `<label>: <dps> DPS, <ehp> EHP. Path of Building's score, to
   compare plans. Gear adds more.` The server's label states what was scored
   and the gear the numbers assume (Server words, scored_label).
-- Scored by older rules (no numbers): `<label>: an older version of AshLight
-  scored this. Press Generate for a new score.`
+- Imported, or scored by older rules (no numbers): `<label>: imported or
+  older score. Press Generate for a new one.`
 - Not scored: `<label>: <reason>.` with the reason `not scored (calc off).
   Turn the calc on in Settings, Checks` (calc off), `not scored. The
   passive tree data is still loading` (no tree), `not scored. Path of
