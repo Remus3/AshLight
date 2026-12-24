@@ -359,6 +359,10 @@ allows_unique; decision 0115.
      and trial 2 to Act 3 (Trial of Chaos, area G3_10, level 38), both
      from the cached world_areas. Trials 3 and 4 stay on interludes and
      maps: no permitted source places them.
+  7. An Attribute node with a notable still to come in its stage is the
+     step right before a node it links to. Two came earlier than needed
+     (warrior 54811 before Shockwaves, ranger 42250 before Savagery) and
+     move later in their own stage; no stage total and no score changes.
 - Measured (pin v0.26.0): 99 class, toggle and level-band rankings, top
   pick changed in 21, at most 10 candidates. Causes: at levels
   41 to 50 Spark (139) now passes Arc (119): on tree 1_0 the two are close,
