@@ -153,6 +153,43 @@ def test_the_result_key_follows_the_stage_not_the_level(tmp_path):
     assert len(calc.xmls) > n
 
 
+# --- KINDLER-RAIN-OVERLAP -----------------------------------------------------
+
+def _overlap_inputs(*names):
+    """One template whose stages hold `names`, set on the resolved view (the
+    fixture gems have no such skill)."""
+    inputs = _inputs(fx.template(id="w_a", stages=[_two_skill_stage()]))
+    for st in inputs["view"]["templates"][0]["stages"]:
+        st["skills"] = [{"gem": {"name": n}, "sockets": 0, "supports": []} for n in names]
+    return inputs
+
+
+@pytest.mark.parametrize("name", sorted(kindler.OVERLAP_SKILLS))
+def test_a_skill_on_the_overlap_list_does_not_lead_unmarked(name):
+    calc = FakeCalc(dps={"Hammer Swing": 100.0, name: 900.0})
+    doc = kindler.generate(_overlap_inputs(name, "Hammer Swing"), _tab(), 5, calc)
+    assert [(c["skill"], c["variant"]) for c in doc["candidates"]] == [("Hammer Swing", 1)]
+    assert doc["best"]["dps"] == 100 and len(calc.xmls) == 1
+    # the gem stays in the composed plan, under the same main skill index
+    root = ET.fromstring(calc.xmls[0])
+    assert root.find("Build").get("mainSocketGroup") == "2"
+    assert root.find("Skills/SkillSet/Skill/Gem").get("nameSpec") == name
+
+
+def test_a_stage_of_overlap_skills_alone_is_not_scored():
+    calc = FakeCalc()
+    doc = kindler.generate(_overlap_inputs("Rain of Arrows"), _tab(), 5, calc)
+    assert not doc["scored"] and doc["note"] == kindler.NO_SCORE and not calc.xmls
+
+
+def test_every_authored_stage_has_a_skill_that_can_be_scored():
+    assert kindler.OVERLAP_SKILLS == {"Rain of Arrows", "Orb of Storms"}
+    for t in archetypes.load()["templates"]:
+        for st in t["stages"]:
+            names = {s["name"] for s in st["skills"]}
+            assert names - kindler.OVERLAP_SKILLS, (t["id"], st["id"])
+
+
 # --- PoB XML -------------------------------------------------------------------
 
 def test_compose_xml_uses_the_export_ids_and_cumulative_nodes():

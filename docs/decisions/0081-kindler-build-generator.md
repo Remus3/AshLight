@@ -503,3 +503,20 @@ allows_unique; decision 0115.
 - Reverses if: Path of Building changes the formula or the support cost, the
   export states finished requirement numbers (then those are used), or a
   picked attribute leaves a planned gem unusable in game.
+
+## Amendment 2026-12-24 (KINDLER-RAIN-OVERLAP)
+
+- Decision: Rain of Arrows and Orb of Storms are never scored as the main
+  skill (kindler.OVERLAP_SKILLS). They stay in the plan's gems and in the
+  composed XML. SCORE_RULES is 3, so a stored score from before shows no
+  numbers until the next Generate.
+- Why: Path of Building scores Rain of Arrows as a hit every 0.12 s, and
+  Orb of Storms as one hit per cast though its data gives a bolt every 4 s.
+  Neither number compares with another skill's.
+- Alternative: mark the score. Rejected: a marked score would still rank the
+  class and still lead; it needs new player words for a number AshLight
+  cannot vouch for.
+- A stage whose skills are all on the list gives no scored candidate (the
+  result reads as not scored); a test keeps every authored stage from that.
+- Reverses if: a PoB pin scores either skill by its real hit rate, or a
+  live comparison shows the number is close.

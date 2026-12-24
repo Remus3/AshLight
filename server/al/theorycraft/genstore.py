@@ -62,7 +62,7 @@ RESULT_FIELDS = ("template", "at", "dps", "ehp", "partial", "scored", "stale", "
 # rule, a template's route or its gear changes what a score means
 # (tests/test_kindler_truth.py); a stored score with a lower number, or none
 # (v0.10.0 and before), shows no numbers until the next Generate.
-SCORE_RULES = 2
+SCORE_RULES = 3
 MAX_RULES = 9999
 MAX_VARIANT = 7  # decision 0096: the best row's main skill index (0-based)
 

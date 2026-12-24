@@ -103,6 +103,11 @@ QUEST_REWARDS = (
     ("questInterlude 2Khari CrossingMolten Shrine", 61),
     ("questInterlude 3Kriar VillageLythara", 61),
 )
+# KINDLER-RAIN-OVERLAP (decision 0081 amendment 2026-12-24): skills whose
+# one PoB hit does not stand for the skill (Rain of Arrows: a hit every
+# 0.12 s; Orb of Storms: one hit per cast, a bolt every 4 s in its data).
+# Their numbers cannot be ranked against other skills.
+OVERLAP_SKILLS = frozenset({"Rain of Arrows", "Orb of Storms"})
 BAND_SIZE = 10
 BAND_ALL = "all"
 DEFENCE = {"life": "life", "energy_shield": "es", "hybrid": "hybrid"}
@@ -309,7 +314,8 @@ def spot(templates, here):
 
 def candidates(templates, cls, toggles, here, limit=MAX_CANDIDATES):
     """[{"template", "variant", "stage", "skill"}] in candidate order, at
-    most `limit`. Variant i scores skill i of the stage as the main skill."""
+    most `limit`. Variant i scores skill i of the stage as the main skill;
+    a skill on OVERLAP_SKILLS is never the main skill."""
     out = []
     for _n, t in ordered_templates(templates, cls, toggles):
         si = stage_index(t, here)
@@ -317,6 +323,8 @@ def candidates(templates, cls, toggles, here, limit=MAX_CANDIDATES):
         for vi, sk in enumerate(skills or [None]):
             if len(out) >= limit:
                 return out
+            if sk and sk["gem"]["name"] in OVERLAP_SKILLS:
+                continue
             out.append({"template": t, "variant": vi, "stage": si,
                         "skill": sk["gem"]["name"] if sk else None})
     return out
@@ -544,7 +552,8 @@ def _generate(templates, cls, toggles, key, here, inputs, calc, clock, budget_s,
         return unscored(templates, cls, toggles, key, here, NO_TREE)
     cands = candidates(templates, cls, toggles, here, limit)
     if not cands:
-        return unscored(templates, cls, toggles, key, here, NO_MATCH)
+        fits = ordered_templates(templates, cls, toggles)
+        return unscored(templates, cls, toggles, key, here, NO_SCORE if fits else NO_MATCH)
     deadline = clock() + budget_s
     scored, partial, failed = [], False, 0
     for cand in cands:
