@@ -30,6 +30,7 @@ FILE_NAME = "base_items.json"
 MAX_BYTES = 64 * 1024 * 1024
 MAX_WORDS = 12
 SNAPSHOT, ADVANCED, SHAPE, AS_IS = "snapshot", "advanced", "shape", "as-is"
+STORED = "stored"  # a worn item's own record of its base (item.BASE_LINE)
 QUALITY_WORDS = ("Superior", "Exceptional")
 EXPLICIT_SECTIONS = ("explicit", "desecrated", "fractured")
 _OF_RE = re.compile(r"\s+of\s+", re.I)

@@ -20,5 +20,11 @@ changes the card's word, head or overlay line.
 - `Against your build's plan: you can't use this item yet.` (later)
 - `Against your build's plan: your main skill can't use this item.` (unusable)
 
+An item worn since before AshLight kept everything about it
+(`server/al/theorycraft/cardparts/wornolder.py`):
+
+- `For firmer answers, check each item you wear again and press "I wear this".` (`OLDER_NOTE`; one dashboard note, on the first such card ever)
+- `Both items are compared at the quality they have now.` (`AS_FILED_NOTE`; ends the Path of Building sentence in place of the quality note)
+
 `{name}` is the planned item's name, else its base, cut at 40 characters,
 else `an unnamed item`.

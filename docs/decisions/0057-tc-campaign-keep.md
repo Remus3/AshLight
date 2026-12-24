@@ -153,30 +153,43 @@ Decision (it replaces items 3 to 5 above where they differ):
    its family `need`; without `min` it is a presence check. A strong line
    needs the level, so an unknown level reads "level unknown" there too.
 
+10. No minimum exceeds the best roll of any class in its family at any level
+   where the line can roll (adjudicated; it may move one further than a tier).
+   So a best possible roll never reads "low rolls". The cap is per check: a
+   top roll of a weaker element can still read low.
+11. "Low rolls" needs a counted line on the item (a listed line, a band line
+   or a resistance); otherwise the answer is "no key lines".
+12. A family with armour or belt classes must use the bands: such a table is
+   refused, and the answer gives no Vendor without bands and a level.
+
 Minimums, bands 1-15 / 16-32 / 33-52 / 53+. Each is the low roll of the best
 tier whose level is at most 8 / 16 / 33 / 46, re-read by the builder from the
 pinned Path of Building v0.26.0 src/Data/ModItem.lua on 2026-12-24:
 
-- more spell damage: wand 24 / 27 / 32 / 37, staff 38 / 44 / 51 / 58;
+- more spell damage: wand 23 / 27 / 32 / 37, staff 37 / 44 / 51 / 58;
 - increased spell or elemental damage: wand 35 / 45 / 55 / 65, staff 69 / 89 /
   109 / 129 (rows of the data that no longer roll, for older items);
 - gain as extra: wand 13 / 16 / 19 / 22, staff 26 / 31 / 37 / 43;
 - cast speed: wand 9 / 13 / 16 / 19, staff 14 / 19 / 24 / 29;
-- attack weapons: physical damage 50 / 65 / 85 / 110, attack speed 5 / 8 /
-  14 / 20, added damage 5 / 8 / 12 / 18;
-- skill levels 1 / 1 / 2 / 2;
+- attack weapons: physical damage 49 / 65 / 85 / 110, attack speed 5 / 8 /
+  14 / 17, added damage 3.5 / 8 / 12 / 18, skill levels 1 / 1 / 1 / 2;
+- wand and staff skill levels 1 / 1 / 2 / 2;
 - focus and quiver, moved one tier down in the last three bands because their
   measured Keep shares were under the target: focus more spell damage 10 /
   10 / 13 / 16, increased 35 / 35 / 45 / 55, extra 13 / 13 / 16 / 19, cast
-  speed 9 / 9 / 13 / 16; quiver added damage 5 / 5 / 8 / 12, attack speed 5 /
-  5 / 5 / 8; both skill levels 1 / 1 / 1 / 2.
+  speed 9 / 9 / 13 / 16; quiver added damage 3.5 / 5 / 8 / 12, attack speed
+  5 / 5 / 5 / 8; both skill levels 1 in every band.
+
+Item 10 lowered nine rows: wand and staff more spell damage, physical damage
+and added damage in the first band, and attack speed and skill levels.
+tools/level_rules_share.py caps() recomputes the caps from the pinned data.
 
 Where the ruled number is a rounding and the data differs: added damage is
 one row for all elements (one-hand 4.5-7 / 8-10.5 / 11-18.5 / 14-28 by
-element, two-hand up to 37 in the last band); attack speed tops out at 17,
-not 20, on bows, crossbows and traps; skill levels first roll on attack
-weapons in the third band (one-hand 1 then 2, two-hand and crossbow 2 then
-3); "all Spell Skills" on a wand is 1 / 1 / 1 / 2, one school on a staff 1 /
+element, two-hand up to 37 in the last band); bows, crossbows and traps have
+no attack speed tier over 17 to 19; skill levels first roll on attack weapons
+late in the second band (one-hand 1 then 2, two-hand and crossbow 2 then 3);
+"all Spell Skills" on a wand is 1 / 1 / 1 / 2, one school on a staff 1 /
 1 / 2 / 3; quiver levels are 1 in every band.
 
 Choices left open by the rulings (ruled by the builder):
@@ -205,14 +218,14 @@ up); tests/test_level_rules_share.py guards the shares.
 
 - 401 uniques, level 21: before Vendor 373, Keep 28; now Can't tell 401.
 - Weapons, foci and quivers before: Vendor 98 to 100 percent; now never.
-- Rare Keep, flat tiers / low tiers: attack weapons and quivers 24 / 10,
+- Rare Keep, flat tiers / low tiers: attack weapons and quivers 25 / 11,
   wands, staves and foci 26 / 20, armour 13 / 7, belts 3 / 2, rings 32 / 22,
   shields 20 / 14 percent.
 - Rare armour now: Can't tell 71, Keep 13, Vendor 16 percent (belts 73 / 3 /
   24). White: Vendor 96 percent on armour and 91 on belts from level 16 (the
   rest have a base line that counts), 0 below.
 
-Outside the ruling's targets: some rare one-hand weapons and bows (Keep 17-19,
+Outside the ruling's targets: some rare one-hand weapons and bows (Keep 18-19,
 target 20-65); rare armour and belts (Keep 35-55, Can't tell
 35-60) and magic armour and belts (Keep 10-35; measured 0 to 2, since two
 thresholds are needed and a magic item has at most two lines). Moving every

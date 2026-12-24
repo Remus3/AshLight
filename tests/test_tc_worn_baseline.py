@@ -301,5 +301,6 @@ def test_the_plan_line_covers_the_verdicts_that_report_no_comparison(verdict, wa
 def test_the_copy_sheet_lists_every_plan_note():
     sheet = (Path(__file__).resolve().parents[1] / "docs/design/copy/wornplan.md").read_text(
         encoding="utf-8")
-    for line in (*wornplan.PLAN_NOTE.values(), wornplan.UNNAMED):
+    for line in (*wornplan.PLAN_NOTE.values(), wornplan.UNNAMED, wornplan.OLDER_NOTE,
+                 wornplan.AS_FILED_NOTE):
         assert f"`{line}`" in sheet, line

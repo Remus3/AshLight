@@ -43,6 +43,9 @@ LABEL_MAX = 16  # "Keep - <label>" fits 26
 NOTABLE_LABEL_MAX = 13  # "Can't tell - <label>" fits 26
 VENDOR_SLOTS = frozenset(("Helmet", "Body Armour", "Gloves", "Boots", "Belt"))
 WHITE_VENDOR_LEVEL = 16  # below it any white base may beat an empty slot
+# their classes: without the level bands nothing would stop a wrong Vendor
+VENDOR_CLASSES = {"helmet", "helmets", "body armour", "body armours", "glove", "gloves",
+                  "boot", "boots", "belt", "belts"}
 VENDOR_RARITIES = frozenset(("NORMAL", "MAGIC", "RARE"))
 TEXT_MAX = 200
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -134,6 +137,8 @@ def _families(rows, bands):
                 and all(isinstance(n, int) and not isinstance(n, bool) and n > 0
                         for n in need.values())):
             raise ValueError(f"{where} need is not a count for MAGIC and RARE")
+        if VENDOR_CLASSES & set(classes) and not fam["bands"]:
+            raise ValueError(f"{where} has armour or belts without bands")
         out.append({"id": fam["id"], "classes": classes, "bands": fam["bands"],
                     "checks": cleaned, "need": need})
     return out
@@ -370,7 +375,8 @@ def verdict(doc, level, item_class, slots, rarity, stats, own=None, unread=False
         if listed and not strong:
             out["best"] = {k: listed[0][k] for k in ("key", "have", "min")}
     slots = slots or ()
-    can_vendor = bool(slots) and set(slots) <= VENDOR_SLOTS and rarity in VENDOR_RARITIES
+    can_vendor = (family["bands"] and band is not None and bool(slots)
+                  and set(slots) <= VENDOR_SLOTS and rarity in VENDOR_RARITIES)
     if white and bonus and band is None:
         return answer("cant_tell", "bonus")
     if band is None and (family["bands"] or (need_lines is not None and not white)):
@@ -409,6 +415,6 @@ def verdict(doc, level, item_class, slots, rarity, stats, own=None, unread=False
         return answer("cant_tell", "plain")
     if can_vendor:
         return answer("vendor", "count")
-    if family["bands"] and (need_lines is None or out["nearest"]):
+    if family["bands"] and (out["nearest"] or combined_res(totals) > 0):
         return answer("cant_tell", "low")
     return out

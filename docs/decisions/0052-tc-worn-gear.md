@@ -168,3 +168,42 @@ build gets, and a weapon's or armour's base numbers are most of its worth.
 Reverses if: a stored number is shown to identify an item or a player, a
 damage line shape is lost on the way through the store, or players file
 items by mistake from cards with no comparison.
+
+## Amendment 2026-12-24 (BUILD-NUMBERS-TRUTH)
+
+Decision:
+
+1. An entry also keeps: the state (corrupted, twice corrupted, mirrored,
+   sanctified, unmodifiable), the number of rune sockets, the property lines
+   "printed" does not hold (a granted skill, charm slots, critical hit
+   chance, a catalyst's quality) and the lines the parser could not read (a
+   ward value, a modifier with no number). This replaces the 2026-12-23
+   amendment's "numbers only" for those lines: they are the item's own
+   printed words, like its modifiers. Still never kept: the item's name, the
+   raw text, requirements, item level and note.
+2. The rebuilt text prints them, so the parser and Path of Building read the
+   same item back. Without them a corrupted item was raised in quality, and
+   a wand lost its skill, when compared with itself.
+3. A field an entry lacks is unknown, never "none". A bad value, a modifier
+   that did not fit, or as many unread lines as the parser takes leaves the
+   field out. `Baseline.complete(slot)` is True only with all four; the
+   "better in everything" answer and the armour tie need it. The schema
+   stays 1.
+4. The first card ever that meets an older entry says once: check each item
+   you wear again and press "I wear this". The file remembers that it was
+   said ("told"). It is not repeated.
+5. Known limit: a unique that grants two skills keeps the last one.
+
+Alternatives: drop older entries (the player loses their worn set without a
+word); read a missing field as "none" (a firm answer from a guess); a Checks
+row until every slot is filed again (nagging).
+
+Why: an item can only be called no worse than another when both are known.
+
+Reverses if: a kept line is shown to identify an item or a player, or a
+kept line breaks the way back through the parser.
+
+The stored base of a magic or white item is final: the rebuilt text marks its
+one name line as the base alone, so no reader strips a word from it again
+("Makeshift Crossbow" read back as "Crossbow" while web data was off). Only the
+snapshot base list may still correct it.

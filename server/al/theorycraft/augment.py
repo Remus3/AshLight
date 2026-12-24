@@ -111,13 +111,18 @@ def keys_for(parsed):
     return CLASS_KEYS.get(c)
 
 
-def free_socket(parsed):
-    """True when the Sockets line names more sockets than the item has rune
-    lines (a free socket is possible; see the module text)."""
+def free_sockets(parsed):
+    """How many more sockets the Sockets line names than the item has rune
+    lines (at least that many are free; see the module text)."""
     sockets = getattr(parsed, "rune_sockets", 0) or 0
     filled = sum(1 for m in getattr(parsed, "mods", ()) or ()
                  if getattr(m, "section", None) in FILLED_SECTIONS)
-    return sockets > filled
+    return max(0, sockets - filled)
+
+
+def free_socket(parsed):
+    """True when a free socket is possible."""
+    return free_sockets(parsed) > 0
 
 
 def room(parsed):

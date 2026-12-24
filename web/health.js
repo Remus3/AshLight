@@ -217,7 +217,7 @@
     });
     card.nums = S.rowPager(doc, {
       label: "numbers", size: NUM_SIZE, sizeClass: klass,
-      empty: function () { return card.loaded ? "No numbers saved in this build." : EMPTY; }
+      empty: function () { return card.loaded ? "No numbers for this build here." : EMPTY; }
     });
     var nextSlot = doc.getElementById("next-list");
     var numSlot = doc.getElementById("def-list");

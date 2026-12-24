@@ -13,7 +13,8 @@ ascendancy, the weapon or a guess: anything unclear keeps the defaults.
   hot-reloaded, one shared parse, None without a snapshot.
 - choose(build, index): the basis, JSON-ready:
   {"basis": "spell" | "attack" | None, "skill": the gem's name,
-   "elements": [...], "tags": [...], "why": None or a WHYS code}.
+   "elements": [...], "tags": [...], "why": None or a WHYS code}, and with
+  a basis "idle": idle_kinds(), for evaluate's unscored lines.
 - apply(doc, choice): a copy of a full weights document with the profile's
   rows. A row the player changed, added or removed always wins. With basis
   None the copy equals the document.
@@ -188,6 +189,22 @@ def _is_utility(row):
         "travel" in tags and ATTACK not in tags and not tags & set(ELEMENTS))
 
 
+def idle_kinds(build, idx):
+    """The kinds of lines no enabled gem of the build can use, of "minion",
+    "allies" and "trap"; [] as soon as one gem is not known."""
+    tags = set()
+    for group in build.skills:
+        for gem in group.gems if group.enabled else ():
+            if not gem.enabled:
+                continue
+            found = _rows_of(gem, idx)
+            if not found:
+                return []
+            tags.update(*(r["tags"] for r in found))
+    out = [] if tags & {"minion", "companion"} else ["minion", "allies"]
+    return out if "trap" in tags else out + ["trap"]
+
+
 def _choice(why=None, basis=None, row=None):
     tags = row["tags"] if row else frozenset()
     return {"basis": basis, "skill": row["name"][:NAME_MAX] if row else None,
@@ -221,7 +238,7 @@ def choose(build, idx):
         row = rows[0]
         kinds = row["tags"] & {SPELL, ATTACK}
         if len(kinds) == 1 and "minion" not in row["tags"]:
-            return _choice(None, next(iter(kinds)), row)
+            return dict(_choice(None, next(iter(kinds)), row), idle=idle_kinds(build, idx))
         return _choice("ambiguous" if kinds else "no_kind", None, row)
     return _choice("no_kind", None, passed) if passed else _choice("no_gem")
 
@@ -270,6 +287,8 @@ def apply(doc, choice):
     for key, weight in rows(choice).items():
         if key.lower() not in mine:
             table[key] = weight
+    if choice.get("idle"):
+        out["idle"] = list(choice["idle"])
     return out
 
 

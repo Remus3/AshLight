@@ -174,3 +174,11 @@ Alternatives: raise the bound or the ceiling, or mark the scan slow
 Reverses if: the loop body fails on a quiet machine with only this diff
 applied, or on a quiet main (then a regression row and a bisect), or the
 import scan reds again with another failure text.
+
+## Amendment 2026-12-24 (decision 0117 point 3)
+
+The ruling above stands for the reds it names. From now on a timing red in the
+loop's own gate is not called load noise by reading: it is rescued only when
+its recorded reason is a proven time limit and the test then passes alone 3
+times on the same tree. A memory, soak or value red gets no second look and
+stays red until its cause is found.

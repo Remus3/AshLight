@@ -23,7 +23,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 import tc_pin  # noqa: E402
 
 from server.al import exepin, logs, prio  # noqa: E402
-from server.al.theorycraft import bridge, calcwire  # noqa: E402
+from server.al.core import Core  # noqa: E402
+from server.al.theorycraft import bridge, calcwire, codec, model  # noqa: E402
+from tc_eval_fixtures import ADVANCED_RING, EVAL_BUILD_XML, RARE_GLOVES  # noqa: E402
 import tc_live_util  # noqa: E402
 from tc_live_util import LIVE_CALC  # noqa: E402
 
@@ -177,6 +179,364 @@ def test_crash_restarts_and_replays_build_and_items(tmp_path):
         assert _starts(marker) == 2
     finally:
         b.close()
+
+
+def test_crash_replays_the_raised_gear_and_a_new_build_drops_it(tmp_path):
+    """BUILD-NUMBERS-TRUTH: a restart mid comparison never mixes a raised
+    item with gear loaded as it is."""
+    b, _ = _fake(tmp_path)
+    try:
+        b.load_build("<PathOfBuilding2/>")
+        assert b.raise_gear_quality() == 2
+        b._proc.kill()
+        b._proc.wait(5)
+        assert b.outputs(["Raised"]) == {"Raised": True}
+        b.load_build("<PathOfBuilding2/>")
+        b._proc.kill()
+        b._proc.wait(5)
+        assert b.outputs(["Raised"]) == {}
+    finally:
+        b.close()
+
+
+# --- a request that did not end cleanly never changes a later answer -------
+# (BUILD-NUMBERS-TRUTH). The fake's Life is 1000 for a build, 10 more for each
+# swapped-in item and 2000 for a "broken" build; calcwire maps it to "ehp".
+
+class _Xml:
+    def __init__(self, raw_xml, gear=None):
+        self.raw_xml, self.gear = raw_xml, gear
+
+
+WORN = _Xml("<PathOfBuilding2/>")
+
+
+def test_a_failed_build_load_never_answers_for_the_build_before(tmp_path):
+    b, _ = _fake(tmp_path)
+    try:
+        calc = calcwire.make_calc(lambda: b)
+        assert calc(WORN, {})["ehp"] == 1000
+        with pytest.raises(bridge.BridgeError):
+            calc(_Xml("<broken/>"), {})
+        assert calc(WORN, {})["ehp"] == 1000
+        with pytest.raises(bridge.BridgeError):
+            calc(_Xml("<broken/>"), {})
+        assert calc.raw(WORN, ["Life"]) == {"Life": 1000}
+    finally:
+        b.close()
+
+
+def test_a_failed_quality_raise_never_reaches_the_build_view(tmp_path):
+    b, _ = _fake(tmp_path)
+    try:
+        calc = calcwire.make_calc(lambda: b)
+        half = _Xml("<halfraise/>", gear={"Belt": object()})
+        with pytest.raises(bridge.BridgeError):
+            calc(half, {})
+        assert calc.raw(half, ["Raised"]) == {}
+    finally:
+        b.close()
+
+
+def test_a_timed_out_swap_never_reaches_the_next_read(tmp_path):
+    """Guards behaviour that was right before BUILD-NUMBERS-TRUTH too: a
+    time-out kills the process and the next calc loads its build again."""
+    b, marker = _fake(tmp_path)
+    try:
+        calc = calcwire.make_calc(lambda: b)
+        assert calc(WORN, {})["ehp"] == 1000
+        b.timeout = 0.5
+        with pytest.raises(bridge.BridgeTimeout):
+            calc(WORN, {"Belt": "one", "Helmet": "hang"})
+        b.timeout = 10.0
+        assert calc(WORN, {})["ehp"] == 1000
+        assert _starts(marker) == 2
+    finally:
+        b.close()
+
+
+def test_another_calc_on_the_same_process_leaves_no_item_behind(tmp_path):
+    b, _ = _fake(tmp_path)
+    try:
+        one, two = calcwire.make_calc(lambda: b), calcwire.make_calc(lambda: b)
+        assert one(WORN, {})["ehp"] == 1000
+        assert two(WORN, {"Belt": "new"})["ehp"] == 1010
+        assert one(WORN, {})["ehp"] == 1000
+    finally:
+        b.close()
+
+
+def test_two_calcs_never_mix_their_steps_on_one_process(tmp_path):
+    """The first calc is held between its load and its read while the second
+    one wants to swap an item in."""
+    b, _ = _fake(tmp_path)
+    loaded, swapped = threading.Event(), threading.Event()
+    real_outputs, real_set = b.outputs, b.set_item
+
+    def outputs(keys=None):
+        if threading.current_thread() is first:
+            loaded.set()
+            swapped.wait(0.5)  # the second calc's chance to get in between
+        return real_outputs(keys)
+
+    def set_item(text, slot=None):
+        got = real_set(text, slot=slot)
+        swapped.set()
+        return got
+
+    b.outputs, b.set_item = outputs, set_item
+    one, two = calcwire.make_calc(lambda: b), calcwire.make_calc(lambda: b)
+    box = {}
+    first = threading.Thread(target=lambda: box.update(one=one(WORN, {})), daemon=True)
+    try:
+        first.start()
+        assert loaded.wait(10)
+        assert two(WORN, {"Belt": "new"})["ehp"] == 1010
+        first.join(10)
+        assert box["one"]["ehp"] == 1000
+    finally:
+        b.close()
+
+
+def test_a_replaced_process_is_loaded_before_it_is_read(tmp_path):
+    """The shared bridge was shut down and made anew under a held calc."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    old, new = _fake(tmp_path / "a")[0], _fake(tmp_path / "b")[0]
+    now = [old]
+    try:
+        calc = calcwire.make_calc(lambda: now[0])
+        assert calc(WORN, {})["ehp"] == 1000
+        now[0] = new
+        assert calc(WORN, {})["ehp"] == 1000
+    finally:
+        old.close()
+        new.close()
+
+
+def test_a_replay_that_fails_half_way_is_not_answered_from(tmp_path, monkeypatch):
+    b, _ = _fake(tmp_path)
+    real, failed = b._send, []
+
+    def send(cmd, args, timeout):
+        if cmd == "set_item" and not failed:
+            failed.append(cmd)
+            raise bridge.BridgeError("item refused")
+        return real(cmd, args, timeout)
+
+    try:
+        b.load_build("<PathOfBuilding2/>")
+        b.set_item("one")
+        b._proc.kill()
+        b._proc.wait(5)
+        monkeypatch.setattr(b, "_send", send)
+        with pytest.raises(bridge.BridgeError):
+            b.outputs(["Life"])
+        assert b.outputs(["Life"]) == {"Life": 1010}
+    finally:
+        b.close()
+
+
+def _press_core(tmp_path, provider):
+    """A core with the fixture build, its item check on `provider`."""
+    log = tmp_path / "Client.txt"
+    log.write_bytes(b"")
+    core = Core(runtime=tmp_path / "rt", log_path=str(log), poll_s=0.05)
+    core.tc_provider = provider
+    core.builds.load_code(codec.encode(EVAL_BUILD_XML))
+    return core
+
+
+def _wait_until(done, timeout=20):
+    end = time.monotonic() + timeout
+    while not done():
+        assert time.monotonic() < end, "timed out"
+        time.sleep(0.02)
+
+
+def _ehp(core):
+    card = core.state.snapshot()["eval"]
+    assert card["calc"] == {"source": "pob", "notice": None}, card["calc"]
+    change = [c for c in card["comparisons"] if c["slot"] == card["slot"]][0]["ehp"]
+    return change["old"], change["new"]
+
+
+def test_a_press_after_a_failed_load_shows_its_own_builds_numbers(tmp_path):
+    b, _ = _fake(tmp_path)
+    p = calcwire.Provider(lambda: True, available=lambda: True, get_bridge=lambda: b,
+                          stop=b.close)
+    core = _press_core(tmp_path, p)
+    try:
+        assert p().raw(core.builds.build, ["Life"]) == {"Life": 1000}
+        other = model.parse(EVAL_BUILD_XML + "<!--broken-->")
+        with pytest.raises(bridge.BridgeError):
+            p().raw(other, ["Life"])
+        core.eval_press(RARE_GLOVES)
+        assert core.last_eval.wait(30)
+        assert _ehp(core) == (1000, 1010)
+    finally:
+        core.close()
+        b.close()
+
+
+def test_the_calc_switched_off_and_on_during_a_press(tmp_path, monkeypatch):
+    """The press is held inside its first calc call while the player turns
+    the calc off and on again and the build view reads on the new process."""
+    made, on = [], [True]
+    reached, go = threading.Event(), threading.Event()
+
+    def from_component(environ=None):
+        folder = tmp_path / f"bridge{len(made)}"
+        folder.mkdir()
+        b = _fake(folder)[0]
+        made.append(b)
+        return b
+
+    monkeypatch.setattr(bridge, "_SHARED", None)
+    monkeypatch.setattr(bridge.Bridge, "from_component", staticmethod(from_component))
+    p = calcwire.Provider(lambda: on[0], available=lambda: True)
+    core = _press_core(tmp_path, p)
+    build, seen = core.builds.build, []
+
+    def switch():
+        on[0] = False
+        assert p() is None
+        on[0] = True
+        seen.append(p().raw(build, ["Life"]))
+
+    try:
+        assert p().raw(build, ["Life"]) == {"Life": 1000}
+        real = made[0].outputs
+
+        def held(keys=None):
+            if threading.current_thread().name == "al-eval-stages":
+                reached.set()
+                go.wait(10)
+            return real(keys)
+
+        made[0].outputs = held
+        core.eval_press(RARE_GLOVES)
+        assert reached.wait(30)
+        player = threading.Thread(target=switch, daemon=True)
+        player.start()
+        player.join(1.0)  # the switch may have to wait for the call in flight
+        go.set()
+        player.join(30)
+        assert core.last_eval.wait(30)
+        assert seen == [{"Life": 1000}]
+        assert _ehp(core) == (1000, 1010)
+        # the build view never reads the item the press swapped in
+        assert p().raw(build, ["Life"]) == {"Life": 1000}
+        assert len(made) == 2
+        _wait_until(lambda: not made[0].running())  # the old one is not left behind
+    finally:
+        go.set()
+        core.close()
+        bridge.shutdown_shared()
+        for b in made:
+            b.close()
+
+
+def test_the_calc_switched_off_during_a_press_stays_off(tmp_path, monkeypatch):
+    made, on = [], [True]
+    reached, go = threading.Event(), threading.Event()
+
+    def from_component(environ=None):
+        folder = tmp_path / f"bridge{len(made)}"
+        folder.mkdir()
+        b = _fake(folder)[0]
+        made.append(b)
+        real = b.outputs
+
+        def held(keys=None):
+            if threading.current_thread().name == "al-eval-stages" and not reached.is_set():
+                reached.set()
+                go.wait(10)
+            return real(keys)
+        b.outputs = held
+        return b
+
+    monkeypatch.setattr(bridge, "_SHARED", None)
+    monkeypatch.setattr(bridge.Bridge, "from_component", staticmethod(from_component))
+    p = calcwire.Provider(lambda: on[0], available=lambda: True)
+    core = _press_core(tmp_path, p)
+    try:
+        core.eval_press(RARE_GLOVES)
+        assert reached.wait(30)
+        on[0] = False
+        t0 = time.monotonic()
+        assert p.reap() is True  # the core's tick: it never waits for the call
+        assert time.monotonic() - t0 < 1.0
+        go.set()
+        assert core.last_eval.wait(30)
+        assert core.state.snapshot()["eval"]["calc"] == {"source": "weights", "notice": "off"}
+        _wait_until(lambda: not made[0].running())
+        assert len(made) == 1 and not p.running()
+    finally:
+        go.set()
+        core.close()
+        bridge.shutdown_shared()
+        for b in made:
+            b.close()
+
+
+def test_a_stop_does_not_wait_for_a_long_call(tmp_path, monkeypatch):
+    b, marker = _fake(tmp_path, timeout=60.0)
+    monkeypatch.setattr(bridge, "RETIRE_WAIT_S", 0.2)
+    errors = []
+
+    def swap():
+        try:
+            calcwire.make_calc(lambda: b)(WORN, {"Helmet": "hang"})
+        except bridge.BridgeError as exc:
+            errors.append(exc)
+
+    caller = threading.Thread(target=swap, daemon=True)
+    try:
+        caller.start()
+        _wait_until(lambda: b.changes == 2 and b.running())
+        time.sleep(0.2)
+        t0 = time.monotonic()
+        b.retire()
+        caller.join(10)
+        assert not caller.is_alive() and time.monotonic() - t0 < 10
+        assert len(errors) == 1 and not b.running() and _starts(marker) == 1
+    finally:
+        b.close()
+
+
+@pytest.mark.parametrize("second,stops", [(ADVANCED_RING, True), (RARE_GLOVES, False)])
+def test_a_new_item_does_not_wait_for_the_old_items_probes(tmp_path, second, stops):
+    """On a slow machine the rest of the first item's probes can take tens
+    of seconds. Another item stops them before their next call; the same
+    item pressed again lets them finish, because it reuses them."""
+    calls, reached, go = [], threading.Event(), threading.Event()
+
+    def calc(build, swaps):
+        calls.append(dict(swaps))
+        if len(calls) == 4:  # base, swap, probe base, then the first probe
+            reached.set()
+            go.wait(10)
+        return {"dps": 100.0 + len(calls), "ehp": 1000.0}
+
+    core = _press_core(tmp_path, calcwire.Provider(lambda: False))
+    core.tc_calc = calc
+    try:
+        core.eval_press(RARE_GLOVES)
+        assert reached.wait(30)
+        core.eval_press(second)
+        go.set()
+        assert core.last_eval.wait(30)
+        later = [s for s in calls[4:] if "Gloves" in s]
+        if stops:
+            assert later == []
+        else:
+            assert len(later) > 1
+        card = core.state.snapshot()["eval"]
+        assert card["calc"]["source"] == "pob" and "stage" not in card["parts"]
+    finally:
+        go.set()
+        core.close()
 
 
 def test_new_build_drops_old_items_from_replay(tmp_path):

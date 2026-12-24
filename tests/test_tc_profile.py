@@ -110,7 +110,8 @@ def test_the_first_enabled_active_gem_decides():
                _gem("Example Shot", GEM + "SkillGemExampleShot"))
     got = profile.choose(b, INDEX)
     assert got == {"basis": "spell", "skill": "Example Bolt", "elements": ["lightning"],
-                   "tags": ["projectile", "spell"], "why": None}
+                   "tags": ["projectile", "spell"], "why": None,
+                   "idle": ["minion", "allies", "trap"]}
     json.dumps(got)
 
 
@@ -456,3 +457,16 @@ def test_the_decision_quotes_the_committed_agreement():
         ("attack", False, "helpful"): (61, 71), ("attack", True, "helpful"): (62, 74),
         (None, False, "all"): (34, 34), (None, False, "helpful"): (50, 50)}
     assert builds[("mace15/Weapon 1", "helpful")] == (68, 60)
+
+
+def test_idle_kinds_need_every_gem_known_and_none_that_uses_the_line():
+    bolt = _gem("Example Bolt", GEM + "SkillGemExampleBolt")
+    assert profile.idle_kinds(_build(bolt), INDEX) == ["minion", "allies", "trap"]
+    minion = _build(bolt, _gem("Example Bones", GEM + "SkillGemExampleBones"))
+    assert profile.idle_kinds(minion, INDEX) == ["trap"]
+    unknown = _build(bolt, _gem("No Such Gem", GEM + "SkillGemNoSuchGem"))
+    assert profile.idle_kinds(unknown, INDEX) == []
+    # only with a spell or attack basis, and never a weight
+    assert "idle" not in profile.choose(None, INDEX)
+    doc = profile.apply(wm.defaults(), profile.choose(_build(bolt), INDEX))
+    assert doc["idle"] == ["minion", "allies", "trap"]

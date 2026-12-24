@@ -218,3 +218,17 @@ Why. Neither row's work does the other's.
 
 Reverses if: the lane seeding stops copying the local settings, or GP-08's
 work comes to cover lane worktrees.
+
+## Amendment 2026-12-24 (decision 0117)
+
+- A requested dive waits at 85 percent of the runs cap (was 60). Reverses if:
+  row or order work is refused at the cap.
+- pob.codes: an interactive session may read robots.txt and then the terms
+  page, once, through tools/webfetch.py. It uses the one local extra-host
+  slot, one host at a time (pob.codes, then api.pob.codes for its robots file
+  only), and clears the slot afterwards. If either text forbids the use, row
+  TC-URL-POBCODES closes as rejected. If there are no terms, the record says
+  so and does not call it permission. Reverses if: the site objects.
+- Peer tool B's host is not read again; its robots file names ClaudeBot. The
+  findings already made stay. Reverses if: its robots file or terms permit
+  it, or the operator rules so.

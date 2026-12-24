@@ -309,7 +309,7 @@ class Core:
         # a ready table bumps the build view (no click)
         self.pob_outputs = pobout.OutputsCache(
             lambda: self.tc_calc if self.tc_calc is not None else self.tc_provider(),
-            health.CALC_KEYS + skillsplit.KEYS, on_ready=self._outputs_ready)
+            health.VIEW_KEYS + skillsplit.KEYS, on_ready=self._outputs_ready)
         self.builds.calc_outputs = self.pob_outputs.get
         # AREA-AUDIT P7-5: the calc switch apart from "table ready", so the
         # card never says "once the calc is on" while it is on and pending
@@ -591,7 +591,11 @@ class Core:
     def _outputs_ready(self):
         """A new PoB output table for the loaded build: the build view is
         read again (the state's build summary gets a new calc_rev). AREA-AUDIT
-        P7-4: the bump runs under the state lock (no read-then-write here)."""
+        P7-4: the bump runs under the state lock (no read-then-write here).
+        BUILD-NUMBERS-TRUTH: a followed tree takes them as its stats first."""
+        self.builds.take_outputs()
+        # also when a build view took them first (it tells nobody)
+        self.state.set_campaign(facts=campaign.build_facts(self.builds.build))
         self.state.bump_calc_rev()
 
     def tick_build(self):

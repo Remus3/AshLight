@@ -634,7 +634,7 @@ Red (`status-bad`) is reserved for failures and deaths. Do not use red for
 | In a map / zone | zone, time in zone, level, deaths | strip G: zone, level, deaths, session |
 | Entering a guided campaign zone (OVL-ZONE-CARD) | zone card in the card slot for 12 s, only into a free slot (setting "Zone guide on the overlay": On entry, the default, or Always; not under Never) | the zone guide in context region C |
 | Closing an act split (OVL-ACT-CARD) | act card for 12 s (`<act> done`, the split time, the gap to the best saved run while run history is on); it drops that entry's zone card | Acts card (Run tab) |
-| Level-up unlocks gems of the loaded build (TC-GEM-UNLOCK) | gem card for the card time (`Gem usable at level <n>` or `<n> gems usable at level <n>`, then the names), after the zone and act cards and while no open trade takes the slot, under parts.moment; a press, a new game run or the end of its card time drops it | the `Level <n> makes <names> usable` row in Recent (Run tab); the `Gem usable now: <name>` steps on the Progression next-up strip |
+| Level-up (LEVELUP-OVERLAY-LINE, TC-GEM-UNLOCK) | one card for the card time from the level-up line: the passive the Kindler plan in use puts this point in and the plan gems the level opens (`Level <n>`, `Passive: <name>`, `Gem: <name>`), or either alone (gems alone keep the gem card's lines: `Plan gem at level <n>`, then the names); no card with neither, and no passive for a pasted build. It comes after the zone and act cards, only while no open trade takes the slot and the character is not in doubt, under parts.moment; a press, a new game run or the end of its card time drops it | the `Level <n> opens your plan's <names>` row in Recent (Run tab); Next up on Play and the Progression page, with the passive, its aim and the gems |
 | In town or hideout | zone with "(HO)" tag; trade card if any | context region C in town mode, the feed |
 | Trade request arrives | the newest open trade card (who, what, price, where; "+N more" for the rest) | a one-line trade row in feed T with its own Dismiss (plus "Dismiss all" from 2 open requests); all 5 open requests show |
 | Died | deaths count changes; no flash, no pop-up; while the opt-in guide line holds line 2, the level and deaths text come back for 20 s | the death row in feed T; the Deaths card (Run tab: newest first, local time, zone and level) |
@@ -656,10 +656,12 @@ Progressive disclosure (source 9; TD-17): the overlay holds the 2-line
 HUD plus one card slot. Its holder is, first match: the press card (item
 check, price or merged), the Settings sample card (10 s, only on its
 button), the newest open trade card, a zone or act card (12 s, only into
-a free slot; it never waits and never returns), a gem unlock card (the
-card time from its level-up; it waits behind the cards before it and an
-open trade request, and a press, a new game run or the end of its card
-time drops it), the
+a free slot; it never waits and never returns), a level-up card (one per
+level-up, the card time from its log line; it waits behind the cards
+before it and an open trade request, and a press, a new game run or the
+end of its card time drops it; a new Kindler stage that brings gems of a
+passed level takes this place with its own card and card time, even right
+after a level-up), the
 key hint line, nothing (`server/al/overlayview.py` CARD_HOLDERS; the trade card is built
 on the overlay page). Everything else (history, stash coordinates in
 full, settings) lives on the dashboard. Never add a third HUD line to fit
@@ -771,6 +773,7 @@ Generation rules:
    - augment: [`docs/design/copy/augment.md`](copy/augment.md)
    - gemadvice: [`docs/design/copy/gemadvice.md`](copy/gemadvice.md)
    - gemunlock: [`docs/design/copy/gemunlock.md`](copy/gemunlock.md)
+   - levelcard: [`docs/design/copy/levelcard.md`](copy/levelcard.md)
    - buildsource: [`docs/design/copy/buildsource.md`](copy/buildsource.md)
    - setup: [`docs/design/copy/setup.md`](copy/setup.md)
    - webdata: [`docs/design/copy/webdata.md`](copy/webdata.md)
@@ -820,7 +823,8 @@ Generation rules:
    vendor head drops ", Lv <n>", the item check head rounds, then drops
    the number and keeps the slot name (CL-2; only a slot too long beside
    the verdict drops), the price line names the league only when it fits
-   and turns "About <amount>" into "~<amount>".
+   and turns "About <amount>" into "~<amount>", and a name on the level-up
+   card wraps or is cut at a word (`levelcard`).
 7. **Plurals are correct**: `1 death`, `2 deaths`, `1 level-up`.
 8. **Time words are relative on the overlay** (`3m`, `1h05m`) and local
    clock time on the dashboard (`14:05`).
@@ -856,8 +860,8 @@ Generation rules:
     shows only after the opt-in and is named before the quiet-log state.
 13. Item check card words (TC-CARD-PARTS; review TCP-8). Mark words: the
     word that pairs the verdict mark is one of `Upgrade`, `Sidegrade`,
-    `Downgrade`, `Not for this build`, `Not yet`, `Can't tell`, `Keep`,
-    `Vendor`, `Not checked`, `Risky`, `No risky mods`; a card part that
+    `Downgrade`, `Not for this build`, `Not yet`, `Can't tell`,
+    `Better numbers`, `Worse numbers`, `Keep`, `Vendor`, `Not checked`, `Risky`, `No risky mods`; a card part that
     needs a new word adds it here first. What each word claims is in the
     amendment 2026-12-23 below. Tones: the mark's tone, the
     overlay card's verdict edge, is one of `cardparts.TONES`: `upgrade`,
@@ -888,16 +892,16 @@ Generation rules:
   loaded; "Copy the item first" for an empty clipboard), the Settings
   sample card (10 s, on its button only), the newest open trade card
   ("+N more" for the rest), a zone or act card (12 s, only into a free
-  slot, never queued), a gem unlock card (TC-GEM-UNLOCK; a press drops
-  it), the key hint
+  slot, never queued), a level-up card (LEVELUP-OVERLAY-LINE; a press
+  drops it), the key hint
   line. When a holder leaves, the next
   one due comes back by itself. The card's near edge is anchored 62px
   from the window's anchored edge in every state (the 2-line HUD, 55.6px,
   plus 6), so nothing moves when line 2 changes.
 - Card time (TD-18, OVL-TD18-CARD-TIME): the press card shows for 20 s by
   default; the setting "Keep a card for" (Settings > Overlay) picks 20,
-  60 or 200 s (layout `card_s`; the default is never stored); the gem
-  unlock card keeps the same card time from its level-up. The zone
+  60 or 200 s (layout `card_s`; the default is never stored); the
+  level-up card keeps the same card time from its log line. The zone
   and act cards keep 12 s and the sample card 10 s; the trade card stays
   while its request is open; the key hint has no expiry while it is due.
 - Plate (TD-05, OVL-TD05-PLATE): `--al-plate` (86 percent by default,
@@ -932,22 +936,24 @@ Generation rules:
 - Glance rule (F-095, TD-17): a card's first line starts with its answer,
   inside the 26-character clip: the verdict word on an item check card
   (one of the section 9 rule 13 mark words: Upgrade, Sidegrade, Downgrade,
-  Not for this build, Not yet, Can't tell, Keep, Vendor, Not checked, Risky,
-  No risky mods), the price word on
+  Not for this build, Not yet, Can't tell, Better numbers, Worse numbers,
+  Keep, Vendor, Not checked, Risky, No risky mods), the price word on
   a price card (`Price:`), the buyer on a trade card (`Trade: <buyer>`),
   or one of the fixed status words of a card that has no verdict (Not an
   item, Can't compare this, Build loaded, Build not loaded, Can't check
   this item, Waystone unidentified, Copy the item first), or the gem an
   uncut gem card names (`Level <n> <kind> gem`, `Uncut <kind> gem`). A merged card starts with its item check head. A zone or act
-  card, the gem unlock card and the key hint start with their subject
-  (the zone's short, `<act> done`, `Gem usable at level <n>`, the copy that
+  card, the level-up card and the key hint start with their subject
+  (the zone's short, `<act> done`, `Level <n>` or with gems alone
+  `Plan gem at level <n>`, `New plan stage: 1 gem`, the copy that
   comes before the key).
 - Every card that leaves the overlay by itself has a dashboard twin that
   stays: the item check card and the price card (and the merged card) stay
   in the item check (region I on Play; `#eval-result`, `#price-result` on
   Build and items), the trade card in feed T (`#play-t`) while it is open
   and in Run > Recent (`#events`) after it closes, the zone card in the
-  zone guide and the act card in the Acts card. `tests/test_glance_rules.py`
+  zone guide, the act card in the Acts card and the level-up card in Next
+  up (the passive) and Run > Recent (the gems). `tests/test_glance_rules.py`
   walks every card kind the core can publish and fails when a kind has no
   twin; a card holder declares its twin (or a reason it needs none, as
   the sample card and the key hint do) where it is defined.
@@ -1113,6 +1119,10 @@ unknown, too early, unusable and not judged never share one:
 - `Not yet`: the character does not meet a requirement of the item.
 - `Can't tell`: a fact is missing or not trusted; the card always gives the
   reason, and no build caveat takes the reason's place on the overlay.
+- `Better numbers`, `Worse numbers` (added 2026-12-24, decision 0014): what
+  the scored numbers say when only a granted skill, which is not scored,
+  could turn the answer round. Not a verdict: the line names the skill
+  change, the mark is `[ ]` and the tone note, as for `Can't tell`.
 - `Keep`, `Vendor`: the levelling rule only (decision 0057).
 - `Not checked`: a kind AshLight does not judge, or not an item. It is also
   the word for a code this version does not know; such a card shows no

@@ -60,7 +60,8 @@ def test_outputs_ready_never_overwrites_a_build_loaded_meanwhile():
     st = _RacingState()
     st.set_build_info({"rev": 1, "class_name": "Old"})
     st.armed = True
-    Core._outputs_ready(types.SimpleNamespace(state=st))
+    Core._outputs_ready(types.SimpleNamespace(
+        state=st, builds=types.SimpleNamespace(build=None, take_outputs=lambda: None)))
     st.loader.join(5)
     assert st._bi["class_name"] == "New"
     assert st._bi["rev"] == 2

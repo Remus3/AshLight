@@ -1,0 +1,1 @@
+ -- done 2026-12-24 (closed, decision 0117 point 11: built, not confirmed in game; reopens on a new Refused verdict)

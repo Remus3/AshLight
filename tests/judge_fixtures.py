@@ -3,6 +3,9 @@ JUDGE, wave 83). Invented names and rolls; the line shapes follow research
 0003, the mod wordings the audited ones. No real item, nothing fetched.
 """
 
+import dataclasses
+
+from server.al.theorycraft import evaluate as ev
 from server.al.theorycraft import model
 from server.al.theorycraft import worngear as wg
 
@@ -54,9 +57,39 @@ def planned(base, *lines, req=None, rarity="RARE"):
                      + ["Implicits: 0"] + list(lines))
 
 
-def worn(tmp_path, the_build=None, **gear):
-    """A Baseline over a store holding `gear`."""
+def worn(tmp_path, the_build=None, complete=True, **gear):
+    """A Baseline over a store holding `gear`; `complete`: whether its
+    entries kept the granted skill, sockets, flags and unread lines."""
     store = wg.WornGear(tmp_path / wg.FILE_NAME)
     for slot, text in gear.items():
         assert store.wear(CHARACTER, text, slot=slot.replace("_", " "))
-    return wg.Baseline(store, CHARACTER, the_build)
+    base = wg.Baseline(store, CHARACTER, the_build)
+    if not complete:
+        base.complete = lambda slot: False
+    return base
+
+
+def as_worn(new, slot, old, the_build=None, **kw):
+    """`new` checked against the whole text of `old` worn in `slot`: what a
+    store that keeps every fact gives back, whatever this store keeps."""
+    held = dataclasses.replace(wg.as_item(wg.entry_of(old)), text=old)
+    base = wg.Baseline(None, CHARACTER, the_build)
+    base.worn = lambda s: held if s == slot else None
+    base.complete = lambda s: s == slot
+    return check(new, the_build, base, **kw)
+
+
+def check(text, the_build=None, base=None, **kw):
+    return ev.evaluate(text, the_build, baseline=base, **kw)
+
+
+class CountingCalc:
+    def __init__(self, dps=100.0, unusable=False):
+        self.calls, self.dps, self.unusable = 0, dps, unusable
+
+    def __call__(self, the_build, swaps):
+        self.calls += 1
+        out = {"dps": self.dps if swaps else 100.0, "ehp": 1000.0}
+        if self.unusable and any("Checked" in t for t in swaps.values()):
+            out["weapon_unusable"] = {"skill": "Example Shot"}
+        return out

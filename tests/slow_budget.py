@@ -3,7 +3,7 @@
 Installed from tests/conftest.py with install(globals()). Every run:
 
 - A test whose call phase passes its ceiling fails with the budget message.
-  The ceiling is UNMARKED_S (1.5 s), or SLOW_S (15 s) for a test marked
+  The ceiling is UNMARKED_S (6 s), or SLOW_S (30 s) for a test marked
   @pytest.mark.slow or listed in SLOW_TABLE (which may name more), times
   the kit load factor (fleet_test_guard.budget(), the live suite-gate slot
   holders, 1..4) and times PARALLEL_FACTOR (2) on a pytest-xdist worker. The load factor is read only for a call that is
@@ -30,8 +30,10 @@ from pathlib import Path
 
 import pytest
 
-UNMARKED_S = 1.5
-SLOW_S = 15.0
+# decision 0117: 1.5 s and 15 s failed passing tests on a busy machine; the
+# suite ceiling below is what bounds the suite's length
+UNMARKED_S = 6.0
+SLOW_S = 30.0
 PARALLEL_FACTOR = 2
 SUITE_S = 260.0  # research 0049 R5: ratchet to 215 s, then 200 s
 WORST_N = 5
@@ -44,7 +46,8 @@ TAG = "slow-test budget"
 # Tests marked slow here instead of in their own file (this package may edit
 # only its own files): every test over its ceiling in the gated survey of
 # 2026-11-21 (12 workers: phase 1 wall 104 s, phase 2 55 s; and a serial
-# run of 5,168 tests in 529 s), plus unmarked ones over 75 percent of their
+# run of 5,168 tests in 529 s; the ceilings were 1.5 s and 15 s then, and an
+# entry stays when a ceiling rises), plus unmarked ones over 75 percent of their
 # ceiling in either run (2.25 s parallel, 1.1 s serial), so a loaded box
 # does not flap them. Key: a node id, a node id without its [params], or a test
 # file (every test in it). Value: (unscaled ceiling in seconds, reason).

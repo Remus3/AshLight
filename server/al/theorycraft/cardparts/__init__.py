@@ -23,7 +23,7 @@ A later feature adds ONE module to this package and edits nothing else
     Notes are dashboard lines; they never reach the 3-line overlay card.
   - word: the word that pairs the verdict mark (design 0001 section 9:
     Upgrade, Sidegrade, Downgrade, Not for this build, Not yet, Can't tell,
-    Keep, Vendor, Not checked, Risky, No risky mods, or a new word added to
+    Better numbers, Worse numbers, Keep, Vendor, Not checked, Risky, No risky mods, or a new word added to
     section 9 first). The words, codes and tones live in text/itemcheck.py.
   - tone: the mark's tone, the overlay card's verdict edge; one of TONES.
     A tone is honoured only together with a new word (colour is never

@@ -71,7 +71,8 @@ def other_word(source):
 
 # a defence code: (short word, name)
 DEFENCES = {"armour": ("Armour", "Armour"), "evasion": ("Evasion", "Evasion"),
-            "es": ("ES", "Energy shield"), "spirit": ("Spirit", "Spirit")}
+            "es": ("ES", "Energy shield"), "spirit": ("Spirit", "Spirit"),
+            "block": ("Block", "Block chance")}
 ROLLS = {"better": "Nothing on it is worse", "worse": "Nothing on it is better"}
 
 
@@ -108,7 +109,7 @@ def _upgrade_delta(n):
     fact = printed_line(n, n.get("against"))
     rolls = rolls_line(n)
     if fact or rolls:
-        return fact or rolls[0].lower() + rolls[1:]
+        return fact or "with nothing worse"  # only an upgrade is in the list
     d = n.get("score_delta") or 0
     if n.get("source") in ("pob", "pob_cached"):
         return _signed(d) + "%"

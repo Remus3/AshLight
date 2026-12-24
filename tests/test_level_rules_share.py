@@ -7,6 +7,8 @@ The shares are of made-up items, not drop rates (see the tool)."""
 
 import pytest
 
+from level_rules_util import CAPS
+from server.al.theorycraft import levelrules
 from tools import level_rules_share as lrs
 
 MODS = '''	["LifeA1"] = { type = "Prefix", affix = "Hale", "+(10-19) to maximum Life", statOrder = { 1 }, level = 1, group = "Life", weightKey = { "gloves", "default", }, weightVal = { 1, 0 }, modTags = { }, },
@@ -88,21 +90,40 @@ def test_the_script_says_when_there_is_no_data(monkeypatch, capsys):
 
 # -- the shipped rules on the cached data --------------------------------------
 
-# (class group, rarity, word): the share in percent at levels 21 and 40, the
-# middle of the two tier assumptions, as measured on 2026-12-24. A rule change
-# moves these on purpose: run the tool, look at the answers, then write the
-# new numbers here. Ruling targets: rare weapons Keep 20-65, magic 20-60.
-LEVELS = (21, 40)
+# (class group, rarity, word): the shares in percent at levels 21 and 40, for
+# flat and low tiers, as measured on 2026-12-24. The items are seeded, so the
+# same rules and data give the same numbers: a rule change moves these on
+# purpose. Run the tool, look at the answers, then write the new numbers here.
+# Ruling targets: rare weapons Keep 20-65, magic 20-60.
+LEVELS, N = (21, 40), 60
 MEASURED = {
-    ("armour", "Normal", "Vendor"): 95, ("armour", "Magic", "Vendor"): 57,
-    ("armour", "Rare", "Vendor"): 20, ("armour", "Rare", "Keep"): 10,
-    ("belt", "Rare", "Vendor"): 23, ("belt", "Rare", "Keep"): 3,
-    ("shield", "Rare", "Keep"): 17, ("ring", "Rare", "Keep"): 27,
-    ("amulet", "Rare", "Keep"): 48,
-    ("attack", "Magic", "Keep"): 22, ("attack", "Rare", "Keep"): 18,
-    ("caster", "Magic", "Keep"): 22, ("caster", "Rare", "Keep"): 24,
-    ("sceptre", "Magic", "Keep"): 83, ("sceptre", "Rare", "Keep"): 100}
-WIDTH = 13  # points either way: sampling, and the two tier assumptions
+    ("armour", "Normal", "Vendor"): (96.9, 97.3),
+    ("armour", "Magic", "Keep"): (1.5, 1.2),
+    ("armour", "Magic", "Vendor"): (59.2, 60.6),
+    ("armour", "Rare", "Keep"): (12.5, 6.9),
+    ("armour", "Rare", "Vendor"): (19.8, 22.1),
+    ("belt", "Magic", "Vendor"): (65.0, 60.8),
+    ("belt", "Rare", "Keep"): (5.8, 0.0),
+    ("belt", "Rare", "Vendor"): (22.5, 25.0),
+    ("ring", "Magic", "Keep"): (15.8, 16.7),
+    ("ring", "Rare", "Keep"): (22.5, 20.0),
+    ("shield", "Magic", "Keep"): (2.5, 1.7),
+    ("shield", "Rare", "Keep"): (27.5, 7.5),
+    ("amulet", "Magic", "Keep"): (11.7, 20.8),
+    ("amulet", "Rare", "Keep"): (47.5, 50.8),
+    ("attack", "Magic", "Keep"): (27.7, 16.0),
+    ("attack", "Rare", "Keep"): (24.3, 11.1),
+    ("caster", "Magic", "Keep"): (28.1, 20.6),
+    ("caster", "Rare", "Keep"): (21.4, 14.2),
+    ("sceptre", "Magic", "Keep"): (87.5, 84.2),
+    ("sceptre", "Rare", "Keep"): (100.0, 100.0),
+}
+
+
+def width(want):
+    """Points either way: 3, and a third of a small share, so none of them
+    can fall to 0 unnoticed."""
+    return min(3, max(want / 3, 0.5))
 
 
 @pytest.fixture(scope="module", params=["flat", "low"])
@@ -110,20 +131,32 @@ def cached(request):
     root = lrs.checkout()
     if root is None:
         pytest.skip("the pinned Path of Building checkout is not installed")
-    return lrs.shares(lrs.load(root), (15, *LEVELS), n=60, tiers=request.param)[0]
+    data = lrs.load(root)
+    return request.param, lrs.shares(data, (15, *LEVELS), n=N, tiers=request.param)[0]
 
 
 def test_shares_stay_where_they_were_measured(cached):
-    got = {k: round(100 * lrs.share(cached, *k, levels=LEVELS)) for k in MEASURED}
-    off = {k: (got[k], want) for k, want in MEASURED.items() if abs(got[k] - want) > WIDTH}
+    column = ("flat", "low").index(cached[0])
+    off = {}
+    for key, wants in MEASURED.items():
+        got = 100 * lrs.share(cached[1], *key, levels=LEVELS)
+        if abs(got - wants[column]) > width(wants[column]):
+            off[key] = (round(got, 1), wants[column])
     assert off == {}
 
 
 def test_vendor_only_for_armour_and_belts_and_no_word_for_a_unique(cached):
-    vendor = {(g, r) for (g, r, _lv), words in cached.items() if words["Vendor"]}
+    table = cached[1]
+    vendor = {(g, r) for (g, r, _lv), words in table.items() if words["Vendor"]}
     assert vendor <= {(g, r) for g in ("armour", "belt") for r in lrs.RARITIES}
-    assert not any(words["Vendor"] for (_g, r, lv), words in cached.items()
+    assert not any(words["Vendor"] for (_g, r, lv), words in table.items()
                    if r == "Normal" and lv == 15)
-    uniques = [words for (g, _r, _lv), words in cached.items() if g == "unique"]
+    uniques = [words for (g, _r, _lv), words in table.items() if g == "unique"]
     assert uniques and all(set(words) == {"Can't tell"} for words in uniques)
-    assert all("no answer" not in words for words in cached.values())
+    assert all("no answer" not in words for words in table.values())
+
+
+def test_the_caps_are_the_pinned_datas(cached):
+    root = lrs.checkout()
+    got = lrs.caps(lrs.load(root), levelrules.table())
+    assert {k: tuple(v) for k, v in got.items()} == CAPS

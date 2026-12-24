@@ -21,7 +21,9 @@ Nothing is recomputed (decision 0004, research 0028 ruling A):
   needs no item press first; the player's click opens it (decision 0017).
 
 The build XML stats need no calc run, so this works with the optional
-calc component off: it shows PoB's numbers from the last build load.
+calc component off: it shows PoB's numbers from the last build load. A build
+whose tree follows the character level (decision 0089) has no saved numbers
+of its own: stats_note() says so until PoB's outputs for it are there.
 
 MATH-DEF-BREAKDOWN (research 0031 sections 2, 4.2) adds PoB's remaining
 warnFunc conditions (unreserved Life <= 0, unreserved Mana < 0, Accuracy
@@ -36,7 +38,7 @@ import re
 
 from .. import num
 from . import item as item_parser
-from . import searchstr, waystone
+from . import searchstr, specfollow, waystone
 from . import weights as weights_mod
 from .model import SLOTS
 
@@ -94,11 +96,27 @@ ACCURACY_STATS = (("MainHandAccuracy", "main hand"), ("OffHandAccuracy", "off ha
 # for these)
 CALC_KEYS = tuple(d[0] for d in DEFENCE) + tuple(k for k, _ in DOT_STATS) + (
     "LifeUnreserved", "ManaUnreserved", "Life", "PreciseTechnique")
+# BUILD-NUMBERS-TRUTH: every PoB output a view reads from the build's stats
+# (the Build card's key stats in web/tc.js, this module, the search strings,
+# the waystone and campaign checks, the Progression card), asked for once per
+# build so a followed tree gets PoB's own numbers. PoB keeps the per-hand
+# accuracy in its hand tables, so a followed build has none.
+VIEW_KEYS = tuple(dict.fromkeys(CALC_KEYS + (
+    "FullDPS", "CombinedDPS", "TotalDPS", "TotalEHP", "Mana", "EffectiveMovementSpeedMod")
+    + tuple(v[0] for v in VALUES) + tuple(waystone.RES_STAT[el] for el in ELEMENTS)
+    + tuple(k for a in ATTRS for k in a[1:3])
+    + tuple(el.capitalize() + "MaximumHitTaken" for el in ELEMENTS)))
 # API only: the dashboard hides the card with no build (the build card
 # carries that empty state)
 NO_BUILD = "Load a build to see its health."
 NO_STATS = ("This build has no Path of Building numbers. Open it in Path of Building, "
             "then copy its code again.")
+# the followed tree with no PoB outputs: calc off, calc on (being worked out,
+# stopped while the game is idle, or the last read failed)
+OTHER_TREE_OFF = ("No saved numbers for this tree. They show here once the optional Path of "
+                  "Building calc is on. It is off by default.")
+OTHER_TREE_PENDING = ("No saved numbers for this tree. Path of Building's numbers for it are "
+                      "not ready.")
 
 # MATH-NEXT-LOOK: resist / attribute gaps go to the armour and jewellery
 # slots; a weapon slot gets only the stats PoB measured for it
@@ -113,6 +131,14 @@ ATTR_KEY = "+# to {}"
 def _stats(build):
     s = getattr(build, "stats", None)
     return s if isinstance(s, dict) else {}
+
+
+def stats_note(build, calc_active=False):
+    """BUILD-NUMBERS-TRUTH: why a build on another tree than the saved one
+    shows no numbers, or "" when it has some or needs no note."""
+    if not specfollow.on_other_tree(build) or _stats(build):
+        return ""
+    return OTHER_TREE_PENDING if calc_active else OTHER_TREE_OFF
 
 
 def _fmt(n):
@@ -237,7 +263,7 @@ def health(build, calc_out=None, calc_active=False):
     stats = dict(_stats(build))
     out["has_stats"] = any(num.plain(v) is not None for v in stats.values())
     if not stats and not calc:
-        out["message"] = NO_STATS
+        out["message"] = stats_note(build, calc_active) or NO_STATS
         return out
     warns = []
     for aid, have, need, name in attr_gaps(stats):

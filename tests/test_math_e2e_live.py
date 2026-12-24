@@ -75,8 +75,11 @@ def live(tmp_path_factory, warm_bridge):
         assert tc_live_util.accepted_for(ref, tag) is not None, (
             f"no GUI reference recorded for {tag} (newest is {ref['pob']}) and no "
             "dated acceptance of its deltas")
-        warm_bridge.load_build(xml)
-        base.update(warm_bridge.outputs(["FullDPS", "TotalEHP"]))
+        # one sequence: a stage worker an earlier test left running swaps
+        # items on this same process and must not get in between
+        with warm_bridge.sequence:
+            warm_bridge.load_build(xml)
+            base.update(warm_bridge.outputs(["FullDPS", "TotalEHP"]))
     tmp = tmp_path_factory.mktemp("e2e_live")
     rt = tmp / "rt"
     rt.mkdir()

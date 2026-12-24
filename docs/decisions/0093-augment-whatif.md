@@ -112,3 +112,14 @@ About 10 augments fit in 5 s; the hand weights choose which go first.
 Reverses if: a re-measure on the real bridge puts a warm press with the
 stage over 12 s again (cut further), or the calc gets fast enough that a
 longer bound fits.
+
+## Amendment 2026-12-24 (BUILD-NUMBERS-TRUTH)
+
+Item 7 described a rule for the checked item alone. The equipped items are
+now raised the same way (decision 0024, amendment BUILD-NUMBERS-TRUTH of
+2026-12-24). Its result stands: a quality probe reads 0, so there is none.
+The stage measures each augment against the build with the checked item in
+its slot, both raised alike. Against a worn item whose state was never
+filed, neither is raised.
+
+Reverses if: item 7's own condition is met.
