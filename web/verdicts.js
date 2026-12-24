@@ -212,7 +212,10 @@
       head.appendChild(word);
       li.appendChild(head);
       if (r.note) {
-        li.appendChild(make(doc, "p", "check-detail muted", "Your note: " + r.note));
+        // one line in the cockpit classes (web/app.css): the title holds it all
+        var saved = make(doc, "p", "check-detail muted", "Your note: " + r.note);
+        saved.setAttribute("title", r.note);
+        li.appendChild(saved);
       }
       if (r.reask) {
         var ask = make(doc, "p", "check-detail", reaskLine(r.at));

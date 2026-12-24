@@ -47,15 +47,15 @@
   var CLASSES = {
     full: {
       tracks: { g: 100, c: 228, t: 204, n: 96, b: 68, i: 360, u: 100 },
-      pad: { g: 4, c: 12, t: 6, n: 8, b: 8, i: 12, u: 8 },
-      rows: { c: 7, t: 5, n: 2, u: 3 },
-      grid: 652, setupPromise: true, hiddenNoticeKinds: []
+      pad: { g: 4, c: 12, t: 6, n: 8, b: 8, i: 8, u: 8 },
+      rows: { c: 7, t: 5, n: 2, u: 3 }, feedRow: 32,
+      grid: 652, setupPromise: true
     },
     compact: {
-      tracks: { g: 100, c: 212, t: 204, n: 52, b: 68, i: 348, u: 52 },
-      pad: { g: 4, c: 12, t: 6, n: 8, b: 8, i: 12, u: 4 },
-      rows: { c: 6, t: 5, n: 0, u: 1 },
-      grid: 592, setupPromise: false, hiddenNoticeKinds: [6, 7]
+      tracks: { g: 100, c: 208, t: 180, n: 80, b: 68, i: 348, u: 52 },
+      pad: { g: 4, c: 12, t: 4, n: 2, b: 8, i: 8, u: 4 },
+      rows: { c: 6, t: 5, n: 2, u: 1 }, feedRow: 28,
+      grid: 592, setupPromise: false
     }
   };
   var SIZE_CLASSES = ["full", "compact"];
@@ -85,7 +85,7 @@
       sizeClass: sizeClass, scale: k, tracks: tracks, pad: pad,
       border: BORDER, gap: GAP * k, chrome: CHROME * k, grid: c.grid * k,
       left: LEFT.slice(), right: RIGHT.slice(), rows: copy(c.rows),
-      setupPromise: c.setupPromise, hiddenNoticeKinds: c.hiddenNoticeKinds.slice()
+      setupPromise: c.setupPromise
     };
   }
 
@@ -199,18 +199,17 @@
   var KEY_REMINDER_PRESSES = 3;
 
   /* The one notice to show. queue: entries {kind: 1-7, ...} in arrival
-     order; the lowest kind wins, arrival order breaks a tie. The compact
-     class shows the head row only and never kinds 6 and 7. A key reminder
-     with `presses` of 3 or more is retired. `more` is the "+N more" text
-     count of the other entries that this class could show; each also
-     lives in Settings (Checks) or on its own card. */
+     order; the lowest kind wins, arrival order breaks a tie. Both cockpit
+     classes show every kind with its 2 body rows (LAYOUT-CLIP-FIX: a
+     notice without its sentence said nothing). A key reminder with
+     `presses` of 3 or more is retired. `more` is the "+N more" text count
+     of the other entries; each also lives in Settings (Checks) or on its own card. */
   function noticePick(queue, sizeClass) {
     var c = CLASSES[sizeClass] || CLASSES.full;
     var list = (Array.isArray(queue) ? queue : []).filter(function (q) {
       if (!isObj(q) || !isNum(q.kind) || q.kind < 1 || q.kind > 7 || q.kind % 1) {
         return false;
       }
-      if (c.hiddenNoticeKinds.indexOf(q.kind) >= 0) { return false; }
       return !(q.kind === 7 && isNum(q.presses) && q.presses >= KEY_REMINDER_PRESSES);
     });
     var best = null;
@@ -289,11 +288,11 @@
      uses the reserved card (head, sentence, compare, price, links,
      actions), so nothing moves while a staged check fills. */
   var ITEM_KINDS = ["teach", "staged", "verdict", "waystone", "error"];
-  /* Line boxes of the card at s = 1: head 32, gap 4, sentence 2 rows 44,
-     gap 8, compare label 20 + 5 rows of 22, gap 8, price row 26, links 28,
-     gap 8, actions 28. A waystone puts its reward totals in compare rows
+  /* Line boxes of the card at s = 1: verdict 36, item name 22, sentence 2
+     rows 44, gap 4, compare label 20 + 5 rows of 22, gap 4, price row 26,
+     gap 2, links and actions 28 + 28 (wrapped at worst). A waystone puts its reward totals in compare rows
      1-2; an error card ("Not an item") keeps the reserved rows empty. */
-  var ITEM_RESERVED = [32, 4, 44, 8, 20, 22, 22, 22, 22, 22, 8, 26, 28, 8, 28];
+  var ITEM_RESERVED = [36, 22, 44, 4, 20, 22, 22, 22, 22, 22, 4, 26, 2, 28, 28];
   var ITEM_BOXES = {
     teach: [22, 22, 22], staged: ITEM_RESERVED, verdict: ITEM_RESERVED,
     waystone: ITEM_RESERVED, error: ITEM_RESERVED
@@ -324,10 +323,10 @@
     var inner = {
       g: 26 + 36 + 26,
       c: contextPx(v.mode, c),
-      /* head 26 + one 32 px row per painted row (one muted line when
+      /* head 26 + one 32 px row (28 compact) per painted row (one muted line when
          empty); the CSS still reserves all 5 slots, so the box never moves */
-      t: 26 + Math.max(1, feed.rows.length) * 32,
-      n: 32 + notice.bodyRows * 22,
+      t: 26 + Math.max(1, feed.rows.length) * c.feedRow,
+      n: 26 + notice.bodyRows * 22,
       b: 26 + 22,
       i: sum(ITEM_BOXES[item]),
       u: 20 + Math.max(1, kept.length) * 20

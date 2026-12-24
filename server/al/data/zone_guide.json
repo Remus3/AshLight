@@ -30,7 +30,7 @@
      "checked": "2026-11-17"
     },
     "Clearfell": {
-     "objective": "Find the Grelwood exit; the Mud Burrow cave is a short detour.",
+     "objective": "Find the Grelwood exit and the Mud Burrow cave.",
      "short": "Beira: +10% cold res",
      "layout": "The Mud Burrow entrance tends to sit near the waypoint.",
      "optional": [
@@ -76,9 +76,9 @@
     "The Red Vale": {
      "objective": "Activate three rust obelisks, survive each wave, then beat the Rust King.",
      "short": "3 obelisks, then Rust King",
-     "layout": "Optional side zone: a tougher fight with a reward; skip it if you are rushing.",
+     "layout": "Tougher fight here: take the runes back to the Grelwood.",
      "next": "The Grim Tangle",
-     "src": "research:0025",
+     "src": "research:0034",
      "checked": "2026-11-17"
     },
     "The Grim Tangle": {
@@ -114,17 +114,15 @@
      "short": "Draven waits at the end",
      "layout": "Side tomb: clear to the end for the item that opens the way on.",
      "next": "Tomb of the Consort",
-     "main": false,
-     "src": "research:0025",
+     "src": "research:0034",
      "checked": "2026-11-17"
     },
     "Tomb of the Consort": {
      "objective": "Beat Asinia, the Praetor's Consort, at the end.",
      "short": "Asinia waits at the end",
      "layout": "Side tomb: clear to the end for the second item that opens the way on.",
-     "next": "Cemetery of the Eternals",
-     "main": false,
-     "src": "research:0025",
+     "next": "Hunting Grounds",
+     "src": "research:0034",
      "checked": "2026-11-17"
     },
     "Hunting Grounds": {
@@ -342,7 +340,7 @@
     "Valley of the Titans": {
      "objective": "Touch the three ancient seals to open the Titan Grotto.",
      "short": "3 seals open Titan Grotto",
-     "layout": "Large valley: look for the item that opens the way to the grotto.",
+     "layout": "Large valley: look for the seals that open the way to the grotto.",
      "optional": [
       {
        "kind": "charm",
@@ -350,7 +348,7 @@
       }
      ],
      "next": "The Titan Grotto",
-     "src": "research:0025",
+     "src": "research:0034",
      "checked": "2026-11-17"
     },
     "The Titan Grotto": {
@@ -473,9 +471,9 @@
     "Infested Barrens": {
      "objective": "Take the outer exit to the Chimeral Wetlands.",
      "short": "Outer exit to the Wetlands",
-     "layout": "Barren ground: clear forward toward the waterways.",
+     "layout": "Barren ground: clear forward to the Wetlands.",
      "next": "Chimeral Wetlands",
-     "src": "research:0025",
+     "src": "research:0034",
      "checked": "2026-11-17"
     },
     "Chimeral Wetlands": {
@@ -532,9 +530,9 @@
     "The Drowned City": {
      "objective": "Two exits: Apex of Filth is the main path.",
      "short": "Main path: Apex of Filth",
-     "layout": "Sunken city: clear through toward the vault.",
+     "layout": "Sunken city: clear through to the Apex of Filth.",
      "next": "Apex of Filth",
-     "src": "research:0025",
+     "src": "research:0034",
      "checked": "2026-11-17"
     },
     "The Molten Vault": {
