@@ -265,7 +265,7 @@
      "moment") has its own part; every other card the core sends (item
      check, price, both, waystone, sample) is a press card: parts.item.
      OVL-KEY-HINT: the key hint card follows parts.hint. TC-GEM-UNLOCK:
-     the gem unlock card (CARD_HOLDERS "gem") follows parts.moment, as
+     the level-up card (CARD_HOLDERS "gem") follows parts.moment, as
      the core decides it. */
   var CARD_PART = { zone: "moment", gem: "moment", hint: "hint" };
 
