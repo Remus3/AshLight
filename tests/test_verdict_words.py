@@ -59,7 +59,9 @@ def test_the_shared_list():
         "keep": ("Keep", "upgrade"), "vendor": ("Vendor", NOTE),
         "cant_tell": ("Can't tell", NOTE), "unique": ("Can't tell", NOTE),
         "unidentified": ("Can't tell", NOTE), "no_level": ("Can't tell", NOTE)}
-    used = ([w for w, _t in ic.VERDICTS.values()] + [w for w, _t in ic.LEVEL_STATUS.values()]
+    assert ic.NUMBERS_WORD == {"better": "Better numbers", "worse": "Worse numbers"}
+    assert {ic.WORD_KIT[w] for w in ic.NUMBERS_WORD.values()} == {"pending"}
+    used = ([w for w, _t in ic.VERDICTS.values()] + list(ic.NUMBERS_WORD.values()) + [w for w, _t in ic.LEVEL_STATUS.values()]
             + list(ic.ERROR_WORD.values()) + [ic.VERDICT_FALLBACK, "Risky", "No risky mods"])
     assert set(used) == set(ic.MARK_WORDS) and len(set(ic.MARK_WORDS)) == len(ic.MARK_WORDS)
     assert pc.WORD_KIT is ic.WORD_KIT and tuple(ic.WORD_KIT) == ic.MARK_WORDS
@@ -72,7 +74,8 @@ def test_the_shared_list():
 def test_checks_row_names_every_settled_word():
     """An unsettled word keeps the row's own "The item card says why."."""
     assert explain.PRESS_VERDICTS == tuple(w for w in ic.MARK_WORDS
-                                           if w not in ("Not checked", "Can't tell"))
+                                           if w not in ("Not checked", "Can't tell",
+                                                        "Better numbers", "Worse numbers"))
 
 
 def test_no_other_module_spells_a_new_verdict_word():
@@ -114,8 +117,24 @@ UNSURE = [
      "Can't tell: the base numbers and the mods point different ways."),
     ("two_handed", {}, "Off-hand counts too",
      "Can't tell: only one of the two weapons needs both hands. The off-hand counts too."),
-    ("hands_clash", {}, "Your weapon must change",
-     "Can't tell: it does not go with the weapon you wear, so both hands would change."),
+    ("hands_clash", {}, "Both hands would change",
+     "Can't tell: it can't be held with what your other hand holds now."),
+    ("skill", {"skill_new": None, "skill_old": "level 5 Example Bolt"},
+     "Granted skill differs",
+     "Can't tell: it grants no skill, yours level 5 Example Bolt."),
+    ("skill", {}, "Granted skill differs",
+     "Can't tell: the granted skills differ and are not scored."),
+    ("sockets", {"sockets_new": 0, "sockets_old": 2}, "Sockets 0, yours 2",
+     "Can't tell: the rune socket count is 0, yours 2. Empty ones are not scored."),
+    ("charms", {"charms_new": 1, "charms_old": 2}, "Charm slots 1, yours 2",
+     "Can't tell: the charm slot count is 1, yours 2. Charm slots are not scored."),
+    ("charms", {}, "Charm slots differ",
+     "Can't tell: the charm slots differ and are not scored."),
+    ("defence_conflict", {"defence": "block", "def_new": 20, "def_old": 30},
+     "Block 20, yours 30",
+     "Can't tell: the mods alone do not decide it. Block chance: 20, yours 30."),
+    ("sockets", {}, "Rune sockets differ",
+     "Can't tell: the rune sockets differ, and empty ones are not scored."),
     ("from the future", {}, "See the dashboard",
      "Can't tell: AshLight can't compare these two items."),
     (None, None, "See the dashboard", "Can't tell: AshLight can't compare these two items."),
@@ -155,6 +174,67 @@ LATER = [
     ("from the future", {}, "Not yet", "You can't use it yet",
      "Not yet: you can't use this item yet."),
 ]
+
+
+def skill(new=None, old=None, numbers="better", **more):
+    """The reason_data evaluate sends for (name, level) pairs."""
+    data = {"skill_new": None, "skill_old": None, "numbers": numbers, "uses": []}
+    for side, pair in (("new", new), ("old", old)):
+        if pair:
+            name, level = pair
+            data["name_" + side], data["level_" + side] = pair
+            data["skill_" + side] = name if level is None else "level %d %s" % (level, name)
+    return dict(data, **more)
+
+
+# the longest granted skill names of the released wands, staves and sceptres
+LONG, LONG2 = "Cast on Elemental Ailment", "Skeletal Warrior Minion"
+SKILLS = [
+    # source, data, overlay line, the words after "Better numbers: "
+    ("worn", skill(None, ("Bolt", 5)), "You lose Bolt", "you lose Bolt."),
+    ("worn", skill(("Bolt", 5)), "Adds Bolt", "you get Bolt."),
+    ("worn", skill((LONG2, 5), (LONG, 5)), "You lose its granted skill",
+     "you lose %s and get %s." % (LONG, LONG2)),
+    ("worn", skill((LONG, 5)), "Adds a granted skill", "you get %s." % LONG),
+    ("worn", skill(("Bolt", 4), ("Bolt", 5)), "Bolt level drops",
+     "it grants level 4 Bolt, yours level 5."),
+    ("worn", skill((LONG, 6), (LONG, 5)), "Skill level rises",
+     "it grants level 6 %s, yours level 5." % LONG),
+    ("worn", skill(("Bolt", None), ("Bolt", 5)), "Granted skill differs",
+     "Bolt: one level was not read."),
+    ("plan", skill(("Hex", 5), ("Bolt", 5)), "Plan's skill: Bolt",
+     "it grants Hex, the planned one grants Bolt."),
+    ("plan", skill(None, (LONG, 5)), "Plan grants another skill",
+     "the planned one grants %s." % LONG),
+    ("plan", skill(("Bolt", 4), ("Bolt", 15)), "Plan's skill level is 15",
+     "it grants level 4 Bolt, the plan has level 15."),
+]
+
+
+@pytest.mark.parametrize("source,data,line,words", SKILLS)
+def test_a_skill_that_alone_blocks(source, data, line, words):
+    for numbers, word in ic.NUMBERS_WORD.items():
+        c = card("unsure", "skill", dict(data, numbers=numbers))
+        c["source"] = c["comparisons"][0]["source"] = source
+        t = ic.eval_card_text(c)
+        assert mark(t) == (word, NOTE, word + " vs Ring 1", line) and len(line) <= CARD_LINE
+        assert t["sentence"].startswith("%s: %s Skills are not scored. Compared with"
+                                        % (word, words))
+        view = pc.item_view({"eval": dict(c, at=1.0, text=t)})
+        assert not view["sentence"][-1].endswith("..."), view
+    assert ic.eval_card_text(card("unsure", "skill", data, slot="Weapon 2 Swap"))["head"] == (
+        "Better numbers")
+
+
+def test_granted_skills_read_well_from_both_sides():
+    def says(data, source="worn"):
+        c = card("unsure", "skill", data)
+        c["source"] = c["comparisons"][0]["source"] = source
+        return ic.eval_card_text(c)["sentence"]
+    assert says({"skill_new": "level 5 X", "skill_old": None}).startswith(
+        "Can't tell: it grants level 5 X, yours none.")
+    assert says({"skill_new": None, "skill_old": "level 5 X"}, "plan").startswith(
+        "Can't tell: it grants no skill, the planned one grants level 5 X.")
 
 
 @pytest.mark.parametrize("reason,data,head,line,sentence", LATER)
@@ -508,4 +588,7 @@ def test_the_copy_sheet_lists_every_word_head_and_line():
             assert f"`{head}`" in sheet and f"`{line}`" in sheet, (head, line)
     for note in ic.LEVEL_NOTES.values():
         assert f"`{note}`" in sheet, note
+    for line in ("You lose its granted skill", "Adds a granted skill", "Skill level drops",
+                 "Skill level rises", "Plan grants another skill"):
+        assert f"`{line}`" in sheet, line
     assert pv.CAP_NOTICE_ROW  # the sheet's Play rows are playview's

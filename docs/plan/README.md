@@ -1,7 +1,7 @@
 # AshLight plan (ultraplan, 2026-11-17)
 
 The operator ordered (2026-11-17) a deep review of AshLight and one
-complete, sequenced plan that normal sessions then execute in waves. This
+complete, sequenced plan, which sessions then ran in waves. This
 directory holds the plan. The research it rests on lives in
 `docs/research/`.
 
@@ -12,40 +12,19 @@ notes) or `Status: final` (plan sections), read back 2026-11-18. Nothing
 here is redone. The plan of record is `docs/plan/packages.json`, checked
 by `python tools/plan_check.py check` (396 packages, 39 waves; decision
 0077); `07-execution-plan.md` is its readable form, `08-orchestration.md`
-says how a session runs a wave, `09-operator-acts.md` is the one batched
-operator ask. The rulings behind the plan are ledgered in decision 0078.
+says how a session runs a wave, `09-operator-acts.md` names what only the
+operator can do. The rulings behind the plan are ledgered in decision 0078.
 
 To change the plan: patch `packages.json` (07, How the two files are
 kept), keep 07 in step, then run `python tools/plan_check.py check` and
 `python -m pytest -q tests/test_plan_check.py`.
 
-## How a session starts a wave
+## Where the plan stands (2026-12-24)
 
-The operator types `continue`. The session reads `AL-NEXT-SESSION.txt`
-(the `WAVE POINTER:` line, the `DEFERRED:` lines, the operator records)
-and follows `08-orchestration.md` from section 1. It asks the operator
-nothing: every item of 09 has a default in force.
-
-1. The main session dispatches one start agent (08 section 1). It checks
-   the ground (`git status --short` empty, branch `main`,
-   `python ops/fleet_kit/fleet_checklist.py stale` exit 0), validates the
-   plan (`python tools/plan_check.py check`), finds the open wave from the
-   pointer and the ROADMAP rows (the open-row command of 08 section 1
-   step 4; `python tools/plan_check.py wave <n>` prints the wave), reads
-   the session group from `packages.json` and returns the item-13
-   checklist.
-2. Dispatch (08 section 2): one builder per open worktree package, each
-   in its own sidecar worktree `w<n>-<ID>` with the builder prompt
-   template; the main-checkout acts as one serial chain; one watcher.
-3. Reviews and verification per package (08 section 5), merge batches on
-   the integration worktree `w<n>-int` with one integrator commit and one
-   whole suite per batch (08 sections 4 and 6), then the wave close and
-   the new pointer line (08 section 7).
-4. The next wave of the session group starts the same way; `/done` runs
-   unprompted when no checklist row is left. A session that stops early
-   resumes at the first unmerged package of the open wave.
-
-The first wave to run is wave 1 (session 1 = waves 1 to 3).
+Waves 0 to 66 are done and no next wave is planned. Wave 99 holds the
+parked packages. New work is rows in ROADMAP.md, taken by the loop or a
+session; a wave is planned only when a group of session rows needs one.
+`08-orchestration.md` says how to run it.
 
 ## Work list - research notes
 
@@ -89,8 +68,8 @@ The first wave to run is wave 1 (session 1 = waves 1 to 3).
 ## Then - landed 2026-11-18
 
 - [x] decisions for the settled calls: 0046 (go public), 0077 (execution
-  model), 0078 (rulings ledger); numbers 0047 to 0076 are reserved for
-  the packages that write them (07, Reserved decision numbers);
+  model), 0078 (rulings ledger); numbers 0047 to 0076 went to the
+  packages that wrote them (07, Reserved decision numbers);
 - [x] ROADMAP rows for every package (`python tools/plan_check.py rows`;
   read back: every package id is in ROADMAP.md exactly once);
 - [x] the CLAUDE.md public-repo section (decision 0046);

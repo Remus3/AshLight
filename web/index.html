@@ -719,8 +719,8 @@
     <button type="button" class="link" data-jump="char-pick" data-jump-else="chars-title">Characters</button>
   </div>
   <!-- 1 Checks. DIAG-SELF (ruling J): computed by the core; shows by itself
-       on a failure; the copy is the only click. The rows page 12 at a time
-       (web/checks.js). RUN-REPORT-ROUTE: the player's press of the Checks
+       on a failure; the copy is the only click. The rows page by measured
+       height, at most 12 a page (web/checks.js). RUN-REPORT-ROUTE: the player's press of the Checks
        rail button builds the report (GET /api/report) into the read-only
        preview; Copy report copies exactly that text -->
   <section id="checks" class="card rail-section checks" aria-labelledby="checks-title">
@@ -898,7 +898,7 @@
           <label class="check" for="part-status"><input id="part-status" type="checkbox"> Status word</label>
           <label class="check" for="part-trade"><input id="part-trade" type="checkbox"> Trade card</label>
           <label class="check" for="part-item"><input id="part-item" type="checkbox"> Item check card</label>
-          <label class="check" for="part-moment"><input id="part-moment" type="checkbox"> Zone and act cards</label>
+          <label class="check" for="part-moment"><input id="part-moment" type="checkbox"> Zone, act and level-up cards</label>
           <label class="check" for="part-hint"><input id="part-hint" type="checkbox"> Key hint</label>
         </div>
         <p class="tool-row"><label class="check" for="parts-quiet-town"><input id="parts-quiet-town"
@@ -917,8 +917,8 @@
             <option value="60">60 seconds</option>
             <option value="200">200 seconds</option>
           </select></p>
-        <p id="parts-card-time-note" class="muted">The item check card leaves the overlay by
-          itself after this time. The check stays on this page.</p>
+        <p id="parts-card-time-note" class="muted">Item check and level-up cards leave the
+          overlay after this time. Both stay on the dashboard.</p>
         <p class="tool-row"><button id="parts-sample" type="button" class="secondary"
             aria-describedby="parts-status">Show a sample card for 10 s</button></p>
         <p id="parts-status" class="muted"></p>

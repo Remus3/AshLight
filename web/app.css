@@ -482,11 +482,30 @@ input[type="checkbox"] { width: 24px; height: 24px; vertical-align: middle; }
 /* PLAY-TD-21A-SETTINGS-RAIL: no fold; the summary line heads the rows. A
    row is one 32 px line while its name, word and detail fit (they flow
    side by side); a fix, the calc line and the calc button take their own
-   line. 12 rows a page (web/checks.js) stay inside the 448 px rule. */
+   line. web/checks.js pages the rows by their measured heights (at most
+   12), so the summary, the rows and their pager stay inside the 448 px
+   rule however many rows wrap. */
 .check-sum { margin: 0; font-weight: 600; min-height: 1.5rem; }
 .checks-list li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--al-space-2); }
 .checks-list li > .check-fix, .checks-list li > #checks-calc-status { flex-basis: 100%; }
 #checks-pager { margin-top: var(--al-space-1); }
+/* LAYOUT-CLIP-FIX: a 'Tried in game' row (web/verdicts.js) keeps its note
+   label, field and buttons on one line in the cockpit classes, so its five
+   rows stay inside the 448 px rule and the pager under them shows */
+@media (min-width: 64em) and (min-height: 43.75em) {
+  #checks #verdicts > .sub-h { margin-top: 0; }
+  #checks #verdicts > .small { margin: 0 0 var(--al-space-1); }
+  #checks #verdicts-said { margin: 0; }
+  #verdicts-list > li { padding: var(--al-space-0) 0; }
+  #verdicts-list > li > .check-detail { margin: 0; }
+  #verdicts-list > li > .check-detail.muted { flex: 1 1 100%; min-width: 0; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  #verdicts-list > li > .check-detail:has(> textarea) { display: flex; align-items: center;
+    gap: var(--al-space-2); flex: 1 1 24rem; min-width: 0; }
+  #verdicts-list > li textarea { flex: 1 1 8rem; min-width: 0; width: auto; }
+  #verdicts-list > li > .settings-controls { margin: 0; gap: var(--al-space-2); }
+  #verdicts-list > li > .settings-controls > button { min-height: 1.75rem; padding: 0 var(--al-space-2); }
+}
 
 /* UI-GLANCE: tabs. Play is the glance tab and fits one screen; the other
    tabs use compact grids. The selected tab has a bar under it AND bold
@@ -622,20 +641,22 @@ button.bar-word:hover { background: var(--fk-surface); }
    whose lines are the union of the two columns' region edges, so every
    region spans whole tracks:
 
-     track  full (px at s = 1)  areas   compact
-     g      100                 G G     100
-            8                   . .     8
-     1      68                  C B     68
-     2      8                   C .     8
-     3      152 (grows)         C I     136 (grows)
-     4      8                   . I     8
-     5      200                 T I     204
-     6      4                   T .     0
-     7      4                   . .     8
-     8      4                   . U     0
-     9      96                  N U     52
+     track  full (px at s = 1)  areas   compact      areas
+     g      100                 G G     100          G G
+            8                   . .     8            . .
+     1      68                  C B     68           C B
+     2      8                   C .     8            C .
+     3      152 (grows)         C I     132 (grows)  C I
+     4      8                   . I     8            . I
+     5      200                 T I     180          T I
+     6      4                   T .     8            . I
+     7      4                   . .     20           N I
+     8      4                   . U     8            N .
+     9      96                  N U     52           N U
 
-   Sums: C 228 / 212, T 204, N 96 / 52, B 68, I 360 / 348, U 100 / 52; each
+   LAYOUT-CLIP-FIX: the compact notice keeps its two sentence rows, so it
+   starts beside region I (feed rows of 28 px pay for it).
+   Sums: C 228 / 208, T 204 / 180, N 96 / 80, B 68, I 360 / 348, U 100 / 52; each
    column 544 / 484, grid 652 / 592 + 108 chrome = 760 / 700. Track 3 is
    the only flexible one, so extra height goes to C and I alone. A track
    is fixed once every region over it has data-fit=yes (web/regions.js,
@@ -664,7 +685,9 @@ button.bar-word:hover { background: var(--fk-surface); }
    its edge while the heading holds focus, for a mouse click too. */
 .region:has(> .region-h:focus) { outline: 3px solid var(--fk-accent); outline-offset: -3px; }
 #play-g { --region-pad: var(--al-space-1); }
-#play-c, #play-i { --region-pad: var(--al-space-3); }
+#play-c { --region-pad: var(--al-space-3); }
+#play-i { --region-pad: var(--al-space-2); }
+#play-n { --region-pad: var(--pad-n, var(--al-space-2)); }
 #play-t { --region-pad: var(--al-space-1); }
 #play-u { --region-pad: var(--pad-u, var(--al-space-1)); }
 .region > .slot:empty { display: none; }
@@ -687,7 +710,9 @@ button.bar-word:hover { background: var(--fk-surface); }
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     grid-template-rows: var(--row-g) 0.5rem var(--row-1) 0.5rem minmax(var(--track-3), 1fr)
       0.5rem var(--row-5) var(--row-6) var(--track-7) var(--row-8) var(--row-9);
-    grid-template-areas: "g g" ". ." "c b" "c ." "c i" ". i" "t i" "t ." ". ." ". u" "n u";
+    --areas-full: "g g" ". ." "c b" "c ." "c i" ". i" "t i" "t ." ". ." ". u" "n u";
+    --areas-compact: "g g" ". ." "c b" "c ." "c i" ". i" "t i" ". i" "n i" "n ." "n u";
+    grid-template-areas: var(--areas, var(--areas-full));
     gap: 0 var(--al-space-3);
     align-content: stretch;
   }
@@ -700,32 +725,32 @@ button.bar-word:hover { background: var(--fk-surface); }
   #play-u { grid-area: u; }
 }
 /* compact or full per scale step, in the order of the token block (the
-   last match wins): compact evicts into tracks 3 and 5 to 9 and the
-   padding of region U */
-@media (min-width: 64em) and (min-height: 43.75em) { .panel-play { --track-3: 8.5rem;
-  --track-5: 12.75rem; --track-6: 0rem; --track-7: 0.5rem; --track-8: 0rem; --track-9: 3.25rem;
-  --pad-u: var(--al-space-0); } }
+   last match wins): compact evicts into tracks 3 and 5 to 9, the feed's
+   row height and the padding of regions N and U */
+@media (min-width: 64em) and (min-height: 43.75em) { .panel-play { --track-3: 8.25rem;
+  --track-5: 11.25rem; --track-6: 0.5rem; --track-7: 1.25rem; --track-8: 0.5rem; --track-9: 3.25rem;
+  --areas: var(--areas-compact); --feed-row: 1.75rem; --pad-n: var(--al-space-0); --pad-u: var(--al-space-0); } }
 @media (min-width: 75em) and (min-height: 47.5em) { .panel-play { --track-3: 9.5rem;
   --track-5: 12.5rem; --track-6: 0.25rem; --track-7: 0.25rem; --track-8: 0.25rem; --track-9: 6rem;
-  --pad-u: var(--al-space-1); } }
-@media (min-width: 80em) and (min-height: 54.6875em) { .panel-play { --track-3: 8.5rem;
-  --track-5: 12.75rem; --track-6: 0rem; --track-7: 0.5rem; --track-8: 0rem; --track-9: 3.25rem;
-  --pad-u: var(--al-space-0); } }
+  --areas: var(--areas-full); --feed-row: 2rem; --pad-n: var(--al-space-2); --pad-u: var(--al-space-1); } }
+@media (min-width: 80em) and (min-height: 54.6875em) { .panel-play { --track-3: 8.25rem;
+  --track-5: 11.25rem; --track-6: 0.5rem; --track-7: 1.25rem; --track-8: 0.5rem; --track-9: 3.25rem;
+  --areas: var(--areas-compact); --feed-row: 1.75rem; --pad-n: var(--al-space-0); --pad-u: var(--al-space-0); } }
 @media (min-width: 93.75em) and (min-height: 59.375em) { .panel-play { --track-3: 9.5rem;
   --track-5: 12.5rem; --track-6: 0.25rem; --track-7: 0.25rem; --track-8: 0.25rem; --track-9: 6rem;
-  --pad-u: var(--al-space-1); } }
-@media (min-width: 96em) and (min-height: 65.625em) { .panel-play { --track-3: 8.5rem;
-  --track-5: 12.75rem; --track-6: 0rem; --track-7: 0.5rem; --track-8: 0rem; --track-9: 3.25rem;
-  --pad-u: var(--al-space-0); } }
+  --areas: var(--areas-full); --feed-row: 2rem; --pad-n: var(--al-space-2); --pad-u: var(--al-space-1); } }
+@media (min-width: 96em) and (min-height: 65.625em) { .panel-play { --track-3: 8.25rem;
+  --track-5: 11.25rem; --track-6: 0.5rem; --track-7: 1.25rem; --track-8: 0.5rem; --track-9: 3.25rem;
+  --areas: var(--areas-compact); --feed-row: 1.75rem; --pad-n: var(--al-space-0); --pad-u: var(--al-space-0); } }
 @media (min-width: 112.5em) and (min-height: 71.25em) { .panel-play { --track-3: 9.5rem;
   --track-5: 12.5rem; --track-6: 0.25rem; --track-7: 0.25rem; --track-8: 0.25rem; --track-9: 6rem;
-  --pad-u: var(--al-space-1); } }
-@media (min-width: 128em) and (min-height: 87.5em) { .panel-play { --track-3: 8.5rem;
-  --track-5: 12.75rem; --track-6: 0rem; --track-7: 0.5rem; --track-8: 0rem; --track-9: 3.25rem;
-  --pad-u: var(--al-space-0); } }
+  --areas: var(--areas-full); --feed-row: 2rem; --pad-n: var(--al-space-2); --pad-u: var(--al-space-1); } }
+@media (min-width: 128em) and (min-height: 87.5em) { .panel-play { --track-3: 8.25rem;
+  --track-5: 11.25rem; --track-6: 0.5rem; --track-7: 1.25rem; --track-8: 0.5rem; --track-9: 3.25rem;
+  --areas: var(--areas-compact); --feed-row: 1.75rem; --pad-n: var(--al-space-0); --pad-u: var(--al-space-0); } }
 @media (min-width: 150em) and (min-height: 95em) { .panel-play { --track-3: 9.5rem;
   --track-5: 12.5rem; --track-6: 0.25rem; --track-7: 0.25rem; --track-8: 0.25rem; --track-9: 6rem;
-  --pad-u: var(--al-space-1); } }
+  --areas: var(--areas-full); --feed-row: 2rem; --pad-n: var(--al-space-2); --pad-u: var(--al-space-1); } }
 /* fixed tracks: every region over the track has landed (a text-spacing
    override, data-text-spacing="user" on the root, keeps them growing) */
 :root:not([data-text-spacing="user"]) .panel-play:has(> #play-g[data-fit="yes"]) {

@@ -92,6 +92,7 @@ import eta  # noqa: E402
 import al_lane  # noqa: E402
 import lane_samples  # noqa: E402,F401
 import ledger_rotate  # noqa: E402
+import suite_confirm  # noqa: E402
 import usage_ledger  # noqa: E402
 import loop_steps  # noqa: E402  AUTO-01: every tick step is a tools/loop_steps/ file
 # Plan 107 / LOOP-SPLIT-TICK: helpers (loop_base), prompts, ROADMAP rows, inbox,
@@ -99,7 +100,7 @@ import loop_steps  # noqa: E402  AUTO-01: every tick step is a tools/loop_steps/
 # the same objects (tests and tools/al_tests.py read al_loop.X; unused = F401).
 from loop_base import (  # noqa: E402
     ATTENTION_STATES, BACKOFF_BASE_S, BACKOFF_CAP_S, BACKOFF_REL, CODE, DEEP_EXTRA,  # noqa: F401
-    DONE_STATES, GATE_RETRY, GATE_TIMEOUT_S, HALT_REL, HEADROOM, HOLD_STATES, INFRA_RX,  # noqa: F401
+    DONE_STATES, GATE_RESCUE, GATE_RETRY, GATE_TIMEOUT_S, HALT_REL, HEADROOM, HOLD_STATES, INFRA_RX,  # noqa: F401
     KIT_CRASH_RX,
     IN_FLIGHT, Items, LOCK_REL, MAX_ATTEMPTS, MERGE_LOCK_REL, NO_CHANGE_OPEN,
     PROGRESS_TASK, PUSH_LAST_REL, PUSH_WORKER_REL, REVIEW_LOG_KEEP,
@@ -278,18 +279,28 @@ def gate_env(environ=None):
     """LOOP-GATE-SIDECAR-TEMP: the gate child's environment, TEMP / TMP under
     the AL sidecar Temp like a lane's (no sidecar: the parent's TEMP stays)."""
     env = dict(os.environ if environ is None else environ)
+    env.pop(suite_confirm.CONFIRM_ENV, None)  # only _loop_gate asks for it
     tmp = al_lane.sidecar_temp(env)
     if tmp is not None:
         env["TEMP"] = env["TMP"] = str(tmp)
     return env
 
 
-def _run_gate(argv, cwd):
+def _run_gate(argv, cwd, confirm=False):
+    env = gate_env()
+    if confirm and _pytest_gate(argv):
+        env[suite_confirm.CONFIRM_ENV] = "1"
     r = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True,
-                       env=gate_env(),
+                       env=env,
                        timeout=GATE_TIMEOUT_S, creationflags=_NO_WINDOW,
                        encoding="utf-8", errors="replace")
     return r.returncode, gate_tail(r.stdout, r.stderr, pytest=_pytest_gate(argv))
+
+
+def _loop_gate(argv, cwd):
+    """The loop's own gate (decision 0117): a time-limit red gets a second
+    look. A preflight and a dependency bump call _run_gate and get none."""
+    return _run_gate(argv, cwd, confirm=True)
 
 
 def main_reds(main, ids):
@@ -386,7 +397,7 @@ def gate_commands(cwd):
     return ci_gate_commands(text), CI_WORKFLOW_REL.as_posix()
 
 
-def _gates(cwd, run=_run_gate, meter=LoadMeter):
+def _gates(cwd, run=_loop_gate, meter=LoadMeter):
     """(ok, detail): exactly cwd's own gate commands (ops/loop/gates.txt, else
     .github/workflows/ci.yml), in order; fail closed without one."""
     cmds, src = gate_commands(cwd)
@@ -400,7 +411,7 @@ def _gates(cwd, run=_run_gate, meter=LoadMeter):
         op = _shell_operator(cmd)
         if op is not None:
             return False, f"{cmd}: shell operator {op!r} unsupported by loop gates: fail closed"
-    retries = []
+    retries = []  # lines Tick.gate steps: kit retries and rescued tests
     for cmd in cmds:
         for attempt in (1, 2):
             try:
@@ -416,6 +427,8 @@ def _gates(cwd, run=_run_gate, meter=LoadMeter):
             break
         if rc != 0:
             return False, "".join(retries) + f"{cmd} rc={rc} {load.text()}".rstrip() + f"\n{tail}"
+        retries += [f"{GATE_RESCUE} {ln}\n" for ln in (tail or "").splitlines()
+                    if ln.startswith("suite_confirm: passed alone")]
     return True, "".join(retries) + f"gates green ({len(cmds)}, {src})"
 
 
@@ -599,7 +612,7 @@ class Tick(InboxMixin, MergeMixin, ReviewMixin, WorkMixin, SelfFillMixin):
             return e["ok"], e.get("detail") or ""
         ok, detail = self.d.gates(cwd)
         for line in (detail or "").splitlines():
-            if line.startswith(GATE_RETRY):
+            if line.startswith((GATE_RETRY, GATE_RESCUE)):
                 self.step(line)
         if key and not self.dry and (ok or not INFRA_RX.search(detail or "")) \
                 and self.d.tree_key(cwd) == key:

@@ -395,3 +395,54 @@ kit changes item 16c to forbid ungated file-named runs.
   B14 5.20 ms red were load, not regression; SPLIT_TIMING and SPLIT_CALC
   stay True, no budget or bound moves.
 - Read back: the sidecar Logs soak-20261205 run1..3 logs and summary.
+
+## Amendment 2026-12-24 (BATCH-GATE-COVERS, session 83 ruling)
+
+- Decision: when a package's gated selection has not started and its merge
+  batch gets a full gate, the batch gate covers that selection, and the
+  package withdraws its queued run. If the batch gate reds, the integrator
+  finds the package at fault, takes it out and gates the rest again. One
+  full gate per batch.
+- Why: the whole suite holds the same tests. Checked 2026-12-24 by
+  collection: the phases of tools/suite_run.py collected 8051 + 5 + 6 + 15
+  = 8077 test ids, the same set as one plain collection, none missing. A
+  test that skips by itself (an opt-in switch, no calc component) skips in
+  a package's selection too.
+- Alternative: run every selection and then the batch gate (rejected: the
+  queue was about 16 runs deep, near the gate's wait limit).
+- Reverses if: a selection holds a test the whole suite deselects, or
+  batch reds often cannot be traced to one package.
+
+## Amendment 2026-12-24 (BATCH-GATE-EXCLUSIVE, session 83 ruling)
+
+- Decision: the merge gate of the session 83 batch (f6a23006) runs with the
+  kit's `--exclusive` option, plus one rerun if needed. No standing use.
+- Why: FLEET item 16 c provides it for a suite that needs the whole box. Two
+  gates of this batch went red mostly on time limits while other suites
+  shared the box, and a third red costs every tree more slots than one
+  exclusive run.
+- Alternatives: queue as usual (rejected: the same load again); loosen the
+  limits or accept a partial proof (rejected: the calc phases must be green
+  on the exact tree, or proven alone and explained, before a push).
+- Result: green on the first exclusive run; the rerun was not used.
+- With decision 0117: its wider per-test ceilings came later that day by a
+  ruling of their own, no product budget moved, and its second look at a
+  red is for the loop's own gate only, never for a merge batch.
+- Reverses if: an exclusive run is wanted as a habit (then a ruling of its
+  own), or MAIN withdraws the option.
+
+## Amendment 2026-12-24 (decision 0117)
+
+- The 120 s median and 125 s soak bound on the whole suite's hold no longer
+  apply. The 260 s suite ceiling does.
+- Suite children run at normal CPU priority and SPARE_CPUS is 0. An agent's
+  own run outside the gate waits while this tree holds the gate and runs below
+  normal.
+- In the loop's own gate, a suite whose every red is a proven time limit runs
+  exactly those tests again alone, 3 times (tools/suite_confirm.py). A rescue
+  of B1 or of a test in a split stream counts as a red for the split's
+  reverses-if above; every tick names the rescues.
+- The per-test ceilings are 6 s unmarked and 30 s slow.
+- TC-LOAD-BUDGET-QUIET: quiet values not measured; the estimates of 0024 R7
+  stand, budgets unchanged.
+- Why, evidence and reverses-if: decision 0117.

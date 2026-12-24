@@ -6,27 +6,26 @@ Constructed items only (tests/judge_fixtures.py); no clipboard, no network,
 no game process, every file under tmp_path.
 """
 
+import dataclasses
 import json
 
 import pytest
 
-from judge_fixtures import (CHARACTER, build, gloves, item, planned, ring, wand, weapon, worn)
+from judge_fixtures import (CHARACTER, CountingCalc, as_worn, build, check, gloves, item,
+                            planned, ring, wand, weapon, worn)
 from server.al import playcards
 from server.al.state import eval_card_text
+from server.al.text.itemcheck import VERDICT_WORD
 from server.al.theorycraft import evaluate as ev
 from server.al.theorycraft import item as item_parser
 from server.al.text.buildlive import upgrade_notice_text
-from server.al.theorycraft import buildlive, live, printed, worngap
+from server.al.theorycraft import buildlive, live, model, printed, worngap
 from server.al.theorycraft import weights as wm
 from server.al.theorycraft import worngear as wg
 
 SPEAR_94 = weapon("Spears", "Example Spear", 50, 62, 1.68, "+10 to Dexterity")
 SPEAR_42 = weapon("Spears", "Other Spear", 20, 30, 1.68, "+10 to Dexterity")
 REQ_22 = "Requires: Level 22"
-
-
-def check(text, the_build=None, base=None, **kw):
-    return ev.evaluate(text, the_build, baseline=base, **kw)
 
 
 def vs(tmp_path, new, old, slot, **kw):
@@ -249,8 +248,14 @@ def test_a_granted_skill_must_be_the_same_on_both():
                                                "+9 to maximum Life")))
     bolt = side("Level 5 Example Bolt")
     assert ev._ways(bolt, bolt, "Weapon 1") == ev._ways(side(""), side(""), "Weapon 1") == (1, -1)
-    assert ev._ways(bolt, side("Level 4 Example Bolt"), "Weapon 1") == ()
-    assert ev._ways(bolt, side(""), "Weapon 1") == ()
+    assert ev._ways(bolt, side("Level 4 Example Bolt"), "Weapon 1") == (1,)
+    for other in ("Level 5 Example Hex", "Example Bolt"):
+        assert ev._ways(bolt, side(other), "Weapon 1") == ()
+        assert ev._ways(bolt, side(other), "Weapon 1", {"example spark"}) == (
+            (1, -1) if "Hex" in other else ())
+    # gained: a downgrade could be wrong; lost: an upgrade could
+    assert ev._ways(bolt, side(""), "Weapon 1") == (1,)
+    assert ev._ways(side(""), bolt, "Weapon 1") == (-1,)
 
 
 def test_two_bases_compare_only_where_the_base_hides_nothing(tmp_path):
@@ -347,11 +352,11 @@ def test_an_answer_without_points_says_what_settled_it(tmp_path):
     regen = vs(tmp_path, gloves(40, REGEN % 6.1), gloves(40, REGEN % 4.2), "Gloves")
     out = eval_card_text(regen)
     assert (out["head"], out["line"]) == ("Upgrade vs Gloves", "Nothing on it is worse")
-    assert out["sentence"].startswith("Upgrade: some of it is better and nothing on it is worse. ")
+    assert out["sentence"].startswith("Upgrade: no number or mod on it is worse, and some are better. ")
     back = eval_card_text(vs(tmp_path, gloves(40, REGEN % 4.2), gloves(40, REGEN % 6.1),
                              "Gloves"))
     assert back["line"] == "Nothing on it is better"
-    for r, want in ((tie, "Armour 90, yours 50"), (regen, "nothing on it is worse")):
+    for r, want in ((tie, "Armour 90, yours 50"), (regen, "with nothing worse")):
         n = buildlive.notice(r, {}, None)
         assert upgrade_notice_text(n)["line"].endswith(", %s." % want)
         assert "point" not in playcards._gain(n)
@@ -490,18 +495,6 @@ def test_an_empty_or_unknown_slot_is_no_comparator():
     r = check(ring(80), build(21, Ring_2=planned("Example Ring", "+10 to maximum Life")))
     assert [c["slot"] for c in r["comparisons"]] == ["Ring 2"]
     assert check(gloves(80), None)["error"] == "no build loaded"
-
-
-class CountingCalc:
-    def __init__(self, dps=100.0, unusable=False):
-        self.calls, self.dps, self.unusable = 0, dps, unusable
-
-    def __call__(self, the_build, swaps):
-        self.calls += 1
-        out = {"dps": self.dps if swaps else 100.0, "ehp": 1000.0}
-        if self.unusable and any("Checked" in t for t in swaps.values()):
-            out["weapon_unusable"] = {"skill": "Example Shot"}
-        return out
 
 
 def test_a_plan_ahead_runs_no_calc_and_the_worn_item_judges(tmp_path):
@@ -733,13 +726,14 @@ def test_the_way_out_is_named_only_when_the_item_can_be_filed(tmp_path):
     last.run(gloves(80))
     assert st.eval["error"] == "no build loaded" and st.eval["can_file"] is True
     assert eval_card_text(st.eval)["sentence"].endswith(
-        "Check your worn item, pick I wear this, then check this one again.")
+        "Check what you wear here, pick I wear this, then check this again.")
     last.worn_on = lambda: False
     last.rerun()
     assert "I wear this" not in eval_card_text(st.eval)["sentence"]
     card = dict(st.eval, error="slot unknown", can_file=True)
     assert eval_card_text(card)["sentence"] == (
-        "Can't tell: check your worn item, pick I wear this, then check this one again.")
+        "Can't tell: AshLight does not know what you wear there. "
+        "Check what you wear here, pick I wear this, then check this again.")
 
 
 def test_the_way_out_is_said_once(tmp_path):
@@ -758,14 +752,6 @@ def test_a_planned_item_is_never_called_yours():
     out = eval_card_text(live.compact(r))
     assert out["line"] == "Armour up, ES down" and "Energy shield: 0, plan 85" in out["sentence"]
     assert "yours" not in out["sentence"]
-
-
-@pytest.mark.parametrize("error", ["no build loaded", "slot unknown", "plan ahead"])
-def test_the_play_card_shows_the_way_out_whole(error):
-    card = {"ok": False, "error": error, "can_file": True, "item": {"name": "X"},
-            "comparisons": []}
-    rows = playcards.item_view({"eval": dict(card, text=eval_card_text(card))})["sentence"]
-    assert " ".join(rows).endswith(" again.") and "I wear this" in " ".join(rows) and "..." not in " ".join(rows)
 
 
 def test_a_profile_is_applied_and_named(tmp_path):
@@ -992,7 +978,7 @@ def test_the_upgrade_list_waits_for_the_card_and_agrees_with_it(tmp_path):
         assert st.eval["verdict"] == "downgrade" and lists[-1]["items"] == []
         assert all(not v["items"] for v in lists)
         # an answer scored with another build is never used again
-        last.builds.build = build(21, Gloves=planned("Example Gloves", "+5 to maximum Life"))
+        last.builds.build = build(21, Gloves=planned("Example Gloves", "+6 to maximum Life"))
         last.pob_weights = None  # the stat weights then answer
         assert len(last.rescore(fresh=False)["items"]) == 1
     finally:
@@ -1006,6 +992,7 @@ def test_a_defence_trade_names_both_sides(tmp_path):
     out = eval_card_text(live.compact(r))
     assert out["line"] == "Armour up, ES down"
     assert "Energy shield: 0, yours 60. Armour: 90, yours 0." in out["sentence"]
+    assert "one defence is higher and another lower." in out["sentence"]
 
 
 # -- the review of 686ee276: signs, quality, ties, facts, idle lines ----------------
@@ -1032,7 +1019,7 @@ def test_signed_numbers_of_one_line_are_compared_as_signed():
     assert ev._line_diffs(a, a) == []
 
 
-QUALITY_20 = "Quality: +20%\nArmour: %d"
+QUALITY_20 = "Quality: +20%%\nArmour: %d"
 
 
 def test_quality_alone_never_decides(tmp_path):
@@ -1173,3 +1160,333 @@ def test_a_line_no_gem_can_use_does_not_block(tmp_path):
     # and an item better in everything still counts it
     p, q = sides(ring(41), ring(40, MINION_LEVELS))
     assert ev._ways(p, q, "Ring 1") == ()
+
+
+@pytest.mark.parametrize("error,start", [
+    ("no build loaded", "No build."), ("plan ahead", "Plan too high."),
+    ("slot unknown", "Your worn item is unknown.")])
+def test_play_names_the_reason_beside_the_way_out(tmp_path, error, start):
+    st, last = last_eval(tmp_path)
+    last.run(gloves(80))
+    card = dict(st.eval, error=error, can_file=True)
+    card["text"] = dict(eval_card_text(card), answers=False)
+    view = playcards.item_view({"eval": card})
+    assert view["full"].startswith(start) and "I wear this" in view["full"]
+    assert len([r for r in view["sentence"] if r]) <= 2 and "..." not in " ".join(view["sentence"])
+
+
+# -- facts and harmful lines the points never hold ----------------------------------
+
+BOLT = "Grants Skill: Level 5 Example Bolt"
+
+
+def one_glove(life, *mods, extra=""):
+    return gloves(life, *mods, printed="Armour: 50" + extra)
+
+
+def text_of(r):
+    return eval_card_text(live.compact(r))
+
+
+def full(new, old, slot):
+    return as_worn(new, slot, old)
+
+
+def test_a_lost_granted_skill_blocks_the_upgrade():
+    def staff(life, skill=""):
+        return item("Wands", "Volatile Wand", *((skill,) if skill else ()), "Item Level: 20",
+                    "+%d to maximum Life" % life)
+    r = full(staff(70), staff(40, BOLT), "Weapon 1")
+    assert said(r) == ("unsure", "skill")
+    assert text_of(r)["sentence"].startswith(
+        "Better numbers: you lose Example Bolt. Skills are not scored. ")
+    assert said(full(staff(40, BOLT), staff(70), "Weapon 1")) == ("unsure", "skill")
+    # a skill gained turns no upgrade round, one lost no downgrade
+    assert said(full(staff(70, BOLT), staff(40), "Weapon 1")) == ("upgrade", None)
+    assert said(full(staff(40), staff(70, BOLT), "Weapon 1")) == ("downgrade", None)
+    # the same skill at a lower level, and another skill
+    assert said(full(staff(70, BOLT.replace("5", "4")), staff(40, BOLT),
+                   "Weapon 1")) == ("unsure", "skill")
+    assert said(full(staff(70, BOLT.replace("5", "6")), staff(40, BOLT),
+                   "Weapon 1")) == ("upgrade", None)
+    # another skill, and no build to say if it is used
+    for a, b in ((70, 40), (40, 70), (41, 40)):
+        assert said(full(staff(a, BOLT), staff(b, HEX), "Weapon 1")) == ("unsure", "skill")
+
+
+HEX = BOLT.replace("Bolt", "Hex")
+
+
+@pytest.mark.parametrize("gems,up,down", [
+    ("", "unsure", "unsure"),  # no list
+    ("Example Spark", "upgrade", "downgrade"),
+    ("Example Bolt", "upgrade", "unsure"),  # the new item's skill is in use
+    ("Example Hex", "unsure", "downgrade"),
+])
+def test_a_swap_of_skills_blocks_only_what_the_build_uses(gems, up, down):
+    group = model.SkillGroup(gems=(model.Gem(name=gems, skill_id="X"),)) if gems else None
+    b = dataclasses.replace(build(21), skills=(group,) if group else ())
+    for life, want in ((70, up), (10, down)):
+        r = as_worn(wand(BOLT, "+%d to maximum Life" % life), "Weapon 1",
+                    wand(HEX, "+40 to maximum Life"), b, level=21)
+        assert r["verdict"] == want, (gems, life, r["reason"])
+        if want in ("upgrade", "downgrade"):
+            unused = "Example Hex" if want == "upgrade" else "Example Bolt"
+            assert ("It grants level 5 Example Bolt, yours level 5 Example Hex. "
+                    "Your build does not use %s." % unused) in text_of(r)["sentence"]
+    ahead = dataclasses.replace(b, level=60)  # a plan far ahead is no evidence
+    r = as_worn(wand(BOLT, "+70 to maximum Life"), "Weapon 1",
+                wand(HEX, "+40 to maximum Life"), ahead, level=21)
+    assert said(r) == ("unsure", "skill")
+
+
+def test_a_planned_item_that_names_no_skill_is_not_said_to_have_none(tmp_path):
+    new = item("Wands", "Volatile Wand", BOLT, "Item Level: 20", "+10 to maximum Life")
+    b = build(21, Weapon_1=planned("Volatile Wand", "+40 to maximum Life"))
+    assert said(check(new, b, level=21)) == ("downgrade", None)
+    b = build(21, Weapon_1=planned("Volatile Wand", HEX, "+40 to maximum Life"))
+    assert said(check(new, b, level=21)) == ("unsure", "skill")
+
+
+def test_the_level_of_one_granted_skill_is_one_more_number():
+    def w(level, *mods):
+        return wand("Grants Skill: Level %d Example Bolt" % level, *mods)
+    crit = "%d%% more Example Thing"
+    assert said(full(w(6, crit % 20), w(5, crit % 10), "Weapon 1")) == ("upgrade", None)
+    assert said(full(w(5, crit % 10), w(6, crit % 20), "Weapon 1")) == ("downgrade", None)
+    assert said(full(w(6), w(5), "Weapon 1")) == ("upgrade", None)
+    assert said(full(w(5), w(6), "Weapon 1")) == ("downgrade", None)
+    # the level against the other numbers, and another skill
+    assert full(w(5, crit % 20), w(6, crit % 10), "Weapon 1")["verdict"] == "unsure"
+    assert full(w(6, crit % 20), wand(HEX, crit % 10), "Weapon 1")["verdict"] == "unsure"
+
+
+CHAOS = "Grants Skill: Level 9 Chaos Bolt"
+DRAIN = "Grants Skill: Level 9 Mana Drain"
+
+
+def life_wand(skill, life, *mods, extra=""):
+    return item("Wands", "Volatile Wand", skill, "Item Level: 20",
+                "\n".join(("+%d to maximum Life" % life,) + mods), *((extra,) if extra else ()))
+
+
+def test_a_skill_that_alone_blocks_reads_as_numbers():
+    for life, word, tail in ((70, "Better numbers", "better"), (10, "Worse numbers", "worse")):
+        r = full(life_wand(CHAOS, life), life_wand(DRAIN, 40), "Weapon 1")
+        assert said(r) == ("unsure", "skill") and r["reason_data"]["numbers"] == tail
+        assert r["reason_data"]["uses"] == []
+        assert buildlive.notice(r, {"text": "x", "slot": None}, None) is None
+        t = text_of(r)
+        assert (t["word"], t["tone"]) == (word, "note")
+        assert t["head"] == word + " vs Weapon 1" and t["line"] == "You lose Mana Drain"
+        assert t["sentence"] == (
+            word + ": you lose Mana Drain and get Chaos Bolt. Skills are not scored. "
+            "Compared with your worn Weapon 1 (Volatile Wand).")
+        item_card = playcards.item_view({"eval": dict(live.compact(r), at=1.0, text=t)})
+        assert (item_card["word"], item_card["glyph"]) == (word, "[ ]")
+        assert item_card["sentence"][0].startswith("You lose Mana Drain")
+
+
+@pytest.mark.parametrize("new,old,reason", [
+    (life_wand(CHAOS, 70, "Take 9 Fire Damage when you use a Skill"),
+     life_wand(DRAIN, 40), "unread_new"),
+    (life_wand(CHAOS, 70), life_wand(DRAIN, 40, extra="Sockets: S"), "sockets"),
+    (life_wand(CHAOS, 70), life_wand(DRAIN, 40).replace("Rare", "Unique"), "unique"),
+    (life_wand(CHAOS, 40), life_wand(DRAIN, 40), "skill"),  # about the same
+])
+def test_a_skill_beside_another_block_still_cannot_tell(new, old, reason):
+    r = full(new, old, "Weapon 1")
+    assert said(r) == ("unsure", reason) and "numbers" not in r["reason_data"]
+    assert text_of(r)["word"] == VERDICT_WORD["unsure"]
+
+
+def test_the_card_names_the_skill_the_build_uses():
+    b = dataclasses.replace(build(21), skills=(model.SkillGroup(
+        gems=(model.Gem(name="Mana Drain", skill_id="X"),)),))
+    r = as_worn(life_wand(CHAOS, 70), "Weapon 1", life_wand(DRAIN, 40), b, level=21)
+    assert " Skills are not scored. Your build uses Mana Drain. Compared" in text_of(r)["sentence"]
+
+
+def test_a_plan_comparison_never_says_you_lose():
+    b = build(21, Weapon_1=planned("Volatile Wand", DRAIN, "+40 to maximum Life"))
+    t = text_of(check(life_wand(CHAOS, 70), b, level=21))
+    assert (t["word"], t["line"]) == ("Better numbers", "Plan's skill: Mana Drain")
+    assert t["sentence"].startswith("Better numbers: it grants Chaos Bolt, the planned one "
+                                    "grants Mana Drain. Skills are not scored.")
+    assert "you lose" not in (t["line"] + t["sentence"]).lower()
+
+
+def test_the_calc_answers_a_skill_swap_as_before():
+    def calc(_build, swaps):
+        better = any("Chaos Bolt" in t for t in swaps.values())
+        return {"dps": 130.0 if better else 100.0, "ehp": 1000.0}
+    r = as_worn(life_wand(CHAOS, 70), "Weapon 1", life_wand(DRAIN, 40), build(21), level=21,
+                calc=calc)
+    assert said(r) == ("upgrade", None) and r["calc"]["source"] == "pob"
+    assert text_of(r)["word"] == "Upgrade"
+
+
+def test_a_level_blocked_item_stays_not_yet():
+    new = life_wand(CHAOS, 70).replace("Item Level: 20", "Requires: Level 60\n--------\n"
+                                       "Item Level: 60")
+    r = as_worn(new, "Weapon 1", life_wand(DRAIN, 40), build(21), level=21)
+    assert r["verdict"] == "later" and text_of(r)["word"] == "Not yet"
+
+
+def test_lost_rune_sockets_block_the_upgrade():
+    two = "\n--------\nSockets: S S"
+    r = full(one_glove(70), one_glove(40, extra=two), "Gloves")
+    assert said(r) == ("unsure", "sockets")
+    out = text_of(r)
+    assert out["line"] == "Sockets 0, yours 2"
+    assert "the rune socket count is 0, yours 2. Empty ones are not scored." in out["sentence"]
+    assert said(full(one_glove(70, extra=two), one_glove(40), "Gloves")) == (
+        "upgrade", None)
+    # a filled socket is scored by its rune line
+    filled = one_glove(40, "+9 to maximum Mana (rune)", extra="\n--------\nSockets: S")
+    assert said(full(one_glove(70), filled, "Gloves")) == ("upgrade", None)
+
+
+def test_a_lost_runic_ward_line_blocks_the_upgrade():
+    for old in (one_glove(40, extra="\nRunic Ward: 30"),
+                one_glove(40, "+20 to maximum Runic Ward")):
+        r = full(one_glove(70), old, "Gloves")
+        assert said(r) == ("unsure", "unread_old")
+        assert "Runic Ward" in text_of(r)["sentence"]
+
+
+def test_an_older_worn_entry_never_makes_a_loss(tmp_path):
+    old = item("Wands", "Volatile Wand", BOLT + "\nSockets: S S", "Item Level: 20",
+               "+40 to maximum Life")
+    new = item("Wands", "Volatile Wand", "Item Level: 20", "+70 to maximum Life")
+    r = check(new, base=worn(tmp_path, complete=False, Weapon_1=old))
+    assert said(r) == ("upgrade", None)
+    out = text_of(r)
+    assert not any(w in out["sentence"].lower() for w in ("skill", "socket"))
+
+
+@pytest.mark.parametrize("bad", [
+    "You take 10% of Damage from hits as Chaos", "Take 100 Fire Damage when you use a Skill",
+    "10% increased Mana Cost of Skills", "10% increased Effect of Curses on you",
+    "10% reduced Light Radius", "Cannot be used with Example Gems",
+    "An example line with no number"])
+def test_an_added_line_that_is_no_gain_blocks_the_upgrade(tmp_path, bad):
+    r = vs(tmp_path, ring(70, bad), ring(40), "Ring 1")
+    assert said(r) == ("unsure", "unread_new")
+    assert "Not scored: " in text_of(r)["sentence"]
+    p, q = sides(ring(70, bad), ring(40))
+    assert ev._ways(p, q, "Ring 1") == ()
+
+
+@pytest.mark.parametrize("good", [
+    "15% increased Light Radius", "20% reduced Attribute Requirements", "Cannot be Poisoned",
+    "Cannot be Light Stunned",
+    "10% reduced Effect of Curses on you", "10% reduced Flask Charges used",
+    "Hits against you have 20% reduced Critical Damage Bonus",
+    "5% chance to Blind Enemies on Hit with Attacks"])
+def test_an_added_gain_the_weights_do_not_read_blocks_nothing(tmp_path, good):
+    assert said(vs(tmp_path, ring(70, good), ring(40), "Ring 1")) == ("upgrade", None)
+
+
+# -- the last review: a skill not at stake, block chance, charm slots ---------------
+
+SPARK_BUILD = dataclasses.replace(build(21), skills=(model.SkillGroup(
+    gems=(model.Gem(name="Example Spark", skill_id="X"),)),))
+
+
+def test_a_skill_not_at_stake_blocks_no_shortcut():
+    def glove(armour, skill):
+        return item("Gloves", "Example Gloves", "Armour: %d" % armour, skill, "Item Level: 20",
+                    "+40 to maximum Life")
+
+    def spear(aps, skill):
+        return item("Spears", "Example Spear", "Physical Damage: 20-30\nAttacks per Second: "
+                    "%.2f" % aps, skill, "Item Level: 20", "+40 to maximum Life")
+    for slot, better, other in (("Gloves", glove(130, CHAOS), glove(100, DRAIN)),
+                                ("Weapon 1", spear(1.38, CHAOS), spear(1.2, DRAIN))):
+        up = as_worn(better, slot, other, SPARK_BUILD, level=21)
+        assert said(up) == ("upgrade", None)
+        assert ("It grants level 9 Chaos Bolt, yours level 9 Mana Drain. Your build does not "
+                "use Mana Drain.") in text_of(up)["sentence"]
+        assert said(as_worn(other, slot, better, SPARK_BUILD, level=21)) == ("downgrade", None)
+        assert as_worn(better, slot, other, level=21)["verdict"] == "unsure"  # no build
+    # the same numbers and another skill: nothing says which is better
+    same = as_worn(glove(100, CHAOS), "Gloves", glove(100, DRAIN), level=21)
+    assert said(same) == ("unsure", "skill")
+    gained = as_worn(glove(100, CHAOS), "Gloves", glove(100, "Item Level: 20"), level=21)
+    assert said(gained) == ("unsure", "skill")
+
+
+def shield(life, block, armour=100):
+    return item("Shields", "Example Shield", "Armour: %d%s" % (
+        armour, "" if block is None else "\nBlock chance: %d%% (augmented)" % block),
+        "Item Level: 20", "+%d to maximum Life" % life)
+
+
+def test_block_chance_is_a_printed_number():
+    r = full(shield(70, 20), shield(40, 30), "Weapon 2")
+    assert said(r) == ("unsure", "defence_conflict")
+    assert text_of(r)["line"] == "Block 20, yours 30"
+    assert "Block chance: 20, yours 30." in text_of(r)["sentence"]
+    assert buildlive.notice(r, {"text": "x", "slot": None}, None) is None
+    assert said(full(shield(40, 30), shield(70, 20), "Weapon 2")) == ("unsure",
+                                                                      "defence_conflict")
+    # inside the 20 percent band the points stand, as for armour
+    assert said(full(shield(70, 27), shield(40, 30), "Weapon 2")) == ("upgrade", None)
+    # better or worse in everything, block alone included
+    assert said(full(shield(70, 30), shield(40, 20), "Weapon 2")) == ("upgrade", None)
+    assert said(full(shield(40, 30), shield(40, 20), "Weapon 2")) == ("upgrade", None)
+    assert said(full(shield(40, 20), shield(40, 30), "Weapon 2")) == ("downgrade", None)
+    assert said(full(shield(41, 27), shield(40, 30), "Weapon 2"))[0] != "upgrade"
+    # a trade between armour and block names both
+    r = full(shield(40, 20, 150), shield(40, 30, 100), "Weapon 2")
+    assert said(r) == ("unsure", "defence_conflict")
+    assert text_of(r)["line"] == "Armour up, Block down"
+
+
+def test_a_shield_against_a_focus_loses_its_block(tmp_path):
+    focus = item("Foci", "Example Focus", "Energy Shield: 100", "Item Level: 20",
+                 "+70 to maximum Life")
+    old = item("Shields", "Example Shield", "Energy Shield: 100\nBlock chance: 25%",
+               "Item Level: 20", "+40 to maximum Life")
+    assert said(full(focus, old, "Weapon 2")) == ("unsure", "defence_conflict")
+    # an older worn entry and a plan that print none say nothing about it
+    r = check(shield(70, 20), base=worn(tmp_path, complete=False, Weapon_2=shield(40, None)))
+    assert said(r) == ("upgrade", None)
+    b = build(21, Weapon_2=planned("Example Shield\nArmour: 100", "+40 to maximum Life"))
+    assert said(check(shield(10, 30), b, level=21)) == ("downgrade", None)
+
+
+def belt(life, slots, base="Example Belt"):
+    return item("Belts", base, *(["Charm Slots: %d" % slots] if slots else []),
+                "Item Level: 20", "+%d to maximum Life" % life)
+
+
+def test_a_lost_charm_slot_blocks_the_upgrade(tmp_path):
+    for base in ("Example Belt", "Other Belt"):
+        r = full(belt(70, 1, base), belt(40, 2), "Belt")
+        assert said(r) == ("unsure", "charms")
+        assert text_of(r)["line"] == "Charm slots 1, yours 2"
+        assert "the charm slot count is 1, yours 2. Charm slots are not scored." in (
+            text_of(r)["sentence"])
+    assert said(full(belt(70, None), belt(40, 1), "Belt")) == ("unsure", "charms")
+    assert said(full(belt(10, 2), belt(40, 1), "Belt")) == ("unsure", "charms")
+    assert said(full(belt(70, 2), belt(40, 1), "Belt")) == ("upgrade", None)
+    r = check(belt(70, 1), base=worn(tmp_path, complete=False, Belt=belt(40, 2)))
+    assert said(r) == ("upgrade", None)
+
+
+@pytest.mark.parametrize("bad", [  # shapes of the pinned mod data
+    "Reserves 15% of Life", "+10% chance to be Poisoned", "+10% chance to be Ignited",
+    "20% increased effect of Curses on you", "20% increased Elemental Ailment Duration on you",
+    "20% increased Stun Duration on you", "20% increased Effect of Exposure on you"])
+def test_harm_the_mod_data_holds_blocks_the_upgrade(tmp_path, bad):
+    assert said(vs(tmp_path, ring(70, bad), ring(40), "Ring 1")) == ("unsure", "unread_new")
+    reduced = bad.replace("increased", "reduced")
+    if reduced != bad:
+        assert said(vs(tmp_path, ring(70, reduced), ring(40), "Ring 1")) == ("upgrade", None)
+
+
+def test_a_chance_to_avoid_is_no_harm(tmp_path):
+    good = "10% chance to Avoid being Poisoned"
+    assert said(vs(tmp_path, ring(70, good), ring(40), "Ring 1")) == ("upgrade", None)

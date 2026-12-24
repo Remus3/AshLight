@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from server.al import gemunlock
 from server.al.core import Core
 from server.al.state import eval_card_text
 from server.al.plug import gemadvice as gemplug
@@ -42,38 +43,44 @@ GEMS_DOC = {
     "Metadata/Items/Gems/SkillGemEmberBolt": {
         "base_item": {"display_name": "Ember Bolt", "id": "Metadata/Items/Gems/SkillGemEmberBolt",
                       "release_state": "released"},
-        "is_support": False, "tags": ["spell", "fire"], "gem_tier": 1, "per_level": _levels(20)},
+        "is_support": False, "tags": ["spell", "fire"], "crafting_level": 1, "per_level": _levels(20)},
     "Metadata/Items/Gems/SkillGemFrostLance": {
         "base_item": {"display_name": "Frost Lance", "id": "x", "release_state": "released"},
-        "is_support": False, "tags": ["spell"], "gem_tier": 5, "per_level": _levels(20)},
+        "is_support": False, "tags": ["spell"], "crafting_level": 5, "per_level": _levels(20)},
     "Metadata/Items/Gems/SkillGemStormCall": {
         "base_item": {"display_name": "Storm Call", "id": "x", "release_state": "released"},
-        "is_support": False, "tags": ["spell"], "gem_tier": 13, "per_level": _levels(20)},
+        "is_support": False, "tags": ["spell"], "crafting_level": 13, "per_level": _levels(20)},
     "Metadata/Items/Gems/SkillGemAshWard": {
         "base_item": {"display_name": "Ash Ward", "id": "x", "release_state": "released"},
-        "is_support": False, "tags": ["buff", "persistent"], "gem_tier": 4,
+        "is_support": False, "tags": ["buff", "persistent"], "crafting_level": 4,
         "per_level": _levels(20)},
     "Metadata/Items/Gems/SkillGemHiddenOne": {
         "base_item": {"display_name": "Hidden One", "id": "x", "release_state": "unreleased"},
-        "is_support": False, "tags": ["spell"], "gem_tier": 1, "per_level": _levels(20)},
+        "is_support": False, "tags": ["spell"], "crafting_level": 1, "per_level": _levels(20)},
     "Metadata/Items/Gems/SupportGemSharpEdge": {
         "base_item": {"display_name": "Sharp Edge", "id": "Metadata/Items/Gems/SupportGemSharpEdge",
                       "release_state": "released"},
-        "is_support": True, "tags": ["support"], "gem_tier": 2, "per_level": _levels(1)},
+        "is_support": True, "tags": ["support"], "crafting_level": 2, "per_level": _levels(1)},
     "Metadata/Items/Gems/SupportGemSwiftCast": {
         "base_item": {"display_name": "Swift Cast", "id": "Metadata/Items/Gems/SupportGemSwiftCast",
                       "release_state": "released"},
-        "is_support": True, "tags": ["support"], "gem_tier": 3, "per_level": _levels(1)},
+        "is_support": True, "tags": ["support"], "crafting_level": 3, "per_level": _levels(1)},
     "Metadata/Items/Gems/SupportGemHeavyHand": {
         "base_item": {"display_name": "Heavy Hand", "id": "Metadata/Items/Gems/SupportGemHeavyHand",
                       "release_state": "released"},
-        "is_support": True, "tags": ["support"], "gem_tier": 4, "per_level": _levels(1)},
-    # no gem_tier: the snapshot gives no tier, so it is never claimed makeable
+        "is_support": True, "tags": ["support"], "crafting_level": 4, "per_level": _levels(1)},
+    # no crafting_level: the snapshot gives no tier, so it is never claimed makeable
     "Metadata/Items/Gems/SkillGemQuietSpark": {
         "base_item": {"display_name": "Quiet Spark", "id": "x", "release_state": "released"},
         "is_support": False, "tags": ["spell"], "per_level": _levels(20)},
 }
 GEMS = gemadvice.table(GEMS_DOC)
+# The export's real shape (field names, types, null habits), invented values:
+# see tests/fixtures/gems_shape/README.md. GEMS_DOC above also carries
+# is_support, per_level and requirements, which the export has never had.
+REAL_SHAPE = json.loads((Path(__file__).parent / "fixtures" / "gems_shape" / "gems.json")
+                        .read_text(encoding="ascii"))
+REAL = gemadvice.table(REAL_SHAPE)
 
 
 def gem(name, level, enabled=True):
@@ -139,8 +146,56 @@ def test_snapshot_kinds_tiers_needs_and_releases():
     assert GEMS["frost lance"]["tier"] == 5
     assert GEMS["quiet spark"]["tier"] is None
     assert GEMS["ember bolt"]["max_level"] == 20
-    assert GEMS["ember bolt"]["need"] == 3
     assert "hidden one" not in GEMS
+
+
+def test_the_shape_fixture_adds_no_field_the_export_lacks():
+    common = {"base_item", "color", "crafting_level", "crafting_types", "gem_type",
+              "grants_skills", "icon_dds_file", "requirement_weights", "skill_name",
+              "support_name", "support_text", "tags", "tutorial_video", "ui_image"}
+    for key, entry in REAL_SHAPE.items():
+        own = "is_lineage" if entry["gem_type"] == "support" else "recommended_supports"
+        assert set(entry) == common | {own}, key
+        assert (entry["crafting_level"] == 0) == (entry["crafting_types"] is None), key
+
+
+def test_real_shape_tiers_come_from_crafting_level():
+    assert {k: r["tier"] for k, r in REAL.items()} == {
+        "ember bolt": 1, "frost lance": 5, "storm call": 13, "ash ward": 4,
+        "bone archer": 3, "echo totem": 7, "cinder pact": 8, "quick release": 1,
+        "sharp edge": 2, "heavy hand": 4,
+        # crafting_level 0: the export names no cut, so no tier is made up
+        "relic flare": None, "old bloodline": None}
+    # the export states no level requirement: unknown stays unknown
+    assert {r["need"] for r in REAL.values()} == {None}
+    assert gemadvice.table({"x": dict(REAL_SHAPE["Metadata/Items/Gems/SkillGemEmberBolt"],
+                                      crafting_level=None)})["ember bolt"]["tier"] is None
+
+
+def test_real_shape_kinds_follow_the_uncut_gem_that_makes_them():
+    kinds = {k: r["kind"] for k, r in REAL.items()}
+    assert kinds["ember bolt"] == "skill"            # the export says "active"
+    assert kinds["ash ward"] == kinds["cinder pact"] == "spirit"
+    # a persistent minion and a meta totem at a skill cut's tier: AshLight's
+    # reading, so they are the only ones flagged
+    assert kinds["bone archer"] == kinds["echo totem"] == "skill"
+    assert {k for k, r in REAL.items() if r["inferred"]} == {"bone archer", "echo totem"}
+    # what no uncut gem makes: a granted skill, a lineage support
+    assert {k for k, r in REAL.items() if r["cut"] is not True} == {"relic flare",
+                                                                    "old bloodline"}
+    assert REAL["relic flare"]["cut"] is False and REAL["old bloodline"]["cut"] is False
+    assert GEMS["quiet spark"]["cut"] is None        # no value at all: not known
+    # one name, a granted skill first and a support second: the cuttable one
+    assert kinds["quick release"] == "support"
+    assert REAL["sharp edge"]["max_level"] == 1 and REAL["ember bolt"]["max_level"] is None
+
+
+@pytest.mark.parametrize("flip", [False, True])
+def test_a_shared_name_reads_as_the_gem_with_a_tier(flip):
+    rows = list(REAL_SHAPE.items())
+    tab = gemadvice.table(dict(reversed(rows) if flip else rows))
+    assert (tab["quick release"]["kind"], tab["quick release"]["tier"]) == ("support", 1)
+    assert tab["frost lance"]["tier"] == 5
 
 
 def test_support_names_match_with_or_without_the_word():
@@ -185,6 +240,78 @@ def test_spirit_14_counts_a_disabled_group_as_not_socketed():
     assert answer["gems"][0] == {"name": "Ash Ward", "level": 14, "have": 0}
 
 
+def _skills(*groups, level=None):
+    return model.Build(raw_xml="", level=level, skills=tuple(
+        model.SkillGroup(gems=tuple(gem(n, lv) for n, lv in g)) for g in groups))
+
+
+def test_real_shape_names_what_a_cut_makes():
+    build = _skills([("Ember Bolt", 3), ("Heavy Hand", 1)], [("Frost Lance", 3)],
+                    [("Storm Call", 3)], [("Relic Flare", 3), ("Old Bloodline", 1)])
+    skill_5 = SKILL_10.replace("10", "5")
+    answer = gemadvice.cut_options(skill_5, gemadvice.pob_gems(build), REAL)
+    assert names(answer) == ["Ember Bolt", "Frost Lance"]   # Storm Call is tier 13
+    # a gem no uncut gem makes is left out, never "check the cut"
+    assert answer["unchecked"] == [] and answer["inferred"] == []
+    only = _skills([("Relic Flare", 3), ("Old Bloodline", 1)])
+    for text in (skill_5, SUPPORT_3):
+        got = gemadvice.cut_options(text, gemadvice.pob_gems(only), REAL)
+        assert got["none"] == "none" and got["unchecked"] == []
+
+
+def test_inferred_gems_are_hedged_and_never_in_the_can_make_note():
+    build = _skills([("Ember Bolt", 3)], [("Bone Archer", 3)], [("Echo Totem", 3)])
+    answer = gemadvice.cut_options(SKILL_10, gemadvice.pob_gems(build), REAL)
+    assert names(answer) == ["Ember Bolt"]
+    assert answer["unchecked"] == answer["inferred"] == ["Bone Archer", "Echo Totem"]
+    assert gemwords.cut_notes(answer) == [
+        "A level 10 skill cut can make your build's Ember Bolt.",
+        "A level 10 skill cut should make your build's Bone Archer and Echo Totem, so "
+        "check in game."]
+    # the same gems on a spirit press: the plain "none" would state the reading flatly
+    spirit = gemadvice.cut_options(SPIRIT_14, gemadvice.pob_gems(build), REAL)
+    assert spirit["none"] == "unsure" and spirit["gems"] == spirit["inferred"] == []
+    assert gemwords.cut_notes(spirit) == [
+        "A level 14 spirit cut should make none of your build's gems, so check in game."]
+
+
+SOURCE_XML = """<PathOfBuilding2><Build level="20" className="Sorceress"/>
+<Tree activeSpec="1"><Spec nodes=""/></Tree><Skills>
+<Skill enabled="true" slot="Weapon 1" source="Item:1:Example Staff">
+<Gem nameSpec="Frost Lance" level="4" enabled="true"/>
+<Gem nameSpec="Sharp Edge" level="1" enabled="false"/></Skill>
+<Skill enabled="true"><Gem nameSpec="Ember Bolt" level="3" enabled="true"/></Skill>
+</Skills></PathOfBuilding2>"""
+
+
+def test_a_granted_skill_is_not_advised_though_a_gem_shares_its_name():
+    """PoB marks a group an item, passive or default attack grants with
+    `source`; only its first gem is granted, the rest are sockets."""
+    build = model.parse(SOURCE_XML)
+    assert [g.source for g in build.skills] == ["Item:1:Example Staff", None]
+    assert "source" not in build.skills[0].to_dict()
+    gems = gemadvice.pob_gems(build)
+    assert [g["name"] for g in gems] == ["Sharp Edge", "Ember Bolt"]
+    assert names(gemadvice.cut_options(SKILL_10, gems, REAL)) == ["Ember Bolt"]
+    assert names(gemadvice.cut_options(SUPPORT_3, gems, REAL)) == ["Sharp Edge"]
+
+
+def test_a_build_ahead_of_the_player_is_a_plan_not_sockets():
+    build = _skills([("Frost Lance", 20), ("Sharp Edge", 1)], level=90)
+    # level 21 with a level 90 build: its level 20 gem is not socketed yet
+    ahead = gemadvice.pob_gems(build, 21)
+    assert [g["level"] for g in ahead] == [None, None]
+    assert names(gemadvice.cut_options(SKILL_10, ahead, REAL)) == ["Frost Lance"]
+    assert names(gemadvice.cut_options(SUPPORT_3, ahead, REAL)) == ["Sharp Edge"]
+    # at the build's own level, or with either level unknown, PoB's levels count
+    for player in (90, 95, None):
+        same = gemadvice.pob_gems(build, player)
+        assert [g["level"] for g in same] == [20, 1]
+        assert names(gemadvice.cut_options(SKILL_10, same, REAL)) == []
+        assert names(gemadvice.cut_options(SUPPORT_3, same, REAL)) == []
+    assert gemadvice.pob_gems(_skills([("Frost Lance", 20)]), 21)[0]["level"] == 20
+
+
 def test_no_build_or_no_snapshot_shows_nothing():
     assert advise(SKILL_10, None) is None
     assert advise(SKILL_10, BUILD, None) is None
@@ -197,6 +324,14 @@ def test_nothing_to_gain_is_an_empty_list():
         model.SkillGroup(gems=(gem("Ember Bolt", 20),)),))
     answer = advise(SKILL_10, built)
     assert answer["gems"] == [] and answer["unchecked"] == [] and answer["more"] == 0
+    assert answer["none"] == "shown"
+    assert advise(SKILL_10, BUILD)["none"] is None
+
+
+def test_the_answer_keys_are_stable():
+    """The Play card reads this shape (decision 0094)."""
+    assert set(advise(SKILL_10, BUILD)) == {
+        "kind", "level", "none", "gems", "more", "unchecked", "unchecked_more", "inferred"}
 
 
 def test_kindler_stage_gems_are_read_with_no_level():
@@ -222,7 +357,17 @@ def test_notes_are_pinned_exactly():
                                        "{names} and {n} more.")
     assert gemwords.CUT_MAKES_COUNT == ("A level {level} {kind} cut can make {n} {gems} of "
                                         "your build.")
-    assert gemwords.CUT_NONE == "No {kind} gem of your build needs a level {level} cut."
+    assert gemwords.CUT_NONE == "A level {level} {kind} cut makes none of your build's gems."
+    assert gemwords.CUT_SHOWN == ("Your build already shows every gem a level {level} {kind} "
+                                  "cut can make for it.")
+    assert gemwords.CUT_NONE_UNSURE == ("A level {level} {kind} cut should make none of your "
+                                        "build's gems, so check in game.")
+    assert gemwords.CUT_SHOULD == ("A level {level} {kind} cut should make your build's "
+                                   "{names}, so check in game.")
+    assert gemwords.CUT_SHOULD_MORE == ("A level {level} {kind} cut should make your build's "
+                                        "{names} and {n} more, so check in game.")
+    assert gemwords.CUT_SHOULD_COUNT == ("A level {level} {kind} cut should make {n} {gems} "
+                                         "of your build, so check in game.")
     assert gemwords.CUT_UNCHECKED == ("The skill gem list gives no tier for {names}, so "
                                       "check the cut in game.")
     assert gemwords.CUT_UNCHECKED_COUNT == ("The skill gem list gives no tier for {n} {gems}, "
@@ -233,7 +378,10 @@ def test_notes_are_pinned_exactly():
         "The skill gem list gives no tier for Quiet Spark, so check the cut in game."]
     built = model.Build(raw_xml="", skills=(model.SkillGroup(gems=(gem("Ember Bolt", 20),)),))
     assert gemwords.cut_notes(advise(SKILL_10, built)) == [
-        "No skill gem of your build needs a level 10 cut."]
+        "Your build already shows every gem a level 10 skill cut can make for it."]
+    late = model.Build(raw_xml="", skills=(model.SkillGroup(gems=(gem("Storm Call", 1),)),))
+    assert gemwords.cut_notes(advise(SKILL_10, late)) == [
+        "A level 10 skill cut makes none of your build's gems."]
     three = {"kind": "skill", "level": 4, "more": 0,
              "gems": [{"name": "A"}, {"name": "B"}, {"name": "C\u00e9"}]}
     assert gemwords.cut_notes(three) == ["A level 4 skill cut can make your build's A, B and C."]
@@ -300,10 +448,21 @@ def test_card_names_the_gems(monkeypatch):
     assert out["head"] == eval_card_text(plain)["head"]
 
 
+def test_card_passes_the_player_level(monkeypatch):
+    monkeypatch.setattr(uncut, "_table", lambda ctx: REAL)
+    card, out = card_for(SKILL_10, _skills([("Frost Lance", 20)], level=90))  # player 30
+    assert card["parts"]["uncut"]["gems"] == [{"name": "Frost Lance", "level": 10, "have": 0}]
+    assert "A level 10 skill cut can make your build's Frost Lance." in out["notes"]
+
+
 def test_card_reads_the_kindler_stage_without_a_build(monkeypatch):
     monkeypatch.setattr(uncut, "_table", lambda ctx: GEMS)
     stage = gemadvice.stage_gems([{"name": "Frost Lance", "supports": []}])
     card, _ = card_for(SKILL_10, None, plan_gems=lambda: stage)
+    assert card["parts"]["uncut"]["gems"] == [{"name": "Frost Lance", "level": 10, "have": 0}]
+    # a plan in use is also composed into the build at gem level 20
+    composed = _skills([("Frost Lance", 20)], level=15)
+    card, _ = card_for(SKILL_10, composed, plan_gems=lambda: stage)
     assert card["parts"]["uncut"]["gems"] == [{"name": "Frost Lance", "level": 10, "have": 0}]
     card, _ = card_for(SKILL_10, None, plan_gems=lambda: 1 / 0)
     assert "uncut" not in card["parts"]
@@ -337,11 +496,11 @@ def test_snapshot_index_reads_the_cached_file(tmp_path):
 
 def test_plug_plan_gems_reads_only_a_kindler_model():
     class Holder:
-        def __init__(self, model):
-            self.model = model
+        def __init__(self, model, used=True, owner=gemunlock.ANY):
+            self.told = (model, owner, None, used)
 
-        def get(self):
-            return self.model
+        def shown(self):
+            return self.told
 
     class FakeCore:
         pass
@@ -350,9 +509,14 @@ def test_plug_plan_gems_reads_only_a_kindler_model():
     assert gemplug.plan_gems(core) == []
     core.progression = Holder({"source": "pob", "skills": [{"name": "Ember Bolt"}]})
     assert gemplug.plan_gems(core) == []
-    core.progression = Holder({"source": "kindler",
-                               "skills": [{"name": "Ember Bolt", "supports": []}]})
+    plan = {"source": "kindler", "skills": [{"name": "Ember Bolt", "supports": []}]}
+    core.progression = Holder(plan)
     assert [g["name"] for g in gemplug.plan_gems(core)] == ["Ember Bolt"]
+    # a plan only generated, or another character's, is not read
+    core.progression = Holder(plan, used=False)
+    assert gemplug.plan_gems(core) == []
+    core.progression = Holder(plan, owner="Someone")
+    assert gemplug.plan_gems(core) == []
 
 
 BUILD_XML = """<?xml version="1.0" encoding="UTF-8"?>

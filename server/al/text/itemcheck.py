@@ -36,6 +36,9 @@ VERDICTS = {
     "unusable": ("Not for this build", "downgrade"),
 }
 VERDICT_WORD = {code: word for code, (word, _tone) in VERDICTS.items()}
+# the word of an "unsure" that only a granted skill holds back (decision
+# 0014, amendment 2026-12-24), by reason_data["numbers"]; the code stays
+NUMBERS_WORD = {"better": "Better numbers", "worse": "Worse numbers"}
 # the verdicts that report a comparison AshLight trusts
 COMPARED = ("upgrade", "sidegrade", "downgrade")
 # levelling status code (cardparts/keep.py, decision 0057): (word, tone)
@@ -59,6 +62,7 @@ LEVEL_NOTES = {
 WORD_KIT = {
     "Upgrade": "done", "Sidegrade": "idle", "Downgrade": "idle",
     "Not for this build": "idle", "Not yet": "pending", "Can't tell": "pending",
+    "Better numbers": "pending", "Worse numbers": "pending",
     "Keep": "done", "Vendor": "idle", "Not checked": "idle",
     "Risky": "needs-operator", "No risky mods": "done",
 }
@@ -106,8 +110,13 @@ EVAL_ERROR_TEXT = {
 NO_BUILD_PLAY = "No build loaded yet. Paste a PoB code under Build and items."
 # the way out of a gear check with nothing to compare against, said only
 # while the "I wear this" button can file the item
-WEAR_TEXT = "Check your worn item, pick I wear this, then check this one again."
-WEAR_ERRORS = ("no build loaded", "plan ahead", "slot unknown")
+WEAR_TEXT = "Check what you wear here, pick I wear this, then check this again."
+# error code: the same with its reason, in the 2 rows of the Play card
+WEAR_PLAY = {
+    "no build loaded": "No build. Check what you wear here, pick I wear this, then recheck.",
+    "plan ahead": "Plan too high. Check what you wear here, pick I wear this, recheck.",
+    "slot unknown": "Your worn item is unknown. Check it, pick I wear this, then recheck.",
+}
 # error code: the mark word ("build loaded" and "share link not loaded" get
 # theirs from cardparts/buildload.py)
 ERROR_WORD = {
@@ -136,7 +145,10 @@ REASON_LINE = {
     "dps_mixed": "DPS does not settle it",
     "defence_conflict": "Base numbers disagree",
     "two_handed": "Off-hand counts too",
-    "hands_clash": "Your weapon must change",
+    "hands_clash": "Both hands would change",
+    "skill": "Granted skill differs",
+    "sockets": "Rune sockets differ",
+    "charms": "Charm slots differ",
 }
 REASON_UNKNOWN_LINE = "See the dashboard"
 # the first sentence fits the 2 rows of the Play card
@@ -149,10 +161,19 @@ REASON_TEXT = {
     "dps_mixed": "the printed DPS does not settle it.",
     "defence_conflict": "the base numbers and the mods point different ways.",
     "two_handed": "only one of the two weapons needs both hands. The off-hand counts too.",
-    "hands_clash": "it does not go with the weapon you wear, so both hands would change.",
+    "hands_clash": "it can't be held with what your other hand holds now.",
+    "skill": "the granted skills differ and are not scored.",
+    "sockets": "the rune sockets differ, and empty ones are not scored.",
+    "charms": "the charm slots differ and are not scored.",
 }
 REASON_UNKNOWN_TEXT = "AshLight can't compare these two items."
+SKILL_TEXT = "it grants {new}, {other} {old}."
+SKILL_UNSCORED = " Skills are not scored."
+SKILL_USED = " Your build uses {names}."
+SOCKETS_TEXT = "the rune socket count is {new}, {other} {old}. Empty ones are not scored."
+CHARMS_TEXT = "the charm slot count is {new}, {other} {old}. Charm slots are not scored."
 DPS_TEXT = "DPS alone does not decide it: {new}, {other} {old}."
+TRADE_TEXT = "one defence is higher and another lower. {name}: {new}, {other} {old}."
 DEFENCE_TEXT = "the mods alone do not decide it. {name}: {new}, {other} {old}."
 # a comparison Path of Building scored, dashboard only: the bridge raises both
 # items to the quality they can still reach
@@ -239,6 +260,47 @@ def _your(comp, slot):
     return f"{whose.get(_key(comp.get('source')), 'your')} {slot}"
 
 
+def verdict_word(code, reason=None, data=None):
+    """The mark word of a verdict code."""
+    code = _key(code)
+    if code == "unsure" and _key(reason) == "skill":
+        word = NUMBERS_WORD.get(_key(_dict(data).get("numbers")))
+        if word:
+            return word
+    return VERDICT_WORD.get(code, VERDICT_FALLBACK)
+
+
+def _skill_change(data, source):
+    """(overlay line, dashboard words) of a granted skill that alone blocks
+    an answer; None when no name was sent."""
+    new, old = (_text(data.get(k), "") for k in ("name_new", "name_old"))
+    plan = _key(source) == "plan"
+    if not new and not old:
+        return None
+    if new.lower() == old.lower():
+        a, b = _level(data.get("level_new")), _level(data.get("level_old"))
+        if a is None or b is None or a == b:
+            return REASON_LINE["skill"], f"{new}: one level was not read."
+        way = "drops" if a < b else "rises"
+        line = (f"Plan's skill level is {b}" if plan
+                else _fits(f"{new} level {way}", f"Skill level {way}"))
+        return line, (f"it grants level {a} {new}, "
+                      f"{'the plan has' if plan else 'yours'} level {b}.")
+    if plan:
+        line = _fits(f"Plan's skill: {old}", "Plan grants another skill") if old \
+            else _fits(f"Adds {new}", "Adds a granted skill")
+        halves = [f"it grants {new}"] * bool(new) + [f"the planned one grants {old}"] * bool(old)
+        return line, ", ".join(halves) + "."
+    line = _fits(f"You lose {old}", "You lose its granted skill") if old \
+        else _fits(f"Adds {new}", "Adds a granted skill")
+    halves = [f"lose {old}"] * bool(old) + [f"get {new}"] * bool(new)
+    return line, "you " + " and ".join(halves) + "."
+
+
+def _fits(line, short):
+    return line if len(line) <= LINE_FIT else short
+
+
 def _unsure_text(reason, data, comp, slot):
     """(overlay line, dashboard sentence) of a "Can't tell" comparison."""
     reason = _key(reason)
@@ -255,6 +317,24 @@ def _unsure_text(reason, data, comp, slot):
         line = _pair_line("DPS {new}, %s {old}" % other, new, old, line)
         if new is not None and old is not None:
             text = DPS_TEXT.format(new=_num_text(new), old=_num_text(old), other=other)
+    if reason == "skill" and (data.get("skill_new") or data.get("skill_old")):
+        text = _skills_text(data, other)
+        change = _skill_change(data, comp.get("source"))
+        if change and _key(data.get("numbers")) in NUMBERS_WORD:
+            line, text = change
+            text += SKILL_UNSCORED
+            uses = data.get("uses")
+            names = [n for n in uses if isinstance(n, str) and n.strip()] \
+                if isinstance(uses, (list, tuple)) else []
+            if names:
+                text += SKILL_USED.format(names=_and(names))
+    if reason in ("sockets", "charms"):
+        label, count = (("Sockets", SOCKETS_TEXT) if reason == "sockets"
+                        else ("Charm slots", CHARMS_TEXT))
+        new, old = _number(data.get(reason + "_new")), _number(data.get(reason + "_old"))
+        line = _pair_line("%s {new}, %s {old}" % (label, other), new, old, line)
+        if new is not None and old is not None:
+            text = count.format(new=_num_text(new), old=_num_text(old), other=other)
     if reason == "defence_conflict" and _key(data.get("defence")) in DEFENCES:
         short, name = DEFENCES[data["defence"]]
         new, old = _number(data.get("def_new")), _number(data.get("def_old"))
@@ -263,12 +343,14 @@ def _unsure_text(reason, data, comp, slot):
             text = DEFENCE_TEXT.format(name=name, new=_num_text(new), old=_num_text(old),
                                        other=other)
             line, more = _trade_text(_dict(data.get("trade")), short, new < old, line, other)
-            text += more
+            if more:
+                text = TRADE_TEXT.format(name=name, new=_num_text(new), old=_num_text(old),
+                                         other=other) + more
     if reason in ("dps_mixed", "defence_conflict"):
         text += _quality_text(data, other)
     if reason != "unread_old" and _dict(comp.get("equipped")):
         text += COMPARED_TEXT.format(yours=_your(comp, slot), name=_equipped_name(comp))
-    return line, f"{VERDICT_WORD['unsure']}: {text}"
+    return line, f"{verdict_word('unsure', reason, data)}: {text}"
 
 
 def _trade_text(trade, short, fell, line, other):
@@ -341,10 +423,8 @@ def _error_text(card):
             got = (got[0], line if len(line) <= LINE_FIT else got[1],
                    f"Can't tell: your plan is level {plan} and you are level {level}. "
                    "Its gear is not compared.")
-    if code in WEAR_ERRORS and card.get("can_file") is True:
-        text = (got[2] + " " + WEAR_TEXT if code != "slot unknown"
-                else f"{VERDICT_WORD['unsure']}: " + WEAR_TEXT[0].lower() + WEAR_TEXT[1:])
-        got = got[:2] + (text,)
+    if code in WEAR_PLAY and card.get("can_file") is True:
+        got = got[:2] + (got[2] + " " + WEAR_TEXT,)
     return got
 
 
@@ -500,8 +580,8 @@ def _weapon_type_calc(best):
             f"in {slot}.")
 
 
-ROLLS_TEXT = {"better": "some of it is better and nothing on it is worse.",
-              "worse": "some of it is worse and nothing on it is better."}
+ROLLS_TEXT = {"better": "no number or mod on it is worse, and some are better.",
+              "worse": "no number or mod on it is better, and some are worse."}
 
 
 def _compare_sentence(comp):
@@ -528,12 +608,15 @@ def _compare_sentence(comp):
     if fact:
         return (f"{verdict}: printed {fact}. Its other mods do not change that."
                 + _quality_text(data, other_word(comp.get("source")))
+                + _swap_text(data, other_word(comp.get("source")))
                 + COMPARED_TEXT.format(yours=yours, name=name))
     if rolls_line(data):
         return (f"{verdict}: {ROLLS_TEXT[data['every']]}"
                 + _quality_text(data, other_word(comp.get("source")))
+                + _swap_text(data, other_word(comp.get("source")))
                 + COMPARED_TEXT.format(yours=yours, name=name))
-    quality = _quality_text(data, other_word(comp.get("source")))
+    quality = (_quality_text(data, other_word(comp.get("source")))
+               + _swap_text(data, other_word(comp.get("source"))))
     if comp.get("verdict") == "upgrade":
         return f"{verdict}: {_points(delta)} more than {yours} ({name}).{quality}"
     if comp.get("verdict") == "downgrade":
@@ -542,6 +625,22 @@ def _compare_sentence(comp):
 
 
 IDLE_ROW_TEXT = "not counted for your skills"  # no gem of the build can use it
+
+
+def _skills_text(data, other):
+    """What the two items grant, as a sentence with a small first letter."""
+    return SKILL_TEXT.format(
+        new=_text(data.get("skill_new"), "no skill"), old=_text(data.get("skill_old"), "none"),
+        other="the planned one grants" if other == "plan" else other)
+
+
+def _swap_text(data, other):
+    """The sentence of a verdict that a swap of granted skills did not
+    stop: the build does not use the one at stake."""
+    if not all(data.get(k) for k in ("skill_new", "skill_old", "skill_unused")):
+        return ""
+    text = _skills_text(data, other)
+    return f" {text[0].upper()}{text[1:]} Your build does not use {data['skill_unused']}."
 
 
 def _stat_rows(comp):
@@ -562,8 +661,8 @@ CALC_NOTICE_TEXT = {
             "the calc\" under Settings, Checks in the AshLight window."),
     "plan_ahead": ("Scored with your stat weights. DPS and EHP are not shown because "
                    "your build is planned for a much higher level."),
-    "stage_later": ("Scored with your stat weights. DPS and EHP are not shown until you "
-                    "are within 5 levels of the end of this stage of your plan."),
+    "stage_later": ("Scored with your stat weights. DPS and EHP show once you are "
+                    "within 5 levels of this stage's end."),
     "failed": ("Scored with your stat weights. DPS and EHP are not shown because "
                "Path of Building could not be reached. Try the check again."),
     # MATH-DPS-SANITY (decision 0032): PoB answered numbers that make no
@@ -578,8 +677,8 @@ CALC_NOTICE_TEXT = {
 # stat weights for this same build earlier, so those scored the item
 CALC_CACHED_TEXT = {
     "off": ("Scored with the stat weights Path of Building measured for this "
-            "build earlier. DPS and EHP are not shown because the Path of "
-            "Building calc is off."),
+            "build earlier. To see DPS and EHP, press \"Set up the calc\" under "
+            "Settings, Checks in the AshLight window."),
     "failed": ("Scored with the stat weights Path of Building measured for this "
                "build earlier. DPS and EHP are not shown because Path of Building "
                "could not be reached. Try the check again."),
@@ -682,7 +781,7 @@ def eval_card_text(card, alert=None):
     elif not card.get("ok"):
         word = ERROR_WORD.get(_key(card.get("error")), VERDICT_FALLBACK)
     else:
-        word = VERDICT_WORD.get(_key(card.get("verdict")), VERDICT_FALLBACK)
+        word = verdict_word(card.get("verdict"), card.get("reason"), card.get("reason_data"))
     out.update(notes=[], word=word, tone=tone, answers=False)
     cardparts.words(card, out)
     out["notes"] = [n for n in out["notes"] if n not in out["sentence"]]  # said once
@@ -798,7 +897,7 @@ def _reason_text(card, code, best, slot):
     if code == "unusable":
         return WEAPON_TYPE_HEAD, WEAPON_TYPE_LINE, _compare_sentence(
             dict(best, verdict=code))
-    word = VERDICT_WORD.get(code, VERDICT_FALLBACK)
+    word = verdict_word(code, reason, data)
     head = f"{word} vs {slot}"
     head = head if len(head) <= LINE_FIT else word
     if code == "unsure":

@@ -76,6 +76,9 @@ class SkillGroup:
     enabled: bool = True
     slot: str = None
     label: str = None
+    # PoB `source`: what grants the group's FIRST gem (an item, a passive, the
+    # default attack); the gems after it are the player's own sockets
+    source: str = field(default=None, compare=False)
 
     def to_dict(self):
         return {"enabled": self.enabled, "slot": self.slot, "label": self.label,
@@ -314,7 +317,8 @@ def _skills(root):
                          gem_id=(g.get("gemId") or "").strip() or None)
                      for g in sk.findall("Gem"))
         out.append(SkillGroup(gems=gems, enabled=_bool(sk.get("enabled")),
-                              slot=sk.get("slot") or None, label=sk.get("label") or None))
+                              slot=sk.get("slot") or None, label=sk.get("label") or None,
+                              source=sk.get("source") or None))
     return tuple(out)
 
 

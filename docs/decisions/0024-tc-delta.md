@@ -388,8 +388,19 @@ this order; the first that applies gives the answer.
    benefit on the new item blocks a downgrade, on the other item an
    upgrade, a penalty the opposite, either one a sidegrade. Lines that
    count are the damage side (`profile.is_offence`) and life, energy
-   shield, ward, resistances and movement speed, and any line that harms
-   its wearer ("increased Damage taken"), which blocks both ways.
+   shield, ward, resistances and movement speed, and any line that is no
+   plain gain: words that harm ("You take ...", "Take N Damage when"), a
+   number pointing the worse way ("increased Mana Cost", "reduced Light
+   Radius") or no number at all. Facts the points never hold block the same
+   way: a granted skill that is dropped or lower ("skill"; a swap to another
+   skill blocks only when the loaded build uses the skill at stake, and
+   always with no build or no whole gem list: adjudicator ruling),
+   fewer rune sockets with fewer empty ones ("sockets"; a filled one is
+   scored by its rune line), charm slots ("charms"), and unread property
+   lines such as Runic Ward. A shield's printed block chance is one more
+   defence: the same 20 percent gate, better-in-everything and tie rules.
+   A worn entry saved before the store kept these facts makes no such
+   claim: the points decide, as before.
 
 Choices the rulings left open:
 
@@ -421,8 +432,14 @@ Choices the rulings left open:
   compares them. Reverses if: an item or ascendancy grants minions the gem
   list misses, an ally line proves to affect you, or party players report
   misleading verdicts.
-- A defence trade stays "Can't tell"; the card names both sides ("Armour
-  up, ES down").
+- A defence trade stays "Can't tell" with both sides named ("Armour up, ES
+  down"), and no defence is ignored for the loaded build; the calc settles
+  it; dropping unused defences waits for a measurement against Path of
+  Building (adjudicator ruling 2026-12-24). It is the largest cause: 1,067
+  of 1,710 unsure in 3,240 unlike pairs for a spell build at levels 15, 21
+  and 30; counting energy shield alone would leave 1,282. Reverses if: that
+  measurement finds no contradiction, or players call the check useless
+  over trades and do not set up the calc.
 - A current Kindler stage is no plan ahead (decision 0096), but its gear
   and the calc wait until its end is at most 5 levels up. The card gives
   that as the reason with the calc on or off: setting it up would not help.
@@ -446,8 +463,25 @@ Choices the rulings left open:
   Building measured is taken for a plain damage line only: not for Spirit,
   regeneration, movement speed or a resistance, nor for a line with a
   condition the build does not tick.
-- Known gap: a granted skill and a dropped line that names no stat never
-  block. With the calc on, movement speed does not move the verdict.
+- The same granted skill at known levels is one more number in the
+  better-in-everything comparison; a different, dropped, gained or
+  unknown-level skill keeps the item out of it where it is at stake (adjudicator ruling;
+  reverses if a higher granted level proves worse in play or in PoB).
+- A skill difference that cannot turn a direction round (no gem of the
+  loaded build uses the skill at stake) does not switch off the
+  better-in-everything and armour tie rules for it.
+- A granted skill that alone blocks a verdict reads "Better numbers" or
+  "Worse numbers" with the skill change named; the code stays unsure
+  (decision 0014 amendment 2026-12-24).
+- "Uses" a granted skill: an enabled gem of that name in an enabled group,
+  item-granted groups included; a plan more than 5 levels ahead says
+  nothing about now. A planned item whose text names no skill or sockets is
+  unknown there. Blocking every swap made 335 of 360 wand pairs "Can't
+  tell" (44 without the rule). Reverses if: players with no build find wand
+  checks useless (then a swap never blocks without one), or a passed swap
+  loses a skill the player casts (then every swap blocks).
+- Known gap: a worn entry saved by an older version hides a lost skill,
+  socket or unread line. With the calc on, movement speed does not move the verdict.
 
 Alternatives: a caveat under a big verdict word (the word still misleads);
 refuse on any unscored line (almost no verdicts); printed DPS as points (an

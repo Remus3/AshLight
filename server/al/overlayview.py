@@ -33,14 +33,22 @@ CARD_HOLDERS: the first holder with a card wins.
   same entry (the scene line after the closing generation): that zone
   card is dropped, never queued, and the zone counts as seen. Like the
   zone card it never waits and never returns.
-- gem (TC-GEM-UNLOCK): the player's level-up that unlocked gems of the
-  loaded build (state.gem_unlock, gemunlock.py) shows one card naming
-  them (text/gemunlock.py) for the layout's card time (decision 0014,
-  card_s 20 / 60 / 200 s). It shows while no earlier holder has a card,
-  no open trade request takes the slot and parts.moment is on: it waits
-  behind earlier holders within its card time, and is dropped when that
-  time ends, on a press or on a new game run. Its twin is the row the
-  state lists in the recent events.
+- gem (LEVELUP-OVERLAY-LINE, decision 0014 amendment 2026-12-24;
+  TC-GEM-UNLOCK): at most one card per level-up of the player. It names the
+  passive the Kindler plan in use puts this point in (the published
+  progression view's "take", read at show time and only when that view is of
+  this character and this level) and the plan gems the level opens
+  (state.gem_unlock, gemunlock.py); the words are text/levelcard.py's, with
+  neither part there is no card. It shows for the layout's card time
+  (decision 0014, card_s 20 / 60 / 200 s) counted from the level-up line: a
+  part that comes late fills the same card, a newer level-up replaces it. It
+  shows while no earlier holder has a card, no open trade request takes the
+  slot, parts.moment is on and the character is not in doubt; it waits
+  behind those within its card time, and is dropped when that time ends, on
+  a press or on a new game run. A new Kindler stage that brings gems of a
+  passed level has its own card of this holder (decision 0095). The gem
+  part's twin is the row the state lists in the recent events; the passive
+  part stays in Next up (web/panels/progression.js, drawn by script).
 - hint (OVL-KEY-HINT): the empty slot teaches the item-check key: one
   line, 'Ctrl+C, then <key>', the bound key of the hotkeys view
   (OVL-KEYS-CORE; no key known = no hint). CARD-LINE-LIMIT-COPY2: over
@@ -87,7 +95,8 @@ import time
 
 from . import clock
 from .text.common import CARD_LINE, _is_time
-from .text.gemunlock import card_lines as gem_card_lines
+from .text.gemunlock import unlock_card as gem_card_lines
+from .text.levelcard import card_lines as level_card_lines
 from .text.overlaycard import EVAL_CARD_S, overlay_card
 from .text.overlaycard import (  # noqa: F401 - OVL-ZONE-CARD card copy, re-exported
     BONUS_TEXT, BOSS_LINE, CLEAR_LINE, FIT_LINE, MOMENT_CARD_S, NEXT_TEXT,
@@ -137,7 +146,8 @@ CARD_HOLDERS = (
      "exempt": "shown only on its Settings button, which is its own twin"},
     {"kind": "moment", "life_s": MOMENT_CARD_S, "cards": ("zone", "act"),
      "twin": ("zone-guide", "actsbox")},
-    # TC-GEM-UNLOCK: life_s is the default card time; the layout's card_s
+    # the level-up card (LEVELUP-OVERLAY-LINE, TC-GEM-UNLOCK): life_s is
+    # the default card time; the layout's card_s
     # (decision 0014, 20 / 60 / 200 s) decides at show time
     {"kind": "gem", "life_s": GEM_CARD_S, "twin": ("events",)},
     # life_s None: no expiry while due; it retires after the first press
@@ -278,8 +288,11 @@ class OverlayView:
         self.calm_at = None
         self._guide_key = None  # the zone generation guide_short was read for
         self._counts = (0, 0)  # (deaths, level_ups) after the last event
-        # TC-GEM-UNLOCK: {"at", "head", "line2", "line3"}, in memory only
+        # LEVELUP-OVERLAY-LINE: the last level-up {"at", "level", "character",
+        # "gems"}, or a plan stage's card {"at", "character", "head", "line2",
+        # "line3"}; in memory only
         self.gem = None
+        self._leveled = None  # (character, level) of the last own level-up
         # OVL-KEY-HINT: the stored marker, None until its first change
         self._store_key_hint = None
 
@@ -297,7 +310,7 @@ class OverlayView:
             changed = True
         self._counts = counts
         if t == "level_up" and _is_time(now):
-            changed = self._gem_unlocked(state, now) or changed
+            changed = self._level_up(ev, state, now) or changed
         if t == "log_opened":
             # a new game run: every zone may show its card once again
             changed = changed or bool(self.seen) or self.moment is not None
@@ -333,16 +346,59 @@ class OverlayView:
             changed = True
         return changed
 
-    # -- the gem unlock card (TC-GEM-UNLOCK)
-    def _gem_unlocked(self, state, now):
-        """The player's level-up just unlocked build gems (the state's
-        gem_unlock.last stamped `now`): one card naming them all."""
+    # -- the level-up card (LEVELUP-OVERLAY-LINE, TC-GEM-UNLOCK)
+    def _level_up(self, ev, state, now):
+        """The player's own new level starts the one card of that level-up;
+        a line of someone else or one that repeats the level does not. The
+        name decides: the counters also move on a resume."""
+        who, level = ev.get("character"), getattr(state, "level", None)
+        if (who is None or level is None or who != getattr(state, "character", None)
+                or self._leveled == (who, level)):
+            return False
+        self._leveled = (who, level)
+        self.gem = {"at": float(now), "level": level, "character": who, "gems": []}
+        self.gem_unlocked(state, now)
+        return True
+
+    def gem_unlocked(self, state, now):
+        """The state's gem_unlock.last was just stamped `now`: the gems of a
+        level-up join that level's card and never restart its time (a card
+        already gone stays gone); a plan stage's gems make their own card."""
         last = getattr(getattr(state, "gem_unlock", None), "last", None)
         if not isinstance(last, dict) or last.get("at") != now or not last.get("names"):
             return False
-        head, line2, line3 = gem_card_lines(last["level"], last["names"])
-        self.gem = {"at": float(now), "head": head, "line2": line2, "line3": line3}
+        who = getattr(state, "character", None)
+        if last.get("stage"):
+            head, line2, line3 = gem_card_lines(last)
+            self.gem = {"at": float(now), "character": who, "head": head,
+                        "line2": line2, "line3": line3}
+            return True
+        g = self.gem
+        if g is None or "gems" not in g or (g["character"], g["level"]) != (
+                who, last.get("level")):
+            return False
+        g["gems"] = list(last["names"])
         return True
+
+    @staticmethod
+    def _plan_passive(state, g):
+        """card_lines()' passive, toward and doubtful: the passive a Kindler
+        plan in use by this card's character puts this level's point in, else
+        {}. The view of
+        the level before, of another character or of a pasted build (which
+        has no order, decision 0097) says nothing."""
+        view = (getattr(state, "_published", None) or {}).get("progression")
+        if (not isinstance(view, dict) or view.get("source") != "kindler"
+                or view.get("in_use") is not True or view.get("level") != g["level"]
+                or view.get("character") != g["character"]):
+            return {}
+        take = view.get("take")
+        if not isinstance(take, dict) or not isinstance(take.get("name"), str):
+            return {}
+        toward = take.get("toward")
+        return {"passive": take["name"],
+                "toward": toward if isinstance(toward, str) else None,
+                "doubtful": take.get("doubtful") is not False}
 
     def _gem_card(self, state, now):
         g = self.gem
@@ -352,11 +408,21 @@ class OverlayView:
         if now >= until:
             self.gem = None  # its card time is over: it leaves by itself
             return None
+        doubt = getattr(state, "_plan_doubt", None)
         if (now < g["at"] or _trade_takes_slot(state)
-                or not _layout_allows(state, "gem")):
+                or not _layout_allows(state, "gem")
+                or g.get("character") != getattr(state, "character", None)
+                or (callable(doubt) and doubt())):
             return None
-        return {"kind": "gem", "head": g["head"], "line2": g["line2"],
-                "line3": g["line3"], "verdict": "", "expires_at": until}
+        if "gems" in g:
+            lines = level_card_lines(g["level"], gems=g["gems"],
+                                     **self._plan_passive(state, g))
+            if lines is None:
+                return None
+        else:
+            lines = g["head"], g["line2"], g["line3"]
+        return {"kind": "gem", "head": lines[0], "line2": lines[1],
+                "line3": lines[2], "verdict": "", "expires_at": until}
 
     # -- the key hint (OVL-KEY-HINT)
     def _hint_state(self):

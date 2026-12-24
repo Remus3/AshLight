@@ -14,6 +14,7 @@ import os
 
 import pytest
 
+from level_rules_util import CAPS
 from server.al import campaign, hotreload
 from server.al.core import Core
 from server.al.state import eval_card_text
@@ -406,21 +407,6 @@ def test_plus_one_level_is_strong_at_21_and_not_at_40():
     assert answer(text, 53)[1]["head"] == "Can't tell - low rolls"
 
 
-# (family, check): the most every class of the family can roll per band, None
-# where the line cannot roll (level_rules_share.caps recomputes it)
-CAPS = {
-    ("wand", "more_spell"): (23, 31, 36, 41), ("wand", "levels"): (1, 1, 2, 3),
-    ("wand", "cast_speed"): (12, 15, 18, 21), ("wand", "extra"): (15, 18, 21, 24),
-    ("staff", "more_spell"): (37, 50, 57, 66), ("staff", "levels"): (1, 1, 2, 3),
-    ("staff", "cast_speed"): (18, 23, 28, 33), ("staff", "extra"): (30, 36, 42, 48),
-    ("focus", "more_spell"): (12, 15, 17, 19), ("focus", "levels"): (None, None, 1, 1),
-    ("focus", "cast_speed"): (12, 15, 18, 21),
-    ("quiver", "added"): (3.5, 11.5, 14, 16.5), ("quiver", "levels"): (1, 1, 1, 1),
-    ("quiver", "attack_speed"): (7, 7, 10, 13),
-    ("attack", "added"): (3.5, 16, 27, 31.5), ("attack", "physical"): (49, 84, 109, 134),
-    ("attack", "levels"): (None, 1, 1, 2), ("attack", "attack_speed"): (7, 10, 16, 19)}
-
-
 def test_a_best_possible_roll_never_reads_low_rolls():
     mins = {(f["id"], c["id"]): c["min"] for f in levelrules.table()["families"]
             for c in f["checks"] if c["min"]}
@@ -433,7 +419,7 @@ def test_a_best_possible_roll_never_reads_low_rolls():
 def test_low_rolls_needs_a_line_the_rule_counts():
     for cls in ("Rings", "Shields", "Amulets", "Wands", "Foci"):
         value, t = answer(text_of(cls, "Magic", "+10 to Strength"))
-        assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - no key lines")
+        assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - no mod counts")
         assert t["notes"] == ["None of its mods counts toward the levelling rule for this item."]
     for line in ("+9 to maximum Life", "+6% to Fire and Chaos Resistances"):
         assert answer(text_of("Rings", "Magic", line))[1]["head"] == "Can't tell - low rolls"
@@ -453,7 +439,7 @@ def test_a_focus_keeps_by_the_bands_or_by_strong_lines():
                            "10% more Spell Damage", "9% increased Cast Speed"))
     assert t["head"] == "Keep - spell damage"
     value, t = answer(text_of("Foci", "Rare", "+5 to Strength"))
-    assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - no key lines")
+    assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - no mod counts")
 
 
 @pytest.mark.parametrize("lines,level,res", [
@@ -524,7 +510,7 @@ def test_a_weapon_without_a_line_of_its_own_family_reads_cant_tell(cls, line):
     cls = "One Hand Maces" if cls == "Maces" else cls
     value, t = answer(text_of(cls, "Magic", line))
     assert value["status"] == "cant_tell" and value["found"] == []
-    assert (t["word"], t["head"]) == ("Can't tell", "Can't tell - no key lines")
+    assert (t["word"], t["head"]) == ("Can't tell", "Can't tell - no mod counts")
     assert t["notes"] == ["None of its mods counts toward the levelling rule for this item."]
 
 
@@ -537,7 +523,7 @@ def test_a_granted_skill_is_no_keep_line():
 def test_a_base_types_own_line_never_keeps_but_still_blocks_vendor():
     """Every quiver of a base prints it, so it says nothing of this drop."""
     line = "Adds 1 to 3 Physical Damage to Attacks (implicit)"
-    assert answer(text_of("Quivers", "Magic", line))[1]["head"] == "Can't tell - no key lines"
+    assert answer(text_of("Quivers", "Magic", line))[1]["head"] == "Can't tell - no mod counts"
     value, t = answer(text_of("Amulets", "Normal", "+12 to Spirit (implicit)"))
     assert (value["found"], t["head"]) == ([], "Can't tell - Spirit")
     value, _t = answer(text_of("Belts", "Normal", "10% increased Cast Speed (implicit)"))
@@ -555,7 +541,7 @@ def test_an_answer_that_needs_the_level_says_so():
         assert value == {"status": "no_level"} and t["head"] == "Can't tell - level unknown"
     assert answer(text_of("Wands", "Normal"), None)[1]["head"] == "Can't tell - plain base"
     assert answer(text_of("Sceptres", "Magic", "+30 to maximum Mana"), None)[1]["head"] == (
-        "Can't tell - no key lines")
+        "Can't tell - no mod counts")
 
 
 def test_amulet_and_ring_use_the_thresholds():
@@ -564,7 +550,7 @@ def test_amulet_and_ring_use_the_thresholds():
     assert (value["status"], t["head"]) == ("keep", "Keep - 2 of 6 met, Lv 21")
     for cls in ("Rings", "Amulets", "Shields"):
         value, t = answer(text_of(cls, "Rare", "+5 to Strength"))
-        assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - no key lines")
+        assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - no mod counts")
     _v, t = answer(text_of("Rings", "Rare", "10% increased Cast Speed"))
     assert t["head"] == "Can't tell - cast speed"
 
@@ -642,7 +628,7 @@ def test_a_notable_line_blocks_vendor(cls, line, label):
     value, t = answer(text_of(cls, "Magic", line), 10)
     assert (value["status"], value["notable"]) == ("cant_tell", label)
     assert t["head"] == f"Can't tell - {label}"
-    assert t["notes"][0] == f"Can't tell: it has {label}, so it is not called Vendor."
+    assert t["notes"][0] == f"Can't tell: it has {label}, so it may be worth keeping."
 
 
 @pytest.mark.parametrize("line", [
@@ -777,7 +763,7 @@ def test_no_vendor_without_bands_or_a_level():
 
 # -- LEVEL-RULES: helpful notes ------------------------------------------------
 
-WEAR = "Check your worn item, pick I wear this, then check this one again."
+WEAR = "Check what you wear here, pick I wear this, then check this again."
 
 
 def test_the_nearest_line_stands_beside_the_thresholds_met():

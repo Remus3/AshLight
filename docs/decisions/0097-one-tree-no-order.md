@@ -55,3 +55,28 @@ acceptable.
 Path-to-node (decision 0114 part A) adds the fewest-node route to a
 player-picked target as an unordered set; AshLight still orders no
 nodes, so this decision stands unchanged in effect.
+
+## Amendment 2026-12-24 (LEVELUP-POINT, wave 83 ruling 6)
+
+One-tree builds list their notables unordered; no overlay step.
+
+Decision: beside the tree picture, Play and the Progression card show
+`Your build's notables, in no order: A, B, C and 4 more.`: the notables of
+the tree's main part, A to Z, 3 named and the rest counted. It is its own
+line, never a step of Next up, and no word of it may suggest an order or a
+choice. No node is marked due, the overlay shows nothing for such a build,
+and the "one tree" sentence (point 2) and the path tool (0114) stay. The
+picture's label says when the tree plans more passives than the level's
+points give (`Passive tree: 27 planned. Points by level 21: 20, plus
+books.`), and the legend and hover line no longer call those passives
+"planned by this level".
+
+Alternatives: a breadth-first order (rejected above); "take any of these"
+(rejected: many are not connected to what the player has, and AshLight
+cannot see which passives are taken).
+
+Why: never a guess. The names give the player an aim without claiming an
+order.
+
+Reverses if: Path of Building exports an order, or players read the list
+as a sequence.

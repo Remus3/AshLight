@@ -499,7 +499,7 @@ test("registers as region I and retires the legacy item check group", () => {
   assert.equal(txt(doc, "ic-word"), "[+] Upgrade");
 });
 
-test("the CSS reserves the 342 px of plan 03 3.4 with the shared line boxes (head 32 + 4 = one 36 px box)", () => {
+test("the CSS reserves the 342 px of plan 03 3.4 with the shared line boxes (verdict 36, then the name's own row)", () => {
   // every rule is scoped to region I and every size is a type token
   const rules = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
   for (const m of rules.matchAll(/([^{}]+)\{/g)) {
@@ -511,10 +511,13 @@ test("the CSS reserves the 342 px of plan 03 3.4 with the shared line boxes (hea
   assert.match(rules, /\.ic-word \{[^}]*font-size: var\(--al-fs-glance\)[^}]*font-weight: 700/);
   // the line boxes the arithmetic adds up (rem at s = 1, 16 px)
   const lh = (name) => parseFloat(new RegExp("--al-lh-" + name + ":\\s*([\\d.]+)rem").exec(APP_CSS)[1]) * 16;
-  const sum = 2 + 12 + 12 + lh("hero") + 2 * lh("body") + 8 + lh("meta") + 5 * lh("body") +
-    8 + lh("title") + 28 + 8 + 28;
+  const sum = 2 + 8 + 8 + lh("hero") + lh("body") + 2 * lh("body") + 4 + lh("meta") +
+    5 * lh("body") + 4 + lh("title") + 2 + 28 + 28;
   assert.equal(sum, 342);
   assert.ok(360 - sum >= 16 && 348 - sum >= 6, "slack 18 full, 6 compact");
+  // LAYOUT-CLIP-FIX: beside a long verdict the name had 0 px at 1024 px
+  assert.match(rules, /\.ic-word, #play-i \.ic-name \{ display: block; \}/);
+  assert.match(rules, /\.ic-head \{[^}]*min-height: calc\(var\(--al-lh-hero\) \+ var\(--al-lh-body\)\)/);
   assert.doesNotMatch(SRC + CSS, /[^\x0a\x20-\x7e]/, "ASCII and LF");
   // the page pre-links both files (no index.html edit in this package)
   assert.match(HTML, /<link rel="stylesheet" href="\/web\/itemcard\.css">/);

@@ -12,10 +12,9 @@
    own, no network, no clipboard. It never calls ALTabs.notify (the legacy
    path keeps doing that until PLAY-LEGACY-OUT).
 
-   Layout (s = 1): head row 32 px (glyph + state word 20 px / 600, the short
-   title 16 px / 600, "+N more" 14 px, at most 1 action button 32 px on the
-   right), then up to 2 body rows of 22 px; the compact class keeps the head
-   row only and never shows kinds 6 and 7 (noticePick). One amber cue at
+   Layout (s = 1): head row 26 px (glyph + state word 20 px / 600, the short
+   title 16 px / 600, "+N more" 14 px), then up to 2 body rows of 22 px, in
+   both cockpit classes; at most 1 action button (32 px) on the right. One amber cue at
    most (F-159): only a warn notice is amber, its word and the 4 px edge
    that repeats it; nothing else in the row takes the status colour.
 

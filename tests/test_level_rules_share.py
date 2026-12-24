@@ -7,8 +7,8 @@ The shares are of made-up items, not drop rates (see the tool)."""
 
 import pytest
 
+from level_rules_util import CAPS
 from server.al.theorycraft import levelrules
-from test_tc_levelrules import CAPS
 from tools import level_rules_share as lrs
 
 MODS = '''	["LifeA1"] = { type = "Prefix", affix = "Hale", "+(10-19) to maximum Life", statOrder = { 1 }, level = 1, group = "Life", weightKey = { "gloves", "default", }, weightVal = { 1, 0 }, modTags = { }, },

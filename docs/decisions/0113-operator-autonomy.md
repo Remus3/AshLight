@@ -247,3 +247,13 @@ the reds are not tied to a code change).
 
 Reverses if: the test fails on a quiet machine with only this diff (then
 a regression row and a bisect).
+
+## Amendment 2026-12-24 (decision 0117)
+
+Self-fill caps: 6 passes a day (was 3), 60 of 120 runs (was 30), none past
+100 (was 80). The limit "self-fill past a quarter of build spend" is
+withdrawn, because these caps allow up to half of the runs. One pass per
+category a day, the 3-day rest, the review steps and the 120 cap stay.
+Reverses if (back to 3 / 30 / 80): over half of the filed rows are rejected
+in 2 weeks, two usage-limit backoffs fall in 7 days, or row or order work is
+refused at the cap.

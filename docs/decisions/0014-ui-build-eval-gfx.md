@@ -190,3 +190,106 @@ can). Why: worse, unknown and unusable shared words, so a player could sell
 a good item on a card that only lacked a fact.
 
 Reverses if: players read "Can't tell" as a failure of AshLight.
+
+## Amendment 2026-12-24 (LEVELUP-OVERLAY-LINE): one card per level-up
+
+Decision (adjudicator ruling, session 83):
+
+- A level-up makes at most one overlay card. It holds the gem holder's place
+  in CARD_HOLDERS (after press, sample, open trade and the zone or act card)
+  and keeps its kind, so the overlay page is unchanged. No queue, rotation,
+  replay or combat rule. A level-up brings no town card; they only meet when
+  the player enters town while the card is up.
+- Lines, at most 26 characters each. Both parts: `Level <n>` /
+  `Passive: <name>` / `Gem: <name>` or `<k> plan gems`. Passive only:
+  `Level <n>` / `Passive: <name>` / `toward <notable>`, or a blank third
+  line. Gems only, as before: `Plan gem at level <n>` / `<name>` / a second
+  name or `and <k> more`. Neither: no card. A name too long for its prefix
+  drops the prefix, then is clipped.
+- The passive only for a Kindler plan in use, never for a pasted build. Gems
+  only when the unlock data has levels. While character_doubt is set: no
+  card.
+- Time: the "Keep a card for" setting, counted from the level-up line. A
+  part that arrives late fills the same card without restarting the clock; a
+  newer level-up replaces it.
+- A press card wins and drops the level card for good, as before. A zone or
+  act card covers it for its 12 seconds, then it returns with its original
+  expiry. An open trade card: it waits while the clock runs. A new game run,
+  or parts.moment off: no card.
+
+Long names (coordinator decision, same day: the reversal condition "three
+lines are too short for real names" was met before the merge). It replaces
+"then is clipped" above for the passive:
+
+- No gem on the card and a name over 26 characters: the name wraps over
+  lines 2 and 3 and the `toward` line goes.
+- With a gem on the card the name is cut at a word. If another passive of
+  the tree reads the same once cut, the line is `Passive: see Next up`.
+- Measured on Path of Building's 0_4 tree: 208 of 691 small passive names
+  and 2 of 965 notables pass 26 characters; 203 of those 210 fit on two
+  lines, and no two different names read alike there. Cut at a word to one
+  line, 49 of the 210 read like another (10 pairs when cut at the letter).
+  In the four Kindler plans 13 of 276 passives pass 26 characters, 6 of them
+  in the spark sorceress plan; none of the 13 is doubtful.
+- Rejected: naming the stat instead. Only 39 of the 208 have a stat line
+  of 26 characters or less, and many give two stats, so one is half true.
+
+Line 3 wording (design review of the built card, adjudicator ruling). On the
+card with a passive, line 3 keeps its prefix and the name is cut at a word:
+`toward Captivating...`, `Gem: Cast on Elemental...`. This replaces "A name
+too long for its prefix drops the prefix" for line 3 only. The gem count
+reads `Opens <k> plan gems`, or `Check: <k> plan gems` when a counted gem is
+inferred (decision 0094); it replaces `<k> plan gems`. Why: a bare notable
+read as a second passive to take, a bare gem name did not say it was a gem,
+and a bare count did not say the level opened them. `Opens` claims nothing
+about what the player owns. Passive line 2, the two-line wrap and the
+gems-only card are unchanged. Alternatives: `to <name>`; `<k> new plan gems`
+("new" can read as new to the player). Reverses if: players cannot tell
+which notable or gem a cut line means, or `Opens` is read as AshLight saying
+they have the gems.
+
+Settled in the build, where the ruling is silent:
+
+- One gem whose cut AshLight only infers reads `Check: <name>`, not
+  `Gem: <name>`, so the hedge of decision 0094 stays.
+- The card of a new Kindler stage (decision 0095, `New plan stage: 1 gem`)
+  is not a level-up card. It keeps its own words and, as before, the newer
+  of the two takes the holder's place.
+- A level-up is the player's own by its name, not by the counters, which a
+  resume restores. The card belongs to that character and shows for no
+  other.
+
+Alternatives: two cards in turn; passive only; hold until the next town;
+above the zone card; return after a press card. Why: one slot and one
+trigger give one card, and the dashboard keeps the full text (Recent row and
+Next up).
+
+Reverses if: players miss the news in play, a press often removes it unread,
+three lines are too short for real names, or it gets in the way during
+fights.
+
+## Amendment 2026-12-24 (ITEM-JUDGE): Better numbers, Worse numbers
+
+Decision (adjudicator ruling, session 83). A granted skill that alone blocks
+a verdict reads Better numbers or Worse numbers with the skill change named;
+the code stays unsure, so no upgrade notice, no green, no slot rank and no
+"Not yet" wording change.
+
+- When: the points or the printed DPS say better or worse, the granted skill
+  blocks that answer (decision 0024) and nothing else does. An unscored mod,
+  sockets, a unique, mixed DPS or a defence conflict keeps "Can't tell" with
+  its own reason, and so does "about the same" with a skill difference.
+- The mark is `[ ]` and the tone note. The head and the overlay show no
+  points total; the dashboard rows stay. The Checks row keeps its own words,
+  as for "Can't tell".
+- Settled in the build: names stand without levels when the skills differ, so
+  the longest released names fit Play's two rows; the same skill at another
+  level gives both levels ("it grants level 4 X, yours level 5"), and against
+  a plan the overlay reads "Plan's skill level is N", since nothing drops.
+
+Alternatives: "Can't tell" for every skill change (most wand checks with no
+build said nothing); a firm Upgrade (loses a skill the player may cast).
+
+Reverses if: players equip on "Better numbers" and regret losing the skill,
+or read it as "Upgrade"; AshLight gains a permitted fact saying which skill
+the player casts; or the skill can be scored.

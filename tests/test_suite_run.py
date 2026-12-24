@@ -55,11 +55,12 @@ def test_phase_one_with_xdist_is_twelve_loadgroup_workers_without_timing():
                           "-n", "12", "--dist", "loadgroup"]
 
 
-def test_worker_count_leaves_four_cpus_and_never_drops_under_two():
+def test_worker_count_uses_every_cpu_up_to_twelve_and_never_drops_under_two():
     """TEST-SUITE-HOLD-75: 12 workers on the 16-CPU dev box; a smaller box
-    keeps 4 logical CPUs free; 2 is the floor; an unknown count gives 2."""
+    uses every logical CPU (decision 0117); 2 is the floor; an unknown count
+    gives 2."""
     assert suite_run.WORKERS == 12
-    for cpus, want in ((64, 12), (16, 12), (12, 8), (8, 4), (6, 2), (4, 2),
+    for cpus, want in ((64, 12), (16, 12), (12, 12), (8, 8), (6, 6), (4, 4),
                        (1, 2), (0, 2)):
         assert suite_run.workers(cpus) == want, cpus
     assert suite_run.workers(None) == suite_run.workers(os.cpu_count())
@@ -589,3 +590,20 @@ def test_real_split_calc_streams_share_out_the_calc_tests(tmp_path, split_calc):
     assert ran["timing-calc-a"] == ["test_fullstack", "test_math_e2e_live"]
     assert ran["timing-calc-b"] == ["augment", "test_math_perf", "test_tc_press_staged"]
     assert ran["timing-rest"] == ["test_probe"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows priority classes")
+def test_children_run_at_normal_priority_even_from_a_low_parent():
+    """Decision 0117: the loop's scheduled task runs below normal, and its
+    suite children must not inherit that."""
+    read = ("import ctypes; k = ctypes.windll.kernel32; "
+            "k.GetCurrentProcess.restype = ctypes.c_void_p; "
+            "k.GetPriorityClass.argtypes = [ctypes.c_void_p]; "
+            "raise SystemExit(0 if k.GetPriorityClass(k.GetCurrentProcess()) "
+            "== 0x20 else 3)")
+    parent = ("import os, sys; sys.path.insert(0, 'tools'); import suite_run; "
+              "raise SystemExit(suite_run._default_runner("
+              "[sys.executable, '-c', sys.argv[1]], dict(os.environ)))")
+    p = subprocess.run([sys.executable, "-c", parent, read], cwd=str(ROOT),
+                       creationflags=0x00004000, timeout=60)
+    assert p.returncode == 0

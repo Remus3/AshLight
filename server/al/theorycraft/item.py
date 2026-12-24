@@ -104,7 +104,7 @@ _KNOWN_KEYS = frozenset((
     "pack size", "revives available", "waystone tier", "waystone drop chance"))
 # help sentences the game prints under an item, and flavour text (quoted, or
 # trailing off): the only sentences of a plain item that are not reported
-_HELP_RE = re.compile(
+HELP_RE = re.compile(
     r"(?:Right click to |Can be used in |Can only be equipped if |Can only hold charges "
     r"|Used automatically when |Place (?:into|in) |Take this item to |Refill at )")
 MAX_FACT = 10 ** 6  # a printed number over this is no item's number
@@ -520,7 +520,7 @@ def _unread_line(item, line):
     """Report a dropped line, but no known help or flavour text and nothing
     of a unique: its flavour has no mark that tells it from an effect."""
     if item.rarity in PLAIN_RARITIES and not (
-            _HELP_RE.match(line) or line.startswith('"') or line.endswith("...")):
+            HELP_RE.match(line) or line.startswith('"') or line.endswith("...")):
         item.note_unread("line", line)
 
 

@@ -388,7 +388,12 @@ def town_block(snap):
         after = _name(zg.get("after"))
         if nxt and after:
             # TOWN-CARD-FIX: entered, maybe not finished
-            guide.append(_row(f"After {after}: {nxt}.", kind="next", names=(after, nxt)))
+            text = f"After {after}: {nxt}."
+            if len(text) <= CAP_ROW:
+                guide.append(_row(text, kind="next", names=(after, nxt)))
+            else:  # two long names: one row each, never cut
+                guide += [_row(f"After {after}:", kind="next", names=(after,)),
+                          _row(f"{nxt}.", kind="next", names=(nxt,))]
         elif nxt:
             guide.append(_row(f"Next: {nxt}.", kind="next", names=(nxt,)))
     if not guide and not hideout:
@@ -722,10 +727,11 @@ def item_view(snap):
                 # the levelling rule answered: its reason, not "No build"
                 answer = _text(notes[0])
             elif ev.get("error") == "no build loaded" and not _dict(ev.get("parts")).get("uncut"):
-                answer = (check_words.WEAR_TEXT if ev.get("can_file") is True
+                answer = (check_words.WEAR_PLAY["no build loaded"] if ev.get("can_file") is True
                           else check_words.NO_BUILD_PLAY)
-            elif ev.get("error") == "plan ahead" and ev.get("can_file") is True:
-                answer = check_words.WEAR_TEXT
+            elif ev.get("error") in check_words.WEAR_PLAY and ev.get("can_file") is True \
+                    and ev.get("error") != "no build loaded":
+                answer = check_words.WEAR_PLAY[ev["error"]]
         # RUN-NO-DEAD-ENDS (research 0042 F20 d): an error card with no item
         # names none (the card hides an empty name), never "Unnamed item"
         name = _name(t.get("item")) or ("" if kind == "error" else "Unnamed item")
@@ -786,7 +792,7 @@ def _gain(n):
     if pair:
         return f"{pair[0]} {pair[1]:g} vs {pair[2]:g}"  # a printed number: no points
     if rolls_line(n):
-        return "nothing worse"
+        return "with no loss"
     d = _num(n.get("score_delta"))
     d = 0.0 if d is None else round(float(d), 1)
     if d == 0:

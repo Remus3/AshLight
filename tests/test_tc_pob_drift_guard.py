@@ -13,6 +13,7 @@ Skips when the checkout (static) or the component / reference (live) is
 absent; tests/test_tc_bridge.py keeps the fake-bridge protocol tests.
 """
 
+import json
 import re
 
 import pytest
@@ -20,7 +21,8 @@ import pytest
 import tc_live_util
 from tc_live_util import LIVE_CALC, LIVE_REF, reference
 
-from server.al.theorycraft import bridge, calcwire
+from server.al import paths
+from server.al.theorycraft import bridge, calcwire, pobtext
 
 try:
     COMP = bridge.component_paths()
@@ -119,6 +121,8 @@ SHAPE = [
      '"(more/less)"'),
     ("Classes/Item.lua", r"function\s+ItemClass:NormaliseQuality\s*\(",
      "Item:NormaliseQuality()", "NormaliseQuality"),
+    ("Classes/Item.lua", r"function\s+ItemClass:BuildModList\s*\(",
+     "Item:BuildModList()", "item:BuildModList"),
     ("Classes/Item.lua", r"function\s+ItemClass:GetPrimarySlot\s*\(",
      "Item:GetPrimarySlot()", "GetPrimarySlot"),
     ("Classes/ItemSlotControl.lua", r"function\s+ItemSlotClass:SetSelItemId\s*\(",
@@ -615,3 +619,31 @@ def test_pinned_config_options_gates_shape_and_hash():
     written = re.findall(r'^\t\{ var = "(conditionEnemy[A-Za-z]+Exposure)"', text, re.M)
     assert sorted(written) == sorted(gates), (
         f"PoB data drift: exposure options {written} vs gated {sorted(gates)}. {GATES_HINT}")
+
+
+# GEM-LEVEL-POB (decision 0095 amendment 2026-12-23): gem character levels come
+# from three active skill files; their entries are checked against the pin's
+# commit always, the hashes and the one curve against the checkout when present.
+LEVELS_HINT = ("Re-read src/Data/Skills/act_dex.lua, act_int.lua and act_str.lua in the new "
+               "checkout, check pobtext.parse_level_curve still finds one non-zero "
+               "levelRequirement curve, and update pob2_files in config/tc_pins.json.")
+
+
+def test_the_three_skill_level_files_are_pinned_to_the_commit():
+    pins = json.loads(paths.tc_pins_file().read_text(encoding="ascii"))
+    for rel in pobtext.SKILL_LEVELS:
+        row = pins["pob2_files"].get(rel)
+        assert row and row["commit"] == pins["pob2"]["commit"], f"{rel}: {LEVELS_HINT}"
+        assert re.fullmatch(r"[0-9a-f]{64}", row["sha256"]) and row["size"] > 0, rel
+
+
+@STATIC
+def test_the_pinned_skill_files_hold_one_level_curve():
+    pins = json.loads(paths.tc_pins_file().read_text(encoding="ascii"))
+    root = pobtext.checkout_root(pins)
+    for rel in pobtext.SKILL_LEVELS:
+        assert pobtext._read_pinned(root, rel, pins["pob2_files"][rel]["sha256"]) is not None, \
+            f"{rel}: {LEVELS_HINT}"
+    curve = pobtext.load_level_curve(root, pins)
+    assert curve, LEVELS_HINT
+    assert min(curve) == 2 and set(range(2, pobtext.CURVE_MIN + 1)) <= set(curve), curve
