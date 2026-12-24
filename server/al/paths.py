@@ -45,6 +45,7 @@ HOME_NAME = "AshLight"  # %LOCALAPPDATA%/Programs/AshLight, the default home
 MARKER_NAME = "install.json"
 MARKER_MAX_BYTES = 64 * 1024
 DATA_DIR = "data"
+INSTALL_DIR = "Install"  # <AL sidecar>/Install: the dev host's installed copy
 # the sidecar folders an install has, under their installed (lower case) name
 INSTALLED_SUBDIRS = {"Cache": "cache", "Logs": "logs", "Temp": "temp", "Build": "build"}
 # path components a home may never have, matched case-insensitively with
@@ -233,6 +234,27 @@ def data_dir(environ=None):
     """<home>/data in an install (all player state), else None."""
     home = install_home(environ)
     return home / DATA_DIR if home is not None else None
+
+
+def installed_data_dir(environ=None):
+    """LIVE-DATA-INSTALLED: the data folder of the installed copy on this
+    computer as a checkout's dev tools see it, or None. The home is the AL
+    sidecar's Install folder, else default_home(); the first one holding the
+    marker counts. Callers only read there. None in an install and under
+    AL_RUNTIME_DIR (a test or demo never sees the player's copy). A refused
+    home is skipped by its path text, before any stat."""
+    env = os.environ if environ is None else environ
+    if (env.get(RUNTIME_ENV) or "").strip().strip('"') or install_mode(env) == "installed":
+        return None
+    for home in (sidecar_root(env) / INSTALL_DIR, default_home(env)):
+        if home_refusal(home):
+            continue
+        try:
+            if (home / MARKER_NAME).is_file():
+                return home / DATA_DIR
+        except OSError:
+            continue
+    return None
 
 
 def runtime_dir():

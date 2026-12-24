@@ -134,3 +134,28 @@ keep `<key>: check an item` (rejected: the player pressed the key with
 nothing copied, verdict note 2026-12-05); AshLight copies for the player
 (barred by the floor). Why: the key does nothing useful before the copy.
 Reverses if: players read it as AshLight copying for them.
+
+## Amendment 2026-12-23 (OVL-KEY-HINT, OVL-HINT-FAILED-PRESS): which press retires the hint
+
+Decision (adjudicator ruling, session 83): the empty-slot key hint retires
+on the first item-key press that received an item or a build. A press that
+found an empty clipboard or text that is not an item does not retire it;
+every other outcome does, including no build loaded, no gear slot and a
+refused share link. The 3-session limit still applies to everyone.
+
+A press that held no item still drops the zone and gem cards and shows its
+own card; the hint comes back when that card expires. The outcome is the
+press log's own (text/price.py press_outcome), not a second one.
+
+The marker is key_hint {pressed, sessions, rule: 2}. One without rule 2 may
+record such a press, so it loads as not pressed with its sessions kept.
+Nothing is migrated from logs.
+
+Alternatives: any press retires it (the rule until now, rejected: a player
+who has not learned to copy first loses the line that says so); only a
+scored item retires it (rejected: a press with no build loaded already
+shows the player can copy). Why: the hint teaches the copy, so it stays
+until a copy arrived.
+
+Reverses if: players who knew the key complain that the line returned, real
+items read as "not an item", or 3 sessions prove too few.

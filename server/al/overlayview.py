@@ -46,11 +46,12 @@ CARD_HOLDERS: the first holder with a card wins.
   (OVL-KEYS-CORE; no key known = no hint). CARD-LINE-LIMIT-COPY2: over
   HINT_FIT (CARD_LINE, 26) characters it reads 'Ctrl+C, <key>',
   then 'Copy, <key>'; a key too long for that (over 20 characters) shows no hint, never a cut key. It has no expiry while due:
-  due while no press was ever recorded on this install and fewer than
-  HINT_SESSIONS game sessions (log_opened events seen while a key was
-  known, so the hint could show) were seen. After that
-  it never returns, across a core restart (the store keeps the marker).
-  It shows only while no earlier holder has a card, no open trade
+  due while no press that held an item or a build was recorded on this
+  install (OVL-HINT-FAILED-PRESS: an empty clipboard or text that is not
+  an item leaves it due) and fewer than HINT_SESSIONS game sessions
+  (log_opened events seen while a key was known, so the hint could show)
+  were seen. After that it never returns, across a core restart (the store
+  keeps the marker). It shows only while no earlier holder has a card, no open trade
   request takes the slot (the page's trade card outranks it) and
   parts.hint is on. The hint reads nothing: the press it teaches is the
   player's own manual press.
@@ -58,9 +59,10 @@ CARD_HOLDERS: the first holder with a card wins.
 OverlayView also carries a small bounded store (to_doc / load_doc, a dirty
 flag) that the core loads from ops/runtime/overlay-view.json at start and
 saves from its guide tick. OVL-KEY-HINT keeps its marker here ("key_hint":
-{"pressed": bool, "sessions": int}: on_press records the first press,
-on_event counts game sessions up to HINT_SESSIONS); the act
-card (OVL-ACT-CARD) needs no stored key, its moment stays in memory. The zone entries seen in this game run stay in
+{"pressed": bool, "sessions": int, "rule": 2}: on_press records the first
+press that held an item or a build, a marker without rule 2 loads as not
+pressed with its sessions kept, on_event counts game sessions up to
+HINT_SESSIONS); the act card (OVL-ACT-CARD) needs no stored key, its moment stays in memory. The zone entries seen in this game run stay in
 memory only. view() fills the snapshot's "overlay" dict: guide_short (the
 short of the current guided campaign zone, else "") and calm_at (the last
 death or level-up time + CALM_S, else None) for the HUD guide line
@@ -108,6 +110,8 @@ HINT_TEXT = "Ctrl+C, then {key}"  # LIVE-SEARCHSTR-FIX: the player copies first
 HINT_SHORT = "Ctrl+C, {key}"
 HINT_SHORTEST = "Copy, {key}"
 HINT_FIT = CARD_LINE  # 26 since CARD-LINE-LIMIT-FLIP (design 0001 section 9 rule 6)
+HINT_RULE = 2  # OVL-HINT-FAILED-PRESS: "pressed" means it held an item or a build
+NO_ITEM_OUTCOMES = ("empty", "not_item")  # text.price.press_outcome
 HINT_SESSIONS = 3  # game sessions (log_opened) after which the hint retires
 
 SAMPLE_S = 10
@@ -137,9 +141,11 @@ CARD_HOLDERS = (
     # (decision 0014, 20 / 60 / 200 s) decides at show time
     {"kind": "gem", "life_s": GEM_CARD_S, "twin": ("events",)},
     # life_s None: no expiry while due; it retires after the first press
+    # that held an item or a build
     {"kind": "hint", "life_s": None,
-     "exempt": "not a self-leaving answer: it stays until the first press, "
-               "and its twin is the item-check help text on the dashboard"},
+     "exempt": "not a self-leaving answer: it stays until a press holds "
+               "an item or a build, and its twin is the item-check help "
+               "text on the dashboard"},
 )
 
 
@@ -225,8 +231,10 @@ def _hint_head(key):
 
 
 def _hint_marker(raw):
-    """A valid key-hint marker {"pressed": bool, "sessions": 0..HINT_SESSIONS}
-    from a read store value, else None (dropped)."""
+    """A valid key-hint marker {"pressed": bool, "sessions": 0..HINT_SESSIONS,
+    "rule": HINT_RULE} from a read store value, else None (dropped). A marker
+    of an older rule may record a press that held no item: it reads as not
+    pressed, its sessions kept."""
     if not isinstance(raw, dict):
         return None
     pressed, sessions = raw.get("pressed"), raw.get("sessions")
@@ -234,7 +242,8 @@ def _hint_marker(raw):
         return None
     if not isinstance(sessions, int) or sessions < 0:
         return None
-    return {"pressed": pressed, "sessions": min(sessions, HINT_SESSIONS)}
+    return {"pressed": pressed and raw.get("rule") == HINT_RULE,
+            "sessions": min(sessions, HINT_SESSIONS), "rule": HINT_RULE}
 
 
 def _hint_key(state):
@@ -308,13 +317,15 @@ class OverlayView:
             changed = True
         return changed
 
-    def on_press(self, now):
+    def on_press(self, now, outcome="item"):
         """A real item-key press (not a re-score). False: nothing changed.
         A press drops the zone card: it never waits or returns. The first
-        press retires the key hint for good (OVL-KEY-HINT)."""
+        press that held an item or a build retires the key hint for good
+        (OVL-KEY-HINT); `outcome`: text.price.press_outcome, and one of
+        NO_ITEM_OUTCOMES leaves the hint due (OVL-HINT-FAILED-PRESS)."""
         changed = False
         marker = self._hint_state()
-        if not marker["pressed"]:
+        if outcome not in NO_ITEM_OUTCOMES and not marker["pressed"]:
             self._store_key_hint = dict(marker, pressed=True)
             self.dirty = changed = True
         if self.moment is not None or self.gem is not None:
@@ -349,7 +360,8 @@ class OverlayView:
 
     # -- the key hint (OVL-KEY-HINT)
     def _hint_state(self):
-        return _hint_marker(self._store_key_hint) or {"pressed": False, "sessions": 0}
+        return _hint_marker(self._store_key_hint) or {
+            "pressed": False, "sessions": 0, "rule": HINT_RULE}
 
     def _count_session(self):
         """One more game session seen, up to HINT_SESSIONS. True on a change."""
@@ -361,7 +373,8 @@ class OverlayView:
         return True
 
     def hint_due(self):
-        """No press ever recorded and fewer than HINT_SESSIONS game sessions."""
+        """No press that held an item or a build recorded, and fewer than
+        HINT_SESSIONS game sessions."""
         marker = self._hint_state()
         return not marker["pressed"] and marker["sessions"] < HINT_SESSIONS
 

@@ -3,7 +3,9 @@ ROADMAP flips (finding F-062, OPEN-27; decision 0040 amendment
 2026-11-18).
 
 Reads ops/runtime/verdicts.json (server/al/verdicts.py; the runtime dir
-follows AL_RUNTIME_DIR, or pass --file) and prints:
+follows AL_RUNTIME_DIR) and the installed copy's data/verdicts.json when
+there is one (paths.installed_data_dir, read only, never restored; row
+LIVE-DATA-INSTALLED), or the one file --file names, and prints:
 
 - every check with its newest verdict (worked / refused, date, note) or
   "not tried"; a refusal saved with no reason says the card asks for it
@@ -13,7 +15,7 @@ follows AL_RUNTIME_DIR, or pass --file) and prints:
 - a draft fix row for each check whose newest verdict is "refused".
 
 Text only: this script never writes ROADMAP.md or docs/roadmap/; the
-integrator does the flip. It reads one local file, sends nothing anywhere
+integrator does the flip. It reads local files only, sends nothing anywhere
 and never reads the game or Client.txt. Standard library only.
 
 Usage: python tools/live_verdicts.py [--file PATH] [--json]
@@ -89,9 +91,23 @@ def drafts(rows):
     return {"flips": flips, "fixes": fixes, "waiting": waiting}
 
 
-def report(path):
-    """(text, doc) of the verdict file at `path`."""
-    rows = verdicts.load(path)
+def merged_rows(path, installed=None):
+    """The verdict rows of `path` plus those of the installed copy's file,
+    oldest first. The cut-over copied old rows, so the same verdict in both
+    counts once: the installed row, unless only the other has a note."""
+    rows = {}
+    more = verdicts.load(installed, restore=False) if installed else []
+    for r in verdicts.load(path) + more:
+        key = (r["check"], r["result"], r["at"])
+        if key not in rows or r["note"]:
+            rows[key] = r
+    return sorted(rows.values(), key=lambda r: r["at"])
+
+
+def report(path, installed=None):
+    """(text, doc) of the verdict file at `path`, merged with the installed
+    copy's file when one is given."""
+    rows = merged_rows(path, installed) if installed else verdicts.load(path)
     doc = verdicts.view(rows)
     doc.update(drafts(rows))
     lines = [f"Tried in game verdicts ({len(rows)} recorded, newest per check):"]
@@ -119,11 +135,16 @@ def report(path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--file", help="verdict file (default: <runtime dir>/verdicts.json)")
+    ap.add_argument("--file", help="read only this verdict file (default: <runtime dir>/"
+                                   "verdicts.json and the installed copy's)")
     ap.add_argument("--json", action="store_true", help="print the JSON document")
     args = ap.parse_args(argv)
-    path = Path(args.file) if args.file else verdicts.default_path(paths.runtime_dir())
-    text, doc = report(path)
+    if args.file:
+        text, doc = report(Path(args.file))
+    else:
+        data = paths.installed_data_dir()
+        text, doc = report(verdicts.default_path(paths.runtime_dir()),
+                           verdicts.default_path(data) if data else None)
     if args.json:
         sys.stdout.write(json.dumps(doc, indent=1, ensure_ascii=True) + "\n")
     else:

@@ -89,3 +89,30 @@ makes build-beside updates and rollback safe (plan 05 Design item 3).
 
 The installed copy cannot serve daily dev use, or the AL_HOME / sidecar
 override breaks the sidecar path test (tests/test_sidecar_paths.py).
+
+## Note 2026-12-23: a checkout's dev tools read the installed data
+
+Row LIVE-DATA-INSTALLED. No Settled change: the installed layout ruled
+above is unchanged, this only reads it. Play runs on the installed copy, so the
+checkout's `ops/runtime` stops growing and the live rows never close.
+
+Decision: `paths.installed_data_dir()` gives a checkout the installed
+copy's data folder: the first of `<AL sidecar>\Install` and
+`default_home()` that holds the marker. It is None in an install, under
+`AL_RUNTIME_DIR` (tests, demo) and for a refused home (path text, before
+any stat). tools/live_verdicts.py, tools/live1_report.py and the watch
+sources ledger and launch merge that folder's files with the checkout's.
+The sources do so only on the live root. They read only: a broken
+installed file is never restored from its .bak. An absent copy is idle.
+
+Merge rules: ledger counts are summed (the cut-over never copies the
+ledger); a shape is confirmed only when one ledger confirmed it itself;
+the same verdict in both files counts once and keeps its note; of two
+probe entries for one source the newer counts.
+
+Alternatives: a home path in config/local.json (one more thing to set by
+hand, and both places the installer uses are already known); reading only
+the installed copy (drops the hits the checkout already has).
+
+Reverses if: the dev host's installed copy moves to a third place (then a
+config/local.json key), or the cut-over starts copying the ledger.

@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import live_verdicts  # noqa: E402
+from installed_data_util import files, two_homes  # noqa: E402
 
 TOKEN = "v" * 48
 PATH = "/api/verdicts"
@@ -164,6 +165,49 @@ def test_script_drafts_the_matching_roadmap_flip(tmp_path):
     # the script writes nothing: the only files are the store's own
     assert sorted(p.name for p in tmp_path.iterdir()) == [
         verdicts.FILE_NAME, verdicts.FILE_NAME + ".bak"]
+
+
+def test_default_report_also_reads_the_installed_copy(tmp_path, monkeypatch, capsys):
+    """LIVE-DATA-INSTALLED: with no --file the script merges the checkout's
+    verdicts with the installed copy's, and never writes there."""
+    _root, runtime, data = two_homes(tmp_path, monkeypatch)
+
+    def rows(folder, *items):
+        (folder / verdicts.FILE_NAME).write_text(json.dumps({"schema": 1, "rows": [
+            {"check": c, "result": r, "note": n, "at": at} for c, r, n, at in items]}),
+            encoding="ascii")
+
+    # the cut-over copied the checkout's note-less refusal; the player gave
+    # its reason, and a newer verdict, in the installed copy
+    rows(runtime, ("LIVE-FILTER", "refused", "", DAY), ("OVL-FPS", "worked", "", DAY + 5))
+    rows(data, ("LIVE-FILTER", "refused", "did not import", DAY),
+         ("TC-BUILDFILE-LIVE", "worked", "", DAY + 10))
+    before = files(data)
+    assert live_verdicts.main(["--json"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert [(r["check"], r["note"]) for r in doc["rows"]] == [
+        ("TC-BUILDFILE-LIVE", ""), ("OVL-FPS", ""), ("LIVE-FILTER", "did not import")]
+    assert doc["reask"] == []
+    assert {f["row"] for f in doc["flips"]} == {"RUN-BUILDFILE-LIVE-CLOSE", "OVL-FPS"}
+    assert files(data) == before
+    # --file reads that one file only
+    assert live_verdicts.main(["--file", str(runtime / verdicts.FILE_NAME), "--json"]) == 0
+    assert len(json.loads(capsys.readouterr().out)["rows"]) == 2
+
+    # a torn installed file is read from its .bak, but never restored
+    (data / verdicts.FILE_NAME).rename(data / (verdicts.FILE_NAME + ".bak"))
+    (data / verdicts.FILE_NAME).write_bytes(b"{half")
+    before = files(data)
+    assert live_verdicts.main([]) == 0
+    assert "- TC-BUILDFILE-LIVE: worked " in capsys.readouterr().out
+    assert files(data) == before
+
+
+def test_default_report_without_an_installed_copy(tmp_path, monkeypatch, capsys):
+    two_homes(tmp_path, monkeypatch, installed=False)
+    assert live_verdicts.main([]) == 0
+    assert "(0 recorded" in capsys.readouterr().out
+    assert not (tmp_path / "sidecar").exists()
 
 
 def test_unknown_check_id_is_refused(srv, tmp_path):

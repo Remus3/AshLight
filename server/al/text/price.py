@@ -32,6 +32,18 @@ NO_ITEM_ERRORS = ("not an item", EMPTY_CLIPBOARD)
 PRICE_CHECK_HEAD = "Price check"
 
 
+def press_outcome(card):
+    """What an item-key press found, from its item check result or card:
+    "item", "not_item", "empty" or "unscored" (an item, build or link the
+    check could not score). The press log (core.eval_press) and the overlay
+    key hint (state_cards.set_eval) both read it here."""
+    card = _dict(card)
+    if card.get("ok"):
+        return "item"
+    return {"not an item": "not_item",
+            EMPTY_CLIPBOARD: "empty"}.get(_key(card.get("error")), "unscored")
+
+
 def no_item(card):
     """True for an error card whose press held no item (and none is named)."""
     card = _dict(card)

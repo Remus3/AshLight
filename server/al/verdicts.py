@@ -99,10 +99,14 @@ def _clean_row(raw):
         return None
 
 
-def load(path):
+def load(path, restore=True):
     """The clean rows of the file, oldest first, at most MAX_ROWS ([] when
-    missing, oversized or broken; a broken file falls back to its .bak)."""
-    doc = jsonfile.read_json(path, max_bytes=MAX_BYTES, kind=dict, backup=True)
+    missing, oversized or broken; a broken file falls back to its .bak).
+    restore=False: the .bak is only read, the broken file left as it is
+    (another copy's store, LIVE-DATA-INSTALLED)."""
+    doc = jsonfile.read_json(path, max_bytes=MAX_BYTES, kind=dict, backup=restore)
+    if doc is None and not restore and Path(path).is_file():
+        doc = jsonfile.read_json(jsonfile.bak_path(path), max_bytes=MAX_BYTES, kind=dict)
     raw = doc.get("rows") if isinstance(doc, dict) else None
     if not isinstance(raw, list):
         return []

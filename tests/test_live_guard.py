@@ -10,6 +10,7 @@ import pytest
 
 import fleet_test_guard
 import live_guard
+from server.al import paths
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -91,3 +92,21 @@ def test_conftest_installs_the_live_files_guard():
     text = (ROOT / "tests" / "conftest.py").read_text("ascii")
     assert "live_guard.install(globals(), root=ROOT)" in text
     assert "fleet_test_guard.install(globals()" in text
+
+
+def test_the_suite_never_finds_the_real_installed_copy(monkeypatch):
+    """LIVE-DATA-INSTALLED: with no AL_RUNTIME_DIR and the computer's own
+    folders, a live-mode test still gets no installed copy."""
+    for key in (paths.HOME_ENV, paths.RUNTIME_ENV):
+        monkeypatch.delenv(key, raising=False)
+    assert paths.installed_data_dir.hides == (
+        paths.sidecar_root() / paths.INSTALL_DIR, paths.default_home())
+    assert paths.installed_data_dir() is None
+
+
+def test_hiding_drops_only_the_named_homes(tmp_path):
+    real, scratch = tmp_path / "real", tmp_path / "scratch"
+    found = {"real": real / "data", "scratch": scratch / "data", "none": None}
+    find = live_guard.hiding(found.get, [real])
+    assert find("real") is None and find("none") is None
+    assert find("scratch") == scratch / "data"

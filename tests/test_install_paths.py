@@ -144,6 +144,40 @@ def test_checkout_is_unchanged(clean_env):
     assert "home" not in paths.all_runtime_paths()
 
 
+def test_installed_data_dir_seen_from_a_checkout(tmp_path, clean_env):
+    """LIVE-DATA-INSTALLED: a checkout finds the installed copy beside it by
+    its marker (the AL sidecar's Install folder, else the default home) and
+    makes nothing; none is None."""
+    clean_env.setenv(paths.SIDECAR_ENV, str(tmp_path / "sc"))
+    clean_env.setenv("LOCALAPPDATA", str(tmp_path / "lad"))
+    assert paths.installed_data_dir() is None
+    assert list(tmp_path.iterdir()) == []
+    default = paths.default_home()
+    write_marker(default)
+    assert paths.installed_data_dir() == default / "data"
+    side = (tmp_path / "sc").resolve() / paths.INSTALL_DIR
+    side.mkdir(parents=True)  # a folder without the marker is no install
+    assert paths.installed_data_dir() == default / "data"
+    write_marker(side)
+    assert paths.installed_data_dir() == side / "data"
+    assert not (side / "data").exists()
+    # an isolated runtime (a test or demo) never looks at the player's copy
+    clean_env.setenv(paths.RUNTIME_ENV, str(tmp_path / "rt"))
+    assert paths.installed_data_dir() is None
+    clean_env.delenv(paths.RUNTIME_ENV)
+    # an installed copy's own runtime dir is already its data folder
+    clean_env.setenv(paths.HOME_ENV, str(side))
+    assert paths.installed_data_dir() is None
+
+
+def test_installed_data_dir_refuses_a_game_folder(tmp_path, clean_env):
+    bad = tmp_path / "steamapps"
+    write_marker(bad / paths.INSTALL_DIR)
+    clean_env.setenv(paths.SIDECAR_ENV, str(bad))
+    clean_env.setenv("LOCALAPPDATA", str(tmp_path / "lad"))
+    assert paths.installed_data_dir() is None
+
+
 def test_marker_needs_the_app_folder_shape(tmp_path, clean_env):
     write_marker(tmp_path / "h")
     assert paths._marker_home(tmp_path / "h" / "app" / "0.1.0") == tmp_path / "h"
