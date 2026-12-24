@@ -17,14 +17,15 @@ files are read as text, never run; nothing is fetched.
 import hashlib
 import json
 import re
+import types
 import xml.etree.ElementTree as ET
 
 import pytest
 
 from server.al import acts, paths
 from server.al.plug import kindler as plug
-from server.al.theorycraft import (archetypes, datacredit, gemdetail, genstore, kindler,
-                                   kindlerplan, pobtext, treedata)
+from server.al.theorycraft import (archetypes, datacredit, gemadvice, gemdetail, genstore,
+                                   kindler, kindlerplan, pobtext, treedata)
 
 TABLE = archetypes.load(archetypes.PATH)
 STAGES = [(t, st) for t in TABLE["templates"] for st in t["stages"]]
@@ -264,6 +265,12 @@ def test_a_score_from_older_rules_shows_no_numbers(tmp_path):
     doc = {"best": dict(kindler._entry(_cand(None), {"dps": 1.0, "ehp": 2.0})),
            "scored": True, "partial": False, "key": "a" * 64}
     store.set_result("k1", kindler.summary(doc, 7), 1)
+    # an export leaves the mark out: v0.10.0 refuses a field it does not
+    # know, and an imported score reads as old
+    block = store.export_block()
+    assert all("rules" not in t["result"] for t in block["tabs"])
+    store.import_tabs(genstore.check_block(block)["tabs"])
+    assert store.view()["tabs"][-1]["result"]["outdated"] is True
     assert "outdated" not in store.view()["tabs"][0]["result"]
 
 
@@ -301,21 +308,126 @@ def test_the_planned_minions_fit_the_spirit_of_the_stage():
         assert cost <= have, (_where(t, st), cost, have)
 
 
+def test_generate_scores_the_stage_play_shows(tmp_path):
+    """The core's engine reads the player's place, not the level alone."""
+    core = types.SimpleNamespace(gen_builds=genstore.GenStore(tmp_path / "gen_builds.json"),
+                                 state=types.SimpleNamespace(area_id="G2_1", area_level=17,
+                                                             level=14))
+    plug.attach(core)
+    tab = core.gen_builds.add(cls="Sorceress")
+    _state, doc = core.kindler.generate(tab, wait=True)  # calc off: no number
+    assert doc["best"]["stage"] == "act2"
+
+
 # --- when a gem becomes usable -------------------------------------------
 
-def test_the_plan_card_says_when_a_gem_becomes_usable():
-    """The gem package's known levels (plug/gemunlock.py level_index) fill
-    the plan's gem steps; without the calc there is no level to say."""
+def _plan_rows(known):
     view = archetypes.resolve(TABLE)["templates"]
     ranger = next(t for t in view if t["id"] == "ranger_lightning_arrow")
-    known = {"rain of arrows": {"name": "Rain of Arrows", "level": 31}}
     plan = plug._with_levels(kindlerplan.build_plan(ranger), known)
-    rows = {g["name"]: g for st in plan["stages"] for g in st["gems"]}
+    return [g for st in plan["stages"] for g in st["gems"]]
+
+
+def test_the_plan_card_says_when_a_gem_becomes_usable():
+    """Known without the calc component: the cached export's crafting_level
+    on the sourced curve. A support has no level in that data."""
+    _cached("gems.json")
+    known = plug._known_levels(gemadvice.index(archetypes.gems_path()), None)
+    rows = {g["name"]: g for g in _plan_rows(known)}
     assert (rows["Rain of Arrows"]["level"], rows["Rain of Arrows"]["checked"]) == (31, True)
+    assert rows["Tornado Shot"]["level"] == 41
     assert rows["Elemental Penetration"]["level"] is None
     for none in (None, {}):
-        plan = plug._with_levels(kindlerplan.build_plan(ranger), none)
-        assert all(g["level"] is None for st in plan["stages"] for g in st["gems"])
+        assert all(g["level"] is None for g in _plan_rows(none))
+
+
+def test_a_gem_level_the_calc_data_disputes_is_left_out():
+    row = {"name": "Slam", "kind": "skill", "tier": 5, "inferred": False}
+    table = {"a": row, "b": dict(row, name="Echo", kind="support"),
+             "c": dict(row, name="Quake", tier=None), "d": dict(row, name="Roar", inferred=True)}
+    assert plug._known_levels(table, None) == {"slam": {"name": "Slam", "level": 14}}
+    for level, said in ((14, True), (18, False)):
+        index = {"slam": {"name": "Slam", "level": level}}
+        assert ("slam" in plug._known_levels(table, index)) is said
+    assert plug._known_levels(None, None) == {}
+
+
+def test_the_cached_gem_levels_agree_with_the_calc_component():
+    _cached("gems.json")
+    pins = json.loads(paths.tc_pins_file().read_text(encoding="ascii"))
+    curve = pobtext.load_level_curve(pobtext.checkout_root(pins), pins)
+    if not curve:
+        pytest.skip("no pinned Path of Building checkout")
+    table = gemadvice.index(archetypes.gems_path())
+    index = {r["name"].lower(): {"name": r["name"], "level": r["need"]}
+             for r in gemadvice.with_levels(table, curve).values()
+             if r["need"] is not None and not r["inferred"]}
+    known = plug._known_levels(table, None)
+    assert known and known == {k: index[k] for k in known}
+
+
+# --- what the plan needs that it does not hold ----------------------------
+
+def _attribute_need(t, st, weights):
+    """Attribute points the stage's gems ask for beyond the class and the
+    route: PoB's own requirement formula, +5 per support; needs (points
+    short / 5, Attribute nodes taken)."""
+    raw = json.loads(treedata.default_path().read_bytes())["nodes"]
+    names = ("strength", "dexterity", "intelligence")
+    have = [15 if n == {"Warrior": "strength", "Ranger": "dexterity"}.get(
+        t["class"], "intelligence") else 7 for n in names]
+    taken, nodes = 0, list(st["passives"])
+    if st["kind"] != archetypes.ENDGAME:
+        upto = t["stages"][:t["stages"].index(st) + 1]
+        nodes = [n for x in upto for n in x["passives"]]
+    for n in nodes:
+        if raw[str(n)]["name"] == "Attribute":
+            taken += 1
+        for line in raw[str(n)].get("stats", []):
+            for i, name in enumerate(names):
+                hit = re.search(r"\+(\d+) to .*(%s|all .*Attributes)" % name.capitalize(), line)
+                have[i] += int(hit[1]) if hit else 0
+    short = 0
+    for i, name in enumerate(names):
+        need = 0
+        for sk in st["skills"]:
+            level = kindler.GEM_LEVEL_NEEDS[st["gem_levels"][sk["name"]] - 1]
+            w = weights[sk["name"]][name]
+            need = max(need, int((5 + (level - 3) * 1.7) * (w / 100) ** 0.9 + 0.5) + 4 if w else 0)
+        need = max(need, 5 * sum(weights[x][name] > 0 for sk in st["skills"]
+                                 for x in sk["supports"]))
+        short += -(-max(0, need - have[i]) // 5)
+    return short, taken
+
+
+def test_a_stage_short_of_attributes_says_so():
+    """The authored attributes_short mark sits on exactly the stages whose
+    gems ask for more than the route can give."""
+    if not treedata.default_path().is_file():
+        pytest.skip("no cached tree export")
+    weights = {}
+    for row in _cached("gems.json").values():
+        name = (row.get("base_item") or {}).get("display_name")
+        if name and row.get("crafting_level"):
+            weights.setdefault(name, row["requirement_weights"])
+    want = set()
+    for t, st in STAGES:
+        short, taken = _attribute_need(t, st, weights)
+        if short > taken:
+            want.add(_where(t, st))
+    assert {_where(t, st) for t, st in STAGES if st["attributes_short"]} == want
+    assert "witch_skeletons act2" in want and "witch_skeletons act1" not in want
+    plan = kindlerplan.build_plan(archetypes.resolve(TABLE)["templates"][0])
+    assert plan["stages"][0]["attributes_short"] is False
+
+
+def test_the_plan_names_the_sceptre_its_minions_need():
+    bases = archetypes.load_bases(archetypes.bases_path())
+    if not bases:
+        pytest.skip("no cached base_items")
+    for t in archetypes.resolve(TABLE, bases=bases)["templates"]:
+        want = "Rattling Sceptre" if t["class"] == "Witch" else ""
+        assert {st["spirit_weapon"] for st in kindlerplan.build_plan(t)["stages"]} == {want}
 
 
 # --- gems the player can have -------------------------------------------

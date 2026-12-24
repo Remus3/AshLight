@@ -96,7 +96,10 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
   this stage.`; steps `Swap <gem> for <gem>`, `Drop <gem>`, `Pick up
   <gem>`; credit `Path of Building says which links a skill uses.`
   A swap or pick step ends `, from Lv <n>` when the gem's level is known,
-  or `, planned for Lv <n>`.
+  or `, planned for Lv <n>`. A plan with a sceptre has the row `Hold a
+  <base>. Its Spirit is for your minions.` A stage marked attributes_short
+  has the credit `These gems may need more attributes than this plan
+  gives.` before the other one.
 - Passives page: credit `Gem attribute needs are not checked. Attribute
   passives can help.`; `<n> passive to take, in this order.` or `<n>
   passives to take, in this order.`; ` <p> of <b> points planned so far.`;

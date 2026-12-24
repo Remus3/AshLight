@@ -290,6 +290,12 @@ async function main() {
   fire($(doc, "kindler-stage-prev"), "click");
   fire($(doc, "kindler-stage-prev"), "click");
   out.prev = stageView(doc);
+  // KINDLER-TRUTH: the sceptre row and the attribute line where the gems are named
+  const witch = K.planView({ plan: Object.assign({}, FX.plan, { stages: FX.plan.stages.map((st) =>
+    Object.assign({}, st, { spirit_weapon: "Bone Sceptre", attributes_short: true })) }), focus: "calc_off", current: null });
+  out.witch = { weapon: witch.stages[0].spiritWeapon, short: witch.stages[0].attributesShort,
+    said: K.creditText("skills", witch.stages[1], "calc_off"), line: K.weaponLine(witch.stages[0]),
+    none: K.weaponLine({ spiritWeapon: "" }) };
 
   // 4. the guidance moves: the plan is read again and the stage follows by itself
   core.here = FX.here2;
@@ -624,3 +630,11 @@ def test_a_long_stage_pages_in_card_parts(run):
     assert run["parts"]["focus"] is True
     # the cut keeps a heading with the row after it
     assert run["parts"]["cut"] == [2, 2]
+
+
+def test_the_skills_page_names_the_sceptre_and_the_attribute_gap(run):
+    w = run["witch"]
+    assert w["weapon"] == "Bone Sceptre" and w["short"] is True
+    assert w["line"] == "Hold a Bone Sceptre. Its Spirit is for your minions."
+    assert w["none"] == ""
+    assert w["said"].startswith("These gems may need more attributes than this plan gives.")

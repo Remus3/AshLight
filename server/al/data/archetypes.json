@@ -1942,6 +1942,7 @@
       "act": 2
      },
      "level": 31,
+     "attributes_short": true,
      "skills": [
       {
        "name": "Skeletal Sniper",
@@ -2073,6 +2074,7 @@
       "act": 3
      },
      "level": 45,
+     "attributes_short": true,
      "skills": [
       {
        "name": "Skeletal Sniper",
@@ -2212,6 +2214,7 @@
       "act": 4
      },
      "level": 53,
+     "attributes_short": true,
      "skills": [
       {
        "name": "Skeletal Sniper",
@@ -2329,6 +2332,7 @@
       "max": 64
      },
      "level": 56,
+     "attributes_short": true,
      "skills": [
       {
        "name": "Skeletal Sniper",
@@ -2454,6 +2458,7 @@
       "max": 79
      },
      "level": 70,
+     "attributes_short": true,
      "skills": [
       {
        "name": "Skeletal Sniper",
@@ -2587,6 +2592,7 @@
       "max": 100
      },
      "level": 90,
+     "attributes_short": true,
      "skills": [
       {
        "name": "Skeletal Sniper",
@@ -3485,6 +3491,7 @@
       "max": 100
      },
      "level": 90,
+     "attributes_short": true,
      "skills": [
       {
        "name": "Lightning Arrow",

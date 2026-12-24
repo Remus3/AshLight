@@ -481,11 +481,15 @@ class GenStore:
 
     # -- the settings export block (decision 0036)
     def export_block(self):
-        """{"tabs": [tab without id]} in order, or None with no tab."""
+        """{"tabs": [tab without id]} in order, or None with no tab. The
+        result goes without its rules mark: v0.10.0 refuses the whole import
+        for a field it does not know, so an imported score reads as old."""
         with self._lock:
             tabs = self._doc()["tabs"]
         if not tabs:
             return None
+        for t in tabs:
+            (t["result"] or {}).pop("rules", None)
         return {"tabs": [{k: v for k, v in t.items() if k != "id"} for t in tabs]}
 
     def import_tabs(self, tabs):

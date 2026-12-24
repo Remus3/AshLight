@@ -602,10 +602,9 @@ def test_compose_xml_endgame_spec_is_its_own_list_not_the_prefix():
 def test_engine_scores_the_endgame_stage_at_its_band_and_when_level_is_unknown():
     templates = _endgame_inputs()["view"]["templates"]
     toggles = genstore.default_toggles()
-    for band, want in ((kindler.BAND_ALL, "endgame"), ("21-30", "endgame"),
-                       ("11-20", "maps")):
-        cands = kindler.candidates(templates, "Warrior", toggles, band)
-        assert {templates[0]["stages"][c["stage"]]["id"] for c in cands} == {want}, band
+    for level, want in ((None, "endgame"), (25, "endgame"), (20, "maps")):
+        cands = kindler.candidates(templates, "Warrior", toggles, {"level": level})
+        assert {templates[0]["stages"][c["stage"]]["id"] for c in cands} == {want}, level
 
 
 def test_generate_scores_the_endgame_spec_through_pob_only():

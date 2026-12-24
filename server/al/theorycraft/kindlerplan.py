@@ -53,6 +53,7 @@ the game, the clipboard or the screen, and nothing is fetched.
 import threading
 
 from .. import acts, hotreload
+from ..text import kindler as words
 from . import archetypes, basetypes, delta, kindler
 
 CACHE_MAX = 16
@@ -251,6 +252,11 @@ def build_plan(template, weights=None, fit=None, tree=None, note=""):
     bridge's support applicability or None, `tree` a TreeData for node
     names or None, `note` the focus word when weights is None."""
     stages, points = [], 0
+    weapon = template.get("weapon") or {}
+    # KINDLER-TRUTH: a sceptre is part of the plan (its Spirit holds the
+    # minions); an attack weapon is only what the score assumes
+    sceptre = weapon["name"] if (weapon.get("checked") and weapon.get("item_class")
+                                 == words.SCEPTRE_CLASS) else ""
     for st in template["stages"]:
         skills = []
         for sk in st["skills"]:
@@ -266,7 +272,8 @@ def build_plan(template, weights=None, fit=None, tree=None, note=""):
         stages.append({
             "id": st["id"], "label": st["label"], "kind": kind,
             "trigger": dict(st["trigger"]),
-            "level": st["level"], "skills": skills,
+            "level": st["level"], "skills": skills, "spirit_weapon": sceptre,
+            "attributes_short": bool(st.get("attributes_short")),
             "gems": [dict(_gem(g), action=g["action"], trigger=dict(st["trigger"]),
                           **{"for": g["for"]}) for g in st["gems"]],
             "passives": [_node(tree, n) for n in st["passives"]],

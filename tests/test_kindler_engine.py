@@ -11,7 +11,7 @@ import pytest
 
 import kindler_fixtures as fx
 from server.al.plug import kindler as plug
-from server.al.theorycraft import archetypes, delta, genstore, kindler, treedata
+from server.al.theorycraft import archetypes, delta, genstore, kindler, kindlerplan, treedata
 
 PIN = "a" * 40
 
@@ -116,20 +116,40 @@ def test_filters_and_order_by_match_count_then_id():
 def test_candidates_give_one_variant_per_skill_and_stop_at_twelve():
     many = [fx.template(id=f"w{i:02d}", stages=[_two_skill_stage()]) for i in range(8)]
     ts = archetypes.resolve(archetypes.validate(fx.table_doc(*many)))["templates"]
-    got = kindler.candidates(ts, "Warrior", _tab()["toggles"], "1-10")
+    got = kindler.candidates(ts, "Warrior", _tab()["toggles"], {"level": 5})
     assert len(got) == kindler.MAX_CANDIDATES == 12
     assert [(c["template"]["id"], c["variant"]) for c in got[:3]] == [
         ("w00", 0), ("w00", 1), ("w01", 0)]
     assert got[1]["skill"] == "Ground Crack"
 
 
-def test_stage_by_level_band():
-    t = archetypes.validate(fx.table_doc())["templates"][0]  # plan levels 6, 12, 20
-    assert kindler.stage_index(t, "1-10") == 0
-    assert kindler.stage_index(t, "11-20") == 2
-    assert kindler.stage_index(t, kindler.BAND_ALL) == 2
-    t2 = dict(t, stages=[dict(s, level=lv) for s, lv in zip(t["stages"], (15, 25, 40))])
-    assert kindler.stage_index(t2, "1-10") == 0  # none fits: the first
+def test_the_scored_stage_is_the_one_the_plan_shows():
+    """KINDLER-TRUTH: the score, the plan page and Play name one stage: a
+    level 21 character scores Act 2, not the Act 1 stage that ends at 15."""
+    for t in archetypes.load()["templates"]:
+        ids = [s["id"] for s in t["stages"]]
+        for level, area, want in ((21, None, "act2"), (30, None, "act2"), (31, None, "act2"),
+                                  (16, None, "act2"), (15, None, "act1"),
+                                  (18, "G1_4", "act1"), (32, None, "act3")):
+            here = {"area_id": area, "area_level": None, "level": level}
+            got = kindler.stage_index(t, here)
+            assert ids[got] == want, (t["id"], level, area)
+            assert got == kindlerplan.current_stage(t, here)["stage"]
+        assert kindler.stage_index(t, {}) == len(ids) - 1  # nothing known: the last
+
+
+def test_the_result_key_follows_the_stage_not_the_level(tmp_path):
+    calc = FakeCalc()
+    eng, _store, tab = _engine(tmp_path, calc, inputs=_inputs())
+    spot = {"level": 5}
+    eng._level = lambda: spot["level"]
+    eng.generate(tab, wait=True)
+    n = len(calc.xmls)
+    spot["level"] = 6  # still the first stage
+    assert eng.generate(tab)[0] == "done" and len(calc.xmls) == n
+    spot["level"] = 40
+    eng.generate(tab, wait=True)
+    assert len(calc.xmls) > n
 
 
 # --- PoB XML -------------------------------------------------------------------
@@ -618,7 +638,7 @@ def test_no_uniques_filters_candidates_that_need_a_unique():
         assert [t["id"] for _n, t in got] == ["w_a", "w_b", "w_c"]
     on = kindler.ordered_templates(view, "Warrior", _tab(no_uniques="yes")["toggles"])
     assert [t["id"] for _n, t in on] == ["w_b", "w_c"]
-    cands = kindler.candidates(view, "Warrior", _tab(no_uniques="yes")["toggles"], "1-10")
+    cands = kindler.candidates(view, "Warrior", _tab(no_uniques="yes")["toggles"], {"level": 5})
     assert {c["template"]["id"] for c in cands} == {"w_b", "w_c"}
 
 
