@@ -7,8 +7,10 @@ reads the clipboard, the screen or the game log, and nothing leaves the
 machine.
 
 What is kept, per character and slot: the item class, the rarity, the
-base type and the parsed mod lines (stat text with roll ranges removed,
-plus its section). Never the item name and never the raw item text; a
+base type, the parsed mod lines (stat text with roll ranges removed, plus
+its section) and the printed numbers of PRINTED (numbers only: damage
+ranges, attacks per second, defences, Spirit, flask recovery, quality; an
+older entry has none and still loads). Never the item name and never the raw item text; a
 magic item whose base the parser could not tell apart from its full name
 line keeps no base at all.
 
@@ -33,8 +35,11 @@ mod lines; else an empty slot; else the one filed to longest ago.
 plan second, so the item check can compare without a build.
 """
 
+import copy
 import hashlib
+import math
 import threading
+from decimal import Decimal
 from pathlib import Path
 
 from .. import jsonfile, paths
@@ -51,6 +56,18 @@ MAX_NAME = 64  # one character name, as run history (decision 0036)
 MAX_FIELD = 64  # item class, rarity, base
 MAX_BYTES = 1024 * 1024
 NO_CHARACTER = ""  # wears made before the log names anyone
+
+# the ParsedItem number fields an entry keeps under "printed", with the line
+# item_text() prints each as; then "damage" and "flask_recovery"
+PRINTED = (("quality", "Quality: +%s%%"), ("attacks_per_second", "Attacks per Second: %s"),
+           ("armour", "Armour: %s"), ("evasion", "Evasion Rating: %s"),
+           ("energy_shield", "Energy Shield: %s"), ("spirit", "Spirit: %s"))
+RECOVERY = ("life", "mana", "seconds")
+MAX_RANGES = 12  # damage ranges of one weapon
+
+# the name line of a rebuilt rare or unique: Path of Building takes the base
+# from the line after it, and refuses the item when there is only one line
+NAME_LINE = "Worn item"
 
 SOURCE_WORN = "worn"
 SOURCE_PLAN = "plan"
@@ -114,6 +131,73 @@ def clean_mods(mods):
     return out
 
 
+def _printed_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or not 0 <= value <= item_parser.MAX_FACT:
+        return None
+    value = round(value, 4)
+    return int(value) if float(value).is_integer() else value
+
+
+def _clean_damage(parts):
+    """The damage ranges, or [] when any is bad: never half a weapon."""
+    if not isinstance(parts, (list, tuple)) or len(parts) > MAX_RANGES:
+        return []
+    out = []
+    for d in parts:
+        d = d if isinstance(d, dict) else {}
+        lo, hi = _printed_number(d.get("min")), _printed_number(d.get("max"))
+        if d.get("type") not in item_parser.DAMAGE_TYPES or lo is None or hi is None or lo > hi:
+            return []
+        out.append({"type": d["type"], "min": lo, "max": hi})
+    return out
+
+
+def clean_printed(raw):
+    """The printed numbers of a ParsedItem or a stored dict: known keys and
+    bounded numbers only; {} when there are none."""
+    if isinstance(raw, item_parser.ParsedItem):
+        raw = {k: getattr(raw, k) for k in [k for k, _line in PRINTED]
+               + ["damage", "flask_recovery"]}
+    if not isinstance(raw, dict):
+        return {}
+    out = {k: _printed_number(raw.get(k)) for k, _line in PRINTED}
+    out["damage"] = _clean_damage(raw.get("damage"))
+    rec = raw.get("flask_recovery")
+    rec = {k: _printed_number(rec.get(k)) for k in RECOVERY} if isinstance(rec, dict) else {}
+    rec = {k: v for k, v in rec.items() if v is not None}
+    out["flask_recovery"] = rec if "life" in rec or "mana" in rec else {}
+    return {k: v for k, v in out.items() if v is not None and v != [] and v != {}}
+
+
+def _plain(n):
+    return format(Decimal(str(n)), "f")
+
+
+def _printed_lines(printed):
+    """The property lines item.parse reads the same numbers back from."""
+    lines = [line % _plain(printed[k]) for k, line in PRINTED if k in printed]
+    lines += ["%s Damage: %s-%s" % (d["type"].title(), _plain(d["min"]), _plain(d["max"]))
+              for d in printed.get("damage", ())]
+    rec = printed.get("flask_recovery")
+    if rec:
+        text = " and ".join("%s %s" % (_plain(rec[k]), k.title())
+                            for k in ("life", "mana") if k in rec)
+        if "seconds" in rec:
+            text += " over %s Seconds" % _plain(rec["seconds"])
+        lines.append("Recovers " + text)
+    return lines
+
+
+def _with_printed(entry, raw):
+    """`entry` plus its "printed" numbers, when there are any."""
+    printed = clean_printed(raw)
+    if printed:
+        entry["printed"] = printed
+    return entry
+
+
 def mods_key(mods):
     """A stable key of mod lines (order kept), for the same-item checks."""
     blob = "\n".join("%s\t%s" % (m["section"], m["text"]) for m in clean_mods(mods))
@@ -139,13 +223,14 @@ def _base_of(parsed):
 
 
 def entry_of(item):
-    """The stored form of one item ({class, rarity, base, mods}), or None
-    when it is not an item. No name, no raw text."""
+    """The stored form of one item ({class, rarity, base, mods} and, when
+    the text prints any, "printed"), or None when it is not an item. No
+    name, no raw text."""
     parsed = _parsed(item)
     if parsed is None or not parsed.is_item:
         return None
-    return {"class": _text(parsed.item_class), "rarity": _text(parsed.rarity),
-            "base": _base_of(parsed), "mods": clean_mods(parsed.mods)}
+    return _with_printed({"class": _text(parsed.item_class), "rarity": _text(parsed.rarity),
+                          "base": _base_of(parsed), "mods": clean_mods(parsed.mods)}, parsed)
 
 
 def _clean_entry(raw):
@@ -156,19 +241,25 @@ def _clean_entry(raw):
              "n": _count(raw.get("n"))}
     if not entry["class"]:
         return None
-    return entry
+    return _with_printed(entry, raw.get("printed"))
 
 
 def item_text(entry):
     """Item text rebuilt from a stored entry; item.parse of it gives the
-    same item class, rarity, base and mod lines (so the same stats)."""
+    same item class, rarity, base, printed numbers and mod lines (so the
+    same stats)."""
     lines = []
     if entry.get("class"):
         lines.append("Item Class: %s" % entry["class"])
     if entry.get("rarity"):
         lines.append("Rarity: %s" % entry["rarity"].title())
     if entry.get("base"):
+        if entry.get("rarity") in item_parser.TWO_NAME_RARITIES:
+            lines.append(NAME_LINE)
         lines.append(entry["base"])
+    printed = _printed_lines(entry.get("printed") or {})
+    if printed:
+        lines += [item_parser.SEPARATOR] + printed
     mods = entry.get("mods") or []
     if mods:
         lines.append(item_parser.SEPARATOR)
@@ -246,12 +337,13 @@ class WornGear:
             return list(self._by)
 
     def worn(self, character):
-        """{slot: {"class", "rarity", "base", "mods"}} of one character."""
+        """{slot: {"class", "rarity", "base", "mods"[, "printed"]}} of one
+        character."""
         with self._lock:
             rows = self._by.get(_character(character))
             if not rows:
                 return {}
-            return {s: {k: (list(v) if k == "mods" else v) for k, v in e.items() if k != "n"}
+            return {s: {k: copy.deepcopy(v) for k, v in e.items() if k != "n"}
                     for s, e in rows["slots"].items()}
 
     def entry(self, character, slot):
