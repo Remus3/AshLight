@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tc_eval_fixtures import EVAL_BUILD_XML, RARE_GLOVES, UNIQUE_STAFF  # noqa: E402
+from tc_eval_fixtures import LOW_BUILD_XML, LOW_GLOVES, UNIQUE_STAFF  # noqa: E402
 from demo_kit import Demo, ok, state  # noqa: E402
 from waystone_fixtures import RICH  # noqa: E402
 
@@ -106,7 +106,7 @@ def test_demo_core_proved_by_hello(demo):
 def test_campaign_keep_with_no_build(demo):
     """Decision 0057: with no build the rare answers keep or vendor from the
     level-band rule table for the log's level."""
-    answer, ev, pr, card = press(demo, RARE_GLOVES)
+    answer, ev, pr, card = press(demo, LOW_GLOVES)
     keep = ev["parts"].get("keep") or {}
     assert keep.get("status") in ("keep", "vendor"), ev["parts"]
     assert keep.get("level") == 6, keep
@@ -147,7 +147,7 @@ def built(demo):
     """The pasted build the scored rows need (pasted once, kept)."""
     if not state(demo)["build"].get("loaded"):
         from server.al.theorycraft import codec
-        ok(demo, "POST", "/api/build-code", {"code": codec.encode(EVAL_BUILD_XML)})
+        ok(demo, "POST", "/api/build-code", {"code": codec.encode(LOW_BUILD_XML)})
         assert demo.wait_for(lambda: state(demo)["build"].get("loaded")), "build never loaded"
     return demo
 
@@ -158,7 +158,7 @@ def test_paste_build_for_the_scored_rows(built):
 
 def test_item_check_press_rare(demo, built):
     """The press of a rare with a build: a scored card, no error field."""
-    answer, ev, pr, card = press(demo, RARE_GLOVES)
+    answer, ev, pr, card = press(demo, LOW_GLOVES)
     assert answer["ok"] is True and answer["error"] is None, answer
     assert ev["slot"] == "Gloves" and ev["verdict"] in ("upgrade", "sidegrade", "downgrade")
     card_shown(card, ev, pr)
@@ -167,7 +167,7 @@ def test_item_check_press_rare(demo, built):
 def test_stat_weight_card(demo, built):
     """Decision 0024 calc off: the card scores by the stat weights against
     the build's item in the slot, per stat."""
-    answer, ev, pr, card = press(demo, RARE_GLOVES)
+    answer, ev, pr, card = press(demo, LOW_GLOVES)
     assert ev["calc"]["source"] == "weights", ev["calc"]
     comp = ev["comparisons"][0]
     assert comp["equipped"]["name"] == "Old Grip", comp
@@ -177,10 +177,11 @@ def test_stat_weight_card(demo, built):
 
 
 def test_item_check_press_unique(demo, built):
-    """The press of a unique: a scored card, no error field."""
+    """The press of a unique whose slot the build leaves empty: nothing to
+    compare with, a full card, no invented verdict."""
     answer, ev, pr, card = press(demo, UNIQUE_STAFF)
-    assert answer["ok"] is True and answer["error"] is None, answer
-    assert ev["slot"] == "Weapon 1", ev
+    assert answer["ok"] is False and answer["error"] == "slot unknown", answer
+    assert ev["comparisons"] == [] and ev["verdict"] is None, ev
     assert ev["text"]["item"] == "Example Unique", ev["text"]
     card_shown(card, ev, pr)
 
@@ -188,10 +189,10 @@ def test_item_check_press_unique(demo, built):
 def test_worn_gear_compare(demo, built):
     """Decision 0052: the last checked item filed as worn; the next check
     compares against the worn item first and keeps the plan line."""
-    press(demo, RARE_GLOVES)
+    press(demo, LOW_GLOVES)
     doc = ok(demo, "POST", "/api/wear", {})
     assert doc["worn"] == {"ok": True, "slot": "Gloves", "error": None}, doc
-    answer, ev, pr, card = press(demo, RARE_GLOVES)
+    answer, ev, pr, card = press(demo, LOW_GLOVES)
     comp = answer["comparisons"][0]
     assert comp["source"] == "worn" and comp["score_delta"] == 0, comp
     assert answer["plan"]["equipped"]["name"] == "Old Grip", answer["plan"]
@@ -211,7 +212,7 @@ def test_search_strings(demo, built):
 def test_trade_search_link(demo, built):
     """Decision 0017: the price check is a trade-search URL the player opens;
     the upgrade search link is built the same way. No trade call is made."""
-    answer, ev, pr, card = press(demo, RARE_GLOVES)
+    answer, ev, pr, card = press(demo, LOW_GLOVES)
     assert pr["status"] == "link", pr
     trade_url_ok(pr["url"], "Example Gloves")
     trade_url_ok(ev["upgrade"]["url"], "Example Gloves")

@@ -96,6 +96,8 @@ EXEMPT = {
         "build health labels and empty-state lines next to their PoB outputs",
     "server/al/theorycraft/lootfilter.py":
         "filter merge refusals and the snippet disclaimer line",
+    "server/al/theorycraft/profile.py":
+        "game mod templates matched against item text, not AshLight text",
     "server/al/theorycraft/searchstr.py":
         "search string titles and explanations next to their regex parts",
     "server/al/theorycraft/weights.py":
