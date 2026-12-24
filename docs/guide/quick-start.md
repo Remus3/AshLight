@@ -58,9 +58,10 @@ level, deaths and session time, plus incoming whispers and trade requests.
 ## 4. Check an item
 
 To check against your build, first paste your Path of Building code on the
-Build and items tab. Then hover an item in the game and press Ctrl+C yourself,
-and press AshLight's item check key (Alt+Shift+E by default). AshLight reads
-the clipboard once for that press and shows a verdict for 20 seconds.
+Build and items tab. Then hover an item in the game, press Ctrl+C, let go of
+Ctrl, and press AshLight's item check key (Alt+Shift+E by default). AshLight
+does not copy for you: it reads the clipboard once for that press and shows a
+verdict for 20 seconds.
 
 The overlay shows and hides with Alt+Shift+A by default. Both keys can be
 changed with Change a key under Settings, Keys.

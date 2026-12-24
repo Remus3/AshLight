@@ -72,7 +72,7 @@ def test_off_and_errors_say_what_to_do():
     assert (nai["head"], nai["item"]) == ("Price check", "")
     named = price_card_text(price("error", error="not an item", item={"name": "Grim Clutch"}))
     assert named["head"] == "Price: Grim Clutch"
-    assert (nai["line"], nai["detail"]) == ("Not an item", "Copy an item in game first")
+    assert (nai["line"], nai["detail"]) == ("Not an item", "Ctrl+C first, then the key")
     league = price_card_text(price("error", error="no league"))
     assert league["line"] == "League unknown"
     assert league["sentence"] == ("AshLight doesn't know which league to search yet. Try "
@@ -171,9 +171,10 @@ def test_empty_clipboard_price_error_says_copy_first():
     """OVL-COPY-FIRST: PRICE_TEXT handles the eval's "empty clipboard" key."""
     t = price_card_text(price("error", error="empty clipboard", item={}))
     assert (t["line"], t["detail"]) == ("Copy the item first",
-                                        "Hover it, press Ctrl+C")
-    assert t["sentence"] == ("The clipboard was empty when you pressed the hotkey. Hover "
-                             "an item in game, press Ctrl+C, then press the hotkey again.")
+                                        "Ctrl+C first, then the key")
+    assert t["sentence"] == ("Hover an item, press Ctrl+C, let go of Ctrl, then"
+                             " press the item key. The clipboard was empty. "
+                             "AshLight does not copy for you.")
 
 
 def test_missing_values_read_honestly():

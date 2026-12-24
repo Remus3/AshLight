@@ -8,10 +8,11 @@ surface; there is no second status page.
   The sentences are app/overlay_gate.js HINTS word for word. A start that
   lasts STARTING_STUCK_S is a fix row. No row without a fresh file (the
   built-in Overlay row already says whether the client runs).
-- Last item check: the item check key's last press, its age (in 5 minute
-  steps under an hour, so the view does not change every minute) and its
-  outcome, from the core's own `press` metric (RUN-METRICS-SITES). No row
-  before the first press.
+- Last item check: the item check key's last press, its local time and age
+  (in 5 minute steps under an hour, so the view does not change every
+  minute) and its outcome, from the core's own `press` metric
+  (RUN-METRICS-SITES), with the card's verdict word (PRESS_VERDICTS only,
+  never item text). No row before the first press.
 - Calc in use: the calc at run time (not only installed), from the
   bridge's own `calc` metric and its outcome counters. Only while the calc
   is on and after its first calculation.
@@ -49,8 +50,9 @@ from ..text.explain import (  # noqa: F401  (re-exported: plug/explain.<name>)
     CALC_WORKING, DAY_S, FALLBACK, FIX_CALC_SETUP, FIX_CALC_SLOW,
     LABEL_CALC, LABEL_LINES, LABEL_OVERLAY, LABEL_PRESS, LABEL_RESTARTS,
     LINES_FAIL, LINES_FIX, LINES_PASS, OVERLAY_WORDS, PRESS_DETAIL,
-    PRESS_FIX, PRESS_WORDS, RESTARTS_FIX, RESTARTS_TEXT, STUCK_FIX,
-    STUCK_TEXT, age_words)
+    PRESS_FIX, PRESS_VERDICT, PRESS_VERDICTS, PRESS_WORDS, RESTARTS_FIX,
+    RESTARTS_TEXT, STUCK_FIX, STUCK_TEXT, age_words)
+from ..text.itemcheck import eval_card_text
 
 ORDER = 160
 
@@ -203,15 +205,29 @@ def overlay_row(fact, now):
 
 
 # -- last item check
-def press_row(rec, now):
+def press_fact(core):
+    """The last press record plus "verdict", the word of the item card it
+    made (None without one); press_row shows only the PRESS_VERDICTS words."""
+    rec = last("press")
+    card = getattr(getattr(core, "state", None), "eval", None)
+    if rec is not None and isinstance(card, dict):
+        rec["verdict"] = eval_card_text(card).get("word")
+    return rec
+
+
+def press_row(rec, now, localtime=time.localtime):
     if not isinstance(rec, dict) or rec.get("outcome") not in PRESS_WORDS:
         return None
     t = num.plain(rec.get("t"))
     if t is None:
         return None
     status, text = PRESS_WORDS[rec["outcome"]]
+    if rec["outcome"] in ("item", "unscored") and rec.get("verdict") in PRESS_VERDICTS:
+        status, text = "pass", PRESS_VERDICT.format(word=rec["verdict"])
     row = {"id": ROW_PRESS, "label": LABEL_PRESS, "status": status,
-           "detail": PRESS_DETAIL.format(age=age_words(now - t), text=text)}
+           "detail": PRESS_DETAIL.format(
+               clock=time.strftime("%H:%M", localtime(t)), age=age_words(now - t),
+               text=text)}
     if status == "fail":
         row["fix"] = PRESS_FIX
     return row
@@ -361,7 +377,7 @@ def restarts_row(fact, localtime=time.localtime):
 # -- plug hooks
 def facts(core, now):
     return {"explain_overlay": overlay_fact(core, now),
-            "explain_press": last("press"),
+            "explain_press": press_fact(core),
             "explain_calc": last("calc"),
             "explain_lines": lines_fact(core),
             "explain_restarts": restarts_fact(core, now)}

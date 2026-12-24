@@ -406,7 +406,7 @@ test("cardHolder: the 5 holders, first match", () => {
   assert.equal(h3.holder, "moment");
   const h4 = S.cardHolder({ now: 105, hint });
   assert.equal(h4.holder, "hint");
-  assert.equal(h4.line1, "Check: Ctrl+Alt+Shift+F12");
+  assert.equal(h4.line1, "Ctrl+C, Ctrl+Alt+Shift+F12");
   assert.ok(h4.line1.length <= S.CARD_CHARS);
   const h5 = S.cardHolder({ now: 105 });
   assert.equal(h5.holder, "none");
@@ -444,23 +444,23 @@ test("cardHolder: press card time, trade return, moment never waits", () => {
 });
 
 test("cardHolder: the key hint fits the 26-character line", () => {
-  assert.equal(S.KEY_NAME_MAX, 19);
+  assert.equal(S.KEY_NAME_MAX, 20);
   assert.equal(S.CARD_CHARS, 26);
-  const key19 = "K".repeat(19);
-  // over 26 with the full wording: the short form "Check: <key>" (overlayview)
-  assert.equal(S.cardHolder({ hint: { due: true, key: key19 } }).line1, "Check: " + key19);
-  assert.equal(S.cardHolder({ hint: { due: true, key: "Alt+Shift+E" } }).line1,
-               "Alt+Shift+E: check an item");
+  // LIVE-SEARCHSTR-FIX: the copy comes first, then the key.
   // CARD-HINT-TWIN (CL2-1): both forms at their edges, the twin of
   // overlayview._hint_head
   const line = (key) => S.cardHolder({ hint: { due: true, key } }).line1;
-  assert.equal(line("K".repeat(11)), "K".repeat(11) + ": check an item");
-  assert.equal(line("K".repeat(11)).length, 26);
-  assert.equal(line("K".repeat(12)), "Check: " + "K".repeat(12));
-  assert.equal(line("Ctrl+Shift+E"), "Check: Ctrl+Shift+E");
-  assert.equal(line(key19).length, 26);
-  // a key too long for either form shows no hint, never a cut key
-  assert.equal(S.cardHolder({ hint: { due: true, key: key19 + "K" } }).holder, "none");
+  assert.equal(line("Alt+Shift+E"), "Ctrl+C, then Alt+Shift+E");
+  assert.equal(line("K".repeat(13)), "Ctrl+C, then " + "K".repeat(13));
+  assert.equal(line("K".repeat(13)).length, 26);
+  assert.equal(line("K".repeat(14)), "Ctrl+C, " + "K".repeat(14));
+  assert.equal(line("K".repeat(18)), "Ctrl+C, " + "K".repeat(18));
+  assert.equal(line("K".repeat(19)), "Copy, " + "K".repeat(19));
+  assert.equal(line("Ctrl+Shift+PageDown"), "Copy, Ctrl+Shift+PageDown");
+  const key20 = "K".repeat(20);
+  assert.equal(line(key20).length, 26);
+  // a key too long for every form shows no hint, never a cut key
+  assert.equal(S.cardHolder({ hint: { due: true, key: key20 + "K" } }).holder, "none");
   assert.equal(S.cardHolder({ hint: { due: false, key: "F" } }).holder, "none");
   assert.equal(S.cardHolder({ hint: { due: true, key: "" } }).holder, "none");
   assert.equal(S.CARD_EDGE_PX, 62);

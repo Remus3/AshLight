@@ -160,14 +160,15 @@ def test_error_card_text():
     # RUN-NO-DEAD-ENDS (research 0042 F20 d): a press with no item names none
     t = eval_card_text({"ok": False, "error": "not an item", "item": {}})
     assert (t["head"], t["item"], t["line"]) == \
-        ("Not an item", "", "Copy an item in game first")
+        ("Not an item", "", "Ctrl+C first, then the key")
     t = eval_card_text({"ok": False, "error": "no gear slot for this item class"})
     assert (t["head"], t["line"]) == ("Can't compare this", "Only gear is compared")
     # OVL-COPY-FIRST (F-054): a press before the game wrote the clipboard
     t = eval_card_text({"ok": False, "error": "empty clipboard", "item": {}})
-    assert (t["head"], t["item"], t["line"]) ==         ("Copy the item first", "", "Hover it, press Ctrl+C")
-    assert t["sentence"] == ("The clipboard was empty when you pressed the hotkey. Hover "
-                             "an item in game, press Ctrl+C, then press the hotkey again.")
+    assert (t["head"], t["item"], t["line"]) ==         ("Copy the item first", "", "Ctrl+C first, then the key")
+    assert t["sentence"] == ("Hover an item, press Ctrl+C, let go of Ctrl, then"
+                             " press the item key. The clipboard was empty. "
+                             "AshLight does not copy for you.")
     assert (t["notes"], t["word"], t["tone"], t["answers"]) == (
         [], "Not checked", "note", False)
     t = eval_card_text({"ok": False, "error": "something new"})
@@ -390,7 +391,7 @@ def test_blank_press_is_the_copy_first_card_and_asks_no_price(core):
         ev = core.state.snapshot()["eval"]
         assert ev["error"] == "empty clipboard"
         assert (ev["text"]["head"], ev["text"]["line"]) == (
-            "Copy the item first", "Hover it, press Ctrl+C")
+            "Copy the item first", "Ctrl+C first, then the key")
         assert core.state.snapshot()["card"]["head"] == "Copy the item first"
     assert prices == [] and core.state.price is None
     assert core.last_eval.rerun() is None  # nothing to re-score

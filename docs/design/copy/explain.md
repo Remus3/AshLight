@@ -28,14 +28,21 @@ changed template is edited in both places together.
     AshLight's tray menu. If it stays stuck, quit AshLight from the tray
     and start it again.`
 - last item check (`LABEL_PRESS` `Last item check`; detail
-  `PRESS_DETAIL` `Pressed <age>. <outcome text>`; age `under 5 min ago`,
+  `PRESS_DETAIL` `Pressed at <HH:MM> (<age>). <outcome text>`; age `under 5 min ago`,
   `<n> min ago` in 5 minute steps, `<n> h ago`, `<n> days ago`):
-  - item (pass): `The item was checked.`
+  - item (pass): `The item was checked.`; with the card's verdict word
+    (`PRESS_VERDICT`, also for an unscored press whose card has one):
+    `The item was checked. Verdict: <word>.` (Upgrade, Sidegrade,
+    Downgrade, Risky, No risky mods, Keep or Vendor; never item text)
   - build (pass): `A build was loaded from the copied text.`
   - unscored (note): `AshLight couldn't score what was copied. The item
     card says why.`
-  - empty (note): `The clipboard was empty, so nothing was checked. Copy
-    the item first, then press the key.`
+  - not_item (note): `The clipboard did not hold an item. Hover an item,
+    press Ctrl+C, let go of Ctrl, then press the item check key. AshLight
+    does not copy for you.`
+  - empty (note): `The clipboard was empty. Hover an item, press Ctrl+C,
+    let go of Ctrl, then press the item check key. AshLight does not
+    copy for you.`
   - error (fail): `The item check stopped with an error.`; fix
     (`PRESS_FIX`): `Press the key again. If it keeps failing, copy this
     report and add it to a new issue on the AshLight issues page.`

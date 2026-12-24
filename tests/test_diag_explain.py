@@ -10,7 +10,10 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from server.al import diag, keepalive, logshapes, metrics, parser, plug
+from server.al.core import Core
 from server.al.plug import explain
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -91,12 +94,12 @@ def test_item_key_row_last_press_age_and_outcome(tmp_path):
     t = f["explain_press"]["t"]
     row = explain.press_row(f["explain_press"], t + 60)
     assert row == {"id": "item_key_press", "label": "Last item check", "status": "pass",
-                   "detail": "Pressed under 5 min ago. The item was checked."}
+                   "detail": f"Pressed at {_clock(t)} (under 5 min ago). The item was checked."}
     assert explain.press_row(f["explain_press"], t + 17 * 60)["detail"].startswith(
-        "Pressed 15 min ago.")
+        f"Pressed at {_clock(t)} (15 min ago).")
     assert explain.press_row(f["explain_press"], t + 3 * 3600 + 5)["detail"].startswith(
-        "Pressed 3 h ago.")
-    want = {"build": "pass", "unscored": "note", "empty": "note", "error": "fail"}
+        f"Pressed at {_clock(t)} (3 h ago).")
+    want = {"build": "pass", "unscored": "note", "not_item": "note", "empty": "note", "error": "fail"}
     for outcome, status in want.items():
         metrics.emit("press", outcome=outcome, ms=1.0)
         row = explain.press_row(explain.last("press"), time.time())
@@ -109,6 +112,75 @@ def test_item_key_row_last_press_age_and_outcome(tmp_path):
     explain.attach(core)
     metrics.emit("calc", cmd="calc", outcome="ok", ms=3.0)
     assert explain.last("press") is None
+
+
+def _clock(t):
+    return time.strftime("%H:%M", time.localtime(t))
+
+
+@pytest.fixture
+def real_core(tmp_path):
+    log = tmp_path / "Client.txt"
+    log.write_bytes(b"")
+    core = Core(runtime=tmp_path / "rt", log_path=str(log), poll_s=0.05)
+    explain.attach(core)
+    yield core
+    core.close()
+
+
+def _press_detail(core, text):
+    core.eval_press(text)
+    now = time.time()
+    row = explain.press_row(explain.facts(core, now)["explain_press"], now)
+    return row["status"], row["detail"].split("). ", 1)[1]
+
+
+def test_press_row_names_the_outcome_and_never_the_item(real_core):
+    """LIVE-SEARCHSTR-FIX: the last press's outcome (verdict, empty, not an
+    item) in Checks, through the real press path."""
+    core = real_core
+    gloves = "Item Class: Gloves\nRarity: Rare\nZzq Grip\nSuede Bracers\n"
+    status, text = _press_detail(core, "zzq words from a web page")
+    assert (status, text) == ("note", explain.PRESS_WORDS["not_item"][1])
+    assert "did not hold an item" in text and "zzq" not in text
+    status, text = _press_detail(core, " \n")
+    assert (status, text) == ("note", explain.PRESS_WORDS["empty"][1])
+    # no build: an item AshLight read but did not score is not "not an item"
+    status, text = _press_detail(core, gloves)
+    assert (status, text) == ("note", explain.PRESS_WORDS["unscored"][1])
+    for word in explain.PRESS_VERDICTS:
+        for outcome in ("item", "unscored"):
+            rec = {"t": 1000.0, "outcome": outcome, "verdict": word}
+            row = explain.press_row(rec, 1000.0)
+            assert row["status"] == "pass"
+            assert row["detail"].endswith(f"The item was checked. Verdict: {word}.")
+    # any other word (an item name, say) is never shown
+    row = explain.press_row({"t": 1000.0, "outcome": "item", "verdict": "Zzq Grip"}, 1000.0)
+    assert row["detail"].endswith("The item was checked.")
+
+
+def test_press_row_verdict_comes_from_the_card(real_core):
+    from server.al.theorycraft import codec
+    from tc_eval_fixtures import EVAL_BUILD_XML, RARE_GLOVES
+    core = real_core
+    core.builds.load_code(codec.encode(EVAL_BUILD_XML))
+    assert _press_detail(core, RARE_GLOVES) == (
+        "pass", "The item was checked. Verdict: Upgrade.")
+
+
+def test_copy_order_words_agree():
+    """Hover, Ctrl+C, let go of Ctrl, then the key; AshLight never copies."""
+    from server.al import hints
+    from server.al.text.itemcheck import EVAL_ERROR_TEXT
+    from server.al.text.price import PRICE_TEXT
+    texts = [doc[key][2] for doc in (EVAL_ERROR_TEXT, PRICE_TEXT)
+             for key in ("not an item", "empty clipboard")]
+    texts += [explain.PRESS_WORDS[k][1] for k in ("not_item", "empty")]
+    texts.append(hints.town_text("Alt+Shift+E"))
+    for text in texts:
+        at = [text.lower().find(w) for w in ("hover", "press ctrl+c", "let go of ctrl",
+                                             "then press")]
+        assert at[0] >= 0 and at == sorted(at) and "AshLight does not copy for you" in text, text
 
 
 def test_calc_run_time_row(tmp_path):

@@ -456,9 +456,10 @@
   var HOLDERS = ["press", "trade", "moment", "hint", "none"];
   var MOMENT_S = 12;
   var CARD_CHARS = 26; // CARD-LINE-LIMIT-FLIP (state.CARD_LINE)
-  var HINT_TAIL = ": check an item";
-  var HINT_HEAD = "Check: "; // the short form, overlayview HINT_SHORT
-  var KEY_NAME_MAX = CARD_CHARS - HINT_HEAD.length; // 19
+  // the player copies first; the first form that fits 26 characters
+  // (overlayview HINT_TEXT, HINT_SHORT, HINT_SHORTEST)
+  var HINT_HEADS = ["Ctrl+C, then ", "Ctrl+C, ", "Copy, "];
+  var KEY_NAME_MAX = CARD_CHARS - HINT_HEADS[2].length; // 20
   var STATUS_CARD_WORDS = ["Build loaded", "Not an item", "Copy the item first"];
   var CARD_EDGE_PX = 62; // the card's near edge, whatever line 2 shows
 
@@ -475,9 +476,10 @@
                 that notes the moment sets moment.dropped once a trade card
                 held the slot at its arrival or took it later; a dropped
                 moment never shows;
-     4 hint   - input.hint {due, key}: "<key>: check an item" while due,
-                "Check: <key>" when that is over the 26-character line
-                (overlayview _hint_head); a key name over 19 characters
+     4 hint   - input.hint {due, key}: "Ctrl+C, then <key>" while due,
+                "Ctrl+C, <key>" or "Copy, <key>" when that is over the
+                26-character line
+                (overlayview _hint_head); a key name over 20 characters
                 fits neither, so no hint then (never a cut key);
      5 none   - the card plate is absent.
      Returns {holder, rank, card, more, line1}. */
@@ -506,7 +508,9 @@
     var h = isObj(s.hint) ? s.hint : null;
     var key = h ? str(h.key) : "";
     if (h && h.due === true && key && key.length <= KEY_NAME_MAX) {
-      var line1 = (key + HINT_TAIL).length <= CARD_CHARS ? key + HINT_TAIL : HINT_HEAD + key;
+      var line1 = HINT_HEADS.filter(function (h1) {
+        return (h1 + key).length <= CARD_CHARS;
+      })[0] + key;
       return { holder: "hint", rank: 4, card: h, more: 0, line1: line1 };
     }
     return { holder: "none", rank: 5, card: null, more: 0, line1: "" };
