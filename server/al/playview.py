@@ -609,6 +609,8 @@ def _starter_row(snap, starter):
     state, cls = starter.get("state"), _name(starter.get("cls"))
     if state in ("offer", "failed") and cls:
         row2 = source_words.STARTER_OFFER if state == "offer" else source_words.STARTER_FAILED
+        if state == "offer" and _mine(snap, "build_source").get("lost") is True:
+            row2 = source_words.REPLACED
         return row2, {"label": source_words.STARTER_USE.format(cls=cls), "use": "starter",
                       "id": None}, False
     if state == "working":
@@ -707,6 +709,8 @@ def build_view(snap):
         row2, switch, can_paste = starter
         return {"state": state, "kit": kit, "glyph": _glyph(kit), "word": word, "row1": "",
                 "row2": clip(row2, CAP_BUILD_ROW), "can_paste": can_paste, "switch": switch}
+    elif src.get("lost") is True and not kindler and state in ("none", "fits", "ahead"):
+        row2 = source_words.REPLACED
     elif state in ("fits", "ahead") and switch is not None:
         # row 1 holds the state word and the button, so the name of the
         # build in use has row 2 to itself (a name: never cut here)

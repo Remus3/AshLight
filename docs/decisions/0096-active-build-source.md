@@ -25,7 +25,8 @@ No control made a Kindler plan the build in use.
    0038's bound, the oldest choice leaves), one .bak, a Saver retry (the
    "build choice" unsaved row), not in the settings export, not cleared
    by Clear run history. A choice whose tab is gone or has no result
-   reads as the pasted build and the file is left as it is.
+   reads as the pasted build; the choice of a closed tab is dropped
+   (STARTER-PLAN item 4).
 2. Set only by the player's click through the token-gated plug route
    (server/al/plug/buildsource.py): GET /api/build-source, POST
    {"use": "pasted"} or {"use": "kindler", "id": <tab>} for the character
@@ -123,18 +124,24 @@ Decision:
    optional "made" map (tab id to character name; at most 12), not the
    Kindler tabs file, because that one is in the settings export. "Use
    Kindler plan" is offered only for a plan made for this character, or for
-   one of unknown maker (made before this change) whose class fits. A
+   one of unknown maker whose class is known to fit. A
    Generate on the Kindler tab notes its character too, only once the run
-   has a result; made during a login in doubt its maker is unknown. A run
+   has a result (told by the run, not by the clock); made during a login
+   in doubt its maker is unknown. A new plan on a tab ends every other
+   character's choice of it: that character reads "Your plan was replaced
+   on Build." and gets its button back ("lost" in source.json, until its
+   next choice). A closed tab or Clear run history drops the choices and
+   makers of its tabs, so a stored choice never hides the button. A run
    that ends after a relog is filed under the character that clicked. The
    published views name their character and Play shows neither while the
    snapshot names another one.
 5. After a login that may be another character (`character_doubt`, decision
    0092 amendment of this date) region B reads "New login" or "No build",
    with no build name and no plan button. When the log knew a character
-   before that login, one button settles it at once: "This is <name>" posts
+   before that login, one button settles it at once: "Playing <name>? Pin it." posts
    the pin (POST /api/character, decision 0038), its tooltip says the pin
-   holds until it is freed on Run, and row 2 says "Or level up once." With
+   holds until it is freed on Run, and row 2 says "New character? Just
+   level up once.", for the pin would name the wrong one. With
    nobody known, row 2 is "Level up once so AshLight knows you." A click on
    any plan is refused meanwhile, or it would be filed under the last
    character's name.

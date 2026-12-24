@@ -171,10 +171,10 @@ def post_generate(req, query, extra):
         # STARTER-PLAN (decision 0096): the plan belongs to the character
         # that clicked, once the run has a result
         picker = getattr(req.server.core, "build_source", None)
-        click = picker.click() if picker is not None else None
+        click = picker.click(tab_id) if picker is not None else None
         state, doc = engine.generate(tab_id)
         if picker is not None and state != "running":
-            picker.generating(tab_id, click)
+            picker.generating(tab_id, click, made=state == "done")
     except genstore.GenError as exc:
         return req._json(400, {"error": str(exc)}, extra)
     return req._json(200, {"state": state, "result": doc}, extra)

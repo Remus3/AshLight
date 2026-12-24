@@ -74,9 +74,11 @@ STARTER_FULL = "Close a Kindler tab for a new plan."
 WHO = "Level up once so AshLight knows you."
 # ... and, when the log knew somebody before that login, the pin beside it
 # (POST /api/character, decision 0038: it holds until it is freed on Run)
-PIN = "This is {name}"
-PIN_ROW = "Or level up once. Unpin it on Run."
-PIN_TITLE = "Pins {name} until you unpin it on Run."
+PIN = "Playing {name}? Pin it."
+PIN_ROW = "New character? Just level up once."
+PIN_TITLE = "Pins {name} until you unpin it on Run. A new character needs only a level-up."
+# row 2 when a new plan on the same Kindler tab ended the one in use
+REPLACED = "Your plan was replaced on Build."
 # row 2 of a Kindler plan after an item check found nothing to compare
 # with, until this character's first worn item is filed
 WEAR = "Check your gear, pick I wear this."

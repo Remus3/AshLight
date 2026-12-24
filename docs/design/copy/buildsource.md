@@ -75,9 +75,13 @@ here too, so one sheet holds the whole choice.
   `Level up once so AshLight knows you.` (WHO), also while the log has
   read a zone but named no character yet. When the log knew a character
   before that login, the button is the pin (POST /api/character, decision
-  0038), `This is {name}` (PIN), with the tooltip
-  `Pins {name} until you unpin it on Run.` (PIN_TITLE), and row 2 reads
-  `Or level up once. Unpin it on Run.` (PIN_ROW).
+  0038), `Playing {name}? Pin it.` (PIN), with the tooltip
+  `Pins {name} until you unpin it on Run. A new character needs only a level-up.`
+  (PIN_TITLE), and row 2 reads `New character? Just level up once.` (PIN_ROW).
+- `Your plan was replaced on Build.` (REPLACED): a new plan was generated on
+  the Kindler tab this character used. Row 2, beside the starter or switch
+  button, until the character's next choice; beside a build in use at most
+  10 minutes. A missing tree or full tabs keep their own line.
 - A Kindler plan is named by its stage, `Kindler: {tab}, {stage}`
   (`Kindler: Sorceress starter, Act 2`); a pasted build by its level. The
   stage reads `Plan is ahead` only when it is pinned above its own range.

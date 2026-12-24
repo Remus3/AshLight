@@ -14,6 +14,7 @@ import srcpaths
 import test_build_source as bs
 from server.al import playview
 from server.al import state as state_mod
+from server.al.plug import buildsource as source_plug
 from server.al.plug import kindler as kindler_plug
 from server.al.plug import starter as plug
 from server.al.text import buildsource as words
@@ -326,8 +327,9 @@ def test_a_login_in_doubt_shows_no_plan_and_takes_no_click(tmp_path):
     assert code == 400 and doc["reason"] == "doubt"
     assert core.gen_builds.view()["tabs"] == []
     line = _line(core)  # the real snapshot carries character_doubt
-    assert line["switch"] == {"label": "This is Hero", "use": "pin", "id": "Hero",
-                              "title": "Pins Hero until you unpin it on Run."}
+    assert line["switch"] == {
+        "label": "Playing Hero? Pin it.", "use": "pin", "id": "Hero",
+        "title": "Pins Hero until you unpin it on Run. A new character needs only a level-up."}
     assert line["row2"] == words.PIN_ROW and line["can_paste"] is False
     core.state._plan_doubt = lambda: False
     assert _line(core)["switch"]["use"] == "starter"
@@ -468,7 +470,7 @@ def test_every_new_line_fits_and_stands_on_the_copy_sheet():
         encoding="ascii")
     rows = [words.STARTER_OFFER, words.STARTER_TREE, words.STARTER_TREE_OFF,
             words.STARTER_FULL, words.STARTER_LATE, words.STARTER_MAKING,
-            words.STARTER_FAILED, words.WHO, words.PIN_ROW, words.WEAR, words.KINDLER_WRONG, words.KINDLER_OLD,
+            words.STARTER_FAILED, words.WHO, words.PIN_ROW, words.WEAR, words.REPLACED, words.KINDLER_WRONG, words.KINDLER_OLD,
             playview.BUILD_AHEAD] + list(words.NOTE_ROW.values())
     for text in rows + [words.STARTER_WAIT.format(s=55, budget=60)]:
         assert len(text) <= playview.CAP_BUILD_ROW, text
@@ -518,15 +520,109 @@ def test_generate_on_the_tab_notes_the_character_that_clicked(tmp_path):
     assert store.maker(tab) is None
 
 
+def _play(core, name, cls="Warrior"):
+    core.state.character, core.state.char_class = name, cls
+    core.builds.character_of = lambda: name
+    core.builds.sync()
+    _tick(core)
+
+
 def test_a_generate_that_made_nothing_keeps_the_older_plans_maker(tmp_path):
+    """Same second or not: only a run that filed a result names a maker."""
+    core = _core(tmp_path)
+    core.build_source.wall = core.kindler._wall = lambda: 1000.0
+    _click(core)
+    tab, store = core.gen_builds.view()["tabs"][0]["id"], core.build_source.store
+    core.kindler._last.clear()  # a restart: the summary is all there is
+    _play(core, "Other")
+    core.kindler.generate = lambda tab, wait=False: ("started", None)
+    _generate(core, tab)
+    assert store.maker(tab) == NAME and store.get(NAME)["tab"] == tab
+
+
+def test_another_characters_generate_on_the_tab_ends_the_choice_and_says_so(tmp_path):
     core = _core(tmp_path)
     _click(core)
     tab, store = core.gen_builds.view()["tabs"][0]["id"], core.build_source.store
-    core.builds.character_of = lambda: "Other"
-    core.builds.sync()
-    core.build_source.wall = lambda: 4e9  # the tab's result is older than the click
+    _play(core, "Other")
     _generate(core, tab)
-    assert store.maker(tab) == NAME
+    assert store.maker(tab) == "Other" and store.get(NAME) is None
+    # kept over a restart
+    assert buildsource.SourceStore(buildsource.default_path(tmp_path)).lost(NAME) is not None
+    _play(core, NAME)
+    line = _line(core)
+    assert core.builds.build is None and line["row2"] == words.REPLACED
+    assert line["switch"]["use"] == "starter"
+    _click(core)
+    assert core.builds.source == "kindler" and store.lost(NAME) is None
+    assert store.get(NAME)["tab"] != tab and store.maker(tab) == "Other"
+
+
+def test_the_replaced_line_leaves_a_build_in_use_after_a_while(tmp_path):
+    core = _core(tmp_path, paste=True)
+    now, store = [10.0], core.build_source.store
+    core.build_source.clock = lambda: now[0]
+    store.set(NAME, "k1", 5)
+    store.note_made("k1", "Other", 6)
+    _tick(core)
+    assert core.state.snapshot()["build_source"]["lost"] is True
+    assert _line(core)["row2"] == words.REPLACED
+    now[0] += source_plug.LOST_SHOW_S
+    _tick(core)
+    assert core.state.snapshot()["build_source"]["lost"] is False
+    assert store.lost(NAME) is None
+
+
+@pytest.mark.parametrize("gone", ["close", "clear"])
+def test_a_closed_tab_is_no_choice_and_brings_the_button_back(tmp_path, gone):
+    core = _core(tmp_path)
+    _click(core)
+    tab, store = core.gen_builds.view()["tabs"][0]["id"], core.build_source.store
+    store.set("Other", tab, 5)
+    core.gen_builds.close(tab) if gone == "close" else core.gen_builds.clear()
+    _tick(core)
+    assert core.builds.build is None and _line(core)["switch"]["use"] == "starter"
+    assert store.get(NAME) is None and store.get("Other") is None
+    assert store.maker(tab) is None
+    _click(core)
+    assert core.builds.source == "kindler"
+
+
+def test_a_choice_that_gives_no_build_does_not_hide_the_button(tmp_path):
+    """The stored template left the table: the plan can't be composed."""
+    core = _core(tmp_path)
+    _click(core)
+    tab = core.gen_builds.view()["tabs"][0]["id"]
+    core.gen_builds.set_result(tab, {"template": "gone", "at": 5})
+    core.kindler._last.clear()
+    core.build_source._applied = None
+    core.builds.clear_override()
+    _tick(core)
+    assert _line(core)["switch"]["use"] == "starter"
+    _click(core)
+    assert core.builds.source == "kindler"
+    assert core.build_source.store.get(NAME)["tab"] != tab
+
+
+def test_an_empty_tab_of_another_class_is_not_used_again(tmp_path):
+    core = _core(tmp_path)
+    tab = core.gen_builds.add(cls="Witch")
+    core.build_source.store.note_made(tab, NAME, 5)
+    _click(core)
+    tabs = core.gen_builds.view()["tabs"]
+    assert [(t["class"], bool(t["result"])) for t in tabs] == [
+        ("Witch", False), ("Warrior", True)]
+    assert core.builds.build.class_name == "Warrior"
+
+
+def test_a_plan_of_unknown_maker_waits_for_the_class(tmp_path):
+    core, tab = bs._core(tmp_path, paste=False)
+    core.state.char_class = None
+    core.build_source.tick(force=True)
+    assert core.state.snapshot()["build_source"]["offer"] is None
+    core.build_source.store.note_made(tab, NAME, 5)  # its own plan is still offered
+    core.build_source.tick(force=True)
+    assert core.state.snapshot()["build_source"]["offer"]["id"] == tab
 
 
 def test_an_old_score_shows_no_number_and_asks_for_a_new_generate():

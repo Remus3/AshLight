@@ -24,7 +24,7 @@
    "Use Kindler plan" or "Use pasted build", posts the player's click to
    POST /api/build-source (ctx.api); the next state push repaints B. With
    neither, "Use a <Class> starter plan" posts to POST /api/starter-plan
-   (STARTER-PLAN); after a login in doubt "This is <name>" posts to POST
+   (STARTER-PLAN); after a login in doubt "Playing <name>? Pin it." posts to POST
    /api/character, the pin of web/chars.js; and row 2 counts the wait. While a switch shows, row 1
    has no name and row 2 names the build in use. A
    refusal says why: the answer's fixed reason word picks the core's own
@@ -68,7 +68,7 @@
   // STARTER-PLAN: the one click that makes a plan for the character's class
   var STARTER_PATH = "/api/starter-plan";
   var USES = ["pasted", "kindler", "starter", "pin"];
-  // a login in doubt: 'This is <name>' pins the last character (decision 0038)
+  // a login in doubt: 'Playing <name>? Pin it.' pins the last character (decision 0038)
   var PIN_PATH = "/api/character";
   var PIN_FAILED = "Not saved. Try again."; // as web/chars.js
   var HEADING_ID = "play-b-h";

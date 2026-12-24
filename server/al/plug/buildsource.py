@@ -37,7 +37,7 @@ The snapshot gets "build_source":
     {"use": "pasted" | "kindler", "tab": id | None, "label": str,
      "offer": {"id", "label"} | None, "pasted": bool,
      "waiting": "tree" | None, "note": str, "worn": bool,
-     "stage": str, "current_from": int | None,
+     "stage": str, "current_from": int | None, "lost": bool,
      "character": str | None}
 "offer" is the Kindler tab a one-click switch would pick while the pasted
 build is in use: only a plan made for this character (STARTER-PLAN, the
@@ -45,7 +45,8 @@ store's maker), or one of unknown maker whose template fits its class; its
 own plans first, then the shown tab, then the first one. "note" says how
 the plan in use was scored ("scored", "partial", "outdated", "calc_off", "no_score" or
 "" for an unscored one), "stage" and "current_from" are the plan stage in
-use and the lowest level it is current for, "worn" whether a worn item is filed for the
+use and the lowest level it is current for, "lost" whether another plan
+took the place of this character's, "worn" whether a worn item is filed for the
 character and "character" whose view this is. "pasted" says the character has a pasted build file.
 "waiting" (FIX-FV-KINDLER-1) is one word of text/buildsource.py WAITING
 while the character's Kindler choice is kept but cannot be composed yet:
@@ -67,6 +68,7 @@ from ..theorycraft import (buildlive, buildsource, genstore, kindler, kindlerpla
 ORDER = 115  # after plug/kindler.py (110), before plug/progression.py (120)
 SAVER = "buildsource"
 FULL_EVERY_S = 2.0
+LOST_SHOW_S = 600.0  # how long a build in use shares its row with "replaced"
 CLASSES_EVERY_S = 30.0  # the template table is read again for the offer
 USES = ("pasted", "kindler")
 
@@ -104,7 +106,8 @@ class Picker:
         self._waiting = None  # (tab id, word) while the choice waits on data
         self._view = None
         self._published = False
-        self._runs = {}  # {tab id: (character or None, click time)} of Generate
+        self._runs = {}  # {tab id: (character or None, the engine's result then)}
+        self._lost_seen = {}  # {(name, at): clock} of "replaced" beside a build
         self._classes = None  # {template id: (class, ascendancy)}
         self._classes_at = 0.0
         # the core loop's tick and a route click may run at once
@@ -216,13 +219,17 @@ class Picker:
 
     def _offered(self, tab):
         """May Play offer this tab's plan to the character being played?
-        Never another character's plan, never another class's."""
+        Never another character's plan, never another class's; a plan of
+        unknown maker only while both classes are known and fit."""
         maker = self.store.maker(tab["id"])
         if maker is not None and maker != self.character():
             return False
         cls, asc = self._template_class(tab["result"].get("template"))
+        if cls is None:
+            return False  # its template left the table: it can't be composed
         mine = getattr(getattr(self.core, "state", None), "char_class", None)
-        return buildlive.class_fits(mine, cls, asc) is not False
+        fits = buildlive.class_fits(mine, cls, asc)
+        return fits is True or (maker is not None and fits is None)
 
     def _offer(self, view):
         tabs = [t for t in (view or {}).get("tabs") or ()
@@ -266,7 +273,10 @@ class Picker:
             return False
         self._quick = quick
         self._next_full = now + FULL_EVERY_S
+        held = self.store.tabs()  # before the view: a tab added meanwhile stays
         view = self._tabs()
+        if view is not None:
+            self._write(lambda: self.store.prune(held - {t["id"] for t in view["tabs"]}))
         tab = self.chosen_tab(view)
         inputs = self._inputs() if tab is not None else None
         changed = False
@@ -312,7 +322,34 @@ class Picker:
                 "stage": getattr(builds.override, "stage_label", "") if on else "",
                 "current_from": getattr(builds.override, "current_from", None) if on else None,
                 "worn": self._worn(),
+                "lost": self._lost(),
                 "character": self.character()}
+
+    def _lost(self):
+        """True while Play should say that another plan took the place of
+        this character's: until its next choice, or for LOST_SHOW_S while
+        it has a build in use."""
+        name = self.character()
+        at = self.store.lost(name)
+        if at is None:
+            return False
+        builds = self._builds()
+        if builds is not None and builds.build is not None:
+            first = self._lost_seen.setdefault((name, at), self.clock())
+            if self.clock() - first >= LOST_SHOW_S:
+                self._lost_seen.pop((name, at), None)
+                self._write(lambda: self.store.forget_lost(name))
+                return False
+        return True
+
+    def _write(self, change):
+        """A store change whose failed write is kept in memory and retried."""
+        try:
+            return change()
+        except OSError as exc:
+            log.warning("build choice not saved yet: %s", type(exc).__name__)
+            self.core.savers[SAVER].mark()
+            return None
 
     def _worn(self):
         store = getattr(self.core, "worn", None)
@@ -360,44 +397,54 @@ class Picker:
         with st._lock:
             return bool(fn())
 
-    def click(self):
-        """(character or None while in doubt, time) of a Generate click."""
-        return (None if self.doubt() else self.character()), int(self.wall())
-
-    def generating(self, tab_id, click):
-        """An accepted Generate click on the tab. Its plan's maker is noted
-        only when the run has made a result: a run that made nothing leaves
-        the tab's older plan, and that one stays its own maker's."""
+    def click(self, tab_id):
+        """What a Generate click on the tab starts from: (character or None
+        while in doubt, the engine's result document before the run)."""
         with self._lock:
+            self._made()  # an earlier run that ended since the last tick
+            tab = next((t for t in (self._tabs() or {}).get("tabs") or ()
+                        if t["id"] == tab_id), None)
+            inputs = self._inputs() if tab is not None and tab.get("result") else None
+            # restored now, so a later restore is never taken for a new run
+            old = self._doc(tab, inputs) if inputs is not None else None
+        return (None if self.doubt() else self.character()), old
+
+    def generating(self, tab_id, click, made=False):
+        """An accepted Generate click on the tab (made: a kept result
+        answered it). Its plan's maker is noted only when the run has made a
+        result: a run that made nothing leaves the tab's older plan, and
+        that one stays its own maker's."""
+        with self._lock:
+            if made:
+                self._new_plan(tab_id, click[0])
+                return
             self._runs[tab_id] = click
             self._made()
 
     def _made(self):
         """Note the maker of each finished Generate run."""
-        for tab_id, (name, at) in list(self._runs.items()):
+        for tab_id, (name, old) in list(self._runs.items()):
             if self.core.kindler.running() == tab_id:
                 continue
             del self._runs[tab_id]
-            tab = next((t for t in (self._tabs() or {}).get("tabs") or ()
-                        if t["id"] == tab_id), None)
-            if tab is not None and (tab.get("result") or {}).get("at", -1) >= at:
-                self.note_made(tab_id, name)
-                self._quick = None
+            doc = self.core.kindler.last(tab_id)
+            # every run that ends files its own document; one with no best
+            # build leaves the tab's stored plan as it was
+            if doc is not None and doc is not old and doc.get("best"):
+                self._new_plan(tab_id, name)
+
+    def _new_plan(self, tab_id, name):
+        self.note_made(tab_id, name)
+        self._quick = None
 
     def note_made(self, tab_id, name=None):
         """STARTER-PLAN: remember which character the tab's plan was made
-        for; None (a login in doubt) makes its maker unknown. A failed write is kept in memory and retried; a name the file
-        may not hold leaves the maker unknown."""
-        try:
-            if name is None:
-                self.store.forget_made(tab_id)
-            else:
-                self.store.note_made(tab_id, name, self.wall())
-        except ValueError:
-            pass
-        except OSError as exc:
-            log.warning("plan owner not saved yet: %s", type(exc).__name__)
-            self.core.savers[SAVER].mark()
+        for; None (a login in doubt) or a name the file may not hold makes
+        its maker unknown. Any other character's choice of the tab ends."""
+        if buildsource.clean_name(name) is None:
+            self._write(lambda: self.store.forget_made(tab_id, self.wall()))
+        else:
+            self._write(lambda: self.store.note_made(tab_id, name, self.wall()))
 
     # -- the route
     def choose(self, use, tab_id=None, name=None):

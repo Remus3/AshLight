@@ -148,6 +148,7 @@ def test_the_summary_keeps_the_best_stage_and_variant():
 
 def test_the_pasted_build_is_in_use_by_default(tmp_path):
     core, tab = _core(tmp_path)
+    core.state.char_class = "Warrior"  # a plan of unknown maker needs it
     core.build_source.tick(force=True)
     view = core.state.snapshot()["build_source"]
     assert view["use"] == "pasted" and view["pasted"] is True

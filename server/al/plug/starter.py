@@ -50,7 +50,7 @@ class Starter:
         self.core = core
         self.clock = clock
         self._lock = threading.RLock()
-        self._run = None      # {"name", "tab", "at", "calc"} of the click in flight
+        self._run = None      # {"name", "tab", "at", "calc", "choice"} of the click in flight
         self._failed = None   # the character whose last click made no plan
         self._inputs = None   # (templates, has a tree)
         self._inputs_at = None
@@ -70,10 +70,11 @@ class Starter:
             self._inputs_at = now
         return self._inputs or ((), False)
 
-    def _own_tab(self, name, tabs):
-        """An empty tab an earlier click made for this character, or None."""
+    def _own_tab(self, name, cls, tabs):
+        """An empty tab of this class an earlier click made for this
+        character, or None."""
         return next((t["id"] for t in tabs if not t.get("result")
-                     and self.picker.store.maker(t["id"]) == name), None)
+                     and t.get("class") == cls and self.picker.store.maker(t["id"]) == name), None)
 
     # -- the view
     def view(self):
@@ -92,7 +93,9 @@ class Starter:
             return out
         src = self.picker.view()
         if (self.core.builds.build is not None or src["pasted"] or src["offer"]
-                or src["waiting"] or self.picker.store.get(name)):
+                or src["waiting"]):
+            # a choice that gives no build (its tab closed or replaced) is
+            # no plan in use: the button stays
             return out
         templates, tree = self._sources()
         if not any(buildlive.class_fits(log_class, t["class"], t.get("ascendancy"))
@@ -101,7 +104,7 @@ class Starter:
         tabs = self.core.gen_builds.view()
         if not tree:
             out["state"] = "tree"
-        elif tabs["full"] and self._own_tab(name, tabs["tabs"]) is None:
+        elif tabs["full"] and self._own_tab(name, cls, tabs["tabs"]) is None:
             out["state"] = "full"
         else:
             out["state"] = "failed" if self._failed == name else "offer"
@@ -136,7 +139,8 @@ class Starter:
             self._failed = name
             return
         self._failed = None
-        if self.picker.store.get(name) is not None or (
+        choice = self.picker.store.get(name)
+        if (choice is not None and choice != run["choice"]) or (  # picked meanwhile
                 name == self.picker.character() and self.picker.view()["pasted"]):
             return
         try:
@@ -167,15 +171,17 @@ class Starter:
             view = self.view()
             if view["state"] not in ("offer", "failed"):
                 raise source_plug.Refused("not_offered")
-            tab = self._own_tab(name, self.core.gen_builds.view()["tabs"])
+            tab = self._own_tab(name, view["cls"], self.core.gen_builds.view()["tabs"])
             if tab is None:
                 tab = self._new_tab(view["cls"])
             self.picker.note_made(tab, name)
+            choice = self.picker.store.get(name)
             calc = self._calc_on()
             state, _doc = self.core.kindler.generate(tab)
             if state == "running":
                 raise source_plug.Refused("busy")
-            self._run = {"name": name, "tab": tab, "at": self.clock(), "calc": calc}
+            self._run = {"name": name, "tab": tab, "at": self.clock(), "calc": calc,
+                         "choice": choice}
             if state == "started" and not calc:
                 self.core.kindler.join(QUICK_S)
             if state == "done" or not calc:

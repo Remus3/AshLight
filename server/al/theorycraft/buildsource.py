@@ -13,12 +13,15 @@ STARTER-PLAN adds an optional "made" map beside "chars", {"k1": {"name":
 made for, so Play never offers it to another one. It lives here, not in the
 Kindler tabs file, because that file is in the settings export. At most
 MAX_MADE entries, the oldest leaves first; a file without it still loads.
+A new plan on a tab ends every other character's choice of it, and an
+optional "lost" map, {"<character>": {"at": <unix s>}}, keeps who to tell
+until that character's next choice.
 
 Only Kindler choices are stored: a character with no entry uses its pasted
 build (decision 0045). At most MAX_CHARS characters (decision 0038's
 bound); the oldest choice leaves first. A choice whose Kindler tab is gone
-or has no result reads as the pasted build and the file is left as it is
-until the next choice. Not cleared by Clear run history (the build files
+is dropped with the tab's maker (prune); one with no result reads as the
+pasted build. Not cleared by Clear run history (the build files
 are not either) and not in the settings export. Character names stay on
 this computer. Thread safe; standard library only; nothing is read from
 the game, nothing is sent.
@@ -132,6 +135,18 @@ def clean_made(doc):
     return _bound(out, MAX_MADE)
 
 
+def clean_lost(doc):
+    """{name: {"at"}} of a loaded document; bad entries dropped."""
+    lost = doc.get("lost") if isinstance(doc, dict) and doc.get("schema") == SCHEMA else None
+    out = {}
+    for name, entry in lost.items() if isinstance(lost, dict) else ():
+        at = num.finite(entry.get("at")) if isinstance(entry, dict) else None
+        if clean_name(name) is None or at is None or at < 0 or isinstance(entry["at"], bool):
+            continue
+        out[name] = {"at": int(at)}
+    return _bound(out)
+
+
 class SourceStore:
     """The choices, kept in memory and written on every change. A failed
     write raises OSError with the change kept in memory (the plug marks its
@@ -144,6 +159,7 @@ class SourceStore:
                                  default=None, backup=True)
         self._chars = clean(doc)
         self._made = clean_made(doc)
+        self._lost = clean_lost(doc)
 
     def get(self, name):
         """{"tab", "at"} of the character's Kindler choice, or None."""
@@ -161,6 +177,7 @@ class SourceStore:
             self._chars.pop(name, None)
             self._chars[name] = {"tab": tab_id, "at": max(0, int(at))}
             self._chars = _bound(self._chars)
+            self._lost.pop(name, None)
         self.save()
 
     def maker(self, tab_id):
@@ -170,36 +187,80 @@ class SourceStore:
             return got["name"] if got else None
 
     def note_made(self, tab_id, name, at):
-        """Record the character a Generate click was made for. ValueError on
-        a bad name or tab id."""
+        """Record the character the tab's new plan was made for and end
+        every other character's choice of the tab. ValueError on a bad name
+        or tab id."""
         name, tab_id = clean_name(name), clean_tab(tab_id)
         if name is None or tab_id is None:
             raise ValueError("bad plan owner")
         with self._lock:
             self._made[tab_id] = {"name": name, "at": max(0, int(at))}
             self._made = _bound(self._made, MAX_MADE)
+            self._replaced(tab_id, name, at)
         self.save()
 
-    def forget_made(self, tab_id):
-        """The tab's plan is of unknown maker."""
+    def _replaced(self, tab_id, name, at):
+        """End the choice of the tab of everyone but `name`. Locked."""
+        for other in [n for n, c in self._chars.items() if c["tab"] == tab_id and n != name]:
+            del self._chars[other]
+            self._lost.pop(other, None)
+            self._lost[other] = {"at": max(0, int(at))}
+        self._lost = _bound(self._lost)
+
+    def forget_made(self, tab_id, at):
+        """The tab holds a new plan of unknown maker: nobody's choice."""
         with self._lock:
-            if self._made.pop(tab_id, None) is None:
+            self._made.pop(tab_id, None)
+            self._replaced(tab_id, None, at)
+        self.save()
+
+    def lost(self, name):
+        """When another plan took the place of the one the character had in
+        use (unix s), until its next choice; else None."""
+        with self._lock:
+            got = self._lost.get(name) if isinstance(name, str) else None
+            return got["at"] if got else None
+
+    def forget_lost(self, name):
+        with self._lock:
+            if self._lost.pop(name, None) is None:
                 return
         self.save()
+
+    def tabs(self):
+        """The Kindler tab ids a choice or a maker names."""
+        with self._lock:
+            return {c["tab"] for c in self._chars.values()} | set(self._made)
+
+    def prune(self, gone):
+        """Forget the choices and makers of the closed tabs `gone`. True
+        when something was removed (and the file written)."""
+        with self._lock:
+            names = [n for n, c in self._chars.items() if c["tab"] in gone]
+            made = [t for t in self._made if t in gone]
+            for n in names:
+                del self._chars[n]
+            for t in made:
+                del self._made[t]
+        if names or made:
+            self.save()
+        return bool(names or made)
 
     def drop(self, name):
         """Back to the pasted build for the character. True when a choice
         was removed (and the file written)."""
         with self._lock:
-            if not isinstance(name, str) or name not in self._chars:
-                return False
-            del self._chars[name]
-        self.save()
-        return True
+            had = isinstance(name, str) and self._chars.pop(name, None) is not None
+            told = isinstance(name, str) and self._lost.pop(name, None) is not None
+        if had or told:
+            self.save()
+        return had
 
     def save(self):
         with self._lock:
             doc = {"schema": SCHEMA, "chars": {k: dict(v) for k, v in self._chars.items()}}
             if self._made:
                 doc["made"] = {k: dict(v) for k, v in self._made.items()}
+            if self._lost:
+                doc["lost"] = {k: dict(v) for k, v in self._lost.items()}
         jsonfile.write_json(self.path, doc, backup=True)
