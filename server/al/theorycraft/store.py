@@ -24,6 +24,7 @@ replacing load, at most MAX_FILE_BYTES; never listed as a character).
 Character names stay on this computer (file names under the runtime dir).
 """
 
+import dataclasses
 import hashlib
 import logging
 import os
@@ -32,7 +33,7 @@ import threading
 import time
 from pathlib import Path
 
-from .. import jsonfile
+from .. import jsonfile, num
 from . import (buildfile, codec, health, model, paste, providers, searchstr, skillsplit,
                specfollow, treeurl)
 
@@ -487,6 +488,28 @@ class BuildStore:
             log.exception("tree data unavailable")
             return None
 
+    def take_outputs(self, table=_UNSET):
+        """BUILD-NUMBERS-TRUTH: PoB's outputs for a build on another tree
+        than the saved one become its stats, so every reader (build view,
+        search strings, waystone and campaign checks, Progression) shows
+        the numbers of the tree in use. `table`: the outputs already read
+        for the loaded build, else calc_outputs(build) is asked. Returns
+        whether the build changed; no listener fires (the item check does
+        not read these)."""
+        b = self.build
+        if b is None or b.stats or not specfollow.on_other_tree(b):
+            return False
+        if table is _UNSET:
+            table = _safe(self.calc_outputs, b) if callable(self.calc_outputs) else None
+        stats = {k: v for k, v in (table or {}).items() if num.plain(v) is not None}
+        if not stats:
+            return False
+        with self._lock:
+            if self.build is not b:
+                return False  # another build came in meanwhile
+            self.build = dataclasses.replace(b, stats=stats)
+        return True
+
     def file_export(self):
         """TC-BUILDFILE: buildfile.export of the loaded build, or None."""
         b = self.build
@@ -497,6 +520,10 @@ class BuildStore:
         tree_data = self._tree_data(b)
         calc_out = _safe(self.calc_outputs, b) if callable(self.calc_outputs) and b else None
         calc_active = bool(_safe(self.calc_active)) if callable(self.calc_active) else False
+        if self.take_outputs(calc_out) and self.build.raw_xml == b.raw_xml:
+            b = self.build
+        # PoB's saved per-skill DPS belongs to the saved tree too
+        split_of = dataclasses.replace(b, raw_xml="") if specfollow.on_other_tree(b) else b
         return {"loaded": b is not None,
                 # BUILD-LIVE (decision 0045): whose build this is, where it
                 # came from, and the build sources a later import can use
@@ -516,11 +543,13 @@ class BuildStore:
                 # MATH-BUILD-HEALTH / MATH-NEXT-LOOK: PoB's own numbers only
                 # (decision 0004); rebuilt on every read, so a new build or a
                 # new PoB weight shows with no click
+                # BUILD-NUMBERS-TRUTH: why a followed tree has no numbers, or ""
+                "stats_note": _safe(health.stats_note, b, calc_active, fallback=""),
                 "health": _safe(health.health, b, calc_out, calc_active,
                                 fallback=health.health(None)),
                 # MATH-SKILL-SPLIT: PoB's per-skill and ailment DPS (saved in
                 # every build XML; the calc's values win when it is on)
-                "skill_split": _safe(skillsplit.split, b, calc_out,
+                "skill_split": _safe(skillsplit.split, split_of, calc_out,
                                      fallback=skillsplit.split(None)),
                 "next_look": _safe(health.next_look, b, self.weights_for, self.link_for,
                                    fallback={"slots": [], "pob_weights": False}),

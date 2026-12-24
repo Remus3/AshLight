@@ -273,6 +273,7 @@ class LastEval:
         with self._lock:
             self._input = (text, slot)
         build = self.builds.build
+        calc = self._while_wanted(calc, text, slot, build)
         # TC-AUGMENT-WHATIF: the augment stage stops between two calc calls
         # once this press is no longer the newest
         weights, basis = self._weights(build)
@@ -315,6 +316,23 @@ class LastEval:
             if not pending:  # else after the last stage, with its answer
                 self.rescore(fresh=False)
         return result
+
+    def _while_wanted(self, calc, text, slot, build):
+        """`calc` for one press: it refuses its next call once another item,
+        no item or another build is asked for, so a new press never waits
+        for the old item's probes. The same item pressed or re-scored again
+        lets them finish: it reuses them (pobweights)."""
+        if calc is None:
+            return None
+
+        def call(b, swaps):
+            with self._lock:
+                wanted = self._input == (text, slot)
+            if self._closed or not wanted or self.builds.build is not build:
+                raise delta_mod.CalcError("a newer press took over")
+            return calc(b, swaps)
+
+        return call
 
     def _note_unknown(self, result):
         """RUN-UNKNOWN-ITEM-TEXT: hand the press's unweighted mod lines (the

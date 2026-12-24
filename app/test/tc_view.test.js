@@ -51,6 +51,15 @@ test("build view: header, live level, key stats in order", () => {
   assert.equal(v.buildView(BUILD, { level: null, zone: "Clearfell" }).you, "You are in Clearfell.");
 });
 
+test("BUILD-NUMBERS-TRUTH: a followed tree with no numbers carries the core's reason", () => {
+  const doc = { loaded: true, stats_note: "Why there are none.",
+    build: { stats: {}, gear: {}, skills: [] } };
+  const m = v.buildView(doc, null);
+  assert.deepEqual(m.stats, []);
+  assert.equal(m.statsNote, "Why there are none.");
+  assert.equal(v.buildView(BUILD, null).statsNote, "");
+});
+
 test("TC-CALC-WHY: DPS and EHP rows name their PoB breakdown, EHP after Total DPS", () => {
   const doc = { loaded: true, build: { stats: { Life: 10, TotalDPS: 5, TotalEHP: 7000, CombinedDPS: 6 },
     gear: {}, skills: [] } };

@@ -12,7 +12,8 @@
 -- sent to stderr (or, if it bypasses print, carries no ALB1 prefix and the
 -- client ignores it). One ready frame with id 0 is sent after start.
 --
--- Commands: "ping", "load_build" {xml}, "set_item" {text, slot?},
+-- Commands: "ping", "load_build" {xml}, "raise_gear_quality",
+-- "set_item" {text, slot?},
 -- "outputs" {keys?}, "main_skill", "support_fit", "calc_why" {stat}, "quit";
 -- "probe_confinement" is for the
 -- tests only.
@@ -417,6 +418,40 @@ local function new_item(text)
   return new("Item", text)
 end
 
+-- BUILD-NUMBERS-TRUTH (decisions 0024, 0093): an item comparison scores
+-- each item at the quality it can still reach, by PoB's own rule
+-- (Item:NormaliseQuality: corrupted and mirrored items, charms, bases
+-- without quality and items at or above the base's quality stay as they
+-- are). PoB skips an item that carries an import id; the game's copied text
+-- never has one, so the id is set aside or the same item would differ from
+-- itself. Used on the pressed item and on every equipped one alike.
+local function raise_quality(item)
+  if not item.NormaliseQuality then return false end
+  local before, id = item.quality, item.uniqueID
+  item.uniqueID = nil
+  item:NormaliseQuality()
+  item.uniqueID = id
+  return item.quality ~= before
+end
+
+handlers["raise_gear_quality"] = function()
+  local build = build_mode()
+  if not build or not build.itemsTab then error("no build loaded", 0) end
+  local tab, raised, seen = build.itemsTab, 0, {}
+  for _, slot in pairs(tab.slots) do
+    local item = slot.selItemId and tab.items[slot.selItemId]
+    if item and not seen[item] then
+      seen[item] = true
+      if raise_quality(item) then
+        item:BuildModList()
+        raised = raised + 1
+      end
+    end
+  end
+  if raised > 0 then build.buildFlag = true end -- the next read recalculates
+  return { raised = raised }
+end
+
 handlers["set_item"] = function(req)
   local build = build_mode()
   if not build or not build.itemsTab then error("no build loaded", 0) end
@@ -424,7 +459,7 @@ handlers["set_item"] = function(req)
   local text = req.text:gsub("\r\n", "\n")
   local item = new_item(text)
   if not item or not item.base then error("PoB did not recognise the item", 0) end
-  if item.NormaliseQuality then item:NormaliseQuality() end
+  raise_quality(item)
   local slotName = req.slot
   if not slotName and item.GetPrimarySlot then slotName = item:GetPrimarySlot() end
   local slot = slotName and build.itemsTab.slots[slotName]
