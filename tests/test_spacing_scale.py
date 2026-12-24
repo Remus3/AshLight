@@ -26,9 +26,9 @@ DOC = ROOT / "docs" / "design" / "0001-design-system.md"
 OLD = ("pill", "verdict", "tab-mark", "tag")
 TOKEN = r"var\(--al-space-[0-4]\)"
 PART = re.compile(r"^(0|auto|%s|calc\(-1 \* %s\)|calc\(%s - 1px\)|var\(--region-pad\)"
-                  r"|var\(--pad-u, %s\))$" % (TOKEN, TOKEN, TOKEN, TOKEN))
+                  r"|var\(--pad-[nu], %s\))$" % (TOKEN, TOKEN, TOKEN, TOKEN))
 SPACING = re.compile(r"(?<![\w-])((?:margin|padding)(?:-[a-z]+)*|gap|row-gap|column-gap"
-                     r"|--region-pad|--pad-u)\s*:\s*([^;{}]+)")
+                     r"|--region-pad|--pad-[nu])\s*:\s*([^;{}]+)")
 RADIUS = re.compile(r"(?<![\w-])border(?:-[a-z]+)*-radius\s*:\s*([^;{}]+)")
 RADII = {"var(--al-radius-card)", "var(--al-radius-control)", "var(--al-radius-pill)"}
 
@@ -122,10 +122,10 @@ def test_exactly_three_radius_values():
 
 def test_region_padding_properties_are_tokens():
     css = "\n".join(_nocomment(s.read_text(encoding="ascii")) for s in _sheets())
-    decls = re.findall(r"--(?:region-pad|pad-u)\s*:\s*([^;{}]+)", css)
+    decls = re.findall(r"--(?:region-pad|pad-[nu])\s*:\s*([^;{}]+)", css)
     assert decls, "no region padding found"
     for v in decls:
-        assert re.fullmatch(r"%s|var\(--pad-u, %s\)" % (TOKEN, TOKEN), v.strip()), v
+        assert re.fullmatch(r"%s|var\(--pad-[nu], %s\)" % (TOKEN, TOKEN), v.strip()), v
 
 
 def test_no_old_badge_class_in_rules_scripts_or_markup():

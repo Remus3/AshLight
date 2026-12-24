@@ -350,7 +350,9 @@ def test_every_campaign_zone_note_text_survives_in_the_guide():
                 assert " tend" in layout, (key, zone)   # a layout tendency
             else:
                 assert len(layout) <= 110, (key, zone)   # the old MAX_NOTE
-                assert (z.get("src"), z.get("checked")) == ("research:0025", "2026-11-17"),                     (key, zone)
+                # research:0034 once corrected (decision 0043 amendment 2026-12-24)
+                assert z.get("src") in ("research:0025", "research:0034"), (key, zone)
+                assert z.get("checked") == "2026-11-17", (key, zone)
     # the moved notes show on the guide view
     v = zoneguide.view(SHIPPED, {}, "G1_1", "The Riverbank", False, 1, 1, None)
     assert v["layout"] == SHIPPED["acts"]["G1"]["zones"]["The Riverbank"]["layout"]
