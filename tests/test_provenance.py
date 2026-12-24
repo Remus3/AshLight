@@ -205,6 +205,21 @@ SHORT_REWORD = {
 }
 
 
+# LAYOUT-CLIP-FIX: layouts that sent the player away from the goal of their
+# own or another entry (the Red Vale said "skip it" while the Grelwood needs
+# its runes). Each new text repeats only facts the guide already holds.
+LAYOUT_REWORD = {
+    "Tougher fight here: take the runes back to the Grelwood.":
+        "Optional side zone: a tougher fight with a reward; skip it if you are rushing.",
+    "Sunken city: clear through to the Apex of Filth.":
+        "Sunken city: clear through toward the vault.",
+    "Barren ground: clear forward to the Wetlands.":
+        "Barren ground: clear forward toward the waterways.",
+    "Large valley: look for the seals that open the way to the grotto.":
+        "Large valley: look for the item that opens the way to the grotto.",
+}
+
+
 def _un_narrow(entry):
     e = json.loads(json.dumps(entry))
     for o in e.get("optional", []):
@@ -212,6 +227,8 @@ def _un_narrow(entry):
             o["text"] = BOOK_OLD + o["text"][len(BOOK_NEW):]
             if o.get("kind") == "other":
                 o["kind"] = "passive"
+    if e.get("layout") in LAYOUT_REWORD:
+        e["layout"] = LAYOUT_REWORD[e["layout"]]
     s = e.get("short")
     if isinstance(s, str) and s in SHORT_REWORD:
         s = e["short"] = SHORT_REWORD[s]
@@ -360,8 +377,9 @@ def test_new_or_changed_guide_entries_carry_their_own_src_and_checked(tmp_path):
     found = _new_or_changed(guide)
     narrowed = sorted(k for k, (_, how) in found.items() if how == "narrowed")
     # 8 book rewords (S5 f) plus the other CARD-LINE-LIMIT-COPY2 shorts left
-    # after ZONE-GUIDE-INTERLUDES-GONE removed the interlude acts
-    assert len(narrowed) == 47
+    # after ZONE-GUIDE-INTERLUDES-GONE removed the interlude acts, and the 2
+    # LAYOUT_REWORD zones that had no other reword
+    assert len(narrowed) == 49
     assert all(len(s) <= 26 < len(o) for s, o in SHORT_REWORD.items())
     for key, (entry, how) in found.items():
         if how == "narrowed":

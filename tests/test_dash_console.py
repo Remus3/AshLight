@@ -165,8 +165,5 @@ def test_no_console_error_with_checks_hint_and_ladder_all(stack, tmp_path, monke
     for tag, v in views.items():
         assert v["checks"] >= len(snap["diag"]["checks"]), (tag, v)  # Checks rows
         assert v["ladder_all"] >= 1, (tag, v)  # all-sessions ladder rows
-        # the tip in region N; the compact class hides tips by design
-        # (web/slots.js hiddenNoticeKinds), so only a full view shows it
-        if v["size"] == "full":
-            assert title in v["notice"], (tag, title, v)
-    assert any(v["size"] == "full" for v in views.values()), views
+        # the tip in region N, in every size class (LAYOUT-CLIP-FIX)
+        assert title in v["notice"], (tag, title, v)

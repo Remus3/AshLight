@@ -78,7 +78,9 @@ FLOW = ((1366, 650), (320, 640))
 SIZES = COCKPIT + FLOW
 # plan 03 3.2 / 3.8 track tables at s = 1 (px); C and I take the extra height
 TRACKS = {"full": {"g": 100, "c": 228, "t": 204, "n": 96, "b": 68, "i": 360, "u": 100},
-          "compact": {"g": 100, "c": 212, "t": 204, "n": 52, "b": 68, "i": 348, "u": 52}}
+          # LAYOUT-CLIP-FIX (decision 0075 amendment): the notice keeps its
+          # sentence in the compact class; T and C give the height
+          "compact": {"g": 100, "c": 208, "t": 180, "n": 80, "b": 68, "i": 348, "u": 52}}
 FRAME_H = {"full": 760, "compact": 700}
 GROWS = ("c", "i")
 SLACK_MIN = {1: 2, 1.25: 3}           # G4

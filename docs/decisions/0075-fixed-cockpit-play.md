@@ -101,3 +101,21 @@ A play state needs two contexts at once in region C; the no-scroll rule
 cannot hold with real strings at s = 1; players report hunting through
 Settings more than once a session; or the corner map proves routinely
 covered by the 2-line HUD (the placement ruling's own clause).
+
+## Amendment 2026-12-23 (LAYOUT-CLIP-FIX): the compact class keeps the notice's sentence
+
+- Decision: the compact tracks are C 208, T 180, N 80 (were 212 / 204 / 52);
+  G, B, I and U, the grid (592) and the frame (700) stay. The notice shows
+  its two body rows and every kind in both cockpit classes. The feed keeps
+  its 5 rows, 28 px each in the compact class. In region I the item name
+  has its own row under the verdict (region padding 8 px, was 12 px, and
+  smaller gaps pay for it; content stays 342 px).
+- Why: 1024x700, 1280x875 and 1920x1080 are all the compact class, so the
+  usual windows showed a notice's title without the sentence that says what
+  to do, and hid the new-character tip. The name measured 0 px beside
+  "Vendor - 0 of 5 met, Lv 21" at 1024x700 and 1280x875.
+- Alternatives: one 14 px sentence row in the old 52 px track (cuts every
+  two-row sentence); hiding a feed row (a trade request would be lost);
+  shrinking the verdict (it is the answer read at a glance).
+- Reverses if: 28 px feed rows prove hard to read or press in play, or the
+  tip in the compact class breaks the word cap of a plain campaign zone.
