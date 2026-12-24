@@ -145,7 +145,6 @@ def test_snapshot_kinds_tiers_needs_and_releases():
     assert GEMS["frost lance"]["tier"] == 5
     assert GEMS["quiet spark"]["tier"] is None
     assert GEMS["ember bolt"]["max_level"] == 20
-    assert GEMS["ember bolt"]["need"] == 3
     assert "hidden one" not in GEMS
 
 

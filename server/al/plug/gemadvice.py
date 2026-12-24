@@ -11,8 +11,8 @@ attach(core):
   gem press;
 - adds the TC-GEM-UNLOCK next-up source to the Progression view
   (progression.add_next_source, gemunlock.next_steps, order
-  gemunlock.ORDER_STEP): the build gems whose snapshot level is the
-  player's level.
+  gemunlock.ORDER_STEP): the plan gems the player's level opens, over the
+  leveled table of plug/gemunlock.py (none without the calc component).
 It reads the model the progression tick last built and the local cache,
 and starts nothing (no Kindler run, no calc). Nothing is sent anywhere.
 """
@@ -40,5 +40,6 @@ def attach(core):
     if isinstance(extra, dict):
         extra["plan_gems"] = lambda: plan_gems(core)
         extra["gem_table"] = lambda: gemadvice.index(path)
+    feeder = getattr(core, "gem_unlock", None)  # plug/gemunlock.py, ORDER 100
     progression.add_next_source(SOURCE, lambda ctx: gemunlock.next_steps(
-        ctx, gemadvice.index(path)), order=gemunlock.ORDER_STEP)
+        ctx, feeder.table() if feeder is not None else None), order=gemunlock.ORDER_STEP)

@@ -15,13 +15,16 @@ build answers nothing; a field the snapshot lacks is never guessed.
   lowest uncut gem level that makes the gem; None for 0 or no value (the
   export names no cut for it). kind: _kind(). max_level: the highest
   per_level level, 1 for a support without one (a support cut makes a gem
-  with no level to raise), else None. need: the level requirement
-  (archetypes._gem_level); the 2026-12 export states none, so it is None
-  for every gem there and nothing unlocks by level (decision 0095
-  amendment 2026-12-23). cut: True with a tier, False for a gem the
+  with no level to raise), else None. need: the character level the gem's
+  lowest cut asks for; the export states none, so table() gives None and
+  with_levels() fills it. cut: True with a tier, False for a gem the
   export says no uncut gem makes (_cut()), None when it does not say.
   inferred: True when the kind is AshLight's reading of the tier, not the
   export's word. Unreleased and legacy entries are skipped.
+- with_levels(tab, curve): the table with need = curve[tier] (GEM-LEVEL-POB,
+  decision 0095 amendment 2026-12-23; the curve is pobtext.GemLevels, only
+  with the calc component). A support, a tier 1 gem and a gem with no tier
+  keep None: unknown, never guessed.
 - index(path): table() of the cached snapshot, re-read on change.
 - pob_gems(build, player) / stage_gems(rows): the build's gems as
   [{"name", "level", "on", "skill_id"}] (on: enabled group and gem;
@@ -31,8 +34,8 @@ build answers nothing; a field the snapshot lacks is never guessed.
 - parse_uncut(text): {"kind", "level"} of an uncut gem item text.
 - cut_options(text, gems, tab): which build gems a level N cut can make
   and the build does not show as socketed at that level yet.
-- unlocked(prev, level, gems, tab): build gems whose snapshot level
-  requirement the move from prev to level meets (TC-GEM-UNLOCK).
+- unlocked(prev, level, gems, tab): build gems whose need the move from prev
+  to level meets (TC-GEM-UNLOCK).
 """
 
 import json
@@ -187,8 +190,7 @@ def table(doc):
     """{match key: row} (fields: see the module docstring) from a parsed
     repoe-fork style gems document; unreadable or unreleased entries are
     skipped. A name seen twice (a gem and a skill an item or passive
-    grants) reads as the entry with a tier, then as the lowest tier; two
-    of one sort keep the lowest need."""
+    grants) reads as the entry with a tier, then as the lowest tier."""
     out = {}
     for entry in doc.values() if isinstance(doc, dict) else ():
         if not isinstance(entry, dict) or not _released(entry):
@@ -199,20 +201,25 @@ def table(doc):
         key = norm(name)
         kind, inferred = _kind_read(entry)
         row = {"name": name, "kind": kind, "tier": _tier(entry),
-               "max_level": _max_level(entry), "need": archetypes._gem_level(entry),
+               "max_level": _max_level(entry), "need": None,
                "cut": _cut(entry), "inferred": inferred}
         old = out.get(key)
         if old is None or (old["tier"] is None and row["tier"] is not None):
             out[key] = row
             continue
-        if old["tier"] is not None:
-            if row["tier"] is None:
-                continue
-            if row["tier"] < old["tier"]:
-                out[key], row = row, old
-        needs = [r["need"] for r in (out[key], row) if r["need"] is not None]
-        out[key]["need"] = min(needs) if needs else None
+        if row["tier"] is not None and row["tier"] < old["tier"]:
+            out[key] = row
     return out
+
+
+def with_levels(tab, curve):
+    """`tab` with each skill and spirit gem's need from `curve` ({gem level:
+    character level}) at its tier: the gem's lowest cut is its tier, and the
+    curve is what a gem of that gem level needs. None without both."""
+    if not tab or not curve:
+        return None
+    return {k: dict(row, need=(curve.get(row["tier"]) if row["kind"] != "support" else None))
+            for k, row in tab.items()}
 
 
 def _load(path):
@@ -383,8 +390,8 @@ def cut_options(text, gems, tab):
 # --- TC-GEM-UNLOCK -----------------------------------------------------------------
 
 def unlocked(prev, level, gems, tab):
-    """[{"name", "kind", "need"}] of the build gems (enabled, each once, in
-    build order) whose snapshot level requirement the move from `prev` to
+    """[{"name", "kind", "need", "inferred"}] of the build gems (enabled, each
+    once, in build order) whose need (with_levels) the move from `prev` to
     `level` meets: prev < need <= level (only need == level when prev is
     unknown or not lower). [] without a snapshot, a gem it does not name or
     a need it does not give."""
@@ -401,5 +408,6 @@ def unlocked(prev, level, gems, tab):
         if need is None or key in seen or not low < need <= level:
             continue
         seen.add(key)
-        out.append({"name": gem["name"], "kind": row["kind"], "need": need})
+        out.append({"name": gem["name"], "kind": row["kind"], "need": need,
+                    "inferred": row["inferred"]})
     return out

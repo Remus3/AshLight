@@ -78,8 +78,10 @@ PROBES = {
                                "connections")},
     # DATA-GEMS-SNAP: archetypes.gem_index (display_name, level); the name
     # may sit at the top or under base_item / active_skill, so the probe
-    # counts readable names instead of naming one field
-    "gems": {"kind": "object", "min": 150, "fields": (), "names": 100},
+    # counts readable names instead of naming one field. gemadvice.table reads
+    # crafting_level as the gem tier (decision 0094 amendment 2026-12-23):
+    # without it the last good copy stays
+    "gems": {"kind": "object", "min": 150, "fields": ("crafting_level",), "names": 100},
     # ITEM-INFO-GEM-DETAIL: gemdetail.derive reads each skill's stat_sets
     # (stat_text per level) and the tag words (an object of words)
     "skills": {"kind": "object", "min": 2000, "fields": ("stat_sets",)},
