@@ -486,13 +486,16 @@ def test_plan_view_checks_every_field_and_drops_weights(run, fx):
     assert p["triggers"] == ["For character level 1 to 12", "For Act 2", "For area level 65 to 70", "", ""]
     pick, swap, drop, bare, levelled = p["gems"]
     # KINDLER-GEM-LEVELS: the authored gem level rides on the gem's part
-    assert levelled == [{"text": "Pick up "}, {"item": "Arc", "level": 7}, {"text": ""}]
+    assert levelled == [{"text": "Add "}, {"item": "Arc", "level": 7}, {"text": ""}]
     assert p["gemLevels"] == [[9, [1, None], None]]
-    assert pick == [{"text": "Pick up "}, {"item": "Spark"}, {"text": ", from Lv 3"}]
+    assert pick == [{"text": "Add "}, {"item": "Spark"}, {"text": ", from Lv 3"}]
     assert swap == [{"text": "Swap "}, {"item": "Spark"}, {"text": " for "}, {"item": "Arc"},
                     {"text": ", planned for Lv 8"}]
     assert drop == [{"text": "Drop "}, {"item": "Arc"}]
-    assert bare == [{"text": "Pick up "}, {"item": "Arc"}, {"text": ""}]
+    assert bare == [{"text": "Add "}, {"item": "Arc"}, {"text": ""}]
+    # KINDLER-STEP-WORDS: "Pick up" can read as a drop on the ground
+    assert "pick up" not in json.dumps(p["gems"]).lower()
+    assert "pick up" not in _code(JS).lower()
     assert p["ordinals"] == ["first", "second", "", "", ""]
     assert p["here"] == [None, {"area_id": "G1_1", "area_level": 2, "level": None}]
 
@@ -527,7 +530,7 @@ def test_snapshot_reads_the_plan_once_and_shows_the_matched_stage(run, fx):
     assert level == first["skills"][0]["gem_level"] and level >= 1
     assert {"item": gem, "controls": "iteminfo-pop", "type": "button", "expanded": "false",
             "level": str(level)} in body["items"]
-    assert "Pick up " + gem in body["text"]
+    assert "Add " + gem in body["text"] and "Pick up" not in body["text"]
     # every gem button of the stage sends its authored level (skills, links, steps)
     buttons = [x for x in body["items"] if x["item"] == gem]
     assert len(buttons) >= 2 and all(x["level"] == str(level) for x in buttons)

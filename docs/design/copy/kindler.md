@@ -97,9 +97,10 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
   <n>` (blank with one part).
 - Skills page: heads `Skills`, `Gem changes`; ` Links: ` with ` (not used
   by this skill)`; `No skills planned for this stage.`; `No gem changes at
-  this stage.`; steps `Swap <gem> for <gem>`, `Drop <gem>`, `Pick up
-  <gem>`; credit `Path of Building says which links a skill uses.`
-  A swap or pick step ends `, from Lv <n>` when the gem's level is known,
+  this stage.`; steps `Swap <gem> for <gem>`, `Drop <gem>`, `Add
+  <gem>` (never `Pick up`, which can read as a drop on the ground);
+  credit `Path of Building says which links a skill uses.`
+  A swap or add step ends `, from Lv <n>` when the gem's level is known,
   or `, planned for Lv <n>`. A plan with a sceptre has the row `Hold a
   <base>. Its Spirit is for your minions.`, and from the stage that grants
   it `Demon Magus may need Spirit too. Its cost is not counted.` A stage whose worked-out need
