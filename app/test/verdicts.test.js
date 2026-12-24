@@ -33,6 +33,7 @@ function el(tag) {
     className: "", listeners: {}, value: "", id: "",
     setAttribute(k, v) { this.attrs[k] = String(v); },
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+    removeAttribute(k) { delete this.attrs[k]; },
     appendChild(c) { this.children.push(c); return c; },
     addEventListener(t, f) { this.listeners[t] = f; }
   };
@@ -211,6 +212,8 @@ const btn = (d, id, result) => buttons(d).find((b) => b.getAttribute("data-check
 test("verdicts V-1: a Refused click is read out: focus moves to the said line", async () => {
   const d = fakeDoc();
   await V.wire(d, fakeApi({}));
+  assert.equal(byId(d, "verdicts-said").getAttribute("tabindex"), null,
+    "an empty line is not focusable: it has no name");
   const refused = btn(d, "LIVE-FILTER", "refused");
   byId(d, "verdicts-note-LIVE-FILTER").value = "did not import";
   refused.focus();

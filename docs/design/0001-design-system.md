@@ -73,7 +73,9 @@ Rules: no `vw` and no `clamp()` in any font size; nothing under 14px on
 the dashboard except the two footer sentences (13px); no weight 600 or
 more under 14px, no exception (the tab mark word is a badge at 14px since
 F-189, closing review finding TD23-1); in-play text at
-the 20px token or larger; uppercase only for labels of 3 words or fewer
+the 20px token or larger, except the item name under the item check
+verdict, 16px / 600 (LAYOUT-CLIP-FIX: 20px leaves 2px of compact slack
+where region I needs 6); uppercase only for labels of 3 words or fewer
 (tracking `--al-track-caps`, 0.04em).
 
 Root scale (TD-09): the root font size is 100% x s (`html { font-size:
@@ -155,13 +157,17 @@ under 12px **after** zoom, so the smallest overlay size times the minimum
   | Region | Full | Compact |
   |---|---|---|
   | G strip | 100 | 100 |
-  | C context | 228 | 212 |
-  | T feed | 204 | 204 |
-  | N notice | 96 | 52 |
+  | C context | 228 | 208 |
+  | T feed | 204 | 180 |
+  | N notice | 96 | 80 |
   | B build line | 68 | 68 |
   | I item check | 360 | 348 |
   | U kept checks | 100 | 52 |
 
+  In the compact class the notice keeps its two sentence rows
+  (LAYOUT-CLIP-FIX, decision 0075 amendment 2026-12-23): the feed's five
+  rows are 28px there instead of 32px, and C gives 4px of its slack. The
+  notice then starts beside region I; the DOM order and Tab order stay.
   Each column sums to 544 (full) or 484 (compact); the grid is 652 or 592
   plus 108 of chrome (bar 52, main padding 12 + 12, footer 32) = 760 or
   700. One row track, the one under C and I, is flexible, so a taller
@@ -175,12 +181,17 @@ under 12px **after** zoom, so the smallest overlay size times the minimum
   region. Top and bottom, as shipped (each region's own sheet loads after
   `web/app.css` and overrides its `--region-pad`), each a spacing token
   since F-189: G 2px (`strip.css`), C 8px (`context.css`, so a full guide
-  fits its track), T 4px, N 8px, B 4px (`buildline.css`), I 12px, U 4px,
-  or 2px in the compact class (`--pad-u`, so its label and one row, 2 + 4
+  fits its track), T 4px, N 8px (2px in the compact class, `--pad-n`),
+  B 4px (`buildline.css`), I 8px, U 4px, or 2px in the compact class
+  (`--pad-u`, so its label and one row, 2 + 4
   + 20 + 20 = 46px, fit the 52px track). G, C, T, B and U pad less than
   the plan's 4 / 12 / 6 / 8 / 8 px (plan 03 region tracks) so a
   fractional region top never eats the 2px slack minimum (fit check G4).
   8px between regions, 12px between the two columns.
+- Item check head (LAYOUT-CLIP-FIX): the verdict (28px text, 36px row)
+  has a row to itself and the item name the 16px / 600 row under it, so the longest
+  verdict (26 characters) never takes the name's room; the row stays for
+  a card with no name, so nothing below it moves.
 - Play content (TD-10 to TD-16): the build alert is a state of region B;
   the new-character tip, the language note, the setup line and the
   part-is-broken notes share region N, one at a time; trades are one
@@ -191,7 +202,9 @@ under 12px **after** zoom, so the smallest overlay size times the minimum
   3 wrapped lines of 47 characters (2 entries of up to 4 lines of 37 in
   the compact class), `web/pager.js`; pagers move only on a press.
   Settings is a rail with one visible section of at most 448px of rows
-  (14 rows of 32px), paged beyond that (`web/rail.js`).
+  (14 rows of 32px), paged beyond that (`web/rail.js`). The Checks rows
+  page by their measured heights, at most 12 a page (`web/checks.js`), so
+  a wrapped row never pushes the section's pager past the pane.
 - Header line (TD-09, TD-22): the bar holds the mark and name, the
   character name and one status word, with the tab row under them (one
   row once wide enough). The "New on Play: <what>." polite region stays
@@ -840,15 +853,18 @@ Generation rules:
     shows only after the opt-in and is named before the quiet-log state.
 13. Item check card words (TC-CARD-PARTS; review TCP-8). Mark words: the
     word that pairs the verdict mark is one of `Upgrade`, `Sidegrade`,
-    `Downgrade`, `Not checked`, `Risky`, `No risky mods`; a card part that
-    needs a new word adds it here first. Tones: the mark's tone, the
+    `Downgrade`, `Not for this build`, `Not yet`, `Can't tell`, `Keep`,
+    `Vendor`, `Not checked`, `Risky`, `No risky mods`; a card part that
+    needs a new word adds it here first. What each word claims is in the
+    amendment 2026-12-23 below. Tones: the mark's tone, the
     overlay card's verdict edge, is one of `cardparts.TONES`: `upgrade`,
     `sidegrade`, `downgrade`, `risky`, `note`, `""` (no edge); a part's
     new tone is honoured only together with a new word, never colour
     alone. Part keys: a part's `words()` changes only `cardparts.WORD_KEYS`:
     `notes`, `word`, `tone`, `head`, `answers`, `calc`; every other key
     is put back. `tests/test_tc_cardparts.py` keeps these three lists
-    equal to the module.
+    equal to the module. Every word, code, tone and glyph lives once, in
+    `server/al/text/itemcheck.py`; a new use imports it from there.
 
 ## 10. Overlay rules
 
@@ -913,12 +929,13 @@ Generation rules:
 - Glance rule (F-095, TD-17): a card's first line starts with its answer,
   inside the 26-character clip: the verdict word on an item check card
   (one of the section 9 rule 13 mark words: Upgrade, Sidegrade, Downgrade,
-  Not checked, Risky, No risky mods), the price word on
+  Not for this build, Not yet, Can't tell, Keep, Vendor, Not checked, Risky,
+  No risky mods), the price word on
   a price card (`Price:`), the buyer on a trade card (`Trade: <buyer>`),
-  or one of the fixed status words of a card that has no verdict (No
-  build loaded, Not an item, Can't compare this, Build loaded, Build not
-  loaded, Can't check this item, Waystone unidentified, Copy the item
-  first). A merged card starts with its item check head. A zone or act
+  or one of the fixed status words of a card that has no verdict (Not an
+  item, Can't compare this, Build loaded, Build not loaded, Can't check
+  this item, Waystone unidentified, Copy the item first), or the gem an
+  uncut gem card names (`Level <n> <kind> gem`, `Uncut <kind> gem`). A merged card starts with its item check head. A zone or act
   card, the gem unlock card and the key hint start with their subject
   (the zone's short, `<act> done`, `Gem usable at level <n>`, the copy that
   comes before the key).
@@ -1082,3 +1099,30 @@ All accessed 2026-11-16.
   diamond) coloured by gem type from the kit tokens, colour only
   reinforcing shape (C4); links as lines; gems by name, no icon. In-game
   parity means layout, hierarchy and information, never GGG art.
+
+## Amendment 2026-12-23 (item verdict words, wave 83 rulings 7 and 10)
+
+What a mark word claims. A word is used only for its own claim, so worse,
+unknown, too early, unusable and not judged never share one:
+
+- `Upgrade`, `Sidegrade`, `Downgrade`: a comparison AshLight trusts.
+- `Not for this build`: Path of Building says the main skill cannot use it.
+- `Not yet`: the character does not meet a requirement of the item.
+- `Can't tell`: a fact is missing or not trusted; the card always gives the
+  reason, and no build caveat takes the reason's place on the overlay.
+- `Keep`, `Vendor`: the levelling rule only (decision 0057).
+- `Not checked`: a kind AshLight does not judge, or not an item. It is also
+  the word for a code this version does not know; such a card shows no
+  comparison.
+- `Risky`, `No risky mods`: waystones, unchanged.
+
+Marks. Tones: `Not for this build` takes the downgrade edge; `Not yet`,
+`Can't tell`, `Vendor` and `Not checked` take note. On Play, `Upgrade`,
+`Keep` and `No risky mods` show `[+]`, `Risky` `[?]`, `Not yet` and `Can't
+tell` `[ ]` (section 6: not settled), every other word `[-]`. No verdict
+word is red.
+
+Play shows the mark word alone in the large type when the head only adds the
+reason to it; the reason is the sentence below. An uncut gem's card shows
+its head (`Level 5 skill gem`) and one row per gem the build plans, `can
+make` or `check in game`. No line says the player owns a gem.

@@ -159,3 +159,34 @@ until a copy arrived.
 
 Reverses if: players who knew the key complain that the line returned, real
 items read as "not an item", or 3 sessions prove too few.
+
+## Amendment 2026-12-23 (wave 83 rulings 10 and 7): one word per claim
+
+Decision (adjudicator ruling, session 83). The item check's verdict set is
+Upgrade, Sidegrade, Downgrade, Keep, Vendor, Can't tell, Not yet, Not for
+this build, Not checked; waystones keep Risky and No risky mods.
+
+- One list holds every word, code, tone and glyph:
+  `server/al/text/itemcheck.py` (VERDICTS, LEVEL_STATUS, ERROR_WORD,
+  WORD_KIT and the reason tables). Other modules import it.
+- A card carries `verdict` or `error`, plus `reason` and `reason_data`, and
+  so does each compared slot. An unknown code reads Not checked and claims
+  no comparison; before, it said "about the same" with the points.
+- "Can't tell" always shows its reason. Neither a build caveat nor Path of
+  Building's numbers take that line; both stay on the dashboard.
+- Upgrade notices come from the code `upgrade` only.
+- An unidentified item has no comparison. "Downgrade - wrong weapon"
+  (decision 0032 amendment, MATH-WEAPON-TYPE) now reads "Not for this
+  build".
+- An uncut gem's card names the build's matching gems on Play and on the
+  overlay in place of "Can't compare this" (decision 0094 holds the data).
+- Play shows the mark word alone in the large type when the head only adds
+  its reason, so the item name keeps its room. A levelling answer shows its
+  own reason there, not "No build loaded".
+
+Alternatives: Better / Worse (churn for no gain); every unknown under "Not
+checked" (hides why); warn colour for "Not yet" (warn means act when you
+can). Why: worse, unknown and unusable shared words, so a player could sell
+a good item on a card that only lacked a fact.
+
+Reverses if: players read "Can't tell" as a failure of AshLight.

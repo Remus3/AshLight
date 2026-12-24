@@ -30,8 +30,11 @@ a new or changed overlaycard template is edited here, not in design 0001.
 
 - Head: the town's short; the town's name when the short is `Next: <zone>`.
 - Line 2: `Next: <zone>` while no zone past the town was entered. After
-  that the head is the town's name, line 2 `After <furthest zone>:`
-  (`After your furthest zone:` when over 26 characters) and line 3 the next
-  zone. The log shows a zone entered, never finished: do not write that a
-  zone is done.
+  that the head is the town's name, line 2 `After <zone>:` and
+  line 3 the next zone. `<zone>` is the furthest zone entered; for a zone
+  whose goal needs others, the newest of those entered. Over 26 characters
+  line 2 is `Then back to:` when the next zone is the one that needed
+  `<zone>`, else `After your furthest zone:`. The log shows a
+  zone entered, never finished: do not write that a zone is done.
+- In a zone, `Next: <zone>` over 26 characters is the zone name alone.
 - No level line in a town. No known next zone: no card.

@@ -41,7 +41,7 @@ test("trackSet: the track tables of 3.2 and 3.8", () => {
   const full = S.trackSet("full");
   assert.deepEqual(full.tracks, { g: 100, c: 228, t: 204, n: 96, b: 68, i: 360, u: 100 });
   const compact = S.trackSet("compact");
-  assert.deepEqual(compact.tracks, { g: 100, c: 212, t: 204, n: 52, b: 68, i: 348, u: 52 });
+  assert.deepEqual(compact.tracks, { g: 100, c: 208, t: 180, n: 80, b: 68, i: 348, u: 52 });
   assert.equal(compact.pad.u, 4);
   assert.equal(full.pad.u, 8);
   for (const [cls, grid] of [["full", 652], ["compact", 592]]) {
@@ -143,7 +143,7 @@ test("feedRows: trades first, newest on top, then death, level, zone", () => {
   assert.equal(f6.rows[0].item.id, 6);
 });
 
-test("noticePick: the 8 kinds in order, compact head only", () => {
+test("noticePick: the 8 kinds in order, both classes with 2 body rows", () => {
   const all = [7, 6, 5, 4, 3, 2, 1].map((k) => ({ kind: k }));
   for (let k = 1; k <= 7; k++) {
     const q = all.filter((e) => e.kind >= k);
@@ -156,12 +156,12 @@ test("noticePick: the 8 kinds in order, compact head only", () => {
   assert.equal(empty.kind, 8);
   assert.equal(empty.label, "Notices");
   assert.equal(empty.text, "none");
-  // compact: kinds 6 and 7 are not shown, head row only
-  assert.equal(S.noticePick([{ kind: 6 }, { kind: 7 }], "compact").kind, 8);
+  // LAYOUT-CLIP-FIX: compact shows every kind and its sentence too
+  assert.equal(S.noticePick([{ kind: 6 }, { kind: 7 }], "compact").kind, 6);
   const c = S.noticePick([{ kind: 7 }, { kind: 5 }, { kind: 6 }], "compact");
   assert.equal(c.kind, 5);
-  assert.equal(c.more, 0);
-  assert.equal(c.bodyRows, 0);
+  assert.equal(c.more, 2);
+  assert.equal(c.bodyRows, 2);
   // a key reminder retires after 3 successful presses
   assert.equal(S.noticePick([{ kind: 7, presses: 3 }], "full").kind, 8);
   assert.equal(S.noticePick([{ kind: 7, presses: 2 }], "full").kind, 7);
@@ -264,18 +264,19 @@ test("G3: worst-case content per region (3.7 and 3.8 tables)", () => {
   const full = worst("full", "guide");
   assert.deepEqual([full.g.content, full.c.content, full.t.content, full.n.content,
                     full.b.content, full.i.content, full.u.content],
-                   [98, 226, 200, 94, 66, 342, 98]);
+                   [98, 226, 200, 88, 66, 342, 98]);
   assert.ok(full.i.slack >= 16);
   // T and I follow their input: an empty feed and the teach card are short
   const quiet = S.layout({ mode: "none", feed: S.feedRows([], {}), item: "teach" }, "full");
   assert.equal(quiet.regions.t.content, 2 + 12 + 26 + 32);
-  assert.equal(quiet.regions.i.content, 2 + 24 + 66);
+  assert.equal(quiet.regions.i.content, 2 + 16 + 66);
   // a sixth row would not fit T: the check is not circular
   const six = { rows: new Array(6).fill({ kind: "trade" }) };
   assert.ok(S.layout({ mode: "none", feed: six }, "full").regions.t.slack < 0);
   const compact = worst("compact", "guide");
-  assert.deepEqual([compact.c.content, compact.n.content, compact.i.content, compact.u.content],
-                   [204, 50, 342, 50]);
+  assert.deepEqual([compact.c.content, compact.t.content, compact.n.content,
+                    compact.i.content, compact.u.content], [204, 176, 76, 342, 50]);
+  for (const r of S.REGIONS) { assert.ok(compact[r].slack >= 2, "compact " + r); }
   assert.ok(compact.i.slack >= 6);
   // per mode, full class (3.4): setup 216, idle 204, error 198, town 192, map 182
   const px = (m) => worst("full", m).c.content;

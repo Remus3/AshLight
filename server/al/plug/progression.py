@@ -35,6 +35,10 @@ plan in use (plug/buildsource.py), that tab is the source even with a
 pasted build loaded (the build store then holds the plan's composed
 stage, which is not drawn as a pasted build).
 
+A generated plan the character has not put in use is shown on the
+Progression page only, marked as such, with no level and no steps
+(LEVELUP-POINT, decision 0092 amendment 2026-12-24).
+
 The Kindler source reads the planner with busy=True, so a read never
 starts a PoB focus run (decision 0081 point 4: nothing regenerates by
 itself). Nothing is sent to the game or anywhere else.
@@ -194,8 +198,9 @@ class Holder:
         self._quick = quick
         self._next_full = now + FULL_EVERY_S
         # ACTIVE-BUILD-PICK (decision 0096): a Kindler plan the player put in
-        # use is the source, whatever the pasted build; else, as before, the
-        # first Kindler result only while no build is loaded
+        # use is the source, whatever the pasted build. With neither, the
+        # first Kindler result is only offered for viewing (in_use False):
+        # AshLight cannot tell whose plan it is, so Play never shows it
         picker = getattr(self.core, "build_source", None)
         chosen = picker.kindler_tab() if picker is not None else None
         if chosen is not None:
@@ -211,15 +216,19 @@ class Holder:
         if feeder is not None and (build is not None or tab is not None):
             no_levels, levels = feeder.needs_calc(), feeder.level_index()
         gems = levels or gems
-        sig = (quick, id(tree), tab, id(gems), id(guide), no_levels)
+        sig = (quick, id(tree), tab, chosen is not None, id(gems), id(guide), no_levels)
         if sig == self._sig:
             return False
         self._sig = sig
         plan = self._kindler(tab)
+        if plan is not None:
+            plan["in_use"] = chosen is not None
+        # another character's last model says nothing about what is new here
+        prev = self.model if owner == self._owner else None
         model = progression.build_model(
             build=build, tree=tree, level=quick[1], area_id=quick[2], zone=quick[3],
             guide=guide, kindler=plan, gems=gems,
-            picker=spec_picker(self.core), prev=self.model, kinds=self._kinds())
+            picker=spec_picker(self.core), prev=prev, kinds=self._kinds())
         said = NEED_CALC if no_levels else LEVELS_FROM if levels else None
         if levels and model["source"] == "pob":
             # only the level is known, never the attributes: "from Lv 14", not "ready"
@@ -241,6 +250,10 @@ class Holder:
         # with nothing to show the snapshot gets no "progression" key at
         # all until a build or plan first appears (then None when it goes)
         view = progression.summary(model) if model["source"] != "none" else None
+        if view is not None and isinstance(owner, str):
+            # the page hides the view while the snapshot already names
+            # another character (a relog, until this tick's next pass)
+            view["character"] = owner
         if st is not None and hasattr(st, "publish") and (view is not None or self._published):
             st.publish("progression", view)
             self._published = True

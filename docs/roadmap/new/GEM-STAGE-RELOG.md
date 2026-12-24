@@ -1,0 +1,1 @@
+- [ ] GEM-STAGE-RELOG (build) Low. When a relog's level line comes before any zone line, a gem that enters with the next plan stage gets its step but no card and no Recent row. Give it both once. ACCEPT: a test replays level line, then zone line after a relog and sees one card and one row, and none on a repeat. ZERO-CLICK: shows by itself. SOURCE: session 83, filed 2026-12-24.

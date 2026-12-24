@@ -42,7 +42,7 @@ TWINS = {
 }
 
 # Fixed status words of a card that has no verdict (design 0001 section 10).
-STATUS_WORDS = ("No build loaded", "Not an item", "Can't compare this", "Build loaded",
+STATUS_WORDS = ("Not an item", "Can't compare this", "Build loaded",
                 "Build not loaded", "Can't check this item", "Waystone unidentified",
                 "Copy the item first")
 PRICE_WORD = "Price:"
@@ -179,6 +179,13 @@ EVAL_FIXTURES = [
     _ev(waystone={"tier": 15, "build_loaded": False,
                   "risky": [{"label": "Players have reduced regeneration", "short": "Regen"}]}),
     _ev(waystone={"tier": 3, "build_loaded": True, "risky": []}),
+    _ev(verdict="unsure", slot="Gloves", reason="unique", comparisons=[_comp("unsure", 1)]),
+    _ev(verdict="later", slot="Gloves", reason="need_level",
+        reason_data={"need": 22, "level": 21}, comparisons=[_comp("later", 1)]),
+    _ev(verdict="from the future", slot="Gloves", comparisons=[_comp("odd", 1)]),
+    _ev(ok=False, error="not judged", reason="flask"),
+    _ev(ok=False, error="no gear slot for this item class",
+        item={"name": "Uncut Skill Gem (Level 5)"}),
     _ev(waystone={"tier": 3, "unidentified": True}),
 ] + [_ev(ok=False, error=err) for err in state.EVAL_ERROR_TEXT]
 
@@ -210,7 +217,8 @@ def _assert_eval_head(card, ev):
     line = _clip(card["head"])
     word = state.eval_card_text(ev)["word"]
     ok = (word and line.startswith(word) and len(word) <= CLIP) or \
-        any(line.startswith(s) for s in STATUS_WORDS)
+        any(line.startswith(s) for s in STATUS_WORDS) or \
+        re.match(r"Level \d+ (skill|support|spirit) gem$", line)
     assert ok, (f"first line {line!r} does not start with the verdict word {word!r} "
                 f"or a status word (design 0001 section 10 glance rule)")
 

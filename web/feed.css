@@ -1,6 +1,7 @@
 /* AshLight dashboard: region T, the feed (PLAY-TD-13-FEED; plan 03 3.4 and
    3.9, design 0001 sections 4 and 6). Track 204 at s = 1: border 2 +
-   padding 4 + 4 + head 26 + 5 rows x 32 = 196, slack 8. Every height is
+   padding 4 + 4 + head 26 + 5 rows x 32 = 196, slack 8; compact 180: rows
+   of 28 (--feed-row, web/app.css) = 176, slack 4. Every height is
    rem, so the scale step multiplies it. One line a row in the cockpit
    classes (names take the ellipsis, full text in the row's title); in the
    flow class and under a text-spacing override rows wrap and the right
@@ -53,14 +54,14 @@
   color: var(--fk-text-muted);
 }
 
-/* rows: 5 fixed one-line slots of 32 px */
+/* rows: 5 fixed one-line slots of 32 px (28 in the compact class) */
 #play-t .feed-rows { list-style: none; margin: 0; padding: 0; min-width: 0; }
 #play-t .feed-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--al-space-2);
-  min-height: 2rem;
+  min-height: var(--feed-row, 2rem);
   min-width: 0;
   color: var(--al-text-body);
 }
@@ -119,7 +120,7 @@
    sum under 1 shrinks only that share of the overflow and pushed the price
    and Dismiss out of the row (PLAY-FEED-VERB-FIT, measured at 1024x700) */
 @media (min-width: 64em) and (min-height: 43.75em) {
-  #play-t .feed-row { flex-wrap: nowrap; height: 2rem; }
+  #play-t .feed-row { flex-wrap: nowrap; height: var(--feed-row, 2rem); }
   #play-t .feed-buyer, #play-t .feed-item, #play-t .feed-right, #play-t .feed-text {
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #play-t .feed-buyer { flex: 0 1 auto; }
