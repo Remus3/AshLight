@@ -71,3 +71,25 @@ def test_compare_edits_only_the_active_item_set():
     assert '<Item id="9001">\nnew &amp; &lt;x&gt;\n</Item>' in out
     with pytest.raises(ValueError):
         compare.with_items("<PathOfBuilding2/>", {"Belt": None})
+
+
+def test_quiet_waits_for_the_gate_and_gives_up_at_the_deadline():
+    quiet = _load("package/quiet.py")
+    now, rows = [0.0], ["suite_run.py", "suite_run.py", None]
+    slow = {"clock": lambda: now[0], "sleep": lambda s: now.__setitem__(0, now[0] + s)}
+    assert quiet.wait_free(60, probe=lambda: rows.pop(0), **slow)
+    assert now[0] == 2 * quiet.POLL_S
+    assert not quiet.wait_free(60, probe=lambda: "suite_run.py", **slow)
+
+
+def test_quiet_starts_nothing_when_the_gate_cannot_be_read(monkeypatch):
+    quiet = _load("package/quiet.py")
+    monkeypatch.setattr(quiet, "GATE", ROOT / "no_such_gate.py")
+    assert quiet.main(["--", "no-such-command"]) == 3
+
+
+def test_scripts_that_start_a_browser_or_pob_ask_the_gate_first():
+    for rel, start in (("demo-ui/look.py", "shots.DemoChild("),
+                       ("pob-compare/compare.py", "bridge.Bridge.from_component()")):
+        text = (SKILLS / rel).read_text(encoding="ascii")
+        assert 0 < text.index("if not quiet.enter():") < text.index(start), rel

@@ -22,7 +22,8 @@ weapon.
 - Reference build: `Cache/tc_bridge/pobbin_*.xml` under the AL sidecar, the one
   the GUI reference numbers are for.
 - It needs the optional calc component and stops with the reason when that is
-  missing. One run starts one confined luajit process and closes it.
+  missing. It waits while an AshLight suite holds the gate (exit 3: it stayed
+  busy), then starts one confined luajit process and closes it.
 - A new number that must stay right belongs in a live test
   (`tests/test_math_e2e_live.py`, helpers in `tests/tc_live_util.py`), not only
   in this output.

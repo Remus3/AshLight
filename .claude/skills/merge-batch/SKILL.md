@@ -31,9 +31,10 @@ claims hook refuses an owner id held in a shell variable). `<OWNER>` is
 3. **One whole suite for the batch**, in the background, with the output in a
    log; it queues for the merge lock and the gate by itself:
    `HOLD python ops/fleet_kit/fleet_suite_gate.py run --owner <OWNER> -- python tools/suite_run.py`,
-   then `npm test --prefix app` and `python tools/leak_sweep.py --tree`.
+   then `python .claude/skills/package/quiet.py -- npm test --prefix app` and `python tools/leak_sweep.py --tree`.
    Read the counts. While it runs, prepare the next batch in another worktree.
-4. **Red:** run the failing files on each branch tip, revert the culprit's
+4. **Red:** run the failing files on each branch tip (`quiet.py --` in
+   front of the command), revert the culprit's
    merge on the integration branch (`LOCK git revert --no-edit -m 1 <merge>`)
    and run the suite again. The rest of the batch still lands.
 5. **Move main**, from the main checkout, then read it back:

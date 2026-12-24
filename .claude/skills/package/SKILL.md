@@ -30,13 +30,16 @@ python ops/fleet_kit/fleet_headless.py progress --root . --task <task> --pct 20 
 ```
 
 **Tests.** `tools/test_select.py` picks the files for your diff and prints
-ready commands. Its gated list waits in the machine-wide queue by itself, so
-start this with `run_in_background` and do other work until it exits; no
+ready commands. The ungated list runs through `quiet.py`, which waits while an
+AshLight suite holds the gate and lowers the priority; put it in front of any
+other test, demo or browser run too. The gated list waits in the machine-wide
+queue by itself; leave it out when the coordinator says the batch run covers
+it. Start this with `run_in_background` and do other work until it exits; no
 status polling is needed.
 
 ```bash
 python tools/test_select.py > "<S>-sel.txt"; grep -E '^(changed|npm|estimate)' "<S>-sel.txt"
-sed -n 's/^run-ungated: //p' "<S>-sel.txt" | grep -v '^none' | bash > "<S>-ungated.log" 2>&1
+sed -n 's/^run-ungated: //p' "<S>-sel.txt" | grep -v '^none' | python .claude/skills/package/quiet.py -- bash > "<S>-ungated.log" 2>&1
 sed -n 's/^run-gated: //p' "<S>-sel.txt" | grep -v '^none' | sed 's/<OWNER>/<your id>/' | bash > "<S>-gated.log" 2>&1
 tail -3 "<S>-ungated.log" "<S>-gated.log"
 ```

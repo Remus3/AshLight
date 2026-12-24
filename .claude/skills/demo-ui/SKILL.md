@@ -11,13 +11,18 @@ python .claude/skills/demo-ui/look.py --out <scratch>/shots --item <file> --game
 
 It starts its own demo core (decision 0049: never the live core, log or
 config), saves one PNG per size through `app/test/cdp/capture.mjs`, prints the
-Play text the core sent, and stops the core. `--item` is a text file holding
+Play text the core sent, and stops the core. It waits while an AshLight suite
+holds the gate (Chrome beside it breaks its time limits) and runs at low
+priority; exit 3 means the gate stayed busy. `--item` is a text file holding
 one copied item. `--gamedata` gives the demo core a copy of the cached game
 data, which item names, gems and price types need. `--fixture <dir>` uses
 another log: a folder with `ashlight-demo.json` (`{"ashlight_demo": 1}`) and a
 `Client.txt`, which `tools/synth_client.py` can write.
 
 Open the PNGs with Read; a passing script only means that they were taken.
+
+Run these two through the same wait, `python .claude/skills/package/quiet.py --`
+in front of the command:
 
 - Every tab, both themes and the overlay: `python tools/shots.py render --out <scratch>/all`
   (about 20 images). Never point it at `docs/shots` unless the change is meant

@@ -3,7 +3,8 @@
 
     compare.py --build FILE [--item FILE] [--slot NAME ...] [--empty NAME ...]
 
-Exit 0 = every slot agrees (or no item), 1 = a slot differs, 2 = cannot run.
+Waits while an AshLight suite holds the gate. Exit 0 = every slot agrees (or
+no item), 1 = a slot differs, 2 = cannot run, 3 = the gate stayed busy.
 """
 
 import argparse
@@ -14,8 +15,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / ".claude/skills/package")]
 
+import quiet  # noqa: E402
 from server.al.theorycraft import bridge, calcwire, codec, delta, evaluate, model  # noqa: E402
 
 ITEM_ID = 9001  # above any id a PoB export uses
@@ -59,6 +61,8 @@ def main(argv=None):
     ns = ap.parse_args(argv)
     raw = ns.build.read_text(encoding="utf-8").strip()
     build = model.parse(raw if raw.startswith("<") else codec.decode(raw))
+    if not quiet.enter():
+        return 3
     try:
         pob = bridge.Bridge.from_component()
     except bridge.BridgeUnavailable as exc:

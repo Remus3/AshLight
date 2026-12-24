@@ -5,7 +5,8 @@
             [--scheme dark|light] [--fixture DIR] [--item FILE] [--gamedata]
 
 Uses tools/shots.py for the demo core and app/test/cdp/capture.mjs for the
-images; both refuse anything but a demo core. Exit 0 = every image saved.
+images; both refuse anything but a demo core. Waits while an AshLight suite
+holds the gate. Exit 0 = every image saved, 3 = the gate stayed busy.
 """
 
 import argparse
@@ -18,8 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.dont_write_bytecode = True
-sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(ROOT / ".claude/skills/package")]
 
+import quiet  # noqa: E402
 import shots  # noqa: E402
 from server.al import demo, paths  # noqa: E402
 
@@ -47,6 +49,8 @@ def main(argv=None):
     ns = ap.parse_args(argv)
     sizes = [tuple(int(n) for n in s.lower().split("x")) for s in ns.size or SIZES]
     fixture, _ = demo.check_fixture(ns.fixture)
+    if not quiet.enter():
+        return 3
     ns.out.mkdir(parents=True, exist_ok=True)
     temp = paths.sidecar_dir("Temp")
     temp.mkdir(parents=True, exist_ok=True)
