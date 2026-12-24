@@ -417,8 +417,9 @@ def test_press_outcome_and_ms_are_counted(core, monkeypatch):
     ring = metrics.REGISTRY.ring("press_ms")
     assert len(ring) == 5 and all(ms >= 0 for ms in ring)
     assert [r["outcome"] for r in got] == ["empty", "not_item", "unscored", "error", "item"]
-    for rec in got:  # outcome, ms and press time only: never the item text
-        assert set(rec) == {"kind", "t", "outcome", "ms", "at"}
+    assert [r["seq"] for r in got] == [1, 2, 3, 4, 5]
+    for rec in got:  # outcome, ms, press time and number only: never the item text
+        assert set(rec) == {"kind", "t", "outcome", "ms", "at", "seq"}
         assert isinstance(rec["at"], float)
         assert "zzq" not in json.dumps(rec).lower()
     doc, raw = get_debug(core)

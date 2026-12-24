@@ -6,6 +6,7 @@ import datetime
 import json
 import os
 import re
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -213,6 +214,45 @@ def test_press_verdict_only_from_the_card_of_that_press(real_core):
     # a press that failed before it had a time never takes a card's verdict
     metrics.emit("press", outcome="item", ms=1.0, at=None)
     assert "verdict" not in detail()[0]
+
+
+def test_overlapping_presses_keep_the_newer_one(real_core, monkeypatch):
+    """CHECKS-PRESS-OVERLAP: an older press that ends after a newer one does
+    not take the row; the newer press keeps it, with its verdict."""
+    from server.al.theorycraft import codec
+    from tc_eval_fixtures import EVAL_BUILD_XML, RARE_GLOVES
+    core = real_core
+    core.builds.load_code(codec.encode(EVAL_BUILD_XML))
+    old_text = "zzq words from a web page"
+    held, go = threading.Event(), threading.Event()
+    request = core.price.request
+
+    def slow(text, at=None):
+        if text == old_text:
+            held.set()
+            assert go.wait(20)
+        return request(text, at=at)
+    monkeypatch.setattr(core.price, "request", slow)
+    ended = []
+    metrics.subscribe(lambda rec: ended.append(rec) if rec["kind"] == "press" else None)
+    older = threading.Thread(target=core.eval_press, args=(old_text,), daemon=True)
+    older.start()
+    try:
+        assert held.wait(20)
+        verdict = ("pass", "The item was checked. Verdict: Upgrade.")
+        assert _press_detail(core, RARE_GLOVES) == verdict
+        newer = explain.last("press")
+    finally:
+        go.set()
+        older.join(20)
+    assert [r["outcome"] for r in ended] == ["item", "not_item"]  # the other order
+    fact = explain.press_fact(core)
+    assert {k: fact[k] for k in newer} == newer
+    row = explain.press_row(fact, time.time())
+    assert (row["status"], row["detail"].split("). ", 1)[1]) == verdict
+    # the next press takes the row, also after the clock was set back
+    monkeypatch.setattr(core.state, "now", lambda: newer["at"] - 3600.0)
+    assert _press_detail(core, old_text) == ("note", explain.PRESS_WORDS["not_item"][1])
 
 
 def test_copy_order_words_agree():

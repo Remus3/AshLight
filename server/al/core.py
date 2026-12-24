@@ -374,6 +374,7 @@ class Core:
         self._idle_apply_next = None
         self._press_lock = threading.Lock()
         self._presses = 0
+        self._press_seq = 0  # presses started (CHECKS-PRESS-OVERLAP)
         self._press_end = None
         # DATA-PRICE-REFRESH-CORE: the loop's refresh gate and the last
         # /api/rates read (monotonic s; tick_prices / note_rates_read)
@@ -711,9 +712,11 @@ class Core:
         `press|<outcome>` (item, not_item, unscored, build, build_failed,
         empty or error) with its milliseconds in the `press_ms` ring;
         never the item text.
-        CHECKS-PRESS-VERDICT-PAIR: the emit's `at` is the card's press time."""
+        CHECKS-PRESS-VERDICT-PAIR: the emit's `at` is the card's press time.
+        CHECKS-PRESS-OVERLAP: its `seq` numbers the presses in the order
+        they took that time; an older press can end after a newer one."""
         t0 = time.monotonic()
-        outcome, at = "error", None
+        outcome, at, seq = "error", None, None
         with self._press_lock:
             self._presses += 1
         try:
@@ -721,7 +724,9 @@ class Core:
                 self.tick_build()  # BUILD-LIVE: score against this character's build
             except Exception:  # noqa: BLE001 - the press must still be checked
                 pass
-            at = self.state.now()
+            with self._press_lock:
+                self._press_seq += 1
+                seq, at = self._press_seq, self.state.now()
             if isinstance(text, str) and not text.strip():
                 outcome = "empty"
                 return self._empty_press(slot, at)
@@ -744,7 +749,7 @@ class Core:
             ms = round((time.monotonic() - t0) * 1000.0, 1)
             metrics.inc(f"press|{outcome}")
             metrics.timing("press_ms", ms)
-            metrics.emit("press", outcome=outcome, ms=ms, at=at)
+            metrics.emit("press", outcome=outcome, ms=ms, at=at, seq=seq)
 
     def _press_hooks(self, text, at):
         """TC-ROT-SITUATION: hand the press text to each plug press hook;
