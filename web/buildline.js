@@ -3,7 +3,8 @@
 
    Two rows, always in the same place (track 68 px at s = 1):
    - row 1: the state glyph and word at 20 px / 600 ("[+] Build fits",
-     "[?] Old build", "[?] Wrong class", "[ ] No build"), then the build
+     "[-] Plan is ahead", "[?] Old build", "[?] Wrong class", "[ ] No
+     build"), then the build
      name and level (16 px, ellipsis, full text in title). While no build
      is loaded it carries the one button "Paste a build" (28 px).
    - row 2 (16 px, muted): the source line or the one-line fix; while a
@@ -21,7 +22,10 @@
    focuses the paste box. ACTIVE-BUILD-PICK (decision 0096): in its place,
    when the core composes one (play.build.switch), one switch button,
    "Use Kindler plan" or "Use pasted build", posts the player's click to
-   POST /api/build-source (ctx.api); the next state push repaints B. A
+   POST /api/build-source (ctx.api); the next state push repaints B. With
+   neither, "Use a <Class> starter plan" posts to POST /api/starter-plan
+   (STARTER-PLAN), and row 2 counts the wait. While a switch shows, row 1
+   has no name and row 2 names the build in use. A
    refusal says why: the answer's fixed reason word picks the core's own
    sentence (server/al/text/buildsource.py REASONS), else the general
    line. When the switch hides while it holds focus, focus moves to the
@@ -59,11 +63,16 @@
   // (text/buildsource.py REASONS), never free text from elsewhere
   var SWITCH_REFUSED = "The build didn't switch. ";
   var SWITCH_FAILED = SWITCH_REFUSED + "Try again.";
-  var REASONS = ["bad", "no_character", "no_result"];
+  var REASONS = ["bad", "no_character", "no_result", "busy", "doubt", "not_offered"];
+  // STARTER-PLAN: the one click that makes a plan for the character's class
+  var STARTER_PATH = "/api/starter-plan";
+  var USES = ["pasted", "kindler", "starter"];
   var HEADING_ID = "play-b-h";
-  // the four states of design 0001 section 6 (the kit word stale is not used for Old build)
+  // the states of design 0001 section 6 (the kit word stale is not used for Old build)
   var STATES = {
     fits: { glyph: "[+]", word: "Build fits", tone: "neutral" },
+    ahead: { glyph: "[-]", word: "Plan is ahead", tone: "neutral" },
+    doubt: { glyph: "[-]", word: "New login", tone: "neutral" },
     old: { glyph: "[?]", word: "Old build", tone: "warn" },
     wrong_class: { glyph: "[?]", word: "Wrong class", tone: "warn" },
     none: { glyph: "[ ]", word: "No build", tone: "neutral" }
@@ -92,7 +101,7 @@
       // ACTIVE-BUILD-PICK: the one switch between the pasted build and a
       // Kindler plan ({label, use, id}), composed by the core, or null
       switchTo: isObj(b.switch) && str(b.switch.label) &&
-        (b.switch.use === "pasted" || b.switch.use === "kindler")
+        USES.indexOf(b.switch.use) >= 0
         ? { label: str(b.switch.label), use: b.switch.use, id: str(b.switch.id) } : null
     };
   }
@@ -141,7 +150,8 @@
   function useSource(want) {
     if (!want || typeof wired.api !== "function") { return null; }
     var body = want.use === "kindler" ? { use: "kindler", id: want.id } : { use: "pasted" };
-    return wired.api("POST", SOURCE_PATH, body).then(function (r) { return r; }, function (e) {
+    var start = want.use === "starter";
+    return wired.api("POST", start ? STARTER_PATH : SOURCE_PATH, start ? {} : body).then(function (r) { return r; }, function (e) {
       var t = wired.tabs;
       if (t && typeof t.say === "function") { t.say(nodes.doc, refusedLine(e)); }
       return null;
@@ -275,7 +285,7 @@
   return {
     NAME: NAME, REGION: REGION, RETIRES: RETIRES, STATES: STATES, PASTE_LABEL: PASTE_LABEL,
     model: model, pasteTab: pasteTab, showPaste: showPaste, paint: paint, wire: wire,
-    useSource: useSource, SOURCE_PATH: SOURCE_PATH, refusedLine: refusedLine,
+    useSource: useSource, SOURCE_PATH: SOURCE_PATH, STARTER_PATH: STARTER_PATH, refusedLine: refusedLine,
     REASONS: REASONS,
     reset: reset, spec: spec
   };

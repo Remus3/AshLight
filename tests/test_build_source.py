@@ -336,7 +336,8 @@ def test_a_refusal_carries_one_fixed_reason_word():
     its own sentence; never a path, a name or the store's own text."""
     import srcpaths
     from server.al.text import buildsource as words
-    assert set(words.REASONS) == {"bad", "no_character", "no_result"}
+    assert set(words.REASONS) == {"bad", "no_character", "no_result", "busy", "doubt",
+                                  "not_offered"}
     for reason, text in words.REASONS.items():
         assert plug.refusal(reason) == {"error": text, "reason": reason}
         assert reason.isascii() and reason.replace("_", "").isalpha()
@@ -390,11 +391,11 @@ def _snap(state="fits", use="pasted", offer=None, pasted=True, label="Plan"):
 
 def test_the_play_build_line_names_the_source_and_one_switch():
     v = playview.build_view(_snap(use="kindler"))
-    assert v["row1"] == "Kindler: Plan, level 6"
-    assert v["row2"] == playview.BUILD_SRC_KINDLER
+    # STARTER-PLAN: beside a button row 1 has no room, so row 2 has the name
+    assert v["row1"] == "" and v["row2"] == "Kindler: Plan, level 6"
     assert v["switch"] == {"label": "Use pasted build", "use": "pasted", "id": None}
     v = playview.build_view(_snap(offer={"id": "k1", "label": "Plan"}))
-    assert v["row1"] == "Warrior, level 6" and v["row2"] == playview.BUILD_SRC_PASTED
+    assert v["row1"] == "" and v["row2"] == "Pasted build: Warrior, level 6"
     assert v["switch"] == {"label": "Use Kindler plan", "use": "kindler", "id": "k1"}
     v = playview.build_view(_snap())
     assert v["switch"] is None and v["row2"] == playview.BUILD_CALC_ON

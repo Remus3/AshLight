@@ -237,6 +237,34 @@ test("the switch shows the core's words and posts the player's click", async () 
   assert.equal(swap.hidden, true, "nothing to switch to: no button");
 });
 
+/* STARTER-PLAN: one click, one POST with an empty body; then the button
+   gives way to the wait line. */
+test("the starter button posts one click and then shows the wait", async () => {
+  BL.reset();
+  const doc = makeDoc();
+  const calls = [];
+  BL.wire(doc, { tabs: Tabs, api: (m, p, b) => { calls.push([m, p, b]); return Promise.resolve({}); } });
+  BL.paint(doc, snapWith(Object.assign({}, NONE, { can_paste: false,
+    row2: "Sets up a plan; or paste a PoB code.",
+    switch: { label: "Use a Sorceress starter plan", use: "starter", id: null } })));
+  const swap = doc.getElementById("bl-swap");
+  assert.equal(calls.length, 0, "nothing before the click");
+  assert.equal(swap.hidden, false);
+  assert.equal(swap.textContent, "Use a Sorceress starter plan");
+  assert.equal(doc.getElementById("bl-paste").hidden, true);
+  swap.click();
+  assert.deepEqual(calls, [["POST", "/api/starter-plan", {}]]);
+  BL.paint(doc, snapWith(Object.assign({}, NONE, { can_paste: false,
+    row2: "Scoring builds, 5 s of about 60 s." })));
+  assert.equal(swap.hidden, true);
+  assert.equal(doc.getElementById("bl-row2").textContent, "Scoring builds, 5 s of about 60 s.");
+});
+
+test("a plan ahead has its own word and no warning tone", () => {
+  const m = BL.model(snapWith({ state: "ahead" }));
+  assert.deepEqual([m.glyph, m.word, m.tone], ["[-]", "Plan is ahead", "neutral"]);
+});
+
 test("a failed switch is said on the polite line, never thrown", async () => {
   BL.reset();
   const doc = makeDoc();
@@ -278,7 +306,7 @@ test("a refused switch says why from the reason word", async () => {
     "The build didn't switch. Try again.",
     "The build didn't switch. Try again.",
     "The build didn't switch. Try again."]);
-  assert.deepEqual(BL.REASONS, ["bad", "no_character", "no_result"]);
+  assert.deepEqual(BL.REASONS, ["bad", "no_character", "no_result", "busy", "doubt", "not_offered"]);
 });
 
 /* BUILD-SWITCH-COPY: the switch hiding while focused hands focus on, to

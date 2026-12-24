@@ -8,6 +8,12 @@ read with the .bak restore:
 
     {"schema": 1, "chars": {"<character>": {"tab": "k1", "at": <unix s>}}}
 
+STARTER-PLAN adds an optional "made" map beside "chars", {"k1": {"name":
+"<character>", "at": <unix s>}}: the character each Kindler tab's plan was
+made for, so Play never offers it to another one. It lives here, not in the
+Kindler tabs file, because that file is in the settings export. At most
+MAX_MADE entries, the oldest leaves first; a file without it still loads.
+
 Only Kindler choices are stored: a character with no entry uses its pasted
 build (decision 0045). At most MAX_CHARS characters (decision 0038's
 bound); the oldest choice leaves first. A choice whose Kindler tab is gone
@@ -28,6 +34,7 @@ DIR_NAME = "build"
 FILE_NAME = "source.json"
 SCHEMA = 1
 MAX_CHARS = 12
+MAX_MADE = 12
 MAX_NAME = 64
 MAX_BYTES = 16 * 1024
 _TAB = re.compile(r"^k[0-9]{1,6}$")
@@ -70,11 +77,25 @@ def clean(doc):
     return _bound(out)
 
 
-def _bound(chars):
-    if len(chars) <= MAX_CHARS:
+def _bound(chars, cap=MAX_CHARS):
+    if len(chars) <= cap:
         return chars
-    keep = sorted(chars.items(), key=lambda kv: kv[1]["at"])[-MAX_CHARS:]
+    keep = sorted(chars.items(), key=lambda kv: kv[1]["at"])[-cap:]
     return dict(keep)
+
+
+def clean_made(doc):
+    """{tab id: {"name", "at"}} of a loaded document; bad entries dropped."""
+    made = doc.get("made") if isinstance(doc, dict) and doc.get("schema") == SCHEMA else None
+    out = {}
+    for tab, entry in made.items() if isinstance(made, dict) else ():
+        if clean_tab(tab) is None or not isinstance(entry, dict):
+            continue
+        name, at = clean_name(entry.get("name")), num.finite(entry.get("at"))
+        if name is None or at is None or at < 0 or isinstance(entry.get("at"), bool):
+            continue
+        out[tab] = {"name": name, "at": int(at)}
+    return _bound(out, MAX_MADE)
 
 
 class SourceStore:
@@ -85,8 +106,10 @@ class SourceStore:
     def __init__(self, path):
         self.path = Path(path)
         self._lock = threading.Lock()
-        self._chars = clean(jsonfile.read_json(
-            self.path, max_bytes=MAX_BYTES, kind=dict, default=None, backup=True))
+        doc = jsonfile.read_json(self.path, max_bytes=MAX_BYTES, kind=dict,
+                                 default=None, backup=True)
+        self._chars = clean(doc)
+        self._made = clean_made(doc)
 
     def get(self, name):
         """{"tab", "at"} of the character's Kindler choice, or None."""
@@ -106,6 +129,23 @@ class SourceStore:
             self._chars = _bound(self._chars)
         self.save()
 
+    def maker(self, tab_id):
+        """The character the tab's plan was made for, or None (unknown)."""
+        with self._lock:
+            got = self._made.get(tab_id) if isinstance(tab_id, str) else None
+            return got["name"] if got else None
+
+    def note_made(self, tab_id, name, at):
+        """Record the character a Generate click was made for. ValueError on
+        a bad name or tab id."""
+        name, tab_id = clean_name(name), clean_tab(tab_id)
+        if name is None or tab_id is None:
+            raise ValueError("bad plan owner")
+        with self._lock:
+            self._made[tab_id] = {"name": name, "at": max(0, int(at))}
+            self._made = _bound(self._made, MAX_MADE)
+        self.save()
+
     def drop(self, name):
         """Back to the pasted build for the character. True when a choice
         was removed (and the file written)."""
@@ -119,4 +159,6 @@ class SourceStore:
     def save(self):
         with self._lock:
             doc = {"schema": SCHEMA, "chars": {k: dict(v) for k, v in self._chars.items()}}
+            if self._made:
+                doc["made"] = {k: dict(v) for k, v in self._made.items()}
         jsonfile.write_json(self.path, doc, backup=True)

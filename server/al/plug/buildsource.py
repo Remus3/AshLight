@@ -36,10 +36,13 @@ character name stays on this computer.
 The snapshot gets "build_source":
     {"use": "pasted" | "kindler", "tab": id | None, "label": str,
      "offer": {"id", "label"} | None, "pasted": bool,
-     "waiting": "tree" | None}
+     "waiting": "tree" | None, "note": str, "character": str | None}
 "offer" is the Kindler tab a one-click switch would pick while the pasted
-build is in use (the shown tab when it has a result, else the first one
-with a result); "pasted" says the character has a pasted build file.
+build is in use: only a plan made for this character (STARTER-PLAN, the
+store's maker), or one of unknown maker whose template fits its class; its
+own plans first, then the shown tab, then the first one. "note" says how
+the plan in use was scored ("scored", "partial", "calc_off", "no_score" or
+"" for an unscored one) and "character" whose view this is. "pasted" says the character has a pasted build file.
 "waiting" (FIX-FV-KINDLER-1) is one word of text/buildsource.py WAITING
 while the character's Kindler choice is kept but cannot be composed yet:
 "tree" while no passive tree export is cached (web data off, the
@@ -54,11 +57,13 @@ import time
 
 from .. import jsonfile
 from ..text import buildsource as words
-from ..theorycraft import buildsource, genstore, kindler, kindlerplan, model
+from ..theorycraft import (buildlive, buildsource, genstore, kindler, kindlerplan,
+                           model)
 
 ORDER = 115  # after plug/kindler.py (110), before plug/progression.py (120)
 SAVER = "buildsource"
 FULL_EVERY_S = 2.0
+CLASSES_EVERY_S = 30.0  # the template table is read again for the offer
 USES = ("pasted", "kindler")
 
 SAVE_FAILED = words.SAVE_FAILED
@@ -95,6 +100,8 @@ class Picker:
         self._waiting = None  # (tab id, word) while the choice waits on data
         self._view = None
         self._published = False
+        self._classes = None  # {template id: (class, ascendancy)}
+        self._classes_at = 0.0
         # the core loop's tick and a route click may run at once
         self._lock = threading.RLock()
 
@@ -189,13 +196,44 @@ class Picker:
             log.warning("Kindler plan stage not composed")
             return None
 
+    def _template_class(self, template):
+        """(class, ascendancy) of a template id, (None, None) when unknown."""
+        now = self.clock()
+        if self._classes is None or now - self._classes_at >= CLASSES_EVERY_S:
+            inputs = self._inputs()
+            if inputs is not None:
+                self._classes = {t["id"]: (t["class"], t.get("ascendancy"))
+                                 for t in inputs["view"]["templates"]}
+                self._classes_at = now
+        return (self._classes or {}).get(template, (None, None))
+
+    def _offered(self, tab):
+        """May Play offer this tab's plan to the character being played?
+        Never another character's plan, never another class's."""
+        maker = self.store.maker(tab["id"])
+        if maker is not None and maker != self.character():
+            return False
+        cls, asc = self._template_class(tab["result"].get("template"))
+        mine = getattr(getattr(self.core, "state", None), "char_class", None)
+        return buildlive.class_fits(mine, cls, asc) is not False
+
     def _offer(self, view):
-        tabs = [t for t in (view or {}).get("tabs") or () if t.get("result")]
+        tabs = [t for t in (view or {}).get("tabs") or ()
+                if t.get("result") and self._offered(t)]
         if not tabs:
             return None
         shown = (view or {}).get("shown")
-        pick = next((t for t in tabs if t["id"] == shown), tabs[0])
+        pick = min(tabs, key=lambda t: (self.store.maker(t["id"]) is None, t["id"] != shown))
         return {"id": pick["id"], "label": pick.get("label") or ""}
+
+    def _note(self, tab):
+        """How the plan in use was scored, one word of the result."""
+        res = tab.get("result") or {}
+        if res.get("scored"):
+            return "partial" if res.get("partial") else "scored"
+        doc = self.core.kindler.last(tab["id"]) or {}
+        note = doc.get("note")
+        return note if note in (kindler.CALC_OFF, kindler.NO_SCORE) else ""
 
     # -- the tick
     def tick(self, force=False):
@@ -211,7 +249,8 @@ class Picker:
         name = self.character()
         quick = (name, repr(self.store.get(name)), getattr(st, "level", None),
                  getattr(st, "area_id", None), getattr(st, "area_level", None),
-                 id(builds.build), builds._file_key is not None)
+                 id(builds.build), builds._file_key is not None,
+                 getattr(st, "char_class", None))
         now = self.clock()
         if not force and quick == self._quick and now < self._next_full:
             return False
@@ -258,7 +297,9 @@ class Picker:
                 else self._offer(tabs),
                 "pasted": bool(builds is not None and builds._file_key is not None
                                and builds._file_key[1] is not None),
-                "waiting": waiting}
+                "waiting": waiting,
+                "note": self._note(tab) if tab is not None else "",
+                "character": self.character()}
 
     def _publish(self, tabs):
         view = self.view(tabs)
@@ -278,7 +319,11 @@ class Picker:
         return entry is None or mtime is None or mtime > entry["at"]
 
     def on_paste(self, name):
-        """A new paste is the build in use: forget the Kindler choice."""
+        """A new paste is the build in use: forget the Kindler choice, and
+        a starter plan still being made for this character."""
+        starter = getattr(self.core, "starter", None)
+        if starter is not None:
+            starter.cancel(name)
         try:
             if self.store.drop(name):
                 self._applied = None
@@ -287,11 +332,37 @@ class Picker:
             log.warning("build choice not saved yet: %s", type(exc).__name__)
             self.core.savers[SAVER].mark()
 
+    def doubt(self):
+        """True after a login that may be another character than the last
+        one named (the state's own word, LEVELUP-POINT): no click may file
+        a plan under the last character's name then."""
+        st = getattr(self.core, "state", None)
+        fn = getattr(st, "_plan_doubt", None)
+        if fn is None:
+            return False
+        with st._lock:
+            return bool(fn())
+
+    def note_made(self, tab_id, name=None):
+        """STARTER-PLAN: remember which character a Generate click was made
+        for. A failed write is kept in memory and retried; a name the file
+        may not hold leaves the maker unknown."""
+        try:
+            self.store.note_made(tab_id, name or self.character(), self.wall())
+        except ValueError:
+            pass
+        except OSError as exc:
+            log.warning("plan owner not saved yet: %s", type(exc).__name__)
+            self.core.savers[SAVER].mark()
+
     # -- the route
-    def choose(self, use, tab_id=None):
-        """Apply one click. Returns saved (bool). Raises Refused (its
-        reason word and the player's sentence) when refused."""
-        name = self.character()
+    def choose(self, use, tab_id=None, name=None):
+        """Apply one click, for the character being played or for `name` (a
+        starter plan that ended after a relog). Returns saved (bool). Raises
+        Refused (its reason word and the player's sentence) when refused."""
+        if name is None and self.doubt():
+            raise Refused("doubt")
+        name = name or self.character()
         if name is None:
             raise Refused("no_character")
         saved = True
