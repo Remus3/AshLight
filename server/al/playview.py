@@ -612,7 +612,8 @@ def build_view(snap):
     elif state == "fits" and switch is not None:
         row2 = BUILD_SRC_PASTED
     elif state == "fits":
-        calc = _dict(snap.get("sources")).get("calc_on") is True
+        calc = _dict(snap.get("sources"))
+        calc = calc.get("calc_on") is True and calc.get("calc_refused") is not True
         row2 = BUILD_CALC_ON if calc else BUILD_CALC_OFF
     elif state == "none" and switch is not None:
         row2 = BUILD_PASTE_TOO

@@ -19,3 +19,9 @@ OTHER_TREE = {
               "Building than AshLight knows."),
     "other": "No saved numbers for this tree: Path of Building can't load this build.",
 }
+# the DPS / EHP breakdown popover (plug/calcwhy.py)
+WHY = {
+    "newer": ("This build comes from a newer Path of Building than AshLight knows, "
+              "so there is no breakdown."),
+    "other": "Path of Building can't load this build, so there is no breakdown.",
+}

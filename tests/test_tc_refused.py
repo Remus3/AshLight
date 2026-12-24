@@ -9,9 +9,13 @@ import logging
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from server.al import playview
+from server.al.core import Core
+from server.al.plug import calcwhy
 from server.al.text import refused as text
 from server.al.text.itemcheck import CALC_CACHED_TEXT, CALC_NOTICE_TEXT
 from server.al.theorycraft import bridge, health, model, pobout, refused, specfollow
@@ -158,10 +162,96 @@ def test_the_build_view_logs_a_failing_build_once(caplog):
     assert len(caplog.records) == 1
 
 
+def _view(raw):
+    """(cache, build, clock, repaints): each repaint reads the outputs again
+    and once more later, the way the core's build view does."""
+    b, now, repaints = _saved("9_9"), [0.0], []
+
+    def calc():
+        raise AssertionError
+
+    def ready():
+        repaints.append(refused.why(b))
+        assert len(repaints) < 9, "a repaint loop"
+        cache.get(b)
+
+    calc.raw = raw
+    cache = pobout.OutputsCache(lambda: calc, ["Life"], on_ready=ready,
+                                clock=lambda: now[0], sync=True)
+    return cache, b, now, repaints
+
+
+def test_the_first_refusal_repaints_the_build_cards_once():
+    calls = []
+
+    def raw(build, keys):
+        calls.append(1)
+        refused.note(build.raw_xml, refused.NEWER, ("tree", "9_9"))
+        raise bridge.BuildRefused("no")
+
+    cache, b, now, repaints = _view(raw)
+    for _ in range(5):
+        cache.get(b)
+        cache.get(b)
+        now[0] += pobout.RETRY_S + 1
+    assert repaints == [refused.NEWER] and len(calls) == 5  # one ask a minute
+
+
+def test_a_refusal_after_another_failure_repaints_too():
+    calls = []
+
+    def raw(build, keys):
+        calls.append(1)
+        if len(calls) > 1:
+            refused.note(build.raw_xml, refused.NEWER, ("tree", "9_9"))
+        raise bridge.BridgeError("no")
+
+    cache, b, now, repaints = _view(raw)
+    for _ in range(4):
+        cache.get(b)
+        now[0] += pobout.RETRY_S + 1
+    assert repaints == [None, refused.NEWER]
+
+
+@pytest.mark.parametrize("why", [refused.NEWER, refused.OTHER, None])
+def test_the_breakdown_popover_says_why(why):
+    b = _saved("9_9")
+
+    def read(build, stat):
+        if why:
+            refused.note(b.raw_xml, why, ("tree", "9_9"))
+        raise bridge.BridgeError("no")
+
+    core = SimpleNamespace(tc_calc=SimpleNamespace(why=read), builds=SimpleNamespace(build=b))
+    got = calcwhy.Holder(core, start=lambda fn: fn()).ask("dps")
+    assert got["state"] == calcwhy.FAILED and got["groups"] == []
+    assert got["note"] == (text.WHY[why] if why else calcwhy.words.FAILED)
+
+
+def test_plays_build_line_never_claims_path_of_building_numbers(tmp_path):
+    core = Core(runtime=tmp_path / "rt", log_path=str(tmp_path / "none.txt"), tail=False)
+    try:
+        core.tc_calc_enabled = lambda: True
+        b = core.builds.build = _saved("9_9")
+        core.tick_sources(0.0)
+        assert core.state.sources["calc_refused"] is False
+        snap = {"build": {"loaded": True, "class_name": "Monk", "level": 60}, "level": 60}
+        assert playview.build_view(dict(snap, sources=core.state.sources))["row2"] == \
+            playview.BUILD_CALC_ON
+        refused.note(b.raw_xml, refused.NEWER, ("tree", "9_9"))
+        core.tick_sources(1.0)
+        assert core.state.sources["calc_refused"] is True
+        assert playview.build_view(dict(snap, sources=core.state.sources))["row2"] == \
+            playview.BUILD_CALC_OFF
+    finally:
+        core.close()
+
+
 def test_every_text_is_on_the_copy_sheet():
     sheet = (ROOT / "docs/design/copy/refused.md").read_text(encoding="ascii")
     rows = [line for line in sheet.splitlines() if line.startswith("- `")]
-    want = [f"- `{t[why]}` ({why})" for t in (text.CARD, text.BUILD, text.OTHER_TREE)
+    want = [f"- `{t[why]}` ({why})" for t in (text.CARD, text.BUILD, text.OTHER_TREE,
+                                                          text.WHY)
             for why in ("newer", "other")]
     assert rows[:-1] == want
     page = (ROOT / "web/health.js").read_text(encoding="utf-8").replace('" +\n    "', "")

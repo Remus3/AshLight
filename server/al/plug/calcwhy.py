@@ -13,7 +13,8 @@ decision 0082): {"stat", "state", "title", "groups", "note", "partial",
 - "no_build": no build is loaded;
 - "pending": the read is still running after WAIT_S (one more click shows
   it);
-- "failed": the bridge failed.
+- "failed": the bridge failed, or Path of Building refuses the build (the
+  note then says so: server/al/text/refused.py).
 
 The read runs only on the click, on this plug's own daemon worker, one at a
 time, as one calc_why bridge call (plus PoB's build load when another build
@@ -30,7 +31,8 @@ import threading
 from collections import OrderedDict
 
 from ..text import calcwhy as words
-from ..theorycraft import calcwire
+from ..text import refused as refused_words
+from ..theorycraft import calcwire, refused
 
 ORDER = 130
 PATH = "/api/calcwhy"
@@ -45,14 +47,16 @@ def build_hash(xml):
     return hashlib.sha256(xml.encode("utf-8")).hexdigest()
 
 
-def body(stat, state, reply=None):
-    """The route's answer for one stat and state (reply: why_reply)."""
+def body(stat, state, reply=None, why=None):
+    """The route's answer for one stat and state (reply: why_reply; why:
+    refused.why of the build a failed read was for)."""
     groups = words.groups(reply) if state == READY and reply is not None else []
     partial = bool(reply and reply.get("partial")) and bool(groups)
     if state == READY and not groups:
         state = NONE
     note = {NONE: words.NONE, OFF: words.OFF, NO_BUILD: words.NO_BUILD,
-            PENDING: words.PENDING, FAILED: words.FAILED}.get(state)
+            PENDING: words.PENDING,
+            FAILED: refused_words.WHY.get(why, words.FAILED)}.get(state)
     if partial:
         note = words.PARTIAL
     return {"stat": stat, "state": state, "title": words.TITLES[stat], "groups": groups,
@@ -70,7 +74,7 @@ class Holder:
         self._lock = threading.Lock()
         self._cache = OrderedDict()   # (build hash, stat) -> why_reply
         self._hash = None
-        self._job = None              # {"key", "done", "reply", "error"}
+        self._job = None              # {"key", "done", "reply", "error", "build"}
 
     # -- seams
     def _calc(self):
@@ -104,7 +108,7 @@ class Holder:
             self._job = None
         stat = job["key"][1]
         if job.get("error") or not isinstance(job.get("reply"), dict):
-            return body(stat, FAILED)
+            return body(stat, FAILED, why=refused.why(job["build"]))
         reply = job["reply"]
         if not reply.get("partial") and job["key"][0] == self._hash:
             self._cache[job["key"]] = reply
@@ -135,7 +139,8 @@ class Holder:
                     return body(stat, PENDING)  # one read at a time
                 self._job = job = None  # an unclaimed answer for another key
             if job is None:
-                job = {"key": key, "done": threading.Event(), "reply": None, "error": False}
+                job = {"key": key, "done": threading.Event(), "reply": None, "error": False,
+                       "build": build}
                 self._job = job
                 start = True
             else:
