@@ -688,6 +688,13 @@ class Bridge:
         self._build = None  # last load_build xml, replayed after a crash
         self._raised = False  # raise_gear_quality was sent since that build
         self._items = []  # set_item args since that build
+        # BUILD-NUMBERS-TRUTH: load, swap and read are separate requests on
+        # one process. A caller holds `sequence` over all of its steps, and
+        # `changes` counts every request that changes the loaded build
+        # (counted before it is sent, so a failed one counts too): a caller
+        # whose count is old must load its build again.
+        self.sequence = threading.RLock()
+        self.changes = 0
 
     @classmethod
     def from_component(cls, environ=None, **kw):
@@ -986,7 +993,12 @@ class Bridge:
                         metrics.inc("calc.restart" if attempt == 2 else "calc.start")
                         self._start()
                         if cmd != "load_build":  # a new build replaces it
-                            self._replay(timeout)
+                            try:
+                                self._replay(timeout)
+                            except BridgeError:
+                                # never answer from a half-replayed build
+                                self._stop(kill=True)
+                                raise
                     result = self._send(cmd, args, timeout)
                     _count_call(cmd, "ok", t0)
                     return result
@@ -1014,6 +1026,7 @@ class Bridge:
         if not isinstance(xml, str) or not xml.strip():
             raise ValueError("build xml must be non-empty text")
         with self._lock:
+            self.changes += 1
             result = self.request("load_build", xml=xml)
             self._build = xml
             self._raised = False
@@ -1025,6 +1038,7 @@ class Bridge:
         build to the quality it can still reach (PoB's own rule, the one
         set_item applies to its item). Returns how many items changed."""
         with self._lock:
+            self.changes += 1
             result = self.request("raise_gear_quality")
             self._raised = True
             n = result.get("raised") if isinstance(result, dict) else None
@@ -1039,6 +1053,7 @@ class Bridge:
         if slot:
             args["slot"] = str(slot)
         with self._lock:
+            self.changes += 1
             result = self.request("set_item", **args)
             self._remember(args)
             return result

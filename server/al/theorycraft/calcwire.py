@@ -16,6 +16,7 @@ Inputs are only the user's pasted build XML and hotkey-read item text;
 nothing here touches the game (CLAUDE.md ToS floor).
 """
 
+import contextlib
 import json
 import threading
 import time
@@ -117,15 +118,32 @@ def make_calc(get_bridge):
     and without a swap: an item compared with itself changes nothing. The
     other reads (raw, fit, load_read, load_fit, why) are about the build
     itself and see its gear as it is; a composed XML with no parsed gear
-    (Kindler) is scored as written."""
+    (Kindler) is scored as written.
+
+    The bridge process is shared, so a calc trusts the build it loaded only
+    while the same bridge has changed nothing since (Bridge.changes: another
+    calc's swap, a failed or timed-out load) and holds the bridge's own
+    `sequence` lock from its load to its last read. A step that fails leaves
+    the state dirty, so the next call loads again."""
     lock = threading.Lock()
-    # raised: items raised in the loaded build; None = not asked yet
-    state = {"xml": None, "dirty": True, "raised": None}
+    # raised: items raised in the loaded build; None = not asked yet.
+    # bridge / changes: whose process holds it, and its count at that time
+    state = {"xml": None, "dirty": True, "raised": None, "bridge": None, "changes": None}
+
+    @contextlib.contextmanager
+    def turn(b):
+        with lock, getattr(b, "sequence", None) or contextlib.nullcontext():
+            yield
+
+    def loaded(b, **new):
+        state.update(new, dirty=False, bridge=b, changes=getattr(b, "changes", None))
 
     def load(b, xml, fresh=False):
-        if fresh or state["dirty"] or state["xml"] != xml:
+        if (fresh or state["dirty"] or state["xml"] != xml or state["bridge"] is not b
+                or state["changes"] != getattr(b, "changes", None)):
+            state["dirty"] = True
             b.load_build(xml)
-            state.update(xml=xml, dirty=False, raised=None)
+            loaded(b, xml=xml, raised=None)
 
     def load_as_is(b, xml):
         load(b, xml, fresh=bool(state["raised"]))
@@ -134,14 +152,15 @@ def make_calc(get_bridge):
         load(b, xml, fresh)
         ask = getattr(b, "raise_gear_quality", None)
         if state["raised"] is None and getattr(build, "gear", None) and callable(ask):
-            state["raised"] = ask()
+            state["dirty"] = True
+            loaded(b, raised=ask())
 
     def calc(build, swaps):
         xml = getattr(build, "raw_xml", None)
         if not isinstance(xml, str) or not xml.strip():
             raise OutputError("no build XML")
         b = get_bridge()
-        with lock:
+        with turn(b):
             load_raised(b, build, xml, fresh=bool(swaps))
             for slot, text in (swaps or {}).items():
                 state["dirty"] = True
@@ -160,7 +179,7 @@ def make_calc(get_bridge):
         if not isinstance(xml, str) or not xml.strip():
             raise OutputError("no build XML")
         b = get_bridge()
-        with lock:
+        with turn(b):
             load_as_is(b, xml)
             return dict(b.outputs(keys=list(keys)))
 
@@ -171,7 +190,7 @@ def make_calc(get_bridge):
         if not isinstance(xml, str) or not xml.strip():
             raise OutputError("no build XML")
         b = get_bridge()
-        with lock:
+        with turn(b):
             load_as_is(b, xml)
             return support_fit(b)
 
@@ -183,7 +202,7 @@ def make_calc(get_bridge):
         if not isinstance(xml, str) or not xml.strip():
             raise OutputError("no build XML")
         b = get_bridge()
-        with lock:
+        with turn(b):
             state["dirty"] = True
             b.load_build(xml)
             out = dict(b.outputs(keys=list(keys)))
@@ -206,7 +225,7 @@ def make_calc(get_bridge):
             if only_running and callable(alive) and not alive():
                 raise CalcDown("calc not running")
 
-        with lock:
+        with turn(b):
             up()
             state["dirty"] = True
             b.load_build(xml)
@@ -226,7 +245,7 @@ def make_calc(get_bridge):
         if not isinstance(xml, str) or not xml.strip():
             raise OutputError("no build XML")
         b = get_bridge()
-        with lock:
+        with turn(b):
             load_as_is(b, xml)
             return calc_why(b, stat)
 
