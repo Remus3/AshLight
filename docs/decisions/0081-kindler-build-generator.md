@@ -376,10 +376,11 @@ allows_unique; decision 0115.
   9. The witch plans with a sceptre (Rattling Sceptre, a level 1 base with
      100 Spirit in the pinned PoB data) as her one item, scored the same
      way. Without it her skeletons took 46 of 30 Spirit in Act 2 and 66 of
-     60 in Act 3. The skills now ask for an estimated 133 of 160 Spirit at
-     most. That is UNCONFIRMED until Path of Building runs: the Demon Magus
-     the ascendancy grants, and what it reserves, is not counted. The
-     Skills page names the sceptre at every stage. Planning within quest
+     60 in Act 3. Path of Building at the pin now leaves Spirit at every
+     stage; the least is 32 of 160 in Act 3 (128 reserved). It reserves nothing for the Demon Magus
+     the ascendancy grants: its data marks the skill as reserving but gives
+     no amount, and neither does the tree export, so that cost is unknown.
+     The Skills page names the sceptre at every stage. Planning within quest
      Spirit alone was rejected: from Act 2 on it holds one skeleton skill,
      which is another build.
   10. A gem step names the level the gem works from ("from Lv 31"): the
@@ -403,15 +404,25 @@ allows_unique; decision 0115.
      Act 2. The result key holds the scored stages instead of the band.
   13. A settings export leaves "rules" out: v0.10.0 refuses the whole import
      for a field it does not know. An imported score reads as old.
-- Measured before points 9 and 12, so STALE until the ranking is rerun
-  (pin v0.26.0): 99 class, toggle and level-band rankings, top
-  pick changed in 21, at most 10 candidates. Causes: at levels
-  41 to 50 Spark (139) now passes Arc (119): on tree 1_0 the two are close,
-  and either the stage's gem level or the new third support puts Spark
-  ahead; Mace Strike, Skeletal
-  Warrior and the Act 1 Rain of Arrows left the templates; early minion
-  numbers came from level 20 minions. The numbers compare candidates; they
-  do not say a build is the best one.
+  14. A support swap must not lower the score of the skill it serves; a
+     live test compares both. Lightning Mastery for Lightning Attunement at
+     Acts 5 and 6 failed (Spark 102 against 108, Lightning Arrow 16 against
+     20) and is dropped: Attunement stays to the endgame.
+- Measured (pin v0.26.0, after points 1 to 14): 99 class, toggle and
+  level rankings. The top pick differs from the one before this amendment
+  in 33 and the order in 76; at most 10 candidates; the slowest Generate
+  took 7.2 s of its 60 s. Causes: levels 5, 25, 35 and others now score the
+  stage the player sees (point 12); level 20 gems are gone; at Act 3 Spark
+  (139) passes Arc (119) on tree 1_0; Mace Strike, Skeletal Warrior and the
+  Act 1 Rain of Arrows left the templates; the witch's Sniper passes her
+  Frost Mage from Acts 5 and 6 on. The numbers compare candidates; they do
+  not say a build is the best one.
+- Left as authored although Path of Building scores it lower: Multishot I
+  on Spark and Lightning Arrow (Spark 197 without, 102 with, at Acts 5 and
+  6 with the old supports), and the ranger's Act 3 swap of Rain of Arrows
+  (48 if kept) for Tornado Shot (10). The score is for one target, and
+  whether to change these skills is a plan choice (rows
+  KINDLER-MULTISHOT-SCORE and KINDLER-RANGER-RAIN).
 - Alternatives: move the pin instead (rejected: pin ruling 2026-12-23, and
   it would fix point 1 only); PoB's gem level guess for the character
   (rejected: it is a GUI default, not applied to a loaded gem); compose

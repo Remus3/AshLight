@@ -312,6 +312,8 @@ async function main() {
   out.passives = { prevented: !!kev.prevented, focus: doc.activeElement && doc.activeElement.getAttribute("id"),
     body: bodyView(doc), creditHidden: $(doc, "kindler-plan-credit").hidden };
   K.stage(1);
+  out.ascFirst = bodyView(doc).heads;
+  K.part(1);
   out.asc = bodyView(doc);
   K.planPage("skills");
 
@@ -405,7 +407,8 @@ async function main() {
     fire(pn, "click");
   }
   out.parts = { seen: seen, focus: doc.activeElement === pn, cut: K.parts([{ head: "A", rows: 1 },
-    { para: "x", rows: 9 }, { head: "B", rows: 1 }, { li: 1, rows: 1 }]).map((p) => p.length) };
+    { para: "x", rows: 9 }, { head: "B", rows: 1 }, { li: 1, rows: 1 }]).map((p) => p.length),
+    room: K.parts([{ para: "x", rows: 9 }, { li: 1, rows: 1 }], 9).length };
   // 12. the endgame stage shows the respec advice from the levelling spec
   const nd = (id, name) => ({ id: id, name: name });
   const eg = { template: "eg", label: "Eg", stages: [{ id: "end", label: "Endgame", kind: "endgame",
@@ -564,7 +567,9 @@ def test_item_focus_and_passive_pages(run, fx):
     nxt = fx["plan"]["stages"][at + 1]
     nth = ["first", "second", "third", "fourth"][nxt["ascendancy"]["trial"] - 1]
     assert "After your %s Ascendancy trial:" % nth in run["asc"]["text"]
-    assert run["asc"]["heads"] == ["Ascendancy"]
+    # the heading, its trial line and its passives share the second part
+    assert run["ascFirst"] == [] and run["asc"]["heads"] == ["Ascendancy"]
+    assert run["asc"]["lists"] == [len(nxt["ascendancy"]["nodes"])]
     # no score digits anywhere: names and plan counts only, never DPS / EHP
     assert "DPS" not in run["asc"]["text"] and "EHP" not in it["body"]["text"]
 
@@ -630,6 +635,7 @@ def test_a_long_stage_pages_in_card_parts(run):
     assert run["parts"]["focus"] is True
     # the cut keeps a heading with the row after it
     assert run["parts"]["cut"] == [2, 2]
+    assert run["parts"]["room"] == 2  # one row kept for the note under the page
 
 
 def test_the_skills_page_names_the_sceptre_and_the_attribute_gap(run):

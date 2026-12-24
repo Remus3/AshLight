@@ -168,3 +168,29 @@ def test_live_every_stage_uses_its_act_settings_and_fitting_supports(warm_bridge
                 assert raw["FireResist"] == 0 and 0 <= raw["Spirit"] - spirit <= 1, (where, raw)
             left = calc.raw(kindler._Xml(xml), ["SpiritUnreserved"])["SpiritUnreserved"]
             assert left >= 0, (where, left)
+
+
+@LIVE_CALC
+@pytest.mark.slow  # two PoB builds per support swap (TEST-SLOW-BUDGET)
+def test_live_a_support_swap_does_not_lower_the_skill_it_serves(warm_bridge):
+    """KINDLER-TRUTH: where a plan swaps one support for another, the skill
+    scores at least what it would with the old one kept."""
+    inputs = kindler.Sources().inputs()
+    if inputs["tree"] is None or not inputs["view"]["templates"]:
+        pytest.skip("cached tree export or template table absent")
+    calc = calcwire.make_calc(lambda: warm_bridge)
+    for t in inputs["view"]["templates"]:
+        ids, known = kindler.tree_ids(inputs["tree"], t), {}
+        for si, st in enumerate(t["stages"]):
+            for g in (g for g in st["gems"] if g["action"] == "swap" and g["for"] in known):
+                for vi, sk in enumerate(st["skills"]):
+                    at = [s["name"] for s in sk["supports"]]
+                    if g["name"] not in at:
+                        continue
+                    old = copy.deepcopy(t)
+                    old["stages"][si]["skills"][vi]["supports"][at.index(g["name"])] = \
+                        known[g["for"]]
+                    new_dps, old_dps = (kindler.score_xml(calc, kindler.compose_xml(
+                        x, si, vi, ids))["dps"] for x in (t, old))
+                    assert new_dps >= old_dps, (t["id"], st["id"], sk["gem"]["name"], g)
+            known.update({s["name"]: s for sk in st["skills"] for s in sk["supports"]})
