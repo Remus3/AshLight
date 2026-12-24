@@ -31,7 +31,8 @@ Passives page names the pick (decision 0081 amendment 2026-12-24).
 - A passive too long for its prefix drops the prefix:
   `Accuracy and Attack Damage`. Beside a gem, a name still too long is cut
   at a word: `Energy Shield and Mana...`. When another passive of the tree
-  reads the same once cut, the line is `Passive: see Next up` (SEE).
+  reads the same once cut, or its whole name is the cut text without the
+  "...", the line is `Passive: see Next up` (SEE).
 - One gem whose cut AshLight only infers reads `Check: {name}` (decision
   0094), cut the same way.
 - Non-ASCII characters of a name are dropped.

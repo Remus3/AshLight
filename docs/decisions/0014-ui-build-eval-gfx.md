@@ -231,6 +231,13 @@ lines are too short for real names" was met before the merge). It replaces
   line, 49 of the 210 read like another (10 pairs when cut at the letter).
   In the four Kindler plans 13 of 276 passives pass 26 characters, 6 of them
   in the spark sorceress plan; none of the 13 is doubtful.
+- LEVEL-CARD-CUT-TWIN (same day): a cut that is another passive's whole
+  name ("Armour and Evasion..." beside "Armour and Evasion") counts as
+  reading the same, so that line is `Passive: see Next up` too. Measured on
+  the cached tree export: 12 more names, none among those doubtful before.
+  The Kindler plans hold one of them, "Projectile Damage against Enemies at
+  Distance" (ranger lightning arrow), so "none of the 13" above is the count
+  before this rule and before the endgame stages.
 - Rejected: naming the stat instead. Only 39 of the 208 have a stat line
   of 26 characters or less, and many give two stats, so one is half true.
 
