@@ -99,7 +99,8 @@ def test_item_key_row_last_press_age_and_outcome(tmp_path):
         f"Pressed at {_clock(t)} (15 min ago).")
     assert explain.press_row(f["explain_press"], t + 3 * 3600 + 5)["detail"].startswith(
         f"Pressed at {_clock(t)} (3 h ago).")
-    want = {"build": "pass", "unscored": "note", "not_item": "note", "empty": "note", "error": "fail"}
+    want = {"build": "pass", "build_failed": "note", "unscored": "note", "not_item": "note",
+            "empty": "note", "error": "fail"}
     for outcome, status in want.items():
         metrics.emit("press", outcome=outcome, ms=1.0)
         row = explain.press_row(explain.last("press"), time.time())
@@ -166,6 +167,22 @@ def test_press_row_verdict_comes_from_the_card(real_core):
     core.builds.load_code(codec.encode(EVAL_BUILD_XML))
     assert _press_detail(core, RARE_GLOVES) == (
         "pass", "The item was checked. Verdict: Upgrade.")
+
+
+def test_press_row_tells_a_loaded_link_from_a_failed_one(real_core, monkeypatch):
+    """PRESS-BUILD-LOAD-FAILED: a share link that did not load never reads
+    as a loaded build."""
+    from server.al.theorycraft import codec
+    from tc_fixtures import MINIMAL_XML
+    core = real_core
+    link = "https://pobb.in/Zzq1"
+    assert _press_detail(core, link) == (  # web data is off
+        "note", "AshLight couldn't load a build from the copied share link. "
+        "The Last item card under Build and items says why.")
+    monkeypatch.setattr(core, "load_share_url", lambda text: core.builds.load_code(
+        codec.encode(MINIMAL_XML)))
+    assert _press_detail(core, link) == (
+        "pass", "A build was loaded from the copied text.")
 
 
 def test_copy_order_words_agree():

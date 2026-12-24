@@ -33,6 +33,9 @@ PRESS_DETAIL = "Pressed at {clock} ({age}). {text}"
 PRESS_WORDS = {
     "item": ("pass", "The item was checked."),
     "build": ("pass", "A build was loaded from the copied text."),
+    "build_failed": ("note", "AshLight couldn't load a build from the copied "
+                     "share link. The Last item card under Build and items "
+                     "says why."),
     "unscored": ("note", "AshLight couldn't score what was copied. The item "
                  "card says why."),
     "not_item": ("note", "The clipboard did not hold an item. Hover an item, press "
