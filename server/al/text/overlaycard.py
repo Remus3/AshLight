@@ -127,6 +127,10 @@ MOMENT_CARD_S = 12
 # CARD-LINE-LIMIT-FLIP; a two-digit gap is the longest element).
 BONUS_TEXT = "Bonus: {text}"
 NEXT_TEXT = "Next: {zone}"
+# TOWN-CARD-FIX: a town's next zone, on line 3 under the furthest zone the
+# character entered (entered, maybe not finished)
+AFTER_LEAD = "After {zone}:"
+AFTER_LAST = "After your furthest zone:"
 CLEAR_LINE = "{n} {lv} under: clear it"
 PUSH_LINE = "{n} {lv} over: move on"
 FIT_LINE = "Your level fits this zone"
@@ -175,13 +179,24 @@ def zone_lines(guide):
     """(head, line2, line3) of the zone card for a zoneguide.view() dict,
     or None (not a campaign zone, no short, or nothing to add to the short:
     a card that repeats its first line only is not worth the slot). Every
-    line is at most CARD_LINE; an empty line 2 takes line 3's text."""
+    line is at most CARD_LINE; an empty line 2 takes line 3's text. In a
+    town whose short already names the next zone, the head is the town's
+    name; once a zone past the town was entered the card is the town's
+    name, "After <zone>:" and the next zone (TOWN-CARD-FIX)."""
     if not isinstance(guide, dict) or guide.get("kind") != "campaign":
         return None
+    after, nxt = guide.get("after"), guide.get("next")
+    if guide.get("town") is True and after and nxt:
+        lead = AFTER_LEAD.format(zone=after)
+        return (clip(guide["zone"]), lead if len(lead) <= CARD_LINE else AFTER_LAST,
+                clip(nxt))
     head = guide.get("short")
     if not isinstance(head, str) or not head.strip():
         return None
     head = head.strip()
+    if (guide.get("town") is True and isinstance(guide.get("next"), str)
+            and _plain(guide["next"]) in _plain(head)):
+        head = guide["zone"]
     said = _plain(head)
     optional = guide.get("optional") or ()
     first = optional[0] if optional and isinstance(optional[0], dict) else {}
