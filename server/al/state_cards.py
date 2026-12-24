@@ -34,6 +34,8 @@ class CardsMixin:
         # switch hides and restores a card with no new press. The core sets
         # the player's choice; a bare state shows what it is given.
         self.trade_links = True
+        # False in a copy that asks poe.ninja for nothing (decision 0072)
+        self.price_source = True
         self._eval_full = None
         self._price_full = None
         self.build_info = None
@@ -56,6 +58,8 @@ class CardsMixin:
                                                   self._card_time(PRICE_CARD_S)))
                       if self.price else None),
             "build": dict(self.build_info) if self.build_info else None,
+            # no price can come: the item card says nothing about one
+            "prices_off": not self.trade_links and not self.price_source,
             "build_alert": alert,
             "upgrades": self._upgrades_view(),
         }

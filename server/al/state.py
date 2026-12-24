@@ -781,6 +781,7 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
                 "game_idle": idle["game_idle"],
                 "eval": cards["eval"],
                 "price": cards["price"],
+                "prices_off": cards["prices_off"],
                 # The one overlay card chosen at this moment (decision 0016),
                 # by the card-slot holder order (OVL-CARD-SLOT)
                 "card": self.overlay.card(self, now, alert),

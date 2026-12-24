@@ -30,7 +30,9 @@ a new or changed itemcheck template is edited here, not in design 0001.
   names no item: the item line is empty, never `Unnamed item`, the
   price card head is `Price check`, and the Play card's price row reads
   `No price for this check` instead of repeating the card's words
-  (RUN-NO-DEAD-ENDS, research 0042 F20 d);
+  (RUN-NO-DEAD-ENDS, research 0042 F20 d); the row stays empty while trade
+  links are off in an installed copy, which has no price source
+  (TRADE-LINKS-OPT-IN, decision 0017 amendment 2026-12-24);
   a press that held a copied build (TC-PRESS-BUILD) is a status card:
   word and head `Build loaded` (edge tone note, never colour alone),
   line 2 `<ascendancy or class>, level <n>`, line 3 `Item checks use it

@@ -339,6 +339,7 @@ class Core:
                                        league=self.configured_league, fetch=web_fetch,
                                        contact=self.effective_contact,
                                        book=pricebook.PriceBook(rates_dir))
+        self.state.price_source = not self.rates.release_blocked()
         # REL-UPDATE-WIRE (decision 0065, decision 0013 amendment
         # 2026-11-21): the daily release check, only while web data is on
         # and the opt-in wording that names it is acknowledged

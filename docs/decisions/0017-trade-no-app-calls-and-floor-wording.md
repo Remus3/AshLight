@@ -97,6 +97,10 @@ so do the player's own saved searches. On gives today's output back at once.
 - A price card that held only the trade search is no card (the overlay then
   shows the item check). With a poe.ninja price it gets status "price"
   (decision 0016 amendment 2026-12-24).
+- An installed copy has no price source (decision 0072): with trade links off
+  its item card says nothing about a price (the row is empty) and the overlay
+  neither; the Checks row says once "Prices: not in this version." A copy
+  that can fetch prices keeps "No price for this check".
 - The setting is on the settings allow-list (decision 0036), so a backup
   carries it; an import may turn it on, because it makes no request. It
   never changes web data (decision 0013). GET / POST /api/trade-links are

@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from server.al import http as al_http
-from server.al import jsonfile, playcards, settingsio, upgrade
+from server.al import jsonfile, ninja, playcards, settingsio, upgrade
 from server.al.core import Core
 from server.al.plug import tradelinks
 from server.al.state import SessionState
@@ -344,3 +344,62 @@ def test_checks_names_the_switch_only_while_it_is_off(core):
     assert "Show trade links" in row["detail"] and "Appearance and tools" in row["detail"]
     core.set_trade_links(True)
     assert tradelinks.rows(tradelinks.facts(core, 0.0), 0.0) is None
+
+
+# -- no price line where the copy has no price source (review F6) -------------
+
+EMPTY = {"value": "", "source": ""}
+
+
+@pytest.mark.parametrize("installed,links,line", [
+    (True, False, ""),
+    (True, True, None),                       # the trade link's own words
+    (False, False, playcards.NO_PRICE),       # a source exists: no match
+])
+def test_the_price_line_of_a_check(tmp_path, monkeypatch, installed, links, line):
+    from server.al.theorycraft import codec
+    monkeypatch.setattr(ninja.RatesClient, "release_blocked", lambda self: installed)
+    c = _core(tmp_path, {"trade_links": links})
+    try:
+        c.builds.load_code(codec.encode(EVAL_BUILD_XML))
+        c.eval_press(RARE_GLOVES)
+        snap = c.state.snapshot()
+        item = snap["play"]["item"]
+        if line is None:
+            assert item["price"]["value"] == "Trade link ready" and item["links"]
+        else:
+            assert item["price"] == {"value": line, "source": ""} and not item["links"]
+            assert snap["price"] is None
+            assert "No price" not in json.dumps(snap["card"])  # nor on the overlay
+    finally:
+        c.close()
+
+
+def test_the_switch_moves_the_price_line_at_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(ninja.RatesClient, "release_blocked", lambda self: True)
+    c = _core(tmp_path)
+    try:
+        c.eval_press(RARE_GLOVES)
+        assert c.state.snapshot()["play"]["item"]["price"] == EMPTY
+        c.eval_press("not an item at all")
+        assert c.state.snapshot()["play"]["item"]["price"] == EMPTY
+        c.set_trade_links(True)
+        assert c.state.snapshot()["play"]["item"]["price"]["value"]
+    finally:
+        c.close()
+
+
+def test_a_price_that_is_there_still_shows(core):
+    core.state.price_source = False
+    core.state.set_price(_card(ninja=NINJA, ninja_url=PAGE), at=time.time())
+    price = core.state.snapshot()["play"]["item"]["price"]
+    assert price["value"] and price["value"] != playcards.NO_PRICE
+
+
+def test_checks_says_once_that_this_copy_has_no_prices(core):
+    core.state.price_source = False
+    row = tradelinks.rows(tradelinks.facts(core, 0.0), 0.0)
+    assert row["detail"] == tradelinks.OFF_TEXT_NO_PRICES
+    assert "Prices: not in this version." in row["detail"]
+    core.state.price_source = True
+    assert tradelinks.rows(tradelinks.facts(core, 0.0), 0.0)["detail"] == tradelinks.OFF_TEXT

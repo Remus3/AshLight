@@ -13,11 +13,15 @@ row names the switch while it is off, so a player who used the links before
 it existed finds it.
 """
 
+from ..text.setup import PRICES_INSTALLED
+
 ORDER = 105  # after charpin (100)
 ROW_ID = "trade_links"
 LABEL = "Trade links"
 OFF_TEXT = ("Off. To open trade searches for your items, tick Show trade links under "
             "Settings, Appearance and tools.")
+# a copy with no price source (decision 0072) says so here, once
+OFF_TEXT_NO_PRICES = f"{OFF_TEXT} {PRICES_INSTALLED}."
 SAVE_FAILED = "AshLight couldn't save that choice."
 BAD_BODY = "Send trade_links as true or false."
 
@@ -27,13 +31,14 @@ def attach(core):
 
 
 def facts(core, now):
-    return {ROW_ID: core.state.trade_links}
+    return {ROW_ID: core.state.trade_links, "price_source": core.state.price_source}
 
 
 def rows(f, now):
     if f.get(ROW_ID) is not False:
         return None
-    return {"id": ROW_ID, "label": LABEL, "status": "off", "detail": OFF_TEXT}
+    detail = OFF_TEXT_NO_PRICES if f.get("price_source") is False else OFF_TEXT
+    return {"id": ROW_ID, "label": LABEL, "status": "off", "detail": detail}
 
 
 def get_links(req, query, extra):
