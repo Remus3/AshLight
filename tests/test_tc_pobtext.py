@@ -697,3 +697,34 @@ def test_level_curve_needs_every_pinned_file(tmp_path):
     assert pobtext.load_level_curve(tmp_path, pins) == {}
     other = dict(pins, pob2={"archive_sha256": "b" * 64, "top_dir": "x"})
     assert pobtext.load_level_curve(tmp_path, other) == {}
+
+
+def test_level_curve_is_read_when_the_files_arrive_later(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    pins = _level_checkout(src)
+    file = tmp_path / "pins.json"
+    file.write_text(json.dumps(pins), encoding="ascii")
+    root = tmp_path / "checkout"
+    levels = pobtext.GemLevels(pins_path=file, root=root)
+    assert levels.get() == {}
+    for rel in (*pobtext.SKILL_LEVELS, pobtext.MARKER):      # the marker last
+        assert levels.get() == {}, rel
+        dst = root / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes((src / rel).read_bytes())
+    got = levels.get()
+    assert got[5] == 14 and levels.get() is got
+
+
+def test_an_absent_checkout_is_loaded_once_until_a_file_changes(tmp_path):
+    calls = []
+
+    class Counted(pobtext.GemLevels):
+        LOAD = staticmethod(lambda root, pins: calls.append(1) or {})
+    file = tmp_path / "pins.json"
+    file.write_text(json.dumps({"pob2": {}, "pob2_files": {}}), encoding="ascii")
+    levels = Counted(pins_path=file, root=tmp_path)
+    for _ in range(5):
+        assert levels.get() == {}
+    assert len(calls) == 1

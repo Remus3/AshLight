@@ -5,7 +5,7 @@ Support or Spirit Gem of level N it names the loaded build's gems of that
 kind that a level N cut can make and that the build does not show as
 socketed at that level yet (theorycraft/gemadvice.py: the press's own
 text, the build's gems, the cached gems snapshot). The build is the
-Kindler stage the Progression view shows while a plan is its source (ctx
+Kindler stage the character is at while a plan is in use (ctx
 "plan_gems", a callable the plug server/al/plug/gemadvice.py adds; a plan
 in use is also composed into ctx "build", whose level 20 gems are for
 scoring and not sockets), else the pasted PoB build. No

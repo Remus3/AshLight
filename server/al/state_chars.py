@@ -124,6 +124,34 @@ class CharsMixin:
         # line: a brand-new character's run starts there, not at its first
         # level-up (decision 0038).
         self._first_gen_at = None
+        # TOWN-CARD-FIX (decision 0038 amendment 2026-12-23): doubt is True
+        # from a login that may be another character until that character's
+        # first level-up or death; the zones entered meanwhile stay unnamed.
+        # new: that login was a relog or began in the first zone.
+        self._visits_doubt = False
+        self._visits_new = False
+
+    def _visits_login(self, new):
+        """A login whose character the log does not name. `new`: a relog, or
+        the first zone right after a login. Else (a game start) it is in
+        doubt only when another character is known. True when in doubt. A
+        configured character is never in doubt. Caller holds the lock."""
+        if self.character_fixed:
+            return False
+        self._visits_new = self._visits_new or new
+        if new or self._visits_doubt or self._other_visits():
+            self._visits_doubt = True
+            self.visits.drop_unnamed()
+        return self._visits_doubt
+
+    def _other_visits(self):
+        return any(n and n != self.character for n in self.visits.by_name)
+
+    def _visits_settle(self):
+        """The current character is known to be the one playing: the unnamed
+        zones are its own. Caller holds the lock."""
+        self._visits_doubt = self._visits_new = False
+        self.visits.claim(self.character)
 
     def _view_chars(self, now):
         """Caller holds the lock. The snapshot's character keys."""
@@ -261,6 +289,7 @@ class CharsMixin:
                 elif name != self.character:
                     self._switch(name, self._clock())
                 self.character_fixed = True
+                self._visits_settle()
             self.version += 1
             return True
 
@@ -327,6 +356,9 @@ class CharsMixin:
                       if isinstance(e.get("at"), (int, float))), None)
         if run_start_known and first is not None:
             tmp.apply({"type": "log_opened", "recv_ts": first})
+        # the seeded name is the run's last one, so the zones before the
+        # first name line stay unnamed until a line names their character
+        tmp._visits_doubt = True
         for e in events:
             if e.get("type") in self._REPLAY_TYPES and isinstance(e.get("at"), (int, float)):
                 tmp.apply(dict(e, recv_ts=e["at"]))
@@ -337,6 +369,7 @@ class CharsMixin:
                   if e.get("type") in ("player_joined_area", "player_left_area")
                   and e.get("character")}
         self._others = set(list(tmp._others | joined)[:MAX_OTHERS])
+        self._restore_visits(tmp, joined)
         if tmp.character is not None and tmp.character in joined:
             self.character = None
             self.char_class = self.level = None
@@ -351,3 +384,20 @@ class CharsMixin:
         for f in ("char_class", "level", "level_ups", "deaths"):
             setattr(self, f, getattr(tmp, f))
         self.pace = pace_mod.Pace()
+
+    def _restore_visits(self, tmp, joined):
+        """TOWN-CARD-FIX: take the replayed run's zones, each login's under
+        its own character. The last login's stay unnamed while its character
+        is in doubt by the live rule (_visits_login). Another player's name
+        (`joined`) never gets any. Caller holds the lock."""
+        for name, zones in tmp.visits.by_name.items():
+            self.visits.of("" if name in joined else name).merge(zones)
+        self.visits.version += 1
+        if not tmp._visits_doubt:
+            return
+        name = tmp.character
+        self._visits_new = tmp._visits_new
+        self._visits_doubt = name not in joined and (
+            tmp._visits_new or any(n and n != name for n in self.visits.by_name))
+        if name and name not in joined and not self._visits_doubt:
+            self.visits.claim(name)

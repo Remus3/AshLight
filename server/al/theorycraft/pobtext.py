@@ -710,7 +710,9 @@ class WhereFound:
 class GemVariants:
     """KINDLER-GEM-VARIANT: load_gem_variants of the pinned checkout, read
     once per pin (the pins file re-read only when its mtime changes), {}
-    while it cannot be read. Same arguments as WhereFound. RELS are the
+    while it cannot be read; an empty answer is read again once a file or
+    the checkout marker changes (setup may add them later). Same arguments
+    as WhereFound. RELS are the
     pob2_files entries whose pins key the cache, LOAD the loader."""
 
     RELS = (GEMS,)
@@ -724,6 +726,24 @@ class GemVariants:
         self._stamp = None
         self._pin_key = None
         self._index = {}
+        self._from = None    # (root, pins) of the last load
+        self._seen = None    # the files' stats when an empty answer was read
+
+    def _stats(self):
+        out = []
+        for rel in (MARKER, *self.RELS):
+            try:
+                st = Path(self._from[0], rel).stat()
+                out.append((st.st_mtime_ns, st.st_size))
+            except OSError:
+                out.append(None)
+        return out
+
+    def _load(self):
+        """Read the files; the stats are taken first, so a file that lands
+        during the read is seen as a change next time."""
+        self._seen = self._stats()
+        self._index = self.LOAD(*self._from)
 
     def get(self):
         with self._lock:
@@ -732,6 +752,8 @@ class GemVariants:
             except OSError:
                 stamp = None
             if stamp == self._stamp:
+                if not self._index and self._from and self._stats() != self._seen:
+                    self._load()
                 return self._index
             self._stamp = stamp
             try:
@@ -739,7 +761,7 @@ class GemVariants:
             except (OSError, ValueError):
                 pins = None
             if not isinstance(pins, dict):
-                self._pin_key, self._index = None, {}
+                self._pin_key, self._index, self._from = None, {}, None
                 return self._index
             files = pins.get("pob2_files")
             pin_key = (json.dumps(pins.get("pob2"), sort_keys=True),
@@ -747,7 +769,10 @@ class GemVariants:
                                   if isinstance(files, dict) else None, sort_keys=True))
             if pin_key != self._pin_key:
                 root = self.root or checkout_root(pins, self.environ)
-                self._index = self.LOAD(root, pins) if root else {}
+                self._from = (root, pins) if root else None
+                self._index = {}
+                if root:
+                    self._load()
                 self._pin_key = pin_key
             return self._index
 

@@ -30,6 +30,12 @@ stage of the Kindler plan in use), the level Path of Building's.
   only infers (decision 0094) reads `Check: {name}` (CHECK_LINE). Names
   are the plan's own, non-ASCII characters dropped; a line is clipped with
   "..." at 26 characters.
+- A Kindler stage that brings gems whose level has already passed: card
+  line 1 `New plan stage: 1 gem` (HEAD_STAGE_ONE) or
+  `New plan stage: {n} gems` (HEAD_STAGE_MANY), lines 2 and 3 as above, and
+  the row
+  `Your plan's new stage adds {names}, already open at level {level}; attributes are not checked.`
+  (ROW_STAGE).
 - Recent events row, the card's dashboard twin:
   `Level {level} opens your plan's {names}; attributes are not checked.`
   (ROW_TEXT). An inferred gem reads `{name} (check in game)` (ROW_CHECK).
@@ -45,8 +51,7 @@ stage of the Kindler plan in use), the level Path of Building's.
   and `Level {level} may open {name} (+{n}): check in game`
   (STEP_CHECK_MORE, also when a counted gem is inferred).
 - The Progression view's note, after any other note: without the
-  calc component `Gem levels need the calc.` (NEED_CALC); with it, for a
-  pasted build,
+  calc component `Gem levels need the calc.` (NEED_CALC); with it,
   `Gem levels: Path of Building. Attributes are not checked.` (LEVELS_FROM).
-  Its gem rows then read "level 14", never "ready"; an inferred gem stays
-  "unchecked".
+  A pasted build's gem rows then read "from Lv 14", never "ready"; an
+  inferred gem stays "unchecked".

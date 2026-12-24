@@ -2,8 +2,8 @@
 the gem card through the plug seam (decision 0056).
 
 A core tick keeps the state's gem names and gem table current. The names are
-the active build source's: the current stage of a Kindler plan while the
-Progression view shows one, else the loaded build's enabled gems. The table
+the active build source's: the current stage of the Kindler plan the
+character has in use, else the loaded build's enabled gems. The table
 is the cached repoe-fork gems.json beside the core's base item list
 (DATA-GEMS-SNAP, decision 0009; re-read only on a stat change, last good copy
 kept) with each gem's character level from the pinned PoB skill files
@@ -19,7 +19,7 @@ anywhere.
 from .. import gemunlock
 from ..theorycraft import gemadvice, pobtext
 
-ORDER = 100
+ORDER = 122  # after plug/progression.py (120): its tick reads the pass's own model
 TICK = "gem_unlock"
 
 
@@ -62,25 +62,30 @@ class Feeder:
                            if tab else None)
         return self._index[1]
 
-    def names(self):
-        """The active build source's gem names."""
+    def plan(self):
+        """(gem names, the character the plan belongs to, (plan key, stage
+        index) of a Kindler plan or None), or None while the Progression
+        model is still another character's. A Kindler plan counts only while
+        that character has it in use (ruling 11, decision 0096)."""
+        builds = self.core.builds
+        who = getattr(builds, "character", gemunlock.ANY)
         holder = getattr(self.core, "progression", None)
-        model = holder.get() if holder is not None else None
+        model, owner, stage, in_use = (holder.shown() if holder is not None
+                                       else (None, who, None, False))
+        if owner != who:
+            return None
         if isinstance(model, dict) and model.get("source") == "kindler":
-            return gemunlock.plan_gems(model.get("skills"))
-        return gemunlock.build_gems(getattr(self.core.builds, "build", None))
-
-    def on_build(self, build):
-        self.core.state.set_gem_unlock(gems=gemunlock.build_gems(build))
+            return (gemunlock.plan_gems(model.get("skills")) if in_use else []), who, stage
+        return gemunlock.build_gems(getattr(builds, "build", None)), who, None
 
     def tick(self):
-        names = self.names()
-        self.core.state.set_gem_unlock(gems=names, index=self.table() if names else None)
+        got = self.plan()
+        if got is not None:
+            names, owner, stage = got
+            self.core.state.set_gem_unlock(gems=names, index=self.table() if names else None,
+                                           owner=owner, stage=stage)
 
 
 def attach(core):
-    feeder = Feeder(core)
-    core.gem_unlock = feeder
-    core.builds.add_listener(feeder.on_build)
-    feeder.on_build(core.builds.build)
-    core.add_tick(TICK, feeder.tick)
+    core.gem_unlock = Feeder(core)
+    core.add_tick(TICK, core.gem_unlock.tick)

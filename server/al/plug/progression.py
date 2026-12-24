@@ -43,11 +43,13 @@ itself). Nothing is sent to the game or anywhere else.
 import threading
 import time
 
+from ..gemunlock import ANY
 from ..text.gemunlock import LEVELS_FROM, NEED_CALC
 from ..theorycraft import kindlerplan, progression
 
 ORDER = 120  # after plug/kindler.py (ORDER 110) made core.kindler
 FULL_EVERY_S = 2.0
+PLACED_BY = (kindlerplan.BY_ZONE, kindlerplan.BY_ACT, kindlerplan.BY_AREA_LEVEL)
 
 
 def _specfollow():
@@ -86,6 +88,9 @@ class Holder:
         self.core = core
         self.clock = clock
         self.model = None
+        self._owner = None   # the character the model was made for
+        self._stage = None   # (plan key, stage index) of a Kindler model
+        self._in_use = False  # that plan is the one this character put in use
         self._quick = None
         self._sig = None
         self._next_full = 0.0
@@ -165,18 +170,24 @@ class Holder:
         plan, _focus = planner.plan(doc, busy=True)
         if plan is None:
             return None
-        stage = None
+        stage, placed = None, False
         if tab[2]:
-            cur = kindlerplan.current_stage(plan, kindlerplan.here_of(self.core.state))
+            here = kindlerplan.here_of(self.core.state)
+            cur = kindlerplan.current_stage(plan, here)
             stage = cur["stage"] if cur else None
-        return {"plan": plan, "stage": stage, "label": tab[1]}
+            # placed by where the player is, not by the character level alone
+            # (the login screen) or a hideout's own area level
+            placed = bool(cur and cur["by"] in PLACED_BY
+                          and "hideout" not in (here["area_id"] or "").lower())
+        return {"plan": plan, "stage": stage, "label": tab[1], "placed": placed}
 
     # -- the tick
     def tick(self):
         st = getattr(self.core, "state", None)
         build = self._build()
+        owner = getattr(getattr(self.core, "builds", None), "character", ANY)
         quick = (id(build), getattr(st, "level", None), getattr(st, "area_id", None),
-                 getattr(st, "zone", None))
+                 getattr(st, "zone", None), owner)
         now = self.clock()
         if quick == self._quick and now < self._next_full:
             return False
@@ -204,23 +215,27 @@ class Holder:
         if sig == self._sig:
             return False
         self._sig = sig
+        plan = self._kindler(tab)
         model = progression.build_model(
             build=build, tree=tree, level=quick[1], area_id=quick[2], zone=quick[3],
-            guide=guide, kindler=self._kindler(tab), gems=gems,
+            guide=guide, kindler=plan, gems=gems,
             picker=spec_picker(self.core), prev=self.model, kinds=self._kinds())
-        said = (NEED_CALC if no_levels
-                else LEVELS_FROM if levels and model["source"] == "pob" else None)
+        said = NEED_CALC if no_levels else LEVELS_FROM if levels else None
         if levels and model["source"] == "pob":
-            # only the level is known, never the attributes: "level 14", not "ready"
+            # only the level is known, never the attributes: "from Lv 14", not "ready"
             for row in model["skills"]:
                 for g in [row] + row["supports"]:
                     g["ready"] = False
             progression._lines(model["skills"])
-        if said and model["skills"]:
+        if said and model["skills"] and said not in model["note"]:
             model["note"] = (model["note"] + " " + said).strip()
             model["key"] = progression.digest(model)
         with self._lock:
             self.model = model
+            self._owner = owner
+            self._in_use = chosen is not None
+            self._stage = ((tab[0], tab[3]), plan["stage"]) if (
+                chosen is not None and plan and plan.get("placed")) else None
             self._last_tree = tree
             self._full = None
         # with nothing to show the snapshot gets no "progression" key at
@@ -234,6 +249,14 @@ class Holder:
     def get(self):
         with self._lock:
             return self.model
+
+    def shown(self):
+        """(model, the character it was made for, (plan key, stage index) or
+        None, True when its Kindler plan is the one that character put in
+        use): what plug/gemunlock.py announces from. With no build the view
+        shows the first generated plan, whoever made it: never announced."""
+        with self._lock:
+            return self.model, self._owner, self._stage, self._in_use
 
     def full(self):
         """TREE-INTERACTIVE: the whole main tree for the last model

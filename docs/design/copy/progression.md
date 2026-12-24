@@ -14,6 +14,9 @@ test_the_copy_sheet_lists_every_template).
 - `From your pasted build`
 - `From your pasted build, tree {title}` (a build with more than one tree)
 - `From Kindler tab {label}`
+- `Kindler tab {label}, not in use for this character` (a generated plan the
+  character being played has not put in use: no level, no steps, and Play
+  shows none of it)
 - `No build yet. Paste one on Build and items.`
 - `Passive tree data isn't on this computer yet. Turn on web data in Settings, Reading and web data.`
 - `This build's passives don't match the saved tree data. Paste the build again.`
@@ -36,13 +39,15 @@ test_the_copy_sheet_lists_every_template).
 - Empty, a pasted build with one tree (decision 0097: one tree holds no
   order by level, so AshLight orders nothing):
   `Your build has one tree, with no order by level.`
+- Empty, a Kindler plan not in use for this character (Progression page only):
+  `To follow this plan with this character, open its Kindler tab and pick Use this plan for Play.`
 
 The zone's bonus is never a step: Right now on Play says it, and the Points
 list names the act's zones with a book.
 
 ## Notables of a one-tree build (server; beside the picture, not a step)
 
-A to Z, 3 names, main tree only. No word may suggest an order or a choice
+A to Z, at most 3 names and fewer past 116 characters, main tree only. No word may suggest an order or a choice
 (no "next", "first", "take any"), and none may say what is taken.
 
 - `Your build's notables, in no order: {names} and {n} more.`
@@ -85,8 +90,8 @@ Shown in place of the ascendancy drawing when there is nothing to draw
 
 ## Gem rows (server)
 
-- Timing: `ready`, `level {level}`, `unchecked` (no known level). A level
-  from the calc component's files reads `level {level}` even when it is
+- Timing: `ready`, `from Lv {level}` (the character level), `unchecked` (no known
+  level). A level from the calc component's files reads `from Lv {level}` even when it is
   met, because attributes are not checked; a Kindler plan's rows read the
   same way, with the note `Gem levels: Path of Building. Attributes are not
   checked.` (docs/design/copy/gemunlock.md). With the PoB gem level

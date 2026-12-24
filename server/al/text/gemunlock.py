@@ -23,6 +23,11 @@ MORE_CHECK = "and {n} more (check in game)"  # the row, an inferred gem among th
 CHECK_LINE = "Check: {name}"  # an inferred gem on the card
 ROW_TEXT = "Level {level} opens your plan's {names}; attributes are not checked."
 ROW_CHECK = "{name} (check in game)"  # an inferred gem in the row
+# a Kindler stage that brings gems whose level has passed
+HEAD_STAGE_ONE = "New plan stage: 1 gem"
+HEAD_STAGE_MANY = "New plan stage: {n} gems"
+ROW_STAGE = ("Your plan's new stage adds {names}, already open at level {level}; "
+             "attributes are not checked.")
 ROW_NAMES = 2  # names a row lists before "and N more"
 # the Progression view's note: without the calc, and with a pasted build's levels
 NEED_CALC = "Gem levels need the calc."
@@ -55,12 +60,35 @@ def card_lines(level, names):
     most CARD_LINE characters; the head keeps the level."""
     rows = _rows(names)
     n = len(rows)
-    head = HEAD_ONE.format(level=level) if n == 1 else HEAD_MANY.format(n=n, level=level)
+    return _lines(HEAD_ONE.format(level=level) if n == 1
+                  else HEAD_MANY.format(n=n, level=level), rows)
+
+
+def stage_card_lines(names):
+    """card_lines() for the gems a new Kindler stage brings."""
+    rows = _rows(names)
+    n = len(rows)
+    return _lines(HEAD_STAGE_ONE if n == 1 else HEAD_STAGE_MANY.format(n=n), rows)
+
+
+def _lines(head, rows):
+    n = len(rows)
     third = "" if n == 1 else _card_name(rows[1]) if n == 2 else MORE_LINE.format(n=n - 1)
     return (clip(head), _card_name(rows[0]), third)
 
 
-def row_text(level, names):
+def unlock_card(last):
+    """The card lines of a gemunlock.GemUnlock.last record."""
+    return (stage_card_lines(last["names"]) if last.get("stage")
+            else card_lines(last["level"], last["names"]))
+
+
+def unlock_row(last):
+    """The recent events row of a gemunlock.GemUnlock.last record."""
+    return row_text(last["level"], last["names"], ROW_STAGE if last.get("stage") else ROW_TEXT)
+
+
+def row_text(level, names, template=ROW_TEXT):
     """The recent events row: "Level 14 opens your plan's Frost Bomb and Flame
     Wall; attributes are not checked."; at most ROW_NAMES names, each clipped
     at CARD_LINE."""
@@ -71,7 +99,7 @@ def row_text(level, names):
         joined = ", ".join(said[:ROW_NAMES]) + " " + more.format(n=len(said) - ROW_NAMES)
     else:
         joined = " and ".join(said)
-    return ROW_TEXT.format(level=level, names=joined)
+    return template.format(level=level, names=joined)
 
 
 # the Progression next-up steps (one gem each, the last one counting the rest)

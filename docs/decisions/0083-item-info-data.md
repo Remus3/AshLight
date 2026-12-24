@@ -283,6 +283,7 @@ field for any gem. It states `crafting_level`, the gem's tier (decision
 PoB skill files instead, read as text under decision 0091's conditions and
 only with the calc component (decision 0095 amendment 2026-12-23). The
 popover is unchanged: it still omits what its own caches do not state. The
-snapshot probe now requires `crafting_level`, so an export that drops or
-renames it keeps the last good copy.
+snapshot probe now requires `crafting_level` with a value of 1 or more in
+at least one entry, so an export that drops, renames or empties it keeps
+the last good copy.
 Reverses if: repoe-fork publishes gem level requirements.
