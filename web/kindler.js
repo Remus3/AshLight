@@ -127,7 +127,7 @@
     busy: "Another Kindler tab is generating. Press Generate again when it is done.",
     slow: "Still generating. The result shows here when it is done.",
     stale: "Your choices changed. Press Generate to update.",
-    older: "an older version of AshLight scored this. Press Generate for a new score.",
+    older: "imported or older score. Press Generate for a new one.",
     partial: " Time ran out: not all scored."
   };
 

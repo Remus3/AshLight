@@ -345,7 +345,10 @@ def test_a_gem_level_the_calc_data_disputes_is_left_out():
     row = {"name": "Slam", "kind": "skill", "tier": 5, "inferred": False}
     table = {"a": row, "b": dict(row, name="Echo", kind="support"),
              "c": dict(row, name="Quake", tier=None), "d": dict(row, name="Roar", inferred=True)}
-    assert plug._known_levels(table, None) == {"slam": {"name": "Slam", "level": 14}}
+    # "inferred" is about which uncut gem makes it (skill or spirit), not
+    # about the level: the tier is the export's own
+    assert plug._known_levels(table, None) == {
+        "slam": {"name": "Slam", "level": 14}, "roar": {"name": "Roar", "level": 14}}
     for level, said in ((14, True), (18, False)):
         index = {"slam": {"name": "Slam", "level": level}}
         assert ("slam" in plug._known_levels(table, index)) is said
@@ -361,18 +364,19 @@ def test_the_cached_gem_levels_agree_with_the_calc_component():
     table = gemadvice.index(archetypes.gems_path())
     index = {r["name"].lower(): {"name": r["name"], "level": r["need"]}
              for r in gemadvice.with_levels(table, curve).values()
-             if r["need"] is not None and not r["inferred"]}
+             if r["need"] is not None}
     known = plug._known_levels(table, None)
-    assert known and known == {k: index[k] for k in known}
+    assert known["skeletal arsonist"]["level"] == 6
+    assert known["skeletal frost mage"]["level"] == 14
+    assert known == {k: index[k] for k in known}
 
 
 # --- what the plan needs that it does not hold ----------------------------
 
-def _attribute_need(t, st, weights):
+def _attribute_need(t, st, weights, raw):
     """Attribute points the stage's gems ask for beyond the class and the
     route: PoB's own requirement formula, +5 per support; needs (points
     short / 5, Attribute nodes taken)."""
-    raw = json.loads(treedata.default_path().read_bytes())["nodes"]
     names = ("strength", "dexterity", "intelligence")
     have = [15 if n == {"Warrior": "strength", "Ranger": "dexterity"}.get(
         t["class"], "intelligence") else 7 for n in names]
@@ -410,9 +414,10 @@ def test_a_stage_short_of_attributes_says_so():
         name = (row.get("base_item") or {}).get("display_name")
         if name and row.get("crafting_level"):
             weights.setdefault(name, row["requirement_weights"])
+    raw = json.loads(treedata.default_path().read_bytes())["nodes"]
     want = set()
     for t, st in STAGES:
-        short, taken = _attribute_need(t, st, weights)
+        short, taken = _attribute_need(t, st, weights, raw)
         if short > taken:
             want.add(_where(t, st))
     assert {_where(t, st) for t, st in STAGES if st["attributes_short"]} == want

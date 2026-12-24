@@ -512,8 +512,8 @@ def test_pure_helpers(run):
     assert run["step"] == ["pasted", "k1", "pasted", "k2", None]
     assert run["leagues"] == [["Standard"], ["Standard"], ["Dawn", "Standard"]]
     none, nomatch, scored, unscored, plain, held, heldtwo, older = run["results"]
-    assert older == ("Lightning bow: an older version of AshLight scored this. Press Generate "
-                     "for a new score.")
+    assert older == ("Lightning bow: imported or older score. Press Generate for a new "
+                     "one.")
     assert held == ("No build fits these choices. Set one to Not sure and press Generate "
                     "again. Axe warrior needs a unique item, so it was not scored.")
     assert heldtwo == ("Lightning bow: 10 DPS, 20 EHP. Path of Building's score, to compare "
