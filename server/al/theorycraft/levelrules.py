@@ -343,7 +343,9 @@ def verdict(doc, level, item_class, slots, rarity, stats, own=None, unread=False
     "need", "of", "count" (0 of 0 with no band rule), "met", "missed_must",
     "found": labels that keep it (strongest first), "best": the best listed
     line that is not strong, "nearest": the nearest unmet band check, "res":
-    all resistances together, "res_min", "notable", "white"}. "why" is one of:
+    all resistances together, "res_min", "notable", "white", "can_vendor":
+    whether Vendor is a possible answer for its slot and rarity (False on a
+    family-line "keep", which returns first)}. "why" is one of:
     found (family lines), count, resist, missed (a must check), one (a single
     strong line on a rare item), low (rolls), notable, unread, bonus, plain (a
     white base), none."""
@@ -356,7 +358,8 @@ def verdict(doc, level, item_class, slots, rarity, stats, own=None, unread=False
     band = band_for(doc, level)
     out = {"status": "cant_tell", "why": "none", "level": level, "need": 0, "of": 0,
            "count": 0, "met": [], "missed_must": [], "found": [], "best": None,
-           "nearest": None, "res": None, "res_min": None, "notable": None, "white": white}
+           "nearest": None, "res": None, "res_min": None, "notable": None, "white": white,
+           "can_vendor": False}
 
     def answer(status, why, **more):
         return dict(out, status=status, why=why, **more)
@@ -377,6 +380,7 @@ def verdict(doc, level, item_class, slots, rarity, stats, own=None, unread=False
     slots = slots or ()
     can_vendor = (family["bands"] and band is not None and bool(slots)
                   and set(slots) <= VENDOR_SLOTS and rarity in VENDOR_RARITIES)
+    out["can_vendor"] = can_vendor
     if white and bonus and band is None:
         return answer("cant_tell", "bonus")
     if band is None and (family["bands"] or (need_lines is not None and not white)):

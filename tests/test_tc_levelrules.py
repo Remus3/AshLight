@@ -631,6 +631,30 @@ def test_a_notable_line_blocks_vendor(cls, line, label):
     assert t["notes"][0] == f"Can't tell: it has {label}, so it may be worth keeping."
 
 
+@pytest.mark.parametrize("rarity", ["Normal", "Magic", "Rare"])
+@pytest.mark.parametrize("cls", ["Rings", "Shields", "Amulets"])
+def test_a_notable_line_on_an_item_that_is_never_vendor(cls, rarity):
+    """LEVEL-RULES-NOTABLE-WORDS: Vendor is no answer here, so no note names it."""
+    for line, label in (("10% increased Cast Speed (implicit)", "cast speed"),
+                        ("15% increased Critical Hit Chance (implicit)", "a crit mod")):
+        value, t = answer(text_of(cls, rarity, line), worn=True)
+        assert (value["why"], value["can_vendor"]) == ("notable", False)
+        assert t["head"] == f"Can't tell - {label}"
+        assert t["notes"] == [f"Can't tell: it has {label}; compare it yourself.", WEAR]
+        assert not any("vendor" in note.lower() for note in t["notes"])
+
+
+def test_a_notable_line_on_a_focus_gets_the_same_note():
+    _v, t = answer(text_of("Foci", "Rare", "15% increased Critical Hit Chance"))
+    assert t["notes"][0] == "Can't tell: it has a crit mod; compare it yourself."
+
+
+def test_an_older_answer_without_the_vendor_flag_keeps_its_note():
+    value, t = answer(text_of("Gloves", "Magic", "7% increased Attack Speed"), 10)
+    assert value.pop("can_vendor") is True
+    assert levelling.verdict_note(value) == t["notes"][0]
+
+
 @pytest.mark.parametrize("line", [
     "10% reduced Movement Speed", "+20% of Armour also applies to Elemental Damage",
     "3 to 5 Physical Thorns damage"])
