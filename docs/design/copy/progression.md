@@ -61,7 +61,7 @@ Shown in place of the ascendancy drawing when there is nothing to draw
 
 ## Gem rows (server)
 
-- Timing: `ready`, `level {level}`, `unchecked`; with the PoB gem level
+- Timing: `ready`, `from Lv {level}` (the character level), `unchecked`; with the PoB gem level
   first, `gem level {level}`.
 - Supports: `with {names}`, each `<name> (<timing>)` or `<name> (doesn't fit)`
   (`doesn't fit`: Path of Building's own KINDLER-SUPPORT-FIT answer);

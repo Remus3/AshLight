@@ -209,7 +209,7 @@ def test_snapprobe_never_imports_snapshot():
 GEMS_URL = snapshot.SOURCES["gems"]
 
 
-def _gems(n=200, named=True, nest=False):
+def _gems(n=200, named=True, nest=False, tier=True):
     out = {}
     for i in range(n):
         if not named:
@@ -219,6 +219,8 @@ def _gems(n=200, named=True, nest=False):
                  "per_level": {"1": {"requirements": {"level": 1 + i % 60}}}}
         else:
             e = {"display_name": f"Gem {i}", "requirements": {"level": 1 + i % 60}}
+        if tier:
+            e["crafting_level"] = i % 14
         out[f"Metadata/Items/Gems/SkillGem{i}"] = e
     return out
 
@@ -228,6 +230,18 @@ def test_gems_probe_passes_both_name_shapes():
         res = snapprobe.probe("gems", _gems(nest=nest))
         assert res["verdict"] == snapprobe.PASS, res
         assert res["names"] == 200 and res["count"] == 200
+
+
+def test_gems_probe_fails_without_the_gem_tier_field():
+    res = snapprobe.probe("gems", _gems(tier=False))
+    assert res["verdict"] == snapprobe.FAIL and res["missing"] == ["crafting_level"]
+
+
+@pytest.mark.parametrize("value", [None, 0, "5", True])
+def test_gems_probe_fails_when_no_tier_has_a_value(value):
+    doc = {k: dict(e, crafting_level=value) for k, e in _gems().items()}
+    res = snapprobe.probe("gems", doc)
+    assert res["verdict"] == snapprobe.FAIL and "crafting_level" in res["reason"]
 
 
 def test_gems_probe_fails_without_readable_names_or_entries():

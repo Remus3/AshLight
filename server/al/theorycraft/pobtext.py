@@ -49,6 +49,14 @@ into the sidecar Cache (the optional calc component, decision 0018):
   repoe-fork snapshots first and uses these rows only where they agree or
   repoe-fork is silent).
 
+- src/Data/Skills/act_dex.lua, act_int.lua and act_str.lua (GEM-LEVEL-POB,
+  decision 0095 amendment 2026-12-23, under decision 0091's conditions):
+  only the `levelRequirement` of each `\t\t[<gem level>] = {` row of each
+  skill's `\tlevels = {` table. PoB writes there the character level a gem
+  of that gem level needs. All three files must hold one and the same
+  non-zero curve (parse_level_curve), else nothing is read. A 0 is unknown.
+  Read by load_level_curve / GemLevels only.
+
 Conditions (decision 0083 point 3): a file is read only when it has a
 config/tc_pins.json "pob2_files" entry, the checkout marker names the
 pinned archive sha256 and the file's sha256 equals its entry; a file
@@ -93,6 +101,12 @@ _GEM_OPEN = re.compile(r'^\t\["[^"\\]+"\]\s*=\s*\{\s*$')
 _GEM_CLOSE = re.compile(r"^\t\}\s*,?\s*$")
 _GEM_FIELD = re.compile(r'^\t\t(name|grantedEffectId|weaponRequirements)\s*=\s*"([^"\\]*)",\s*$')
 _SKILL_ID = re.compile(r"^[A-Za-z0-9_]{1,80}$")
+SKILL_LEVELS = ("src/Data/Skills/act_dex.lua", "src/Data/Skills/act_int.lua",
+                "src/Data/Skills/act_str.lua")
+CURVE_MIN = 14       # gem levels a whole curve covers: the highest gem tier
+_SKILL_OPEN = re.compile(r'^skills\["[^"\\]+"\]\s*=\s*\{\s*$')
+_LEVELS_ROW = re.compile(r"^\t\t\[(\d{1,2})\]\s*=\s*\{(?:.*[\s,{])?"
+                         r"levelRequirement\s*=\s*(\d{1,3})\s*[,}]")
 AUGMENTS = "src/Data/ModRunes.lua"
 AUGMENTS_MAX_BYTES = 1024 * 1024    # decision 0091: a 1 MB cap
 LINE_MAX = 300                      # one stat line, printable ASCII
@@ -450,6 +464,57 @@ def parse_augments(text):
     return out
 
 
+def _level_tables(text):
+    """[{gem level: levelRequirement}] of every skill's `levels` table in one
+    skill file, or None when a table has a row that is not readable."""
+    out, rows = [], None
+    if text.count("\n") > MAX_LINES:
+        return None
+    in_skill = False
+    for line in text.replace("\r\n", "\n").split("\n"):
+        if rows is not None:
+            if line.startswith("\t}"):
+                out.append(rows)
+                rows = None
+                continue
+            m = _LEVELS_ROW.match(line)
+            if m is None or int(m.group(1)) in rows:
+                return None
+            rows[int(m.group(1))] = int(m.group(2))
+        elif _SKILL_OPEN.match(line):
+            in_skill = True
+        elif in_skill and re.match(r"^\tlevels\s*=\s*\{\s*$", line):
+            rows = {}
+    return out if rows is None else None
+
+
+def parse_level_curve(texts):
+    """{gem level: character level} from the texts of PoB's active skill
+    files, only when they hold exactly one non-zero curve; {} otherwise.
+
+    The curve is the longest table with a non-zero value: gem levels 1 to at
+    least CURVE_MIN with none missing, never falling, at most 100. Every
+    other table with a non-zero value must agree with it at each gem level it
+    states (a skill with one fixed level states one row). All-zero tables say
+    nothing. A gem level whose value is 0 is left out: unknown, not "none"."""
+    tables = []
+    for text in texts:
+        got = _level_tables(text) if isinstance(text, str) else None
+        if not got:
+            return {}
+        tables += [t for t in got if any(t.values())]
+    if not tables:
+        return {}
+    curve = max(tables, key=len)
+    values = [curve.get(n) for n in range(1, len(curve) + 1)]
+    if (len(curve) < CURVE_MIN or None in values or values != sorted(values)
+            or values[-1] > 100):
+        return {}
+    if any(curve.get(n) != v for t in tables for n, v in t.items()):
+        return {}
+    return {n: v for n, v in curve.items() if v > 0}
+
+
 def pinned_files(pins):
     """[(rel, sha256)] of the pob2_files entries this module reads (the
     Uniques slot files and WorldAreas.lua), sorted; bad entries skipped."""
@@ -529,6 +594,27 @@ def load_augments(root, pins):
         return {}
     text = _read_pinned(root, AUGMENTS, want, AUGMENTS_MAX_BYTES)
     return parse_augments(text) if text is not None else {}
+
+
+def load_level_curve(root, pins):
+    """parse_level_curve of the pinned checkout's three active skill files;
+    {} unless the marker names the pinned archive and every file matches its
+    pob2_files sha256. Never raises."""
+    texts = []
+    if not _marker_ok(root, pins):
+        return {}
+    for rel in SKILL_LEVELS:
+        try:
+            want = pins["pob2_files"][rel]["sha256"]
+        except (KeyError, TypeError):
+            return {}
+        if not (isinstance(want, str) and _HEX64.match(want)):
+            return {}
+        text = _read_pinned(root, rel, want)
+        if text is None:
+            return {}
+        texts.append(text)
+    return parse_level_curve(texts)
 
 
 def load(root, pins):
@@ -624,10 +710,12 @@ class WhereFound:
 class GemVariants:
     """KINDLER-GEM-VARIANT: load_gem_variants of the pinned checkout, read
     once per pin (the pins file re-read only when its mtime changes), {}
-    while it cannot be read. Same arguments as WhereFound. REL is the
-    pob2_files entry whose pin keys the cache, LOAD its loader."""
+    while it cannot be read; an empty answer is read again once a file or
+    the checkout marker changes (setup may add them later). Same arguments
+    as WhereFound. RELS are the
+    pob2_files entries whose pins key the cache, LOAD the loader."""
 
-    REL = GEMS
+    RELS = (GEMS,)
     LOAD = staticmethod(load_gem_variants)
 
     def __init__(self, pins_path=None, root=None, environ=None):
@@ -638,6 +726,24 @@ class GemVariants:
         self._stamp = None
         self._pin_key = None
         self._index = {}
+        self._from = None    # (root, pins) of the last load
+        self._seen = None    # the files' stats when an empty answer was read
+
+    def _stats(self):
+        out = []
+        for rel in (MARKER, *self.RELS):
+            try:
+                st = Path(self._from[0], rel).stat()
+                out.append((st.st_mtime_ns, st.st_size))
+            except OSError:
+                out.append(None)
+        return out
+
+    def _load(self):
+        """Read the files; the stats are taken first, so a file that lands
+        during the read is seen as a change next time."""
+        self._seen = self._stats()
+        self._index = self.LOAD(*self._from)
 
     def get(self):
         with self._lock:
@@ -646,6 +752,8 @@ class GemVariants:
             except OSError:
                 stamp = None
             if stamp == self._stamp:
+                if not self._index and self._from and self._stats() != self._seen:
+                    self._load()
                 return self._index
             self._stamp = stamp
             try:
@@ -653,15 +761,18 @@ class GemVariants:
             except (OSError, ValueError):
                 pins = None
             if not isinstance(pins, dict):
-                self._pin_key, self._index = None, {}
+                self._pin_key, self._index, self._from = None, {}, None
                 return self._index
             files = pins.get("pob2_files")
             pin_key = (json.dumps(pins.get("pob2"), sort_keys=True),
-                       json.dumps(files.get(self.REL) if isinstance(files, dict) else None,
-                                  sort_keys=True))
+                       json.dumps([files.get(r) for r in self.RELS]
+                                  if isinstance(files, dict) else None, sort_keys=True))
             if pin_key != self._pin_key:
                 root = self.root or checkout_root(pins, self.environ)
-                self._index = self.LOAD(root, pins) if root else {}
+                self._from = (root, pins) if root else None
+                self._index = {}
+                if root:
+                    self._load()
                 self._pin_key = pin_key
             return self._index
 
@@ -670,5 +781,13 @@ class Augments(GemVariants):
     """DATA-AUGMENT-POB-TEXT (decision 0091): load_augments of the pinned
     checkout, read once per pin the same way, {} while it cannot be read."""
 
-    REL = AUGMENTS
+    RELS = (AUGMENTS,)
     LOAD = staticmethod(load_augments)
+
+
+class GemLevels(GemVariants):
+    """GEM-LEVEL-POB: load_level_curve of the pinned checkout, read once per
+    pin the same way, {} while it cannot be read."""
+
+    RELS = SKILL_LEVELS
+    LOAD = staticmethod(load_level_curve)

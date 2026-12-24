@@ -617,3 +617,114 @@ def test_real_pinned_mod_runes_gives_every_augment():
     idx = pobtext.load_augments(root, pins)
     assert len(idx) == want[0], "ModRunes.lua misses its pob2_files sha256 or the marker"
     assert sum(len(e["slots"]) for e in idx.values()) == want[1]
+
+
+# --- GEM-LEVEL-POB: the gem level curve (synthetic values, PoB's line shape) ---
+
+CURVE_REQS = [0, 2, 5, 9, 14, 17, 21, 25, 30, 35, 40, 45, 51, 57, 63]
+
+
+def _skill(name, reqs):
+    rows = "".join(f"\t\t[{n}] = {{ critChance = 9, levelRequirement = {v}, "
+                   f"cost = {{ Mana = {n}, }}, }},\n" for n, v in reqs)
+    return (f'skills["{name}"] = {{\n\tname = "{name}",\n\tlevels = {{\n{rows}\t}},\n'
+            "\tstatSets = {\n\t\t[1] = {\n\t\t\tlevels = {\n"
+            "\t\t\t\t[1] = { 3, actorLevel = 1, },\n\t\t\t},\n\t\t},\n\t}\n}\n")
+
+
+def _skill_texts(**change):
+    full = list(enumerate(CURVE_REQS, 1))
+    texts = {"dex": _skill("A", full), "int": _skill("B", full) + _skill("C", [(1, 0), (2, 0)]),
+             "str": _skill("D", full) + _skill("E", [(8, 25)])}
+    texts.update(change)
+    return [texts[k] for k in ("dex", "int", "str")]
+
+
+def test_level_curve_reads_one_curve_and_leaves_zero_unknown():
+    curve = pobtext.parse_level_curve(_skill_texts())
+    assert curve == {n: v for n, v in enumerate(CURVE_REQS, 1) if v}
+    assert curve[5] == 14 and 1 not in curve
+    assert pobtext.parse_level_curve([t.replace("\n", "\r\n") for t in _skill_texts()]) == curve
+
+
+def test_level_curve_refuses_anything_but_one_whole_curve():
+    full = list(enumerate(CURVE_REQS, 1))
+    other = [(n, v + 1 if n == 7 else v) for n, v in full]
+    bad = {
+        "a second curve": _skill_texts(str=_skill("D", other)),
+        "a stray fixed level": _skill_texts(str=_skill("D", full) + _skill("E", [(8, 26)])),
+        "a file with no skill": _skill_texts(int="return {}\n"),
+        "a missing text": _skill_texts(int=None),
+        "a field renamed": _skill_texts(dex=_skill("A", full).replace("levelReq", "lvlReq")),
+        "too short": [_skill("A", full[:13])] * 3,
+        "a gap": [_skill("A", full[:6] + full[7:])] * 3,
+        "falling": [_skill("A", full[:-1] + [(15, 3)])] * 3,
+        "only zeros": [_skill("A", [(n, 0) for n, _ in full])] * 3,
+        "nothing": [],
+    }
+    for why, texts in bad.items():
+        assert pobtext.parse_level_curve(texts) == {}, why
+
+
+def _level_checkout(tmp_path):
+    import hashlib
+    pins = {"pob2": {"archive_sha256": "a" * 64, "top_dir": "x"}, "pob2_files": {}}
+    (tmp_path / pobtext.MARKER).write_text(json.dumps({"archive_sha256": "a" * 64}),
+                                           encoding="ascii")
+    for rel, text in zip(pobtext.SKILL_LEVELS, _skill_texts()):
+        f = tmp_path / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(text.encode("ascii"))
+        pins["pob2_files"][rel] = {"sha256": hashlib.sha256(text.encode("ascii")).hexdigest()}
+    return pins
+
+
+def test_level_curve_needs_every_pinned_file(tmp_path):
+    pins = _level_checkout(tmp_path)
+    assert pobtext.load_level_curve(tmp_path, pins)[5] == 14
+    file = tmp_path / "pins.json"
+    file.write_text(json.dumps(pins), encoding="ascii")
+    levels = pobtext.GemLevels(pins_path=file, root=tmp_path)
+    assert levels.get()[5] == 14 and levels.get() is levels.get()
+    for rel in pobtext.SKILL_LEVELS:
+        bad = json.loads(json.dumps(pins))
+        bad["pob2_files"][rel]["sha256"] = "f" * 64
+        assert pobtext.load_level_curve(tmp_path, bad) == {}, rel
+        del bad["pob2_files"][rel]
+        assert pobtext.load_level_curve(tmp_path, bad) == {}, rel
+    assert pobtext.load_level_curve(tmp_path, None) == {}
+    (tmp_path / pobtext.SKILL_LEVELS[1]).unlink()
+    assert pobtext.load_level_curve(tmp_path, pins) == {}
+    other = dict(pins, pob2={"archive_sha256": "b" * 64, "top_dir": "x"})
+    assert pobtext.load_level_curve(tmp_path, other) == {}
+
+
+def test_level_curve_is_read_when_the_files_arrive_later(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    pins = _level_checkout(src)
+    file = tmp_path / "pins.json"
+    file.write_text(json.dumps(pins), encoding="ascii")
+    root = tmp_path / "checkout"
+    levels = pobtext.GemLevels(pins_path=file, root=root)
+    assert levels.get() == {}
+    for rel in (*pobtext.SKILL_LEVELS, pobtext.MARKER):      # the marker last
+        assert levels.get() == {}, rel
+        dst = root / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes((src / rel).read_bytes())
+    got = levels.get()
+    assert got[5] == 14 and levels.get() is got
+
+
+def test_an_absent_checkout_is_loaded_once_until_a_file_changes(tmp_path):
+    calls = []
+
+    class Counted(pobtext.GemLevels):
+        LOAD = staticmethod(lambda root, pins: calls.append(1) or {})
+    file = tmp_path / "pins.json"
+    file.write_text(json.dumps({"pob2": {}, "pob2_files": {}}), encoding="ascii")
+    levels = Counted(pins_path=file, root=tmp_path)
+    for _ in range(5):
+        assert levels.get() == {}
+    assert len(calls) == 1

@@ -24,6 +24,7 @@ is read and nothing is sent.
 """
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -52,16 +53,23 @@ def _xml(*gems, disabled=()):
             f'<Skills><Skill enabled="true">{rows}</Skill></Skills></PathOfBuilding2>')
 
 
-def _doc(needs, supports=()):
-    """A repoe-fork shaped gems snapshot: {name: level requirement}."""
+def _doc(tiers, supports=(), minions=()):
+    """A gems snapshot with the export's own field names (decision 0094
+    amendment; the values are invented): {name: crafting_level}."""
     return {f"Metadata/Items/Gems/{'Support' if n in supports else 'Skill'}Gem{i}": {
         "base_item": {"display_name": n, "release_state": "released"},
-        "is_support": n in supports, "requirements": {"level": lv}}
-        for i, (n, lv) in enumerate(needs.items())}
+        "crafting_level": lv, "crafting_types": ["Elemental"] if lv else None,
+        "gem_type": "support" if n in supports else "active",
+        "tags": ["persistent"] if n in minions else ["spell"]}
+        for i, (n, lv) in enumerate(tiers.items())}
 
 
-INDEX = gemadvice.table(_doc({"Frost Bomb": 14, "Flame Wall": 14, "Spark": 1,
-                              "Arcane Surge": 15, "Ice Nova": 14}))
+# a synthetic curve of PoB's shape: gem level 5 needs character level 14
+CURVE = {2: 2, 3: 5, 4: 9, 5: 14, 6: 15, 7: 20, 8: 24}
+DOC = _doc({"Frost Bomb": 5, "Flame Wall": 5, "Spark": 1, "Arcane Surge": 6, "Ice Nova": 5,
+            "Bone Archer": 5, "Sharp Edge": 5}, supports=("Sharp Edge",),
+           minions=("Bone Archer",))
+INDEX = gemadvice.with_levels(gemadvice.table(DOC), CURVE)
 
 
 class Clock:
@@ -110,48 +118,64 @@ def test_build_gems_reads_enabled_gems_once_in_build_order():
     assert gemunlock.build_gems(None) == []
 
 
+def _names(rows):
+    return [r["name"] for r in rows]
+
+
 def test_unlocked_names_the_gems_the_new_level_now_meets():
     gems = ["Spark", "Frost Bomb", "Flame Wall", "Arcane Surge"]
-    assert gemunlock.unlocked(13, 14, gems, INDEX) == ["Frost Bomb", "Flame Wall"]
-    assert gemunlock.unlocked(14, 15, gems, INDEX) == ["Arcane Surge"]
+    assert gemunlock.unlocked(13, 14, gems, INDEX) == [
+        {"name": "Frost Bomb", "inferred": False}, {"name": "Flame Wall", "inferred": False}]
+    assert _names(gemunlock.unlocked(14, 15, gems, INDEX)) == ["Arcane Surge"]
     # a skipped level counts every level passed; an unknown one only this one
-    assert gemunlock.unlocked(13, 15, gems, INDEX) == ["Frost Bomb", "Flame Wall",
-                                                      "Arcane Surge"]
-    assert gemunlock.unlocked(None, 14, gems, INDEX) == ["Frost Bomb", "Flame Wall"]
+    assert _names(gemunlock.unlocked(13, 15, gems, INDEX)) == ["Frost Bomb", "Flame Wall",
+                                                               "Arcane Surge"]
+    assert _names(gemunlock.unlocked(None, 14, gems, INDEX)) == ["Frost Bomb", "Flame Wall"]
     assert gemunlock.unlocked(15, 16, gems, INDEX) == []
     assert gemunlock.unlocked(13, 14, gems, None) == []
     assert gemunlock.unlocked(13, 14, [], INDEX) == []
-    # a support named without its " Support" suffix still matches
-    support = gemadvice.table(_doc({"Martial Tempo Support": 5}))
-    assert gemunlock.unlocked(4, 5, ["Martial Tempo"], support) == ["Martial Tempo"]
-    # a gem the snapshot gives no level never unlocks
-    odd = gemadvice.table({"x": {"base_item": {"display_name": "Odd"}}})
+    # a gem whose cut is AshLight's reading carries the flag
+    assert gemunlock.unlocked(13, 14, ["Bone Archer"], INDEX) == [
+        {"name": "Bone Archer", "inferred": True}]
+
+
+def test_supports_tier_one_and_untiered_gems_never_open():
+    tab = gemadvice.table(DOC)
+    assert {r["need"] for r in tab.values()} == {None}   # the export states no level
+    assert INDEX["sharp edge"]["need"] is None and INDEX["spark"]["need"] is None
+    for level in range(1, 101):
+        assert gemunlock.unlocked(level - 1, level, ["Sharp Edge", "Spark"], INDEX) == []
+        assert gemunlock.unlocked(level - 1, level, ["Frost Bomb"], tab) == []
+    odd = gemadvice.with_levels(gemadvice.table(_doc({"Odd": 0})), CURVE)
     assert odd["odd"]["need"] is None
-    assert gemunlock.unlocked(1, 2, ["Odd"], odd) == []
+    assert gemadvice.with_levels(tab, {}) is None and gemadvice.with_levels(None, CURVE) is None
 
 
 def test_card_and_row_words_fit_and_name_every_gem():
     one = words.card_lines(14, ["Frost Bomb"])
-    two = words.card_lines(14, ["Frost Bomb", "Flame Wall"])
+    two = words.card_lines(14, ["Frost Bomb", {"name": "Bone Archer", "inferred": True}])
     many = words.card_lines(100, ["A Very Long Gem Name Of Many Words", "B", "C"])
-    assert words.HEAD_ONE == "Gem usable at level {level}"
-    assert words.HEAD_MANY == "{n} gems usable at level {level}"
-    assert one == ("Gem usable at level 14", "Frost Bomb", "")
-    assert two == ("2 gems usable at level 14", "Frost Bomb", "Flame Wall")
-    assert many[0] == "3 gems usable at level 100" and many[2] == "and 2 more"
-    assert words.HEAD_MANY_SHORT == "{n} gems usable, Lv {level}"
-    assert words.card_lines(100, [f"G{i}" for i in range(12)])[0] == "12 gems usable, Lv 100"
+    assert words.HEAD_ONE == "Plan gem at level {level}"
+    assert words.HEAD_MANY == "{n} plan gems at level {level}"
+    assert one == ("Plan gem at level 14", "Frost Bomb", "")
+    assert two == ("2 plan gems at level 14", "Frost Bomb", "Check: Bone Archer")
+    assert many[0] == "3 plan gems at level 100" and many[2] == "and 2 more"
+    assert words.card_lines(100, [f"G{i}" for i in range(64)])[0] == "64 plan gems at level 100"
     assert words.card_lines(14, ["Fr\u00f6st Bomb"])[1] == "Frst Bomb"
-    for lines in (one, two, many):
+    hedged = words.card_lines(14, [{"name": "Long Name " * 5, "inferred": True}])
+    for lines in (one, two, many, hedged):
         assert all(len(x) <= CARD_LINE and x.isascii() for x in lines), lines
-    assert words.ROW_TEXT == "Level {level} makes {names} usable"
-    assert words.row_text(14, ["Frost Bomb"]) == "Level 14 makes Frost Bomb usable"
-    assert (words.row_text(14, ["Frost Bomb", "Flame Wall"])
-            == "Level 14 makes Frost Bomb and Flame Wall usable")
-    assert words.row_text(14, ["A", "B", "C"]) == "Level 14 makes A, B and 1 more usable"
-    names = [f"Gem {i}" for i in range(9)]
-    assert words.row_text(20, names) == "Level 20 makes Gem 0, Gem 1 and 7 more usable"
-    assert len(words.row_text(20, ["x" * 60] * 9)) <= 90
+    assert words.ROW_TEXT == ("Level {level} opens your plan's {names}; attributes are not "
+                              "checked.")
+    assert (words.row_text(14, ["Frost Bomb"])
+            == "Level 14 opens your plan's Frost Bomb; attributes are not checked.")
+    assert (words.row_text(14, ["Frost Bomb", {"name": "Bone Archer", "inferred": True}])
+            == "Level 14 opens your plan's Frost Bomb and Bone Archer (check in game); "
+               "attributes are not checked.")
+    assert (words.row_text(14, ["A", "B", "C"])
+            == "Level 14 opens your plan's A, B and 1 more; attributes are not checked.")
+    for text in (*one, words.row_text(14, ["Frost Bomb"])):
+        assert "usable" not in text
 
 
 # -- the ACCEPT cases --------------------------------------------------------
@@ -183,18 +207,19 @@ def test_two_gems_at_one_level_make_one_card_naming_both():
     card = _card(st, T0 + 5)
     assert card["kind"] == "gem"
     assert (card["head"], card["line2"], card["line3"]) == (
-        "2 gems usable at level 14", "Frost Bomb", "Flame Wall")
+        "2 plan gems at level 14", "Frost Bomb", "Flame Wall")
     assert card["expires_at"] == T0 + 5 + layout.CARD_S[0]
     rows = _rows(st)
     assert len(rows) == 1
-    assert rows[0]["text"] == "Level 14 makes Frost Bomb and Flame Wall usable"
+    assert rows[0]["text"] == (
+        "Level 14 opens your plan's Frost Bomb and Flame Wall; attributes are not checked.")
     # it expires by itself
     assert _card(st, T0 + 5 + layout.CARD_S[0] - 0.1)["kind"] == "gem"
     assert _card(st, T0 + 5 + layout.CARD_S[0]) is None
     # the next level names only its own gem, in its own card
     _feed(st, clock, _level(15), at=T0 + 100)
     card = _card(st, T0 + 100)
-    assert (card["head"], card["line2"]) == ("Gem usable at level 15", "Arcane Surge")
+    assert (card["head"], card["line2"]) == ("Plan gem at level 15", "Arcane Surge")
     assert len(_rows(st)) == 2
 
 
@@ -251,66 +276,110 @@ class _Names:
 
 
 class _Core:
-    def __init__(self, tmp_path, build=None):
+    def __init__(self, tmp_path, build=None, calc=True):
         self.state = SessionState(clock=Clock())
         self.builds = _Builds(build)
         self.base_names = _Names(tmp_path / "base_items.json")
         self.ticks = []
+        self.calc = calc
+
+    def tc_calc_enabled(self):
+        return self.calc
 
     def add_tick(self, name, fn=None):
         self.ticks.append((name, fn))
 
 
+class _Levels:
+    def __init__(self, curve=CURVE):
+        self.curve, self.reads = curve, 0
+
+    def get(self):
+        self.reads += 1
+        return self.curve
+
+
+def _attach(core, curve=CURVE):
+    plug.attach(core)
+    core.gem_unlock.levels = _Levels(curve)
+    return core.ticks[0][1]
+
+
 def _snapshot_file(tmp_path):
-    doc = {"Metadata/Items/Gems/SkillGemFrostBomb": {
-        "display_name": "Frost Bomb", "requirements": {"level": 14}},
-        "Metadata/Items/Gems/SkillGemSpark": {
-        "display_name": "Spark", "requirements": {"level": 1}}}
-    (tmp_path / "gems.json").write_text(json.dumps(doc), encoding="utf-8")
+    (tmp_path / "gems.json").write_text(json.dumps(DOC), encoding="utf-8")
 
 
-def test_the_plug_feeds_build_gems_and_the_snapshot(tmp_path, monkeypatch):
+def test_the_plug_feeds_build_gems_and_levels(tmp_path):
     _snapshot_file(tmp_path)
     core = _Core(tmp_path)
-    plug.attach(core)
+    tick = _attach(core)
     assert [n for n, _ in core.ticks] == ["gem_unlock"]
     assert core.gem_unlock.path == tmp_path / "gems.json"
-    tick = core.ticks[0][1]
-    reads = []
-    real = gemadvice.index
-    monkeypatch.setattr(gemadvice, "index", lambda path=None: reads.append(path) or real(path))
     tick()
-    # no build: the snapshot is not read
-    assert reads == []
-    assert core.state.gem_unlock.gems == []
+    # no plan: neither the snapshot nor PoB's files are read
+    assert core.gem_unlock.levels.reads == 0 and core.state.gem_unlock.gems == []
     core.builds.build = model.parse(_xml("Spark", "Frost Bomb"))
-    for fn in core.builds.listeners:
-        fn(core.builds.build)
     tick()
     assert core.state.gem_unlock.gems == ["Spark", "Frost Bomb"]
-    assert reads == [tmp_path / "gems.json"]
-    assert core.state.gem_unlock.index["frost bomb"]["need"] == 14
+    index = core.state.gem_unlock.index
+    assert index["frost bomb"]["need"] == 14
+    tick()
+    assert core.state.gem_unlock.index is index      # joined once
     st, clock = core.state, core.state._clock
     _feed(st, clock, _level(13), _level(14))
-    assert [r["text"] for r in _rows(st)] == ["Level 14 makes Frost Bomb usable"]
+    assert [r["text"] for r in _rows(st)] == [
+        "Level 14 opens your plan's Frost Bomb; attributes are not checked."]
 
 
-@pytest.mark.parametrize("body", ["not json", json.dumps([1, 2])])
-def test_the_plug_reads_a_bad_snapshot_as_none(tmp_path, body):
-    (tmp_path / "gems.json").write_text(body, encoding="utf-8")
+@pytest.mark.parametrize("calc,curve", [(False, CURVE), (True, {})])
+def test_without_the_calc_or_its_files_nothing_shows(tmp_path, calc, curve):
+    _snapshot_file(tmp_path)
+    core = _Core(tmp_path, build=model.parse(_xml("Frost Bomb")), calc=calc)
+    tick = _attach(core, curve)
+    tick()
+    assert core.gem_unlock.needs_calc() is True
+    assert core.gem_unlock.levels.reads == 0 or calc
+    assert core.state.gem_unlock.index is None
+    _feed(core.state, core.state._clock, _level(13), _level(14))
+    assert _rows(core.state) == [] and _card(core.state, T0) is None
+
+
+class _Holder:
+    def __init__(self, doc):
+        self.doc = doc
+
+    def shown(self):
+        return self.doc, gemunlock.ANY, None, True
+
+
+def test_a_kindler_plan_in_use_feeds_its_stage_gems(tmp_path):
+    _snapshot_file(tmp_path)
+    # the build store holds the plan's composed stage at the same time
+    core = _Core(tmp_path, build=model.parse(_xml("Flame Wall")))
+    tick = _attach(core)
+    core.progression = _Holder({"source": "kindler", "skills": [
+        {"name": "Frost Bomb", "supports": [{"name": "Sharp Edge"}]}, {"name": "Frost Bomb"}]})
+    tick()
+    assert core.state.gem_unlock.gems == ["Frost Bomb", "Sharp Edge"]
+    _feed(core.state, core.state._clock, _level(13), _level(14), at=T0)
+    card = _card(core.state, T0)
+    assert (card["head"], card["line2"], card["line3"]) == ("Plan gem at level 14",
+                                                            "Frost Bomb", "")
+    assert len(_rows(core.state)) == 1
+    core.progression.doc = {"source": "pob", "skills": []}
+    tick()
+    assert core.state.gem_unlock.gems == ["Flame Wall"]
+
+
+@pytest.mark.parametrize("body", ["not json", json.dumps([1, 2]), None])
+def test_the_plug_reads_a_bad_or_missing_snapshot_as_none(tmp_path, body):
+    if body is not None:
+        (tmp_path / "gems.json").write_text(body, encoding="utf-8")
     core = _Core(tmp_path, build=model.parse(_xml("Frost Bomb")))
-    plug.attach(core)
-    core.ticks[0][1]()
+    _attach(core)()
     assert core.state.gem_unlock.index is None
     _feed(core.state, core.state._clock, _level(13), _level(14))
     assert _rows(core.state) == []
-
-
-def test_the_plug_with_no_snapshot_file(tmp_path):
-    core = _Core(tmp_path, build=model.parse(_xml("Frost Bomb")))
-    plug.attach(core)
-    core.ticks[0][1]()
-    assert core.state.gem_unlock.index is None
 
 
 # -- the next-up steps (decision 0092 hook) -----------------------------------
@@ -325,24 +394,23 @@ def _ctx(level, build, source="pob"):
 
 
 def test_step_words_are_pinned_and_fit_52():
-    assert words.STEP_ONE == "{kind} usable now: {name}"
-    assert words.STEP_MORE == "{kind} usable now (+{n}): {name}"
-    assert (words.GEM_WORD, words.SUPPORT_WORD) == ("Gem", "Support")
+    assert words.STEP_ONE == "Level {level} opens {name}, if attributes allow"
+    assert words.STEP_MORE == "Level {level} opens {name} (+{n}), if attributes allow"
+    assert words.STEP_CHECK == "Level {level} may open {name}: check in game"
+    assert words.STEP_CHECK_MORE == "Level {level} may open {name} (+{n}): check in game"
     assert words.STEP_CHARS == progression.STEP_CHARS == 52
-    assert words.step_lines([{"name": "Frost Bomb", "kind": "skill"}]) == [
-        "Gem usable now: Frost Bomb"]
-    assert words.step_lines([{"name": "A", "kind": "skill"}, {"name": "B", "kind": "support"},
-                             {"name": "C", "kind": "spirit"}, {"name": "D"}]) == [
-        "Gem usable now: A", "Support usable now (+2): B"]
-    long = words.step_lines([{"name": "Very Long Gem Name " * 5, "kind": "support"}] * 3)
+    assert words.step_lines(14, ["Frost Bomb"]) == [
+        "Level 14 opens Frost Bomb, if attributes allow"]
+    assert words.step_lines(14, ["A", {"name": "B", "inferred": True}, "C", "D"]) == [
+        "Level 14 opens A, if attributes allow", "Level 14 may open B (+2): check in game"]
+    long = words.step_lines(100, ["Very Long Gem Name " * 5] * 3)
     assert len(long) == 2
     for line in long:
-        assert len(line) <= 52 and line.endswith("...") and line.isascii()
-    assert words.step_lines([]) == [] and words.step_lines([{"name": " "}]) == []
+        assert len(line) <= 52 and "..." in line and line.isascii()
+    assert words.step_lines(14, []) == [] and words.step_lines(14, [" "]) == []
 
 
 def test_the_copy_sheet_lists_every_template():
-    from pathlib import Path
     sheet = (Path(__file__).resolve().parents[1] / "docs" / "design" / "copy"
              / "gemunlock.md").read_text(encoding="ascii")
     for name in dir(words):
@@ -354,32 +422,40 @@ def test_the_copy_sheet_lists_every_template():
 def test_next_steps_name_each_gem_usable_at_this_level():
     build = _build("Spark", "Frost Bomb", "Flame Wall", "Arcane Surge")
     assert gemunlock.next_steps(_ctx(14, build), INDEX) == [
-        {"kind": "gem-unlock", "text": "Gem usable now: Frost Bomb"},
-        {"kind": "gem-unlock", "text": "Gem usable now: Flame Wall"}]
+        {"kind": "gem-unlock", "text": "Level 14 opens Frost Bomb, if attributes allow"},
+        {"kind": "gem-unlock", "text": "Level 14 opens Flame Wall, if attributes allow"}]
     assert gemunlock.next_steps(_ctx(15, build), INDEX) == [
-        {"kind": "gem-unlock", "text": "Gem usable now: Arcane Surge"}]
-    # a level with nothing new, no build, no snapshot, a Kindler plan: nothing
+        {"kind": "gem-unlock", "text": "Level 15 opens Arcane Surge, if attributes allow"}]
+    # a level with nothing new, no build, no table, no source: nothing
     assert gemunlock.next_steps(_ctx(16, build), INDEX) == []
     assert gemunlock.next_steps(_ctx(14, None), INDEX) == []
     assert gemunlock.next_steps(_ctx(14, build), None) == []
     assert gemunlock.next_steps(_ctx(None, build), INDEX) == []
-    assert gemunlock.next_steps(_ctx(14, build, source="kindler"), INDEX) == []
+    assert gemunlock.next_steps(_ctx(14, build, source="none"), INDEX) == []
     # a disabled gem is not in the plan's use
     assert gemunlock.next_steps(_ctx(14, _build("Frost Bomb", disabled=("Frost Bomb",))),
                                 INDEX) == []
 
 
-def test_a_support_step_says_support():
-    tab = gemadvice.table(_doc({"Martial Tempo Support": 5}, supports=("Martial Tempo Support",)))
-    assert gemunlock.next_steps(_ctx(5, _build("Martial Tempo")), tab) == [
-        {"kind": "gem-unlock", "text": "Support usable now: Martial Tempo"}]
+def test_kindler_steps_leave_out_what_the_plans_own_step_shows():
+    def ctx(gems):
+        plan = {"stages": [{"skills": [{"name": "Frost Bomb", "supports": []},
+                                       {"name": "Flame Wall", "supports": []}], "gems": gems}]}
+        return dict(_ctx(14, None, source="kindler"), plan=plan, stage=0)
+    flame = {"kind": "gem-unlock", "text": "Level 14 opens Flame Wall, if attributes allow"}
+    bomb = {"kind": "gem-unlock", "text": "Level 14 opens Frost Bomb, if attributes allow"}
+    assert gemunlock.next_steps(ctx([]), INDEX) == [bomb, flame]
+    # the plan's own step is "Gem ready: Frost Bomb"
+    own = [{"name": "Frost Bomb", "action": "pick", "level": 14}]
+    assert gemunlock.next_steps(ctx(own), INDEX) == [flame]
+    assert gemunlock.next_steps(ctx(own), None) == []
 
 
 def test_steps_never_claim_the_gem_is_owned():
     build = _build("Frost Bomb", "Flame Wall", "Ice Nova")
     for st in gemunlock.next_steps(_ctx(14, build), INDEX):
         low = st["text"].lower()
-        for word in ("you have", "owned", "your gem", "socketed", "got", "found"):
+        for word in ("you have", "owned", "your gem", "socketed", "got", "found", "usable"):
             assert word not in low, st
 
 
@@ -387,13 +463,252 @@ def test_the_progression_strip_carries_the_steps(tmp_path):
     _snapshot_file(tmp_path)
     core = _Core(tmp_path)
     try:
+        _attach(core)
         advice_plug.attach(core)
         build = _build("Spark", "Frost Bomb")
         model_ = progression.build_model(build=build, level=14)
         steps = [s for s in model_["next"] if s["kind"] == "gem-unlock"]
-        assert steps == [{"kind": "gem-unlock", "text": "Gem usable now: Frost Bomb"}]
+        assert steps == [{"kind": "gem-unlock",
+                          "text": "Level 14 opens Frost Bomb, if attributes allow"}]
         assert all(len(s["text"]) <= 52 for s in model_["next"])
-        model_ = progression.build_model(build=build, level=13)
-        assert not [s for s in model_["next"] if s["kind"] == "gem-unlock"]
+        core.calc = False
+        for level in (13, 14):
+            model_ = progression.build_model(build=build, level=level)
+            assert not [s for s in model_["next"] if s["kind"] == "gem-unlock"]
     finally:
         progression.remove_next_source(advice_plug.SOURCE)
+
+
+def test_an_inferred_gem_inside_a_count_hedges_the_count():
+    rows = ["A", "B", {"name": "C", "inferred": True}]
+    assert words.row_text(14, rows) == (
+        "Level 14 opens your plan's A, B and 1 more (check in game); attributes are not checked.")
+    assert words.step_lines(14, rows)[1] == "Level 14 may open B (+1): check in game"
+
+
+def test_the_view_shows_a_pasted_builds_levels_and_one_note(tmp_path):
+    from server.al.plug import progression as view
+    _snapshot_file(tmp_path)
+    core = _Core(tmp_path, build=_build("Frost Bomb", "Arcane Surge", "Spark", "Bone Archer"))
+    _attach(core)
+    core.state.level = 14
+    for calc, needs, said in ((True, [14, 15, None, None], words.LEVELS_FROM),
+                              (False, [None] * 4, words.NEED_CALC)):
+        core.calc = calc
+        holder = view.Holder(core)
+        holder.tick()
+        got = holder.get()
+        assert [r["need"] for r in got["skills"]] == needs
+        assert got["note"] == progression.words.NO_TREE + " " + said
+        assert not any("ready" in r["meta"] for r in got["skills"])
+        if calc:
+            assert got["skills"][0]["meta"] == "gem level 1, from Lv 14"
+            assert got["skills"][3]["meta"].endswith("unchecked")
+
+
+# -- the plan belongs to a character (review of 6ec77a35) ----------------------
+
+RELOG = {"type": "char_select"}
+
+
+@pytest.fixture
+def full(tmp_path):
+    """The real core with two characters: Emberwright (Witch) with Flame Wall
+    pasted, Frostwright with Frost Bomb; both gems open at level 14. Only the
+    snapshot, the curve and the switch of the calc are stand-ins."""
+    from server.al.core import Core
+    from server.al.theorycraft import codec
+    log = tmp_path / "Client.txt"
+    log.write_bytes(b"")
+    cache = tmp_path / "rt" / "gamedata"
+    cache.mkdir(parents=True)
+    (cache / "gems.json").write_text(json.dumps(DOC), encoding="utf-8")
+    core = Core(runtime=tmp_path / "rt", log_path=str(log), tail=False)
+    try:
+        core.gem_unlock.path = cache / "gems.json"
+        core.gem_unlock.levels = _Levels()
+        core.tc_calc_enabled = lambda: True
+        core.say = lambda *events: [core.state.apply(dict(
+            e if isinstance(e, dict) else parser.parse_line(e),
+            recv_ts=core.state._clock())) for e in events]
+        for who, gem in (("Emberwright", "Flame Wall"), ("Frostwright", "Frost Bomb")):
+            core.say(RELOG, _level(12, who))
+            core.tick_all()
+            core.builds.load_code(codec.encode(_xml(gem)))
+            core.tick_all()
+        yield core
+    finally:
+        core.close()
+
+
+def _texts(core):
+    return [r["text"] for r in _rows(core.state)]
+
+
+FLAME = "Level 14 opens your plan's Flame Wall; attributes are not checked."
+FROST = "Level 14 opens your plan's Frost Bomb; attributes are not checked."
+
+
+def test_a_level_up_after_a_relog_names_only_that_characters_gems(full):
+    # Frostwright is loaded; Emberwright's first line after the relog
+    full.say(RELOG, _level(14, "Emberwright"))
+    assert full.state.character == "Emberwright"
+    assert _texts(full) == []            # her plan is not loaded yet: wait
+    full.tick_all()
+    assert full.builds.character == "Emberwright"
+    assert _texts(full) == [FLAME]       # her own due gem, not lost
+    assert full.state.snapshot()["card"]["line2"] == "Flame Wall"
+    full.tick_all()
+    assert _texts(full) == [FLAME]
+    # and back: a different character's gem again waits for its own plan
+    full.say(RELOG, _level(14, "Frostwright"))
+    assert _texts(full) == [FLAME]
+    full.tick_all()
+    assert _texts(full) == [FLAME, FROST]
+
+
+def test_a_due_gem_waits_across_a_second_level_up(full):
+    full.say(RELOG, _level(13, "Emberwright"), _level(14, "Emberwright"))
+    full.tick_all()
+    assert _texts(full) == [FLAME]
+
+
+def test_a_relog_to_a_character_without_a_plan_shows_nothing(full):
+    full.say(RELOG, _level(14, "Newcomer"))
+    full.tick_all()
+    full.tick_all()
+    assert _texts(full) == []
+
+
+def test_the_same_level_line_twice_makes_one_row():
+    st, clock = _state()
+    _feed(st, clock, _level(13), _level(14), _level(14))
+    assert len(_rows(st)) == 1
+    st, clock = _state()                 # the first line of all, twice
+    _feed(st, clock, _level(14), _level(14))
+    assert len(_rows(st)) == 1
+
+
+def test_a_stage_that_brings_a_gem_of_a_passed_level_names_it_once():
+    st, clock = _state(build_gems=None)
+
+    def show(stage, *gems, plan="p"):
+        st.set_gem_unlock(gems=list(gems), owner="Emberwright", stage=(plan, stage))
+    _feed(st, clock, _level(14), at=T0)
+    show(0, "Spark", "Flame Wall")
+    assert _rows(st) == []               # the stage shown first is not news
+    show(1, "Flame Wall", "Frost Bomb", "Spark", "Arcane Surge")
+    text = ("Your plan's new stage adds Frost Bomb, already open at level 14; "
+            "attributes are not checked.")
+    assert [r["text"] for r in _rows(st)] == [text]
+    card = _card(st, T0)
+    assert (card["head"], card["line2"], card["line3"]) == ("New plan stage: 1 gem",
+                                                            "Frost Bomb", "")
+    # back to an earlier zone and forward again: nothing twice
+    show(0, "Spark", "Flame Wall", "Ice Nova")
+    show(1, "Flame Wall", "Frost Bomb", "Spark", "Arcane Surge")
+    assert len(_rows(st)) == 1
+    # its gem of a later level keeps its own level-up card
+    _feed(st, clock, _level(15), at=T0 + 50)
+    assert [r["text"] for r in _rows(st)][1:] == [
+        "Level 15 opens your plan's Arcane Surge; attributes are not checked."]
+    # another plan starts silent
+    show(3, "Ice Nova", plan="q")
+    assert len(_rows(st)) == 2
+
+
+def test_an_unknown_stage_never_announces():
+    st, clock = _state(build_gems=None)
+    _feed(st, clock, _level(14))
+    st.set_gem_unlock(gems=["Spark"], owner="Emberwright", stage=("p", 0))
+    st.set_gem_unlock(gems=["Spark", "Frost Bomb"], owner="Emberwright", stage=None)
+    assert _rows(st) == []
+
+
+def test_the_stage_words_fit():
+    assert words.stage_card_lines([f"G{i}" for i in range(64)])[0] == "New plan stage: 64 gems"
+    lines = words.stage_card_lines(["A Very Long Gem Name Of Many Words",
+                                    {"name": "Bone Archer", "inferred": True}])
+    assert lines[2] == "Check: Bone Archer"
+    assert all(len(x) <= CARD_LINE for x in lines)
+
+
+def test_a_kindler_view_names_the_source_of_its_levels(tmp_path, monkeypatch):
+    from server.al.plug import progression as view
+    _snapshot_file(tmp_path)
+    core = _Core(tmp_path)
+    _attach(core)
+    core.state.level = 14
+    monkeypatch.setattr(view.Holder, "_kindler_tab", lambda self: ("t", "x", True, "k", 1))
+    monkeypatch.setattr(view.Holder, "_kindler", lambda self, tab: {
+        "plan": {"stages": [{"skills": [{"name": "Frost Bomb", "supports": []}], "gems": []}]},
+        "stage": 0, "label": "x"})
+    for calc, said in ((True, words.LEVELS_FROM), (False, words.NEED_CALC)):
+        core.calc = calc
+        holder = view.Holder(core)
+        holder.tick()
+        assert holder.get()["source"] == "kindler"
+        assert holder.get()["note"].count(said) == 1
+
+
+# -- only a plan in use is this character's (second review of GEM-LEVEL) --------
+
+@pytest.fixture
+def kindled(full):
+    """The full core after Emberwright generated a Kindler plan (its stages
+    hold Hammer Swing and Ground Crack, both open at level 14)."""
+    import test_build_source as tbs
+    gems = _doc({"Hammer Swing": 5, "Ground Crack": 5, "Flame Wall": 5, "Frost Bomb": 5})
+    full.gem_unlock.path.write_text(json.dumps(gems) + " ", encoding="utf-8")
+    full.kindler.sources = full.kindler_plan.sources = tbs.FixedSources(tbs._inputs())
+    full.tc_calc = tbs.CountCalc()
+    full.say(RELOG, _level(13, "Emberwright"))
+    full.tick_all()
+    full.tab = full.gen_builds.add(cls="Warrior")
+    full.kindler.generate(full.tab, wait=True)
+    full.tick_all()
+    full.use = lambda: tbs._post(full, {"use": "kindler", "id": full.tab})
+    return full
+
+
+def _pass(core):
+    core.progression._next_full = 0.0
+    core.tick_all()
+
+
+def _gem_steps(core):
+    return [s["text"] for s in core.progression.get()["next"] if s["kind"] == "gem-unlock"]
+
+
+@pytest.mark.parametrize("in_use", [False, True])
+def test_a_new_character_never_gets_another_ones_kindler_gems(kindled, in_use):
+    core = kindled
+    if in_use:
+        assert core.use()[0] == 200
+        _pass(core)
+    core.say(RELOG, _level(14, "Newcomer"))
+    for _ in range(3):
+        _pass(core)
+    assert core.builds.character == "Newcomer" and core.builds.build is None
+    # the view may still show the generated plan; it is not hers
+    assert core.progression.get()["source"] == "kindler"
+    assert _texts(core) == [] and _gem_steps(core) == []
+    assert core.last_eval.ctx_extra["plan_gems"]() == []
+    # back to the one who has it in use: her plan's gem, once
+    core.say(RELOG, _level(14, "Emberwright"))
+    _pass(core)
+    texts = _texts(core)
+    assert len(texts) == 1 and ("Flame Wall" in texts[0]) != in_use, texts
+    assert bool(core.last_eval.ctx_extra["plan_gems"]()) is in_use
+    if in_use:
+        assert "Hammer Swing" in texts[0] or "Ground Crack" in texts[0]
+        assert _gem_steps(core)
+
+
+def test_a_plan_put_in_use_starts_silent_and_then_counts(kindled):
+    core = kindled
+    core.use()
+    _pass(core)
+    assert _texts(core) == []
+    core.say(_level(14, "Emberwright"))
+    assert len(_texts(core)) == 1 and "Flame Wall" not in _texts(core)[0]
