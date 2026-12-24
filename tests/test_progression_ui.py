@@ -85,7 +85,7 @@ process.stdin.on("end", () => {
     hit: T.hit(v, full, 500, 400, at[0] + 1, at[1]), due: due,
     miss: T.hit(v, full, 500, 400, -50, -50),
     label: T.label(v, due), empty: T.paths(null, null, 1, 1).nodes.h,
-    small: T.radius("s", 0.001), big: T.radius("k", 10), miniSmall: T.radius("s", 0.001, true),
+    small: T.radius("s", 0.001), big: T.radius("k", 10), miniSmall: T.radius("s", 0.05, true),
     through: T.crosses([-50, 10], [600, 20], 500, 400, 8)
   }));
 });
@@ -417,6 +417,11 @@ process.stdin.on("end", () => {
   const out = {};
   at("A", sums.a20); out.mine = at("A", sums.a21);
   out.relog = at("B", sums.a21);          // the view still names A
+  P.reset(); P.wire(doc, { api: () => new Promise(() => {}), getSnap: () => snap });
+  at("A", sums.a20); at("A", sums.a21);
+  P.paint(doc, snap = { now: 2, character: "A", character_doubt: true, progression: sums.a21 });
+  const dm = doc.getElementById("pg-mini"), df = doc.getElementById("pg-offer");
+  out.doubt = [region.getAttribute("data-pg"), !dm.hidden, !!(df && !df.hidden)];
   out.unused = at("B", sums.unused);      // a generated plan B does not use
   P.setOpen(doc, true, false); P.paint(doc, snap = Object.assign({}, snap));
   out.source = t("pg-source");
@@ -446,11 +451,44 @@ def test_play_never_shows_a_plan_of_another_character():
     assert got["mine"] == {"mode": "on", "mini": True, "offer": False}
     away = {"mode": "off", "mini": False, "offer": False}
     assert got["relog"] == away and got["unused"] == away
+    # after a login that may be another character (state character_doubt)
+    assert got["doubt"] == ["off", False, False]
     assert got["source"] == "Kindler tab Demo, not in use for this character"
     assert got["heads"] == ["Not in use", "First stage skills"]
     assert got["how"] == [[progression.words.NOT_IN_USE, False]]
     assert got["body"] == [True, False, True]  # away while it names another character
     assert got["back"]["mini"] or got["back"]["offer"]
+
+
+def test_the_small_picture_keeps_context_quiet():
+    """On Play the unplanned passives are drawn at most half as big as a
+    planned one, and the notables line is small text, so a crowded pasted
+    tree stays readable (review of 10ee000f)."""
+    out = run(r"""
+const T = require("./web/panels/tree.js");
+const v = { box: [0, 0, 1000, 1000], e: [],
+  n: [[1, 200, 200, "s", "h"], [2, 400, 200, "s", "o"], [3, 600, 200, "n", "h"], [4, 800, 200, "n", "o"]] };
+const width = (d) => Number(/a([0-9.]+) /.exec(d)[1]);
+const one = (st, i, mini) => width(T.paths(Object.assign({}, v, { n: [v.n[i]] }), v.box, 100, 100, [], mini).nodes[st]);
+process.stdout.write(JSON.stringify({ s: [one("h", 0, true), one("o", 1, true)],
+  n: [one("h", 2, true), one("o", 3, true)], full: [one("h", 0, false), one("o", 1, false)] }));
+""", {})
+    for planned, context in (out["s"], out["n"]):
+        assert context <= planned / 2
+    assert out["full"][0] == out["full"][1]  # the card's picture is unchanged
+    # far out (a whole pasted tree): the card's smaller marks, and of the
+    # unplanned passives only notables and the like, no plain dots
+    far = run(r"""
+const T = require("./web/panels/tree.js");
+const v = { box: [0, 0, 10000, 5000], e: [],
+  n: [[1, 200, 200, "s", "h"], [2, 4000, 200, "s", "o"], [3, 6000, 200, "t", "o"], [4, 8000, 200, "n", "o"]] };
+const p = T.paths(v, v.box, 382, 114, [], true), n = (d) => (d.match(/M/g) || []).length;
+process.stdout.write(JSON.stringify([n(p.nodes.o), n(p.nodes.h),
+  p.nodes.h === T.paths(v, v.box, 382, 114, [], false).nodes.h]));
+""", {})
+    assert far == [1, 1, True]
+    js = VIEW.read_text(encoding="ascii")
+    assert 'el(doc, "p", "row-meta pg-wrap pg-mini-about")' in js
 
 
 OPEN_JS = LEVELUP_JS.split("let data =")[0] + r"""

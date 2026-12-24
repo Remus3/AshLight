@@ -199,11 +199,12 @@ Decision:
    levels after it (warrior plan, level 21: it said `Two Handed Damage`
    where the plan's point is `Attribute`). The point line still counts the
    level's passive (`Passives: 20 planned by level 21`).
-2. The step reads `Take next: <names>, toward <next notable>.`, in the
-   plan's order: the due passives before the plan's next notable or
-   keystone, at most 2 names. When the due passive is itself a notable or
-   keystone it reads `Take next: <name>, then toward <next notable>.`,
-   because the next aim is often on another branch.
+2. The step reads `Take next: <name>, toward <notable>.`: one passive,
+   because a level brings one point (a count such as `Attribute (3)` read
+   as three points at once). The aim is the nearest notable or keystone
+   ahead in the plan that this passive leads to: the passive starts a
+   shortest way to it through the plan's own passives. With none the step
+   is `Take next: <name>.`. The picture still rings the 2 after it.
 3. "Attribute" stays "Attribute". AshLight never infers which one.
 4. The zone's bonus is no longer a step: Right now on Play already says it.
    The Points list still names the act's zones with a book.
@@ -226,9 +227,13 @@ Decision:
    character`: the whole plan, its first stage's skills, no level, no
    steps. Play shows nothing of it. The page also hides the view in the
    moment after a relog in which it still names the last character, and
-   "new since the last change" starts over for another character. Until
-   the first level-up or death after a relog AshLight cannot know who is
-   played (decision 0038), so until then the last character's view stays.
+   "new since the last change" starts over for another character. After
+   a login (a game start or a relog) the log names nobody until the first
+   level-up or death (decision 0038). While another character is known, or
+   when that login began in the first zone (a new character), the state
+   says `character_doubt` and Play shows neither the view nor its button;
+   the name line brings them back. A solo player with one known character
+   and a pinned character are never in doubt.
 9. The overlay is unchanged. Its passive line is designed, not built
    (below).
 
@@ -238,6 +243,12 @@ name being the first due passive (a longer name is cut with "..."). A
 one-tree or banded pasted build gets none. It needs a place in the one card
 slot beside the town card and the gem unlock card (one level-up may bring
 both), so it waits for both.
+
+On Play the notables line is small text, and unplanned passives are drawn
+at 45 percent of a planned one's radius. Below 0.04 px per export unit (a
+whole pasted tree of 40 or more passives in the small picture) every mark
+takes the Progression page's smaller size and plain unplanned passives are
+left out; their links stay.
 
 Alternatives: keep the drawn states and change the words only (rejected:
 the line and the dashed ring would name different passives); count book

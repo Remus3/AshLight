@@ -189,8 +189,11 @@
         p.character !== snap.character) { return null; }
     return p;
   }
-  /* what Play may show: never a plan this character has not put in use */
+  /* what Play may show: never a plan this character has not put in use,
+     and nothing after a login that may be another character (the state's
+     character_doubt) until a level-up or death names it */
   function playOf(snap) {
+    if (snap && snap.character_doubt === true) { return null; }
     var sum = summaryOf(snap);
     return sum && sum.in_use !== false ? sum : null;
   }
@@ -320,7 +323,7 @@
     var list = el(doc, "ul", "pg-mini-next");
     list.id = "pg-mini-next";
     box.appendChild(list);
-    var about = el(doc, "p", "row-title pg-wrap pg-mini-about");
+    var about = el(doc, "p", "row-meta pg-wrap pg-mini-about");
     about.id = "pg-mini-about";
     box.appendChild(about);
     var label = el(doc, "p", "row-meta pg-wrap pg-mini-label");

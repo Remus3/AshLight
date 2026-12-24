@@ -58,6 +58,13 @@
   // the Play mini-tree is read at a glance: larger floors (design review PG-7)
   var MIN_PX_MINI = { s: 4, n: 6, k: 8, j: 5, c: 6, a: 6, t: 4.5 };
   var MAX_PX_MINI = { s: 7, n: 10, k: 13, j: 8, c: 11, a: 11, t: 7 };
+  // ... and its unplanned nodes stay behind the plan: this share of a
+  // planned node's radius (review of 10ee000f: a pasted tree read crowded)
+  var MINI_CONTEXT = 0.45;
+  // below this scale (px per unit) the Play picture holds a whole pasted
+  // tree: it takes the card's smaller floors and leaves out plain
+  // unplanned passives, or the planned ones run together
+  var MINI_FAR = 0.04;
   var DIAMOND = { k: true, j: true };
   var RING = { c: true, a: true };
   var HOLED = { t: true };  // a second, inner circle: a hole (fill-rule evenodd)
@@ -131,6 +138,7 @@
 
   function radius(kind, k, mini) {
     var key = RADIUS[kind] ? kind : "s";
+    mini = mini && k >= MINI_FAR;
     var lo = mini ? MIN_PX_MINI : MIN_PX, hi = mini ? MAX_PX_MINI : MAX_PX;
     return Math.max(lo[key], Math.min(hi[key], RADIUS[key] * k));
   }
@@ -392,8 +400,9 @@
     view.n.forEach(function (r, i) {
       var p = pos[i];
       if (!shown(p)) { return; }
+      if (mini && map.k < MINI_FAR && sts[i] === "o" && (r[3] === "s" || r[3] === "t")) { return; }
       var st = out.nodes[sts[i]] !== undefined ? sts[i] : "o";
-      var rad = radius(r[3], map.k, mini);
+      var rad = radius(r[3], map.k, mini) * (mini && st === "o" && !RING[r[3]] ? MINI_CONTEXT : 1);
       if (RING[r[3]]) { out.rings += shape(p[0], p[1], r[3], rad); }
       var kind = RING[r[3]] || (HOLED[r[3]] && !holed(r[3], st, rad, mini)) ? "s" : r[3];
       out.nodes[st] += shape(p[0], p[1], kind, RING[r[3]] ? rad * 0.55 : rad);

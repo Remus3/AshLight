@@ -110,8 +110,8 @@ def worst_model():
         ("ascendancy", "After ascendancy trial 1: Demo one, Demo two and more"))]
     # the longest passive line of the real tree export (2026-12-23)
     m["next"][0] = {"kind": "passive", "text": progression.words.passive_line(
-        ["Critical Damage and reduced Armour, Evasion and Energy Shield"[:60]] * 2,
-        "First Teachings of the Keeper", progression.NAMED_MAX, progression.PASSIVE_CHARS)}
+        "Critical Damage and reduced Armour, Evasion and Energy Shield"[:60],
+        "First Teachings of the Keeper", progression.PASSIVE_CHARS)}
     m["key"] = progression.digest(m)
     return m
 

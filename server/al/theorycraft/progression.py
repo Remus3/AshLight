@@ -81,8 +81,7 @@ FULL_STATS = 1         # stat lines a full-view name carries
 DUE_MAX = 3
 NEXT_MAX = 3
 STEP_CHARS = 52       # one strip step (the region I row budget; design review PG-11)
-NAMED_MAX = 2          # passive names on the Kindler line
-PASSIVE_CHARS = 116    # that line (the page wraps it); one real name always fits
+PASSIVE_CHARS = 116    # the Kindler line (the page wraps it); one real name always fits
 NOTABLES_SHOWN = 3     # names on a one-tree build's notables line
 MAX_SKILLS = 8
 MAX_SUPPORTS = 6
@@ -562,24 +561,40 @@ def _is_aim(node):
     return node is not None and (node.notable or node.keystone)
 
 
+def _leads(nodes, have, ahead, aim):
+    """True when the first of `ahead` (the plan's passives from this level's
+    up to `aim`, in plan order) is the start of a shortest way to `aim`
+    through them from `have`, the passives planned before."""
+    dist, queue = {aim: 0}, [aim]
+    for nid in queue:
+        for other in _near(nodes, nid):
+            if other in ahead and other not in dist:
+                dist[other] = dist[nid] + 1
+                queue.append(other)
+    ways = [d for n, d in dist.items() if n == ahead[0] or have.intersection(_near(nodes, n))]
+    return ahead[0] in dist and dist[ahead[0]] == min(ways)
+
+
+def _near(nodes, nid):
+    return nodes[nid].links if nid in nodes else ()
+
+
 def _passive_step(tree, plan, due_ids):
-    """The Kindler passive line in the plan's own order: the due passives
-    up to the plan's next notable or keystone, which is the aim. When the
-    first due passive is itself one, it stands alone and the aim is the one
-    after it. None with no names to say."""
+    """The Kindler passive line: the passive this level's point is planned
+    for and the nearest notable or keystone ahead in the plan's own order
+    that it leads to; an aim it does not lead to is never named. None with
+    no name to say."""
     nodes = tree.nodes if tree is not None else {}
-    order = _kindler_order(plan)
-    if not due_ids:
-        return None
-    at = order.index(due_ids[0])
-    aim = next((n for n in order[at + 1:] if _is_aim(nodes.get(n))), None)
-    then = _is_aim(nodes.get(due_ids[0]))
-    take = due_ids[:1] if then else due_ids[:due_ids.index(aim)] if aim in due_ids else due_ids
-    names, toward = _due_names(tree, take), _due_names(tree, [aim])
+    names = _due_names(tree, due_ids[:1])
     if not names:
         return None
-    return words.passive_line(names, toward[0] if toward else None, NAMED_MAX, PASSIVE_CHARS,
-                              then=then)
+    order = _kindler_order(plan)
+    at = order.index(due_ids[0])
+    have = set(order[:at]) | {i for i, n in nodes.items() if n.class_start}
+    aim = next((n for i, n in enumerate(order[at + 1:], at + 2) if _is_aim(nodes.get(n))
+                and _leads(nodes, have, order[at:i], n)), None)
+    toward = _due_names(tree, [aim])
+    return words.passive_line(names[0], toward[0] if toward else None, PASSIVE_CHARS)
 
 
 def _notables(tree, main):

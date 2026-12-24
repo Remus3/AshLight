@@ -23,14 +23,13 @@ test_the_copy_sheet_lists_every_template).
 
 ## Next-up strip (server; at most 3 steps of 52 characters)
 
-- A Kindler plan, in the plan's own order from the passive this level's
-  point is planned for (at most 2 names, 116 characters, wrapped on the
-  page): `Take next: {names}, toward {toward}.`, the aim being the plan's
-  next notable or keystone; `Take next: {names}, then toward {toward}.`
-  when that passive is itself a notable or keystone; `Take next: {names}.`
-  with none after it. A name next to itself is said once with its count,
-  `Attribute (2)`. An Attribute passive stays `Attribute`: which one is
-  never said, because no template states it.
+- A Kindler plan: the one passive this level's point is planned for (a
+  level brings one point, so never a count or a second name; at most 116
+  characters, wrapped on the page): `Take next: {name}, toward {toward}.`,
+  the aim being the nearest notable or keystone ahead in the plan that this
+  passive leads to; `Take next: {name}.` when it leads to none. An
+  Attribute passive stays `Attribute`: which one is never said, because no
+  template states it.
 - `Next tree: {n} more {passives}` (passive / passives).
 - `{kind} ready: {name}` and `{kind} at level {level}: {name}`, kind `Gem`
   or `Support`.
@@ -47,11 +46,11 @@ list names the act's zones with a book.
 
 ## Notables of a one-tree build (server; beside the picture, not a step)
 
-A to Z, at most 3 names and fewer past 116 characters, main tree only. No word may suggest an order or a choice
-(no "next", "first", "take any"), and none may say what is taken.
+A to Z, at most 3 names and fewer past 116 characters, main
+tree only, in small text. No word may suggest an order or a choice (no "next", "first", "take any"), and none may say what is taken.
 
 - `Your build's notables, in no order: {names} and {n} more.`
-- `Your build's notables, in no order: {names}.` (3 or fewer)
+- `Your build's notables, in no order: {names}.` (all of them named)
 - `Your build's one notable: {names}.`
 
 ## Tree picture label (server; over the picture)

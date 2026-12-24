@@ -502,6 +502,7 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
                     changed = True
         elif t == "area_generated":
             self._enter_zone(now, gen=(ev.get("area_id"), ev.get("area_level")))
+            self._login_zone(self.area_id == acts_mod.FIRST_AREA)
             self.acts.fold(self.area_id, now, self.level)
             if self.area_id == acts_mod.FIRST_AREA:
                 self._first_gen_at = now
@@ -531,6 +532,7 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
             self._game_start_at = now
             self._party_since_start = False
             self._visits_login(False)
+            self._login()
             if (self.zone is not None or self.area_id is not None
                     or self.area_level is not None or self.in_hideout
                     or self.zone_entered_at is not None
@@ -591,6 +593,7 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
             # or leaving this game run stay; zone, character and counts
             # are untouched until the next name line.
             self._relog_window = True
+            self._login()
             self._party_since_start = False
             # with no zone yet it is a game start's own login, not a relog
             if self._visits_login(self.area_id is not None):
@@ -764,6 +767,7 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
                 "session_s": max(0.0, now - self.session_started_at),
                 "character": chars["character"],
                 "character_pinned": chars["character_pinned"],
+                "character_doubt": chars["character_doubt"],
                 "class": self.char_class,
                 "level": self.level,
                 "zone": self.zone,
