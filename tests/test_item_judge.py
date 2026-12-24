@@ -266,6 +266,14 @@ def test_two_bases_compare_only_where_the_base_hides_nothing(tmp_path):
     assert ev._ways(p, q, "Belt") == ()
 
 
+@pytest.mark.parametrize("good", [
+    "Gain 3 Life per enemy killed", "Gain 3 Mana per Enemy Hit with Attacks",
+    "9% increased Mana Cost Efficiency"])
+def test_a_gain_from_enemies_is_plainly_good(good):
+    p, q = (ev._Side(item_parser.parse(t)) for t in (ring(41, good), ring(40)))
+    assert ev._ways(p, q, "Ring 1") == (1,)
+
+
 @pytest.mark.parametrize("bad", [
     "4% increased Damage taken", "10% of Damage from Hits is taken as Chaos Damage",
     "Cannot Evade", "10% increased Flask Charges used", "8% increased Duration of Curses",
@@ -748,7 +756,8 @@ def test_a_planned_item_is_never_called_yours():
     r = check(gloves(80), b)
     assert said(r) == ("unsure", "defence_conflict")
     out = eval_card_text(live.compact(r))
-    assert out["line"] == "ES 0, plan 85" and "yours" not in out["sentence"]
+    assert out["line"] == "Armour up, ES down" and "Energy shield: 0, plan 85" in out["sentence"]
+    assert "yours" not in out["sentence"]
 
 
 @pytest.mark.parametrize("error", ["no build loaded", "slot unknown", "plan ahead"])
@@ -959,3 +968,40 @@ def test_a_character_switch_drops_the_old_list_before_the_level_is_known(tmp_pat
     assert last.level_changed() is True
     assert st.upgrades["items"] == [] and st.upgrades["character"] == "Another"
     assert last.level_changed() is False
+
+
+class HurtingCalc(CountingCalc):
+    """Path of Building finds the swap much worse than its lines read."""
+
+    def __call__(self, the_build, swaps):
+        self.dps = 60.0 if any("+80 to maximum Life" in t for t in swaps.values()) else 100.0
+        return super().__call__(the_build, swaps)
+
+
+def test_the_upgrade_list_waits_for_the_card_and_agrees_with_it(tmp_path):
+    b = build(21, Gloves=planned("Example Gloves", "+5 to maximum Life"))
+    base = worn(tmp_path, b, Gloves=gloves(10))
+    st, calc, lists = _State(21), HurtingCalc(), []
+    st.set_upgrades = lambda view: (lists.append(view), setattr(st, "upgrades", view))
+    last = live.LastEval(_Builds(b), _Weights(), st, calc=lambda: calc, staged=True,
+                         worn=base.store)
+    try:
+        last.run(gloves(80))
+        assert last.wait(10)
+        assert st.eval["verdict"] == "downgrade" and lists[-1]["items"] == []
+        assert all(not v["items"] for v in lists)
+        # an answer scored with another build is never used again
+        last.builds.build = build(21, Gloves=planned("Example Gloves", "+5 to maximum Life"))
+        last.pob_weights = None  # the stat weights then answer
+        assert len(last.rescore(fresh=False)["items"]) == 1
+    finally:
+        last.close()
+
+
+def test_a_defence_trade_names_both_sides(tmp_path):
+    r = vs(tmp_path, gloves(80, printed="Armour: 90"),
+           gloves(40, printed="Energy Shield: 60"), "Gloves")
+    assert said(r) == ("unsure", "defence_conflict")
+    out = eval_card_text(live.compact(r))
+    assert out["line"] == "Armour up, ES down"
+    assert "Energy shield: 0, yours 60. Armour: 90, yours 0." in out["sentence"]

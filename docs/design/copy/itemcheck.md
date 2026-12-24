@@ -73,6 +73,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
     not decide it. <Armour|Evasion|Energy shield|Spirit>: <new>, yours
     <old>.`; over 26 `Base numbers disagree`; no numbers `the base
     numbers and the mods point different ways.`
+  - one defence up, another down: line `<up> up, <down> down`, the
+    dashboard adds `<Armour|Evasion|Energy shield>: <new>, yours <old>.`
   - the DPS and defence reasons add `Quality differs: <new>%, yours
     <old>%.` when it does (the numbers are compared as printed)
   - `Off-hand counts too`: `only one of the two weapons needs both hands.

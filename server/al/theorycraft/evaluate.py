@@ -300,6 +300,10 @@ def _unscored(new, old, known, gate):
 _BACKWARDS = re.compile(r"\b(reduced|less|penalty|used|on you|duration|reflect\w*|evade)\b|-\s?\d", re.I)
 
 
+# words of a gain that would else read as unclear
+_PLAINLY_GOOD = re.compile(r"per enem(?:y|ies) (?:killed|hit)|cost efficiency", re.I)
+
+
 def _all_lines(side):
     """{key: (text, [every number, summed by position])} of all lines of an
     item, scored or not."""
@@ -333,7 +337,7 @@ def _ways(new, old, slot):
         (ta, va), (tb, vb) = la.get(key, ("", [])), lb.get(key, ("", []))
         if key in la and key in lb and va == vb:
             continue
-        text = ta + "\n" + tb
+        text = _PLAINLY_GOOD.sub("", ta + "\n" + tb)
         if not (va or vb) or _UNCLEAR.search(text) or _BACKWARDS.search(text):
             return ()
         diffs += [x - y for x, y in zip_longest(va, vb, fillvalue=0)]

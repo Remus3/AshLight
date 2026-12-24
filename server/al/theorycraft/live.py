@@ -175,6 +175,7 @@ class LastEval:
         self.gems_file = None
         # the (character, level) of the last re-score (level_changed)
         self._seen = None
+        self.scored_build = None  # the build last_result was scored with
 
     def _who(self):
         """(character, level) from the state: the player's own log facts."""
@@ -282,7 +283,7 @@ class LastEval:
                                     baseline=self.baseline(build), level=self._who()[1],
                                     augments=self.augments if calc is not None else None,
                                     cancelled=lambda: not self.current(gen))
-        press = _Press(self, text, slot, gen, basis)
+        press = _Press(self, text, slot, gen, basis, build)
         pending = False
         if not self.staged:
             result = None
@@ -484,8 +485,10 @@ class LastEval:
         baseline = self.baseline(build)
         with self._publish:
             card = self.last_result if isinstance(self.last_result, dict) else {}
-        if fresh or (card.get("calc") or {}).get("source") != delta_mod.SOURCE_POB:
-            card = None
+            same = self.scored_build is build
+        if fresh or not same or (
+                card.get("calc") or {}).get("source") != delta_mod.SOURCE_POB:
+            card = None  # never the numbers of another build
         with self._lock:
             rows = self.candidates.rows(character)
             shown = self._input
@@ -569,7 +572,7 @@ class _Press:
     """TC-PRESS-STAGED-LIVE: one press (or re-score) of a LastEval: the
     per-press inputs every stage's card reuses, and the publish guard."""
 
-    def __init__(self, last, text, slot, gen, basis=None):
+    def __init__(self, last, text, slot, gen, basis=None, build=None):
         self.last = last
         self.text = text
         self.slot = slot
@@ -577,6 +580,7 @@ class _Press:
         # what the weights were fitted to, for the card's words
         self.basis = ({"basis": basis["basis"], "skill": basis["skill"]}
                       if basis and basis["basis"] else None)
+        self.build = build
         self.parsed = item_parser.parse(text) if isinstance(text, str) else None
         self.league = last.league() if callable(last.league) else last.league
         self.ids = last.trade_ids() if callable(last.trade_ids) else None
@@ -611,6 +615,7 @@ class _Press:
             last.state.set_eval(card, keep_time=keep_time, at=at)
             self.result = result
             last.last_result = result
+            last.scored_build = self.build
         return True
 
 

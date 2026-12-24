@@ -153,8 +153,16 @@ class Gate:
         rows = [m for m in self.moved if way == 0 or (m[1] < m[2]) == (way > 0)]
         if not rows:
             return None
-        name, new, old = max(rows, key=lambda m: abs(m[1] - m[2]) / max(m[1], m[2]))
-        return {"defence": name, "def_new": _shown(new), "def_old": _shown(old)}
+
+        def far(m):
+            return abs(m[1] - m[2]) / max(m[1], m[2])
+        name, new, old = max(rows, key=far)
+        out = {"defence": name, "def_new": _shown(new), "def_old": _shown(old)}
+        other = [m for m in self.moved if (m[1] < m[2]) != (new < old)]
+        if other:  # a trade: one defence for another
+            name, new, old = max(other, key=far)
+            out["trade"] = {"defence": name, "def_new": _shown(new), "def_old": _shown(old)}
+        return out
 
 
 def numbers(parsed, slot):

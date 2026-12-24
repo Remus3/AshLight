@@ -262,11 +262,26 @@ def _unsure_text(reason, data, comp, slot):
         if new is not None and old is not None:
             text = DEFENCE_TEXT.format(name=name, new=_num_text(new), old=_num_text(old),
                                        other=other)
+            line, more = _trade_text(_dict(data.get("trade")), short, new < old, line, other)
+            text += more
     if reason in ("dps_mixed", "defence_conflict"):
         text += _quality_text(data, other)
     if reason != "unread_old" and _dict(comp.get("equipped")):
         text += COMPARED_TEXT.format(yours=_your(comp, slot), name=_equipped_name(comp))
     return line, f"{VERDICT_WORD['unsure']}: {text}"
+
+
+def _trade_text(trade, short, fell, line, other):
+    """(overlay line, more dashboard words) when one defence rose and
+    another fell: both are named."""
+    new, old = _number(trade.get("def_new")), _number(trade.get("def_old"))
+    if _key(trade.get("defence")) not in DEFENCES or new is None or old is None:
+        return line, ""
+    short2, name2 = DEFENCES[trade["defence"]]
+    up, down = (short2, short) if fell else (short, short2)
+    both = f"{up} up, {down} down"
+    return (both if len(both) <= LINE_FIT else line,
+            f" {name2}: {_num_text(new)}, {other} {_num_text(old)}.")
 
 
 def _quality_text(data, other):
