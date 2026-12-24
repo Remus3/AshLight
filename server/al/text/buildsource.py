@@ -72,6 +72,14 @@ STARTER_TREE_OFF = "Turn on web data for a starter plan."
 STARTER_FULL = "Close a Kindler tab for a new plan."
 # row 2 while the log has not named the character being played
 WHO = "Level up once so AshLight knows you."
+# ... and, when the log knew somebody before that login, the pin beside it
+# (POST /api/character, decision 0038: it holds until it is freed on Run)
+PIN = "This is {name}"
+PIN_ROW = "Or level up once. Unpin it on Run."
+PIN_TITLE = "Pins {name} until you unpin it on Run."
+# row 2 of a Kindler plan after an item check found nothing to compare
+# with, until this character's first worn item is filed
+WEAR = "Check your gear, pick I wear this."
 
 # FIX-FV-KINDLER-1: the player chose a Kindler plan, but it cannot be
 # composed yet. The view's "waiting" word names why; the plan applies by

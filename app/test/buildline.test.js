@@ -260,6 +260,23 @@ test("the starter button posts one click and then shows the wait", async () => {
   assert.equal(doc.getElementById("bl-row2").textContent, "Scoring builds, 5 s of about 60 s.");
 });
 
+test("a login in doubt offers the pin and posts the name", async () => {
+  BL.reset();
+  const doc = makeDoc();
+  const calls = [];
+  const said = [];
+  BL.wire(doc, { tabs: { say: (d, t) => said.push(t) },
+    api: (m, p, b) => { calls.push([m, p, b]); return Promise.reject(new Error("HTTP 500")); } });
+  BL.paint(doc, snapWith({ state: "doubt", row2: "Or level up once. Unpin it on Run.",
+    switch: { label: "This is Ashdemo", use: "pin", id: "Ashdemo", title: "Pins Ashdemo." } }));
+  const swap = doc.getElementById("bl-swap");
+  assert.equal(doc.getElementById("bl-word").textContent, "[-] New login");
+  assert.equal(swap.getAttribute("title"), "Pins Ashdemo.");
+  await BL.useSource({ use: "pin", id: "Ashdemo" });
+  assert.deepEqual(calls, [["POST", "/api/character", { name: "Ashdemo" }]]);
+  assert.deepEqual(said, ["Not saved. Try again."]);
+});
+
 test("a plan ahead has its own word and no warning tone", () => {
   const m = BL.model(snapWith({ state: "ahead" }));
   assert.deepEqual([m.glyph, m.word, m.tone], ["[-]", "Plan is ahead", "neutral"]);

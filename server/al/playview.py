@@ -107,6 +107,7 @@ BUILD_SRC_KINDLER = source_words.SRC_KINDLER
 # wave 83 ruling 2: a plan more than this far above the character is ahead
 # (the same margin as theorycraft/evaluate.py, checked by test)
 PLAN_LEVELS = 5
+WEAR_ERRORS = ("plan ahead", "slot unknown")  # a check with nothing to compare with
 BUILD_AHEAD = "Its gear is not compared yet."
 BUILD_SRC_PASTED = source_words.SRC_PASTED
 BUILD_USE_KINDLER = source_words.USE_KINDLER
@@ -585,7 +586,13 @@ def _mine(snap, key):
 
 def _source_note(snap, src):
     """Row 2 of a Kindler plan in use: how it was scored. For an unscored
-    one the calc as it is now says why, else the old result would."""
+    one the calc as it is now says why, else the old result would. A plan
+    holds no gear, so once a check found nothing to compare with the row
+    says how to file what is worn, until the first item is filed."""
+    ev = _dict(snap.get("eval"))
+    if (src.get("worn") is False and ev.get("can_file") is True
+            and ev.get("error") in WEAR_ERRORS):
+        return source_words.WEAR
     note = src.get("note")
     if note not in ("scored", "partial", "outdated", "no_score"):
         calc = _dict(_checks(snap).get("calc")).get("status")
@@ -633,6 +640,13 @@ def build_view(snap):
         # switch and its starter button all wait for the next name line
         state = "doubt" if _dict(snap.get("build")).get("loaded") is True else "none"
         kit, word = BUILD_WORDS[state]
+        who = _name(snap.get("character"))
+        if who:
+            # one click settles it when the last character is the one playing
+            return {"state": state, "kit": kit, "glyph": _glyph(kit), "word": word,
+                    "row1": "", "row2": source_words.PIN_ROW, "can_paste": False,
+                    "switch": {"label": source_words.PIN.format(name=who), "use": "pin",
+                               "id": who, "title": source_words.PIN_TITLE.format(name=who)}}
         return {"state": state, "kit": kit, "glyph": _glyph(kit), "word": word, "row1": "",
                 "row2": source_words.WHO, "can_paste": state == "none", "switch": None}
     build = _dict(snap.get("build"))

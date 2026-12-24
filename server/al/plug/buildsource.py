@@ -36,13 +36,15 @@ character name stays on this computer.
 The snapshot gets "build_source":
     {"use": "pasted" | "kindler", "tab": id | None, "label": str,
      "offer": {"id", "label"} | None, "pasted": bool,
-     "waiting": "tree" | None, "note": str, "character": str | None}
+     "waiting": "tree" | None, "note": str, "worn": bool,
+     "character": str | None}
 "offer" is the Kindler tab a one-click switch would pick while the pasted
 build is in use: only a plan made for this character (STARTER-PLAN, the
 store's maker), or one of unknown maker whose template fits its class; its
 own plans first, then the shown tab, then the first one. "note" says how
 the plan in use was scored ("scored", "partial", "outdated", "calc_off", "no_score" or
-"" for an unscored one) and "character" whose view this is. "pasted" says the character has a pasted build file.
+"" for an unscored one), "worn" whether a worn item is filed for the
+character and "character" whose view this is. "pasted" says the character has a pasted build file.
 "waiting" (FIX-FV-KINDLER-1) is one word of text/buildsource.py WAITING
 while the character's Kindler choice is kept but cannot be composed yet:
 "tree" while no passive tree export is cached (web data off, the
@@ -305,7 +307,12 @@ class Picker:
                                and builds._file_key[1] is not None),
                 "waiting": waiting,
                 "note": self._note(tab) if tab is not None else "",
+                "worn": self._worn(),
                 "character": self.character()}
+
+    def _worn(self):
+        store = getattr(self.core, "worn", None)
+        return bool(store.worn(self.character())) if store is not None else False
 
     def _publish(self, tabs):
         view = self.view(tabs)

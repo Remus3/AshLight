@@ -73,7 +73,15 @@ here too, so one sheet holds the whole choice.
   build loaded the state words are `[-] New login`; with none they stay
   `[ ] No build` and the paste button shows. Row 2 is
   `Level up once so AshLight knows you.` (WHO), also while the log has
-  read a zone but named no character yet.
+  read a zone but named no character yet. When the log knew a character
+  before that login, the button is the pin (POST /api/character, decision
+  0038), `This is {name}` (PIN), with the tooltip
+  `Pins {name} until you unpin it on Run.` (PIN_TITLE), and row 2 reads
+  `Or level up once. Unpin it on Run.` (PIN_ROW).
+- Worn gear, once: a Kindler plan holds no gear. After an item check with
+  nothing to compare with, row 2 reads
+  `Check your gear, pick I wear this.` (WEAR) until this character's first
+  worn item is filed; then the scoring line is back.
 - Region B switch, one button in row 1: `Use Kindler plan` (USE_KINDLER)
   while the pasted build is in use and a Kindler tab has a result;
   `Use pasted build` (USE_PASTED) while a Kindler plan is in use and the

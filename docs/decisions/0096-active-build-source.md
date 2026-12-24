@@ -128,11 +128,13 @@ Decision:
    snapshot names another one.
 5. After a login that may be another character (`character_doubt`, decision
    0092 amendment of this date) region B reads "New login" or "No build",
-   with no name, switch or starter button and one way on: "Level up once so
-   AshLight knows you." A click on any plan is refused with the same
-   reason, or it would be filed under the last character's name. The same
-   line shows while the log has named no character at all. The pin on Run
-   ends the doubt at once when the last character is the one playing.
+   with no build name and no plan button. When the log knew a character
+   before that login, one button settles it at once: "This is <name>" posts
+   the pin (POST /api/character, decision 0038), its tooltip says the pin
+   holds until it is freed on Run, and row 2 says "Or level up once." With
+   nobody known, row 2 is "Level up once so AshLight knows you." A click on
+   any plan is refused meanwhile, or it would be filed under the last
+   character's name.
 6. The name of the build in use has a row to itself beside a button: at
    1024 px row 1 has room for the state word and the button only, and the
    name was cut to "Kindler: Ki...". With no button it stays in row 1 and
@@ -142,7 +144,10 @@ Decision:
 8. A Kindler plan is no gear. The weapon base in its XML is there for PoB's
    scoring only and is dropped from the build the item check compares with;
    any weapon was an upgrade over the bare club or bow of the warrior and
-   ranger plans.
+   ranger plans. With nothing worn on file a check answers with the
+   levelling rule (decision 0057), and row 2 then says "Check your gear,
+   pick I wear this." until this character's first worn item is filed;
+   after that the worn item is compared, slot by slot.
 9. A generated plan of the wrong class or level names its own remedy, not
    the paste line. A new Kindler tab starts with the class being played.
 
@@ -153,6 +158,6 @@ another character's plan); the maker in the Kindler tabs file (rejected: a
 character name would leave with a settings export).
 
 Reverses if: players read the template's verdicts as their own build's; the
-wait line misleads on a slow machine; a doubtful login keeps players from
-their plan for long (then a "This is <name>" button); or 0092's
+wait line misleads on a slow machine; players pin the
+wrong character from region B; or 0092's
 character_doubt goes.

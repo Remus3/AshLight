@@ -8,14 +8,16 @@ import threading
 
 import pytest
 
+import judge_fixtures as jf
 import kindler_fixtures as fx
 import srcpaths
 import test_build_source as bs
 from server.al import playview
+from server.al import state as state_mod
 from server.al.plug import starter as plug
 from server.al.text import buildsource as words
 from server.al.theorycraft import (archetypes, buildsource, codec, evaluate, genstore,
-                                   kindler, model)
+                                   kindler, model, worngear)
 
 NAME = bs.NAME
 
@@ -323,13 +325,39 @@ def test_a_login_in_doubt_shows_no_plan_and_takes_no_click(tmp_path):
     assert code == 400 and doc["reason"] == "doubt"
     assert core.gen_builds.view()["tabs"] == []
     line = _line(core)  # the real snapshot carries character_doubt
-    assert line["switch"] is None and line["can_paste"] is True
-    assert line["row2"] == words.WHO
+    assert line["switch"] == {"label": "This is Hero", "use": "pin", "id": "Hero",
+                              "title": "Pins Hero until you unpin it on Run."}
+    assert line["row2"] == words.PIN_ROW and line["can_paste"] is False
     core.state._plan_doubt = lambda: False
     assert _line(core)["switch"]["use"] == "starter"
-    v = playview.build_view(dict(_kin(), character_doubt=True))
+    v = playview.build_view(dict(_kin(), character_doubt=True, character="A"))
     assert (v["state"], v["word"], v["row1"]) == ("doubt", "New login", "")
-    assert v["switch"] is None and v["can_paste"] is False and v["row2"] == words.WHO
+    assert v["switch"]["use"] == "pin" and v["can_paste"] is False
+    # nobody known before the login: nothing to pin, the line alone
+    v = playview.build_view({"character_doubt": True, "build": {"loaded": False}})
+    assert v["switch"] is None and v["can_paste"] is True and v["row2"] == words.WHO
+
+
+def test_the_pin_ends_the_doubt_at_once():
+    st = state_mod.SessionState()
+    st.character = "Hero"
+    st._login_open = st._login_first = True
+    assert st.snapshot()["character_doubt"] is True
+    st.character_fixed = True  # what Core.pin_character applies
+    assert st.snapshot()["character_doubt"] is False
+
+
+def test_a_plan_with_nothing_worn_says_once_how_to_compare(tmp_path):
+    snap = dict(_kin(pasted=False, worn=False), eval={"error": "slot unknown", "can_file": True})
+    assert playview.build_view(snap)["row2"] == words.WEAR
+    assert playview.build_view(dict(snap, eval=None))["row2"] == words.NOTE_ROW["scored"]
+    snap["build_source"]["worn"] = True
+    assert playview.build_view(snap)["row2"] == words.NOTE_ROW["scored"]
+    core = _core(tmp_path)
+    assert core.build_source.view()["worn"] is False
+    core.worn = worngear.WornGear(tmp_path / worngear.FILE_NAME)
+    assert core.worn.wear(NAME, jf.gloves(40))
+    assert core.build_source.view()["worn"] is True
 
 
 def test_a_character_the_log_has_not_named_gets_a_way_on():
@@ -401,12 +429,13 @@ def test_every_new_line_fits_and_stands_on_the_copy_sheet():
         encoding="ascii")
     rows = [words.STARTER_OFFER, words.STARTER_TREE, words.STARTER_TREE_OFF,
             words.STARTER_FULL, words.STARTER_LATE, words.STARTER_MAKING,
-            words.STARTER_FAILED, words.WHO, words.KINDLER_WRONG, words.KINDLER_OLD,
+            words.STARTER_FAILED, words.WHO, words.PIN_ROW, words.WEAR, words.KINDLER_WRONG, words.KINDLER_OLD,
             playview.BUILD_AHEAD] + list(words.NOTE_ROW.values())
     for text in rows + [words.STARTER_WAIT.format(s=55, budget=60)]:
         assert len(text) <= playview.CAP_BUILD_ROW, text
         assert text.isascii()
-    for text in rows + [words.STARTER_WAIT, words.STARTER_USE, words.STARTER_LABEL]:
+    for text in rows + [words.STARTER_WAIT, words.STARTER_USE, words.STARTER_LABEL, words.PIN,
+                        words.PIN_TITLE]:
         assert f"`{text}`" in sheet, text
     label = words.STARTER_LABEL.format(cls="Mercenary")
     assert genstore.clean_label(label) == label

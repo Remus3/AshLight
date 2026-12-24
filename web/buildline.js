@@ -24,7 +24,8 @@
    "Use Kindler plan" or "Use pasted build", posts the player's click to
    POST /api/build-source (ctx.api); the next state push repaints B. With
    neither, "Use a <Class> starter plan" posts to POST /api/starter-plan
-   (STARTER-PLAN), and row 2 counts the wait. While a switch shows, row 1
+   (STARTER-PLAN); after a login in doubt "This is <name>" posts to POST
+   /api/character, the pin of web/chars.js; and row 2 counts the wait. While a switch shows, row 1
    has no name and row 2 names the build in use. A
    refusal says why: the answer's fixed reason word picks the core's own
    sentence (server/al/text/buildsource.py REASONS), else the general
@@ -66,7 +67,10 @@
   var REASONS = ["bad", "no_character", "no_result", "busy", "doubt", "not_offered"];
   // STARTER-PLAN: the one click that makes a plan for the character's class
   var STARTER_PATH = "/api/starter-plan";
-  var USES = ["pasted", "kindler", "starter"];
+  var USES = ["pasted", "kindler", "starter", "pin"];
+  // a login in doubt: 'This is <name>' pins the last character (decision 0038)
+  var PIN_PATH = "/api/character";
+  var PIN_FAILED = "Not saved. Try again."; // as web/chars.js
   var HEADING_ID = "play-b-h";
   // the states of design 0001 section 6 (the kit word stale is not used for Old build)
   var STATES = {
@@ -102,7 +106,8 @@
       // Kindler plan ({label, use, id}), composed by the core, or null
       switchTo: isObj(b.switch) && str(b.switch.label) &&
         USES.indexOf(b.switch.use) >= 0
-        ? { label: str(b.switch.label), use: b.switch.use, id: str(b.switch.id) } : null
+        ? { label: str(b.switch.label), use: b.switch.use, id: str(b.switch.id),
+          title: str(b.switch.title) } : null
     };
   }
 
@@ -150,6 +155,14 @@
   function useSource(want) {
     if (!want || typeof wired.api !== "function") { return null; }
     var body = want.use === "kindler" ? { use: "kindler", id: want.id } : { use: "pasted" };
+    if (want.use === "pin") {
+      return wired.api("POST", PIN_PATH, { name: want.id }).then(function (r) { return r; },
+        function () {
+          var p = wired.tabs;
+          if (p && typeof p.say === "function") { p.say(nodes.doc, PIN_FAILED); }
+          return null;
+        });
+    }
     var start = want.use === "starter";
     return wired.api("POST", start ? STARTER_PATH : SOURCE_PATH, start ? {} : body).then(function (r) { return r; }, function (e) {
       var t = wired.tabs;
@@ -247,7 +260,10 @@
     n.name.hidden = !m.name;
     n.button.hidden = !m.canPaste;
     wired.want = m.switchTo;
-    if (m.switchTo) { setText(n.swap, m.switchTo.label); }
+    if (m.switchTo) {
+      setText(n.swap, m.switchTo.label);
+      setAttr(n.swap, "title", m.switchTo.title);
+    }
     var hide = !m.switchTo || m.canPaste;
     var lost = hide && hasFocus(doc, n);
     n.swap.hidden = hide;
