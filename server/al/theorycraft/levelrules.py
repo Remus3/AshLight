@@ -1,14 +1,18 @@
 """TC-CAMPAIGN-KEEP (decision 0057): keep or vendor with no build loaded.
 
 AshLight's own levelling rule table, `server/al/data/level_rules.json`:
-one family per item class with presence checks (any roll of a listed line
-keeps the item), and level bands, each with thresholds for life, each
-resistance and boots movement speed, plus a count-of-N rule ("need"). The
-conditions are plain JSON data read by this module, never evaluated as
-code. "vendor" is the rare answer (0057 amendment 2026-12-24): only for
-VENDOR_SLOTS and VENDOR_RARITIES, with no check met, no "notable" line and
-no line left unread; those two sets are code, so no table edit widens them.
-Everything else that is not "keep" is "cant_tell". The table is hot
+one family per item class, and level bands. A family lists the lines that
+matter for its class: any roll keeps a sceptre or an amulet, while a weapon,
+focus or quiver needs strong rolls (at or over the band's minimum), 1 on a
+magic and 2 on a rare item. The bands hold thresholds for life, energy
+shield, each resistance and boots movement speed with a count-of-N rule
+("need") and one for all resistances together. The conditions are plain JSON
+data read by this module, never evaluated as code. "vendor" is the rare
+answer (0057 amendment 2026-12-24): only for VENDOR_SLOTS and
+VENDOR_RARITIES, with no check met, no "notable" line and no line left
+unread, and for a white item only from WHITE_VENDOR_LEVEL; those limits are
+code, so no table edit widens them. Everything else that is not "keep" is
+"cant_tell". The table is hot
 reloaded (decision 0042): one stat per core tick; a malformed edit keeps
 the last good table and shows a Checks note; a removed file reads as no
 table (the item check then gives no keep part).
@@ -27,16 +31,18 @@ from .. import hotreload
 
 PATH = Path(__file__).resolve().parent.parent / "data" / "level_rules.json"
 MAX_BYTES = 256 * 1024
-SCHEMA = 2
+SCHEMA = 3
 MIN_LEVEL, MAX_LEVEL = 1, 100
 MAX_BANDS = 32
 MAX_CHECKS = 12
 MAX_STATS = 24
+BANDS = 4  # the length of a family check's `min`
 MAX_FAMILIES = 16
 MAX_CLASSES = 48
 LABEL_MAX = 16  # "Keep - <label>" fits 26
 NOTABLE_LABEL_MAX = 13  # "Can't tell - <label>" fits 26
 VENDOR_SLOTS = frozenset(("Helmet", "Body Armour", "Gloves", "Boots", "Belt"))
+WHITE_VENDOR_LEVEL = 16  # below it any white base may beat an empty slot
 VENDOR_RARITIES = frozenset(("NORMAL", "MAGIC", "RARE"))
 TEXT_MAX = 200
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -89,7 +95,7 @@ def _presence(entry, where, label_max=LABEL_MAX):
             "src": entry["src"], "checked": entry["checked"]}
 
 
-def _families(rows):
+def _families(rows, bands):
     if not (isinstance(rows, list) and 0 < len(rows) <= MAX_FAMILIES):
         raise ValueError("families is not a list")
     out, seen = [], set()
@@ -111,9 +117,25 @@ def _families(rows):
         if len(set(classes)) != len(classes) or seen & set(classes):
             raise ValueError(f"{where} repeats an item class")
         seen.update(classes)
+        cleaned = []
+        for j, c in enumerate(checks, 1):
+            cleaned.append(_presence(c, f"{where} check {j}"))
+            mins = c.get("min")
+            if "min" in c and not (isinstance(mins, list) and len(mins) == BANDS == bands
+                                   and all(_is_num(m) for m in mins)):
+                raise ValueError(f"{where} check {j} min is not {BANDS} positive numbers")
+            cleaned[-1]["min"] = list(mins) if mins else None
+        strong = [c["min"] is not None for c in cleaned]
+        need = fam.get("need")
+        if len(set(strong)) > 1 or any(strong) != (need is not None):
+            raise ValueError(f"{where} mixes strong and presence checks")
+        if need is not None and not (
+                isinstance(need, dict) and set(need) == {"MAGIC", "RARE"}
+                and all(isinstance(n, int) and not isinstance(n, bool) and n > 0
+                        for n in need.values())):
+            raise ValueError(f"{where} need is not a count for MAGIC and RARE")
         out.append({"id": fam["id"], "classes": classes, "bands": fam["bands"],
-                    "checks": [_presence(c, f"{where} check {j}")
-                               for j, c in enumerate(checks, 1)]})
+                    "checks": cleaned, "need": need})
     return out
 
 
@@ -146,7 +168,6 @@ def validate(doc):
     must cover levels 1 to 100 in order, with no gap or overlap."""
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
         raise ValueError(f"schema is not {SCHEMA}")
-    families = _families(doc.get("families"))
     notable = doc.get("notable")
     if not (isinstance(notable, list) and 0 < len(notable) <= MAX_CHECKS):
         raise ValueError("notable is not a list of checks")
@@ -176,9 +197,13 @@ def validate(doc):
         if not (isinstance(need, int) and not isinstance(need, bool)
                 and 1 <= need <= len(cleaned)):
             raise ValueError(f"{where} need is not 1 to {len(cleaned)}")
-        out.append({"min_level": lo, "max_level": hi, "need": need, "checks": cleaned})
+        if not _is_num(band.get("combined_res")):
+            raise ValueError(f"{where} has no positive combined_res")
+        out.append({"min_level": lo, "max_level": hi, "need": need, "checks": cleaned,
+                    "combined_res": band["combined_res"]})
     if expect != MAX_LEVEL + 1:
         raise ValueError(f"bands do not reach level {MAX_LEVEL}")
+    families = _families(doc.get("families"), len(out))
     return {"schema": SCHEMA, "families": families, "notable": notable, "bands": out}
 
 
@@ -234,61 +259,156 @@ def family_for(doc, item_class):
     return next((f for f in families or () if key in f["classes"]), None)
 
 
-def _present(checks, totals):
+def _match(check, key):
+    return key in check["stats"] or any(h in key for h in check["has"])
+
+
+def _labels(checks, totals):
     """The labels of the checks a line meets; a penalty (a value of 0 or
     less) meets none."""
     keys = [k for k, value in totals.items() if value > 0]
-    return [c["label"] for c in checks
-            if any(k in c["stats"] or any(h in k for h in c["has"]) for k in keys)]
+    return [c["label"] for c in checks if any(_match(c, k) for k in keys)]
+
+
+def _listed(checks, totals, index):
+    """The family's lines on the item, strongest first: [{"label", "key",
+    "have", "min", "ratio"}], one per stat key."""
+    out = []
+    for key, value in totals.items():
+        check = next((c for c in checks if _match(c, key)), None)
+        if check is not None and value > 0:
+            low = check["min"][index]
+            out.append({"label": check["label"], "key": key, "have": value, "min": low,
+                        "ratio": value / low})
+    return sorted(out, key=lambda r: -r["ratio"])  # stable: item order on a tie
+
+
+def _whole(value):
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else round(value, 1)
+    return value
 
 
 def _count(band, slots, totals):
-    """(checks counted for `slots`, rows met, rows of missed must checks)."""
-    counted, met, missed = 0, [], []
+    """(checks counted for `slots`, rows met, rows of missed must checks, the
+    nearest unmet row with anything on the item or None)."""
+    counted, met, missed, near = 0, [], [], []
     for check in band["checks"]:
         if check["slots"] is not None and not any(s in check["slots"] for s in slots):
             continue
         counted += 1
-        have = sum(totals.get(k, 0) for k in check["stats"])
-        if isinstance(have, float) and have.is_integer():
-            have = int(have)
-        row = {"id": check["id"], "label": check["label"], "min": check["min"],
-               "have": round(have, 1) if isinstance(have, float) else have}
+        have = _whole(sum(totals.get(k, 0) for k in check["stats"]))
+        row = {"id": check["id"], "label": check["label"], "min": check["min"], "have": have}
         if have >= check["min"]:
             met.append(row)
-        elif check["must"]:
+            continue
+        if check["must"]:
             missed.append(row)
-    return counted, met, missed
+        if have > 0:
+            near.append(row)
+    return counted, met, missed, max(near, key=lambda r: r["have"] / r["min"], default=None)
 
 
-def verdict(doc, level, item_class, slots, rarity, stats, own=None, unread=False):
+# how often a resistance line counts toward `combined_res`
+_RESISTANCES = {"+#% to fire resistance": 1, "+#% to cold resistance": 1,
+                "+#% to lightning resistance": 1, "+#% to chaos resistance": 1,
+                "+#% to fire and cold resistances": 2,
+                "+#% to fire and lightning resistances": 2,
+                "+#% to cold and lightning resistances": 2,
+                "+#% to fire and chaos resistances": 2,
+                "+#% to cold and chaos resistances": 2,
+                "+#% to lightning and chaos resistances": 2,
+                "+#% to all elemental resistances": 3}
+
+
+def combined_res(totals):
+    return _whole(sum(totals.get(k, 0) * n for k, n in _RESISTANCES.items()))
+
+
+def verdict(doc, level, item_class, slots, rarity, stats, own=None, unread=False, bonus=False):
     """The levelling answer for one identified, non-unique item, or None
-    when the table has no family for its class. `stats`: {stat key: value};
-    `own`: the same without the base type's implicit lines (default: `stats`),
-    which alone meet a presence check, since every drop of a base has them;
-    `unread`: a line of the item was not read. {"status": "keep" | "vendor"
-    | "cant_tell" | "no_level", "level", "need", "of", "count" (0 of 0 with
-    no band rule), "met", "missed_must" (missed only where the count is
-    met), "found": presence labels, "notable": label or None, "unread"}."""
+    when the table has no family for its class.
+
+    `stats`: {stat key: value}; `own`: the same without the base type's
+    implicit lines (default: `stats`), which alone count for the family's
+    checks, since every drop of a base has them; `unread`: a line of the item
+    was not read; `bonus`: an Exceptional or Superior base, or quality.
+
+    {"status": "keep" | "vendor" | "cant_tell" | "no_level", "why", "level",
+    "need", "of", "count" (0 of 0 with no band rule), "met", "missed_must",
+    "found": labels that keep it (strongest first), "best": the best listed
+    line that is not strong, "nearest": the nearest unmet band check, "res":
+    all resistances together, "res_min", "notable", "white"}. "why" is one of:
+    found (family lines), count, resist, missed (a must check), one (a single
+    strong line on a rare item), low (rolls), notable, unread, bonus, plain (a
+    white base), none."""
     family = family_for(doc, item_class)
     if family is None:
         return None
     totals = stat_totals(stats)
-    found = _present(family["checks"], totals if own is None else stat_totals(own))
-    band = band_for(doc, level) if family["bands"] else None
-    counted, met, missed = _count(band, slots or (), totals) if band else (0, [], [])
-    need = min(band["need"], counted) if counted else 0
-    enough = counted > 0 and len(met) >= need
-    notable = next(iter(_present(doc["notable"], totals)), None)
-    if found or (enough and not missed):
-        status = "keep"
-    elif family["bands"] and band is None:
-        status = "no_level"
-    elif (counted and not met and notable is None and not unread
-          and rarity in VENDOR_RARITIES and slots and set(slots) <= VENDOR_SLOTS):
-        status = "vendor"
-    else:
-        status = "cant_tell"
-    return {"status": status, "level": level, "need": need, "of": counted,
-            "count": len(met), "met": met, "missed_must": missed if enough else [],
-            "found": found, "notable": notable, "unread": bool(unread)}
+    mine = totals if own is None else stat_totals(own)
+    white, need_lines = rarity == "NORMAL", family["need"]
+    band = band_for(doc, level)
+    out = {"status": "cant_tell", "why": "none", "level": level, "need": 0, "of": 0,
+           "count": 0, "met": [], "missed_must": [], "found": [], "best": None,
+           "nearest": None, "res": None, "res_min": None, "notable": None, "white": white}
+
+    def answer(status, why, **more):
+        return dict(out, status=status, why=why, **more)
+
+    # the family's own lines
+    listed, strong = [], []
+    if need_lines is None:
+        found = _labels(family["checks"], mine)
+        if found:
+            return answer("keep", "found", found=found)
+    elif band is not None:
+        listed = _listed(family["checks"], mine, doc["bands"].index(band))
+        strong = [r for r in listed if r["ratio"] >= 1]
+        if len(strong) >= need_lines.get(rarity, len(strong) + 1):
+            return answer("keep", "found", found=list(dict.fromkeys(r["label"] for r in strong)))
+        if listed and not strong:
+            out["best"] = {k: listed[0][k] for k in ("key", "have", "min")}
+    slots = slots or ()
+    can_vendor = bool(slots) and set(slots) <= VENDOR_SLOTS and rarity in VENDOR_RARITIES
+    if white and bonus and band is None:
+        return answer("cant_tell", "bonus")
+    if band is None and (family["bands"] or (need_lines is not None and not white)):
+        return answer("no_level", "level")
+
+    # the level bands
+    if family["bands"]:
+        counted, met, missed, near = _count(band, slots, totals)
+        need = min(band["need"], counted)
+        res = combined_res(totals)
+        by_res = res >= band["combined_res"]
+        out.update(need=need, of=counted, count=len(met), met=met, nearest=near)
+        if len(met) >= need or by_res:
+            if missed:
+                return answer("cant_tell", "missed", missed_must=missed)
+            if len(met) >= need:
+                return answer("keep", "count")
+            return answer("keep", "resist", res=res, res_min=band["combined_res"])
+    if len(strong) == 1 and rarity == "RARE":
+        return answer("cant_tell", "one", found=[strong[0]["label"]])
+    if white and bonus:
+        return answer("cant_tell", "bonus")
+    if out["count"]:
+        return answer("cant_tell", "count")
+    if listed:
+        return answer("cant_tell", "low")
+    if family["bands"]:
+        notable = next(iter(_labels(doc["notable"], totals)), None)
+        if notable is not None:
+            return answer("cant_tell", "notable", notable=notable)
+    if unread:
+        return answer("cant_tell", "unread")
+    if white:
+        if can_vendor and level >= WHITE_VENDOR_LEVEL:
+            return answer("vendor", "plain")
+        return answer("cant_tell", "plain")
+    if can_vendor:
+        return answer("vendor", "count")
+    if family["bands"] and (need_lines is None or out["nearest"]):
+        return answer("cant_tell", "low")
+    return out

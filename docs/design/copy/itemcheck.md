@@ -128,7 +128,7 @@ a new or changed itemcheck template is edited here, not in design 0001.
     `AshLight has no gem list yet, or your build names no gems.`
   - Play rows under `Gems your build plans`: `<gem>` with `can make` or
     `check in game`, over 5 the last is `+<n> more`. No line says the player owns a gem
-- levelling notes (`LEVEL_NOTES`, printed by cardparts/keep.py): `No
+- levelling notes (`LEVEL_NOTES`, printed by text/levelling.py): `No
   levelling rule covers this item.`, `Judged on mods only; base defence is
   not checked.`, `Unique: its effect is not judged.`, `Keep or vendor needs
   the item identified first.`, `Keep or vendor needs your character level
@@ -141,20 +141,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
   brackets like the sentence's `(<+n> points)`, never run on from the mod
   text after a bare space; with no points the row is `<slot>: <mod text>`
 - keep or vendor (TC-CAMPAIGN-KEEP, decision 0057, cardparts/keep.py):
-  with nothing to compare against the overlay head is `Keep - <line>`
-  (`Keep - spell damage`), `<Keep|Vendor|Can't tell> - <k> of <n> met, Lv
-  <lv>` (over 26 characters `, Lv <lv>` drops, so the head never clips),
-  `Can't tell - no <label>` for a missed must check (`Can't tell - no move
-  speed`), `Can't tell - <line>` for a line the rule does not judge, or
-  `Can't tell - ` with `unread line`, `no rule fits`, `unique`, `identify
-  it` or `level unknown`. Dashboard notes: `Worth keeping: it has
-  <lines>.`; `Worth keeping: it meets <k> of <n> levelling thresholds for
-  level <lv>.`; `<word>: it meets <k> of <n> levelling thresholds for level
-  <lv>, and <need> is|are needed.`; `Can't tell: it lacks <label> <min>+,
-  which this levelling rule needs at level <lv>.`; `Can't tell: it has
-  <line>, which the levelling rule does not judge.`; `Can't tell: AshLight
-  could not read one of its lines.`; `Thresholds met: <label> <min>+, ...`;
-  `Printed DPS: <dps>. The levelling rule does not use it.`
+  the levelling heads and notes with nothing to compare against are in
+  [levelling.md](levelling.md)
 - item check scoring source (TC-DELTA, decision 0024, `_calc_text`):
   when Path of Building scored the item the overlay third line is `DPS
   <+pct>%, EHP <+pct>%` (a 0 base reads `unknown`) and the dashboard adds

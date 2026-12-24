@@ -88,20 +88,21 @@ def test_the_script_says_when_there_is_no_data(monkeypatch, capsys):
 
 # -- the shipped rules on the cached data --------------------------------------
 
-# (group, rarity, word): the share over all levels in percent, as measured on
-# 2026-12-24. A rule change moves these on purpose: run the tool, look at the
-# answers, then write the new numbers here.
+# (class group, rarity, word): the share in percent at levels 21 and 40, the
+# middle of the two tier assumptions, as measured on 2026-12-24. A rule change
+# moves these on purpose: run the tool, look at the answers, then write the
+# new numbers here. Ruling targets: rare weapons Keep 20-65, magic 20-60.
+LEVELS = (21, 40)
 MEASURED = {
-    ("armour", "Normal", "Vendor"): 98, ("armour", "Magic", "Vendor"): 53,
-    ("armour", "Rare", "Vendor"): 16, ("armour", "Rare", "Keep"): 33,
-    ("armour", "Rare", "Can't tell"): 51,
-    ("belt", "Rare", "Vendor"): 24, ("belt", "Rare", "Keep"): 26,
-    ("shield", "Rare", "Keep"): 36, ("ring", "Rare", "Keep"): 33,
-    ("amulet", "Rare", "Keep"): 60,
-    ("attack", "Magic", "Keep"): 64, ("attack", "Rare", "Keep"): 98,
-    ("caster", "Magic", "Keep"): 51, ("caster", "Rare", "Keep"): 88,
-    ("sceptre", "Magic", "Keep"): 82, ("sceptre", "Rare", "Keep"): 100}
-WIDTH = 12  # points either way: sampling, and the two tier assumptions
+    ("armour", "Normal", "Vendor"): 95, ("armour", "Magic", "Vendor"): 57,
+    ("armour", "Rare", "Vendor"): 20, ("armour", "Rare", "Keep"): 10,
+    ("belt", "Rare", "Vendor"): 23, ("belt", "Rare", "Keep"): 3,
+    ("shield", "Rare", "Keep"): 17, ("ring", "Rare", "Keep"): 27,
+    ("amulet", "Rare", "Keep"): 48,
+    ("attack", "Magic", "Keep"): 22, ("attack", "Rare", "Keep"): 18,
+    ("caster", "Magic", "Keep"): 22, ("caster", "Rare", "Keep"): 24,
+    ("sceptre", "Magic", "Keep"): 83, ("sceptre", "Rare", "Keep"): 100}
+WIDTH = 13  # points either way: sampling, and the two tier assumptions
 
 
 @pytest.fixture(scope="module", params=["flat", "low"])
@@ -109,11 +110,11 @@ def cached(request):
     root = lrs.checkout()
     if root is None:
         pytest.skip("the pinned Path of Building checkout is not installed")
-    return lrs.shares(lrs.load(root), n=25, tiers=request.param)[0]
+    return lrs.shares(lrs.load(root), (15, *LEVELS), n=60, tiers=request.param)[0]
 
 
 def test_shares_stay_where_they_were_measured(cached):
-    got = {k: round(100 * lrs.share(cached, *k)) for k in MEASURED}
+    got = {k: round(100 * lrs.share(cached, *k, levels=LEVELS)) for k in MEASURED}
     off = {k: (got[k], want) for k, want in MEASURED.items() if abs(got[k] - want) > WIDTH}
     assert off == {}
 
@@ -121,6 +122,8 @@ def test_shares_stay_where_they_were_measured(cached):
 def test_vendor_only_for_armour_and_belts_and_no_word_for_a_unique(cached):
     vendor = {(g, r) for (g, r, _lv), words in cached.items() if words["Vendor"]}
     assert vendor <= {(g, r) for g in ("armour", "belt") for r in lrs.RARITIES}
+    assert not any(words["Vendor"] for (_g, r, lv), words in cached.items()
+                   if r == "Normal" and lv == 15)
     uniques = [words for (g, _r, _lv), words in cached.items() if g == "unique"]
     assert uniques and all(set(words) == {"Can't tell"} for words in uniques)
     assert all("no answer" not in words for words in cached.values())

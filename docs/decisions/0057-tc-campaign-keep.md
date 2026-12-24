@@ -103,7 +103,8 @@ edit cannot break the card.
 The thresholds misfire in levelling play, a licence objection to a fact
 source appears, or the worn-gear baseline (F-070) makes the table unused.
 
-## Amendment 2026-12-24 (wave 83 rulings 1, 4 and 13, package LEVEL-RULES)
+## Amendment 2026-12-24 (wave 83 rulings 1, 4, 13 and 14, package
+LEVEL-RULES)
 
 Problem: the table held only life, resistances and boots speed, so with
 nothing to compare against 373 of the 401 cached unique texts and every
@@ -114,35 +115,69 @@ Decision (it replaces items 3 to 5 above where they differ):
 1. When. The part answers for the errors `no build loaded`, `plan ahead`
    and `slot unknown`, also with a build loaded whose plan is too far
    ahead. The item class picks the check family, never the character class.
-2. Keep by presence. Any roll of a listed line, whatever the level:
-   - wand, staff, focus: spell skill levels, spell damage, elemental damage,
-     "Gain % of Damage as Extra", cast speed;
-   - sceptre: Spirit, minion skill levels, ally or minion lines;
-   - attack weapons and quivers: melee, projectile, attack or trap skill
-     levels, added damage, % physical damage, attack speed;
-   - amulet: any skill level line, Spirit, or the level bands.
-   The base type's own implicit line never counts here: every drop of that
-   base has it, so a white quiver would always read `Keep`.
-3. Keep by threshold. Armour, belts, rings, shields and amulets use the level
-   bands unchanged (same numbers, same count, boots speed still a `must`).
-4. Vendor only when all hold: helmet, body armour, gloves, boots or belt;
+2. Keep by strong lines: weapons, foci and quivers. A listed line is strong
+   when its value reaches the minimum of the level band; a magic item needs
+   1, a rare item 2. Distinct stat keys count (fire and cold added damage are
+   two), and the base type's own implicit line never does. The lines are
+   spell skill levels, spell damage, elemental damage, "Gain % of Damage as
+   Extra" and cast speed (wand, staff, focus); skill levels, added damage,
+   attack speed (attack weapons, quivers) and % physical damage (attack
+   weapons). The head names the line highest over its minimum.
+3. Keep by presence: any roll of a listed line keeps a sceptre (Spirit, minion
+   skill levels, ally or minion lines) or an amulet (skill levels, Spirit).
+4. Keep by the level bands: armour, belts, rings, shields, amulets and foci.
+   Life, resistances and boots speed keep their numbers; flat energy shield
+   is a new check, 18 / 25 / 36 / 42. All resistances added up (a two-element
+   line twice, "all Elemental" three times) reaching 16 / 24 / 36 / 50 meet
+   the count alone; boots speed stays a `must`.
+5. Vendor only when all hold: helmet, body armour, gloves, boots or belt;
    normal, magic or rare; identified; level known; no band check met; no
-   `notable` line (skill levels, a granted skill, Spirit, energy shield, move speed, added
-   damage, attack or cast speed, other damage, critical hits, minion lines);
-   and no line the parser could not read. The slots and rarities are
-   constants in levelrules.py, so an edited table cannot widen them.
-5. Everything else is `Can't tell` with its reason: a count below `need`,
+   `notable` line (skill levels, a granted skill, Spirit, energy shield, move
+   speed, added damage, attack or cast speed, other damage, critical hits,
+   minion lines); and no line the parser could not read. A white item also
+   needs level 16 or more, and never reads Vendor when it is Exceptional,
+   Superior or has quality. The slots, rarities and white rule are constants
+   in levelrules.py, so an edited table cannot widen them.
+6. Everything else is `Can't tell` with its reason: low rolls, one strong
+   line on a rare item, a plain base, a base bonus, a count below `need`,
    boots that meet the count but lack move speed, a notable line, an unread
    line, or no line of the class's family.
-6. A unique is `Can't tell` at any level. Unidentified is `Can't tell`.
+7. A unique is `Can't tell` at any level. Unidentified is `Can't tell`.
    Jewels, flasks and charms are in no family, so the part is silent. It is
    also silent for an item the character cannot use yet (level, "(unmet)",
    the game's own line); evaluate() answers those with "Not yet".
-7. An attack weapon's printed DPS (midpoints of the printed ranges times
+8. An attack weapon's printed DPS (midpoints of the printed ranges times
    attacks per second, only when all of it parses) is one dashboard note. It
    changes no answer.
-8. Table schema 2: `families` and `notable` join the bands. Words and tones
-   come from text/itemcheck.py.
+9. Table schema 3: a family check may carry `min`, one number per band, and
+   its family `need`; without `min` it is a presence check. A strong line
+   needs the level, so an unknown level reads "level unknown" there too.
+
+Minimums, bands 1-15 / 16-32 / 33-52 / 53+. Each is the low roll of the best
+tier whose level is at most 8 / 16 / 33 / 46, re-read by the builder from the
+pinned Path of Building v0.26.0 src/Data/ModItem.lua on 2026-12-24:
+
+- more spell damage: wand 24 / 27 / 32 / 37, staff 38 / 44 / 51 / 58;
+- increased spell or elemental damage: wand 35 / 45 / 55 / 65, staff 69 / 89 /
+  109 / 129 (rows of the data that no longer roll, for older items);
+- gain as extra: wand 13 / 16 / 19 / 22, staff 26 / 31 / 37 / 43;
+- cast speed: wand 9 / 13 / 16 / 19, staff 14 / 19 / 24 / 29;
+- attack weapons: physical damage 50 / 65 / 85 / 110, attack speed 5 / 8 /
+  14 / 20, added damage 5 / 8 / 12 / 18;
+- skill levels 1 / 1 / 2 / 2;
+- focus and quiver, moved one tier down in the last three bands because their
+  measured Keep shares were under the target: focus more spell damage 10 /
+  10 / 13 / 16, increased 35 / 35 / 45 / 55, extra 13 / 13 / 16 / 19, cast
+  speed 9 / 9 / 13 / 16; quiver added damage 5 / 5 / 8 / 12, attack speed 5 /
+  5 / 5 / 8; both skill levels 1 / 1 / 1 / 2.
+
+Where the ruled number is a rounding and the data differs: added damage is
+one row for all elements (one-hand 4.5-7 / 8-10.5 / 11-18.5 / 14-28 by
+element, two-hand up to 37 in the last band); attack speed tops out at 17,
+not 20, on bows, crossbows and traps; skill levels first roll on attack
+weapons in the third band (one-hand 1 then 2, two-hand and crossbow 2 then
+3); "all Spell Skills" on a wand is 1 / 1 / 1 / 2, one school on a staff 1 /
+1 / 2 / 3; quiver levels are 1 in every band.
 
 Choices left open by the rulings (ruled by the builder):
 
@@ -153,34 +188,55 @@ Choices left open by the rulings (ruled by the builder):
   of that kind).
 - Shields and bucklers use the bands (ruling 1 names no check for them) and
   never read Vendor.
+- A chaos two-element resistance line counts twice in the combined sum, like
+  the other two-element lines.
+- An unread line on a weapon with no listed line reads "unread line".
+- Three notes of ruling 14 are shorter than its wording (best line under its
+  minimum, base bonus, and "average" for added damage): Play shows 2 rows of
+  36 and cut the ruled sentences before their number (design review).
 
 Measured on CONSTRUCTED items made from the cached Path of Building v0.26.0
-data, 60 per class, rarity and level (1, 10, 21, 40 and 60). These are not
+data, 150 per class, rarity and level (21 and 40). These are not
 drop rates: every cached spawn weight is 0 or 1 (repoe-fork's export too), so
 the data says which affixes an item can roll, never how often, and it holds
 no rate for rarities or bases. tools/level_rules_share.py repeats the "now"
 side under two tier assumptions (every tier alike; half the weight per tier
-up), which differ by 10 points or less over all levels;
-tests/test_level_rules_share.py guards the shares.
+up); tests/test_level_rules_share.py guards the shares.
 
-- 401 uniques, level 21: Vendor 373, Keep 28; now Can't tell 401.
-- Weapons, foci and quivers, normal / magic / rare: Vendor 100, 100 and 98
-  percent; now Can't tell 100 / 37 / 3 percent, Keep 0 / 63 / 97 percent.
-- Armour and belts, Vendor: normal 100, magic 88, rare 67 percent; now 95, 54
-  and 16 percent. Keep is unchanged at 0, 12 and 33 percent.
+- 401 uniques, level 21: before Vendor 373, Keep 28; now Can't tell 401.
+- Weapons, foci and quivers before: Vendor 98 to 100 percent; now never.
+- Rare Keep, flat tiers / low tiers: attack weapons and quivers 24 / 10,
+  wands, staves and foci 26 / 20, armour 13 / 7, belts 3 / 2, rings 32 / 22,
+  shields 20 / 14 percent.
+- Rare armour now: Can't tell 71, Keep 13, Vendor 16 percent (belts 73 / 3 /
+  24). White: Vendor 96 percent on armour and 91 on belts from level 16 (the
+  rest have a base line that counts), 0 below.
 
-Known limits: a rare weapon nearly always reads `Keep`, because one of its
-four to six lines is on the list and any roll counts. A rare armour piece
-past level 20 reads `Can't tell` about 7 times in 10. White armour reads
-`Vendor` even at level 1, where any base beats an empty slot.
+Outside the ruling's targets: some rare one-hand weapons and bows (Keep 17-19,
+target 20-65); rare armour and belts (Keep 35-55, Can't tell
+35-60) and magic armour and belts (Keep 10-35; measured 0 to 2, since two
+thresholds are needed and a magic item has at most two lines). Moving every
+band minimum one tier down gives rare armour Keep 30, Can't tell 61 and belts
+Keep 19: still short, and two lowest-tier resistances would then keep an
+item at level 32. The band minimums therefore stay.
 
-Alternatives: a profile from the character class (a guess); numeric weapon
-thresholds (false precision, no data on what levels need); no Vendor at all
-(loses the fast, usual answer); count implicit lines (white quivers always
-Keep).
+Known limits: a rare sceptre always reads `Keep`; a white ring can read `Keep`
+from its base resistance; rare armour past level 15 reads `Can't tell` about
+7 times in 10, and its note names what was met or the nearest line.
 
-Why: a wrong Vendor costs the item, a Can't tell costs a look.
+Alternatives: a profile from the character class (a guess); any roll keeps a
+weapon (rare weapons read Keep 94 to 97 percent); three strong lines on a
+rare; Vendor for one met threshold or a shorter blocker list (risks a wrong
+Vendor); no Vendor at all (loses the fast, usual answer); count implicit
+lines (white quivers always Keep).
 
-Reverses if: Can't tell dominates armour checks in play, a Vendor proves
-wrong in play, or Keep on rare weapons proves too common to mean anything
-(then a level-based floor per line).
+Why: a wrong Vendor costs the item, a Can't tell costs a look, and a Keep on
+everything says nothing.
+
+Reverses if: a "low rolls" or "1 good line" weapon proves a clear upgrade
+again and again, or real rare weapons read Keep over 70 percent (then the
+next tier's minimums); real rare armour reads Can't tell over 60 percent in
+play (then which single line is enough, never a wider Vendor); a Vendor
+proves wrong in play; items kept for combined resistances are plainly weak; a
+Path of Building pin move changes the tiers; or the operator or a licence
+holder objects to numbers derived from them.

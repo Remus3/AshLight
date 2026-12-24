@@ -104,9 +104,15 @@ def test_demo_core_proved_by_hello(demo):
 
 
 def test_campaign_keep_with_no_build(demo):
-    """Decision 0057: with no build the rare answers keep or vendor from the
-    level-band rule table for the log's level."""
-    answer, ev, pr, card = press(demo, RARE_GLOVES)
+    """Decision 0057: with no build a rare the character can wear answers
+    from the level-band rule table for the log's level; one that needs a
+    higher level gets no levelling word."""
+    _answer, ev, _pr, _card = press(demo, RARE_GLOVES)
+    assert "keep" not in ev["parts"] and ev["text"]["word"] not in ("Keep", "Vendor"), ev["text"]
+    needs = "Requirements:\nLevel: 45\nStr: 30 (unmet)\n--------\n"
+    wearable = RARE_GLOVES.replace(needs, "")
+    assert wearable != RARE_GLOVES
+    _answer, ev, pr, card = press(demo, wearable)
     keep = ev["parts"].get("keep") or {}
     assert keep.get("status") in ("keep", "vendor"), ev["parts"]
     assert keep.get("level") == 6, keep

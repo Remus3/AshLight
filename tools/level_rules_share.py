@@ -42,6 +42,7 @@ if str(ROOT) not in sys.path:
 
 from server.al import paths  # noqa: E402
 from server.al.text.itemcheck import LEVEL_STATUS  # noqa: E402
+from server.al.text.levelling import head_and_notes  # noqa: E402
 from server.al.theorycraft import item, pobtext  # noqa: E402
 from server.al.theorycraft.cardparts import keep  # noqa: E402
 
@@ -245,8 +246,7 @@ def answer(text, level):
                           "result": {"error": keep.ERRORS[0]}})
     if value is None:
         return "no answer", "no answer"
-    word, short = LEVEL_STATUS[value["status"]][0], keep.SHORT.get(value["status"])
-    head = f"{word} - {short}" if short else keep.head(value)
+    word, head = LEVEL_STATUS[value["status"]][0], head_and_notes(value)[0]
     return word, re.sub(r", Lv \d+$", "", head)
 
 

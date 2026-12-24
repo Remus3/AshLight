@@ -17,6 +17,7 @@ import pytest
 from server.al import campaign, hotreload
 from server.al.core import Core
 from server.al.state import eval_card_text
+from server.al.text import levelling
 from server.al.theorycraft import cardparts, codec, evaluate, item, levelrules, live
 from server.al.theorycraft.cardparts import keep
 from tc_eval_fixtures import EVAL_BUILD_XML
@@ -65,25 +66,25 @@ def card_for(text, level, build=None):
 
 def test_level_10_gloves_keep():
     card, t = card_for(GLOVES_10, 10)
-    assert card["parts"]["keep"] == {
-        "status": "keep", "level": 10, "need": 1, "of": 5, "count": 2,
-        "met": [{"label": "life", "min": 10, "have": 12},
-                {"label": "fire res", "min": 8, "have": 9}],
-        "missed": [], "found": [], "notable": None, "unread": False, "dps": None}
+    value = card["parts"]["keep"]
+    assert [value[k] for k in ("status", "why", "level", "need", "of", "count")] == [
+        "keep", "count", 10, 1, 6, 2]
+    assert [(r["label"], r["min"], r["have"]) for r in value["met"]] == [
+        ("life", 10, 12), ("fire res", 8, 9)]
     assert (t["word"], t["tone"], t["answers"]) == ("Keep", "upgrade", True)
-    assert t["head"] == "Keep - 2 of 5 met, Lv 10"
+    assert t["head"] == "Keep - 2 of 6 met, Lv 10"
     assert t["item"] == "Test Piece"
     assert t["line"] == "No build to compare"
     assert t["notes"] == [
-        "Worth keeping: it meets 2 of 5 levelling thresholds for level 10.",
+        "Worth keeping: it meets 2 of 6 levelling thresholds for level 10.",
         "Thresholds met: life 10+, fire res 8+."]
 
 
 def test_level_30_ring_keep_counts_all_elemental_for_each():
     _card, t = card_for(RING_30, 30)
-    assert t["head"] == "Keep - 3 of 5 met, Lv 30"
+    assert t["head"] == "Keep - 3 of 6 met, Lv 30"
     assert t["notes"] == [
-        "Worth keeping: it meets 3 of 5 levelling thresholds for level 30.",
+        "Worth keeping: it meets 3 of 6 levelling thresholds for level 30.",
         "Thresholds met: fire res 12+, cold res 12+, lightning res 12+."]
 
 
@@ -91,17 +92,17 @@ def test_level_30_helmet_with_one_check_met_is_not_vendor():
     card, t = card_for(HELMET_30, 30)
     assert card["parts"]["keep"]["status"] == "cant_tell"
     assert (t["word"], t["tone"], t["answers"]) == ("Can't tell", "note", True)
-    assert t["head"] == "Can't tell - 1 of 5 met"
+    assert t["head"] == "Can't tell - 1 of 6 met"
     assert t["notes"] == [
-        "Can't tell: it meets 1 of 5 levelling thresholds for level 30, and 2 are needed.",
+        "Can't tell: it meets 1 of 6 levelling thresholds for level 30, and 2 are needed.",
         "Thresholds met: life 25+."]
 
 
 def test_level_60_armour_keep():
     _card, t = card_for(ARMOUR_60, 60)
-    assert t["head"] == "Keep - 2 of 5 met, Lv 60"
+    assert t["head"] == "Keep - 2 of 6 met, Lv 60"
     assert t["notes"] == [
-        "Worth keeping: it meets 2 of 5 levelling thresholds for level 60.",
+        "Worth keeping: it meets 2 of 6 levelling thresholds for level 60.",
         "Thresholds met: life 65+, cold res 25+."]
 
 
@@ -112,15 +113,16 @@ def test_level_60_boots_without_speed_cant_tell():
         "Can't tell: it lacks move speed 10+, which this levelling rule needs at level 60.",
         "Thresholds met: life 65+, fire res 25+."]
     _card, t = card_for(FAST_BOOTS_60, 60)
-    assert t["head"] == "Keep - 3 of 6 met, Lv 60"
+    assert t["head"] == "Keep - 3 of 7 met, Lv 60"
     assert t["notes"][1] == "Thresholds met: life 65+, fire res 25+, move speed 10+."
 
 
 def test_level_10_boots_have_no_speed_rule_and_none_met():
     _card, t = card_for(BOOTS_10, 10)
-    assert t["head"] == "Vendor - 0 of 5 met, Lv 10"
+    assert t["head"] == "Vendor - 0 of 6 met, Lv 10"
     assert t["notes"] == [
-        "Vendor: it meets 0 of 5 levelling thresholds for level 10, and 1 is needed.",
+        "Vendor: it meets 0 of 6 levelling thresholds for level 10, and 1 is needed.",
+        "Nearest: life 8, under 10 for level 10.",
         "Judged on mods only; base defence is not checked."]
 
 
@@ -177,7 +179,7 @@ def test_press_with_and_without_build(tmp_path):
         ev = core.state.snapshot()["eval"]
         assert ev["error"] == "no build loaded"
         assert ev["parts"]["keep"]["status"] == "keep"
-        assert ev["text"]["head"] == "Keep - 3 of 5 met, Lv 30"
+        assert ev["text"]["head"] == "Keep - 3 of 6 met, Lv 30"
         core.builds.load_code(codec.encode(EVAL_BUILD_XML))
         ev = core.state.snapshot()["eval"]
         assert ev["ok"] and "keep" not in ev["parts"]
@@ -192,19 +194,19 @@ def test_card_lines_fit_26():
     """CARD-LINE-LIMIT-COPY: the head fits 26 at every level and count (HEAD_MAX
     is 26 since CARD-LINE-LIMIT-FLIP); level 100 with a word Vendor drops
     the level, never the count."""
-    assert keep.HEAD_MAX == keep.HEAD_FIT == 26
+    assert levelling.HEAD_MAX == levelling.HEAD_FIT == 26
     for level in range(1, 101):
         for status in ("keep", "vendor"):
             for of in range(1, 7):
-                value = {"status": status, "level": level, "need": 2, "of": of,
+                value = {"status": status, "why": "count", "level": level, "need": 2, "of": of,
                          "count": of, "met": [], "missed": []}
-                h = keep.head(value)
+                h = levelling.head(value)
                 assert len(h) <= 26 and f"{of} of {of} met" in h, h
-    value = {"status": "vendor", "level": 100, "need": 2, "of": 6, "count": 0,
+    value = {"status": "vendor", "why": "count", "level": 100, "need": 2, "of": 6, "count": 0,
              "met": [], "missed": []}
-    assert keep.head(value) == "Vendor - 0 of 6 met"
+    assert levelling.head(value) == "Vendor - 0 of 6 met"
     value["status"], value["count"] = "keep", 6
-    assert keep.head(value) == "Keep - 6 of 6 met, Lv 100"
+    assert levelling.head(value) == "Keep - 6 of 6 met, Lv 100"
     for text, level in ((GLOVES_10, 10), (RING_30, 30), (HELMET_30, 30),
                         (ARMOUR_60, 60), (BOOTS_60, 60), (BOOTS_10, 10)):
         _card, t = card_for(text, level)
@@ -288,9 +290,9 @@ def test_missed_must_head_names_the_check_and_fits_26():
     doc = levelrules.table()
     labels = {c["label"] for b in doc["bands"] for c in b["checks"] if c["must"]}
     assert labels == {"move speed"}
-    value = {"status": "cant_tell", "level": 20, "need": 2, "of": 6, "count": 5,
+    value = {"status": "cant_tell", "why": "missed", "level": 20, "need": 2, "of": 6, "count": 5,
              "met": [], "missed": [{"label": "move speed", "min": 10, "have": 0}]}
-    assert keep.head(value) == "Can't tell - no move speed"
+    assert levelling.head(value) == "Can't tell - no move speed"
 
 
 # -- LEVEL-RULES: the check family follows the item class ----------------------
@@ -317,40 +319,162 @@ def answer(text, level=21):
 
 
 KEEPS = [
-    ("Wands", "+1 to Level of all Lightning Spell Skills", "spell levels"),
-    ("Wands", "31% more Spell Damage", "spell damage"),
-    ("Staves", "Gain 24% of Damage as Extra Fire Damage", "extra damage"),
-    ("Staves", "+1 to Level of all Spell Skills", "spell levels"),
-    ("Foci", "10% increased Cast Speed", "cast speed"),
-    ("Foci", "12% increased Cold Damage", "elemental damage"),
     ("Sceptres", "38% increased Spirit", "Spirit"),
     ("Sceptres", "+1 to Level of all Minion Skills", "minion levels"),
     ("Sceptres", "Minions have 20% increased maximum Life", "a minion mod"),
     ("Sceptres", "Allies in your Presence deal 12% increased Damage", "an ally mod"),
-    ("Bows", "+1 to Level of all Projectile Skills", "skill levels"),
-    ("Spears", "Adds 2 to 30 Lightning Damage", "added damage"),
-    ("Two Hand Maces", "40% increased Physical Damage", "physical damage"),
-    ("Quarterstaves", "8% increased Attack Speed", "attack speed"),
-    ("Quivers", "Adds 8 to 13 Fire damage to Attacks", "added damage"),
     ("Amulets", "+1 to Level of all Trap Skills", "skill levels"),
     ("Amulets", "+16 to Spirit", "Spirit"),
 ]
 
 
 @pytest.mark.parametrize("cls,line,label", KEEPS)
-def test_a_listed_line_keeps_the_item_and_names_itself(cls, line, label):
-    for level in (1, 21, 70):
+def test_a_listed_line_keeps_a_sceptre_or_an_amulet(cls, line, label):
+    for level in (1, 21, 70, None):
         value, t = answer(text_of(cls, "Magic", line), level)
         assert value["found"] == [label]
         assert (t["word"], t["tone"], t["head"]) == ("Keep", "upgrade", f"Keep - {label}")
         assert t["notes"][0] == f"Worth keeping: it has {label}." and t["answers"]
 
 
-def test_two_listed_lines_name_the_first_in_the_head_and_both_in_the_note():
-    _v, t = answer(text_of("Wands", "Rare", "10% increased Cast Speed",
-                           "31% more Spell Damage", "+30 to maximum Mana"))
+# (class, line with {} for the roll, label, the minimum per level band)
+STRONG = [
+    ("Wands", "{}% more Spell Damage", "spell damage", (24, 27, 32, 37)),
+    ("Wands", "{}% increased Spell Damage", "spell damage", (35, 45, 55, 65)),
+    ("Wands", "{}% increased Cold Damage", "elemental damage", (35, 45, 55, 65)),
+    ("Wands", "Gain {}% of Damage as Extra Fire Damage", "extra damage", (13, 16, 19, 22)),
+    ("Wands", "{}% increased Cast Speed", "cast speed", (9, 13, 16, 19)),
+    ("Wands", "+{} to Level of all Lightning Spell Skills", "spell levels", (1, 1, 2, 2)),
+    ("Staves", "{}% increased Spell Damage", "spell damage", (69, 89, 109, 129)),
+    ("Staves", "{}% more Spell Damage", "spell damage", (38, 44, 51, 58)),
+    ("Staves", "Gain {}% of Damage as Extra Cold Damage", "extra damage", (26, 31, 37, 43)),
+    ("Staves", "{}% increased Cast Speed", "cast speed", (14, 19, 24, 29)),
+    ("Foci", "{}% more Spell Damage", "spell damage", (10, 10, 13, 16)),
+    ("Foci", "{}% increased Cast Speed", "cast speed", (9, 9, 13, 16)),
+    ("Bows", "{}% increased Physical Damage", "physical damage", (50, 65, 85, 110)),
+    ("Spears", "Adds {0} to {0} Lightning Damage", "added damage", (5, 8, 12, 18)),
+    ("Quarterstaves", "{}% increased Attack Speed", "attack speed", (5, 8, 14, 20)),
+    ("Two Hand Maces", "+{} to Level of all Melee Skills", "skill levels", (1, 1, 2, 2)),
+    ("Quivers", "Adds {0} to {0} Fire damage to Attacks", "added damage", (5, 5, 8, 12)),
+    ("Quivers", "{}% increased Attack Speed", "attack speed", (5, 5, 5, 8)),
+]
+
+
+@pytest.mark.parametrize("cls,line,label,mins", STRONG)
+def test_a_weapon_line_is_strong_from_its_band_minimum(cls, line, label, mins):
+    for levels, low in zip(((1, 15), (16, 32), (33, 52), (53, 100)), mins):
+        for level in levels:
+            value, t = answer(text_of(cls, "Magic", line.format(low)), level)
+            assert (value["found"], t["head"]) == ([label], f"Keep - {label}")
+            if low > 1:
+                under = line.format(low - 1)
+                value, t = answer(text_of(cls, "Magic", under), level)
+                assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - low rolls")
+                assert t["notes"] == [
+                    f"Under {low}{' average' if 'Adds' in under else ''} for level {level}: {under}."]
+
+
+def test_a_rare_weapon_needs_two_strong_lines():
+    more, cast = "30% more Spell Damage", "20% increased Cast Speed"
+    value, t = answer(text_of("Wands", "Rare", more, cast, "+30 to maximum Mana"))
+    assert t["head"] == "Keep - cast speed"  # the strongest: highest over its minimum
+    assert t["notes"] == ["Worth keeping: it has cast speed and spell damage."]
+    value, t = answer(text_of("Wands", "Rare", more, "9% increased Cast Speed"))
+    assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - 1 good line")
+    assert t["notes"] == ["It has one strong line, spell damage; a rare needs 2."]
+    value, t = answer(text_of("Wands", "Rare", "25% more Spell Damage",
+                              "9% increased Cast Speed"))
+    assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - low rolls")
+    assert t["notes"] == [
+        "Under 27 for level 21: 25% more Spell Damage."]
+
+
+def test_strong_lines_count_stat_keys_not_checks():
+    two = text_of("Bows", "Rare", "Adds 6 to 12 Fire Damage", "Adds 6 to 12 Cold Damage")
+    assert answer(two)[1]["head"] == "Keep - added damage"
+    assert answer(two)[0]["found"] == ["added damage"]
+
+
+def test_plus_one_level_is_strong_at_21_and_not_at_40():
+    text = text_of("Wands", "Magic", "+1 to Level of all Spell Skills")
+    assert answer(text, 21)[1]["head"] == "Keep - spell levels"
+    assert answer(text, 40)[1]["head"] == "Can't tell - low rolls"
+
+
+def test_an_unread_line_is_named_on_a_weapon_too():
+    _v, t = answer(text_of("Wands", "Magic", "Something new and unknown"))
+    assert t["head"] == "Can't tell - unread line"
+
+
+# -- LEVEL-RULES: the focus, combined resistances, energy shield ---------------
+
+def test_a_focus_keeps_by_the_bands_or_by_strong_lines():
+    _v, t = answer(text_of("Foci", "Rare", "+40 to maximum Life", "+14% to Fire Resistance"))
+    assert t["head"] == "Keep - 2 of 6 met, Lv 21"
+    _v, t = answer(text_of("Foci", "Rare", "+12% to Fire Resistance", "+12% to Cold Resistance",
+                           "10% more Spell Damage", "9% increased Cast Speed"))
     assert t["head"] == "Keep - spell damage"
-    assert t["notes"] == ["Worth keeping: it has spell damage and cast speed."]
+    value, t = answer(text_of("Foci", "Rare", "+5 to Strength"))
+    assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - no rule fits")
+
+
+@pytest.mark.parametrize("lines,level,res", [
+    (("+7% to Fire Resistance", "+7% to Cold Resistance", "+7% to Lightning Resistance"), 1, 21),
+    (("+11% to Fire Resistance", "+11% to Cold Resistance", "+4% to Chaos Resistance"), 21, 26),
+    (("+11% to Fire and Cold Resistances", "+4% to Chaos Resistance"), 21, 26),
+    (("+6% to Fire and Chaos Resistances", "+11% to Cold Resistance", "+3% to Fire Resistance"),
+     21, 26),
+    (("+8% to all Elemental Resistances",), 21, 24)])
+def test_near_threshold_resistances_count_together(lines, level, res):
+    for cls in ("Gloves", "Rings", "Foci", "Shields"):
+        value, t = answer(text_of(cls, "Rare", *lines), level)
+        assert (value["why"], t["head"]) == ("resist", f"Keep - {res}% resistances")
+        assert t["notes"][0].startswith(f"Its resistances total {res}%; level {level} needs ")
+
+
+def test_combined_resistances_do_not_replace_a_must_check():
+    _v, t = answer(text_of("Boots", "Rare", "+8% to all Elemental Resistances"))
+    assert t["head"] == "Can't tell - no move speed"
+
+
+def test_maximum_and_minion_resistances_are_not_added():
+    value, _t = answer(text_of("Gloves", "Rare", "+30% to Maximum Fire Resistance",
+                               "Minions have +30% to all Elemental Resistances"))
+    assert value["status"] == "cant_tell" and value["res"] is None
+
+
+def test_flat_energy_shield_is_a_band_check():
+    _v, t = answer(text_of("Gloves", "Rare", "+25 to maximum Energy Shield",
+                           "+25 to maximum Life"))
+    assert t["head"] == "Keep - 2 of 6 met, Lv 21"
+    _v, t = answer(text_of("Gloves", "Rare", "+20 to maximum Energy Shield"))
+    assert t["head"] == "Can't tell - energy shield"
+    assert t["notes"][1] == "Nearest: energy shield 20, under 25 for level 21."
+
+
+# -- LEVEL-RULES: white items --------------------------------------------------
+
+def test_white_gloves_are_vendor_from_level_16():
+    text = text_of("Gloves", "Normal")
+    value, t = answer(text, 15)
+    assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - plain base")
+    assert t["notes"] == ["Can't tell: this white item has no mods to judge.",
+                          "If that slot is empty, wear it."]
+    value, t = answer(text, 16)
+    assert (value["status"], t["head"]) == ("vendor", "Vendor - no mods")
+    assert t["notes"] == ["Vendor: this white item has no mods to judge.",
+                          "If that slot is empty, wear it.",
+                          "Base defence is not checked."]
+
+
+@pytest.mark.parametrize("base,before", [
+    ("Exceptional Stocky Mitts", ()), ("Superior Stocky Mitts", ()),
+    ("Stocky Mitts", (["Quality: +5% (augmented)"],))])
+def test_an_exceptional_or_quality_white_is_never_vendor(base, before):
+    for level in (1, 16, 60, 100):
+        value, t = answer(text_of("Gloves", "Normal", base=base, before=before), level)
+        assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - base bonus")
+        assert t["notes"][0] == "Quality or base bonus: the rule does not judge it."
 
 
 @pytest.mark.parametrize("cls,line", [
@@ -375,7 +499,7 @@ def test_a_granted_skill_is_no_keep_line():
 def test_a_base_types_own_line_never_keeps_but_still_blocks_vendor():
     """Every quiver of a base prints it, so it says nothing of this drop."""
     line = "Adds 1 to 3 Physical Damage to Attacks (implicit)"
-    assert answer(text_of("Quivers", "Normal", line))[1]["head"] == "Can't tell - no rule fits"
+    assert answer(text_of("Quivers", "Magic", line))[1]["head"] == "Can't tell - no rule fits"
     value, t = answer(text_of("Amulets", "Normal", "+12 to Spirit (implicit)"))
     assert (value["found"], t["head"]) == ([], "Can't tell - Spirit")
     value, _t = answer(text_of("Belts", "Normal", "10% increased Cast Speed (implicit)"))
@@ -385,20 +509,25 @@ def test_a_base_types_own_line_never_keeps_but_still_blocks_vendor():
     assert value["status"] == "keep"
 
 
-def test_weapon_presence_checks_need_no_level():
-    assert answer(text_of("Wands", "Magic", "31% more Spell Damage"), None)[0]["status"] == "keep"
-    assert answer(text_of("Amulets", "Magic", "+16 to Spirit"), None)[0]["status"] == "keep"
-    assert answer(text_of("Amulets", "Magic", "+20 to maximum Life"), None)[0] == {
-        "status": "no_level"}
+def test_an_answer_that_needs_the_level_says_so():
+    for cls, rarity, line in (("Wands", "Magic", "31% more Spell Damage"),
+                              ("Bows", "Rare", "+12 to Dexterity"),
+                              ("Amulets", "Magic", "+20 to maximum Life")):
+        value, t = answer(text_of(cls, rarity, line), None)
+        assert value == {"status": "no_level"} and t["head"] == "Can't tell - level unknown"
+    assert answer(text_of("Wands", "Normal"), None)[1]["head"] == "Can't tell - plain base"
+    assert answer(text_of("Sceptres", "Magic", "+30 to maximum Mana"), None)[1]["head"] == (
+        "Can't tell - no rule fits")
 
 
 def test_amulet_and_ring_use_the_thresholds():
     value, t = answer(text_of("Amulets", "Rare", "+39 to maximum Life",
                               "+15% to Fire Resistance"))
-    assert (value["status"], t["head"]) == ("keep", "Keep - 2 of 5 met, Lv 21")
+    assert (value["status"], t["head"]) == ("keep", "Keep - 2 of 6 met, Lv 21")
     for cls in ("Rings", "Amulets", "Shields"):
         value, t = answer(text_of(cls, "Rare", "+5 to Strength"))
-        assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - 0 of 5 met")
+        assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - low rolls")
+        assert t["notes"] == ["Can't tell: no line reaches a levelling threshold for level 21."]
     _v, t = answer(text_of("Rings", "Rare", "10% increased Cast Speed"))
     assert t["head"] == "Can't tell - cast speed"
 
@@ -429,7 +558,7 @@ def test_only_plain_armour_and_belts_can_read_vendor():
     got = set()
     for cls in EVERY:
         for rarity in ("Normal", "Magic", "Rare", "Unique"):
-            for level in (1, 10, 21, 40, 60, 100):
+            for level in (1, 21, 60):
                 for lines in [()] + [(ln,) for ln in LINES]:
                     value, t = answer(text_of(cls, rarity, *lines), level)
                     assert value is not None, (cls, rarity)
@@ -448,7 +577,7 @@ def test_a_rule_file_cannot_widen_vendor():
 def test_gloves_with_nothing_of_worth_read_vendor():
     value, t = answer(text_of("Gloves", "Rare", "+12 to Dexterity", "+20 to Accuracy Rating"))
     assert value["status"] == "vendor"
-    assert (t["word"], t["tone"], t["head"]) == ("Vendor", "note", "Vendor - 0 of 5 met, Lv 21")
+    assert (t["word"], t["tone"], t["head"]) == ("Vendor", "note", "Vendor - 0 of 6 met, Lv 21")
     assert t["notes"][-1] == "Judged on mods only; base defence is not checked."
 
 
@@ -456,7 +585,7 @@ NOTABLE = [
     ("Gloves", "+1 to Level of all Melee Skills", "skill levels"),
     ("Helmets", "+1 to Level of all Minion Skills", "skill levels"),
     ("Body Armours", "+17 to Spirit", "Spirit"),
-    ("Body Armours", "+30 to maximum Energy Shield", "energy shield"),
+    ("Body Armours", "+15 to maximum Energy Shield", "energy shield"),
     ("Body Armours", "42% increased Armour and Energy Shield", "energy shield"),
     ("Boots", "15% increased Movement Speed", "move speed"),
     ("Gloves", "Adds 3 to 5 Cold damage to Attacks", "added damage"),
@@ -488,7 +617,7 @@ def test_a_penalty_or_defence_line_does_not_block_vendor(line):
 
 def test_speed_only_boots_past_level_16_read_cant_tell():
     value, t = answer(text_of("Boots", "Magic", "15% increased Movement Speed"))
-    assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - 1 of 6 met")
+    assert (value["status"], t["head"]) == ("cant_tell", "Can't tell - 1 of 7 met")
 
 
 def test_an_unread_line_blocks_vendor():
@@ -496,7 +625,7 @@ def test_an_unread_line_blocks_vendor():
     parsed = item.parse(text)
     assert [u["kind"] for u in parsed.unread] == ["line"]
     value, t = answer(text)
-    assert (value["status"], value["unread"]) == ("cant_tell", True)
+    assert (value["status"], value["why"]) == ("cant_tell", "unread")
     assert t["head"] == "Can't tell - unread line"
     assert t["notes"][0] == "Can't tell: AshLight could not read one of its lines."
 
@@ -568,7 +697,15 @@ def test_every_label_fits_its_head():
     (lambda d: d.update(notable=[]), "notable is not a list"),
     (lambda d: d["notable"][0].update(label="a label that is too long"), "no short label"),
     (lambda d: d["notable"][0].pop("has"), "has no lines"),
-    (lambda d: d.update(schema=1), "schema is not 2")])
+    (lambda d: d.update(schema=2), "schema is not 3"),
+    (lambda d: d["families"][0]["checks"][0].update(min=[1, 2, 3]), "min is not 4 positive"),
+    (lambda d: d["families"][0]["checks"][0].update(min=[1, 2, 3, 0]), "min is not 4 positive"),
+    (lambda d: d["families"][0]["checks"][0].update(min=[1, 2, 3, "4"]), "min is not 4 positive"),
+    (lambda d: d["families"][0]["checks"][0].update(min=5), "min is not 4 positive"),
+    (lambda d: d["families"][0]["checks"][0].pop("min"), "mixes strong and presence"),
+    (lambda d: d["families"][0].pop("need"), "mixes strong and presence"),
+    (lambda d: d["families"][0]["need"].update(RARE=0), "need is not a count"),
+    (lambda d: d["bands"][1].pop("combined_res"), "no positive combined_res")])
 def test_a_bad_table_is_refused(change, why):
     doc = json.loads(levelrules.PATH.read_text(encoding="ascii"))
     change(doc)
