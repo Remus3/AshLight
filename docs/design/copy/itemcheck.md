@@ -167,7 +167,9 @@ a new or changed itemcheck template is edited here, not in design 0001.
   when Path of Building scored the item the overlay third line is `DPS
   <+pct>%, EHP <+pct>%` (a 0 base reads `unknown`) and the dashboard adds
   `Path of Building: this item in <slot> replaces <name>. DPS <+pct>%
-  (from <old> to <new>). EHP <+pct>% (from <old> to <new>).` (`this item
+  (from <old> to <new>). EHP <+pct>% (from <old> to <new>). Both items are
+  compared at the quality they can still reach, usually 20%.` (the last
+  sentence only here: never on the overlay or Play; `this item
   goes in the empty <slot> slot.` for an empty slot; `(the better of the
   <n> slots it fits)` after the slot when it fits several; MATH-COMPARE,
   decision 0032) and each other compared slot shows `Path of Building:

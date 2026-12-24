@@ -70,7 +70,10 @@ def test_explicit_slot_still_wins():
 def test_card_names_the_replaced_item_and_the_swap_delta():
     t = eval_card_text(_card(RARE_GLOVES, model.parse(EVAL_BUILD_XML), FakeCalc()))
     assert t["calc"] == ("Path of Building: this item in Gloves replaces Old Grip. "
-                         "DPS -36% (from 100 to 64). EHP +12.7% (from 4720 to 5320).")
+                         "DPS -36% (from 100 to 64). EHP +12.7% (from 4720 to 5320). "
+                         "Both items are compared at the quality they can still reach, "
+                         "usually 20%.")
+    assert "quality" not in t["line"] + t["sentence"]
     assert t["line"] == "DPS -36%, EHP +12.7%"
     assert t["comparisons"][0]["calc"] == "Path of Building: DPS -36%, EHP +12.7%."
 

@@ -228,7 +228,8 @@ def test_card_text_pob_and_notices():
     t = eval_card_text(st.eval)
     # MATH-COMPARE (decision 0032): the card names the item the swap replaces
     assert t["calc"] == "Path of Building: this item in Gloves replaces Old Grip. " \
-                        "DPS -36% (from 100 to 64). EHP +12.7% (from 4720 to 5320)."
+                        "DPS -36% (from 100 to 64). EHP +12.7% (from 4720 to 5320). " \
+                        "Both items are compared at the quality they can still reach, usually 20%."
     assert t["line"] == "DPS -36%, EHP +12.7%"
     zero = dict(st.eval, comparisons=[dict(st.eval["comparisons"][0],
                                            dps={"old": 0, "new": 64, "pct": None})])

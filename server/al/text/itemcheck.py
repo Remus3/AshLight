@@ -154,6 +154,9 @@ REASON_TEXT = {
 REASON_UNKNOWN_TEXT = "AshLight can't compare these two items."
 DPS_TEXT = "DPS alone does not decide it: {new}, {other} {old}."
 DEFENCE_TEXT = "the mods alone do not decide it. {name}: {new}, {other} {old}."
+# a comparison Path of Building scored, dashboard only: the bridge raises both
+# items to the quality they can still reach
+QUALITY_NOTE = "Both items are compared at the quality they can still reach, usually 20%."
 QUALITY_TEXT = " Quality differs: {new}%, {other} {old}%."
 UNREAD_TEXT = " Not scored: {stat}."
 COMPARED_TEXT = " Compared with {yours} ({name})."
@@ -596,7 +599,7 @@ def _calc_text(card, best, n_slots=1):
         return (f"Path of Building: {_swap_where(best, n_slots)}. "
                 f"DPS {_pct_text(dps)} (from {_num_text(dps.get('old'))} "
                 f"to {_num_text(dps.get('new'))}). EHP {_pct_text(ehp)} (from "
-                f"{_num_text(ehp.get('old'))} to {_num_text(ehp.get('new'))}).", line)
+                f"{_num_text(ehp.get('old'))} to {_num_text(ehp.get('new'))}). {QUALITY_NOTE}", line)
     if calc.get("source") == "pob_cached":
         return CALC_CACHED_TEXT.get(_key(calc.get("notice")), CALC_CACHED_TEXT["off"]), None
     return _weighted_for(card) + CALC_NOTICE_TEXT.get(_key(calc.get("notice")), ""), None
