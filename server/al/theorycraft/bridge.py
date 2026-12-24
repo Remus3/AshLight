@@ -81,6 +81,7 @@ from pathlib import Path
 
 from server.al import exepin, logs, metrics, paths, prio
 from server.al.filehash import file_sha256
+from server.al.theorycraft import refused
 
 FRAME_PREFIX = "ALB1 "
 SCRIPT = Path(__file__).resolve().with_name("bridge.lua")
@@ -505,6 +506,10 @@ class BridgeError(RuntimeError):
 
 class BridgeTimeout(BridgeError):
     """A call ran past its timeout; the process was killed."""
+
+
+class BuildRefused(BridgeError):
+    """Path of Building did not load this build (theorycraft.refused)."""
 
 
 class BridgeUnavailable(BridgeError):
@@ -957,9 +962,19 @@ class Bridge:
         if not msg.get("ok"):
             if msg.get("stuck") is True:
                 self._stop(kill=True)  # PoB loads no build any more
+                if cmd == "load_build":
+                    self._refused(args.get("xml"), msg.get("refused"))
             raise BridgeError(str(msg.get("error", "bridge error")))
         result = msg.get("result")
         return result if isinstance(result, dict) else {}
+
+    @staticmethod
+    def _refused(xml, got):
+        got = got if isinstance(got, dict) else {}
+        mark = (got.get("kind"), got.get("version"))
+        refused.note(xml, refused.NEWER if got.get("newer") is True else refused.OTHER,
+                     mark if mark[0] in refused.KINDS and isinstance(mark[1], str) else None)
+        raise BuildRefused("Path of Building refused the build")
 
     def _write(self, data, timeout):
         """TC-BRIDGE-SEND-TIMEOUT: a child that stops reading blocks a large
@@ -1050,9 +1065,12 @@ class Bridge:
         """Load a PoB build from its XML; resets the replayed item list."""
         if not isinstance(xml, str) or not xml.strip():
             raise ValueError("build xml must be non-empty text")
+        if refused.blocked(xml):  # known: no process starts, or ends, for it
+            raise BuildRefused("Path of Building refused the build")
         with self._lock:
             self.changes += 1
             result = self.request("load_build", xml=xml)
+            refused.loaded(xml)
             self._build = xml
             self._raised = False
             self._items = []
@@ -1144,6 +1162,8 @@ def shared(environ=None):
     with _SHARED_LOCK:
         if _SHARED is None:
             _SHARED = Bridge.from_component(environ=environ)
+            # another Path of Building may load what the last one refused
+            refused.component((_SHARED.argv, _SHARED.cwd, _SHARED.lua_check))
         return _SHARED
 
 

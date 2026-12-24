@@ -136,6 +136,20 @@ test("PLAY-TD-19C-BUILD-GRID: the top 3 health rows on the card, every one on Nu
   assert.equal(doc.els.healthbox.hidden, false);
 });
 
+test("a refused build: the reason with one health row, and no word about turning the calc on", () => {
+  const doc = fakeDoc(PAINT_IDS);
+  const refused = { loaded: true, next_look: { pob_weights: false, slots: [] },
+    health: { loaded: true, has_stats: true, message: "Why.", calc_on: false, calc_pending: false,
+      calc_refused: true, values: [], defence: [],
+      warnings: [1, 2, 3].map((n) => ({ id: "w" + n, severity: "medium", text: "w" + n })) } };
+  h.paint(doc, refused, {});
+  assert.equal(doc.els["health-msg"].textContent, "Why.");
+  assert.equal(doc.els["health-list"].children.length, 1);
+  assert.equal(h.defView(refused).hint, h.NO_CALC_REFUSED);
+  assert.equal(h.nextView(refused).hint, "");
+  assert.equal(h.numberRows(refused).length, 3);
+});
+
 test("PLAY-TD-19C-BUILD-GRID: no build still shows the card, saying so in one row", () => {
   const doc = fakeDoc(PAINT_IDS);
   h.paint(doc, null, {});

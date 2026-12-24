@@ -42,6 +42,10 @@
   // MATH-DEF-BREAKDOWN: the calc-only rows (CalcDefence / CalcPerform)
   var NO_CALC = "Ailment and stun avoidance, flask and charm numbers show here once the " +
     "optional Path of Building calc is on. It is off by default.";
+  // decision 0022, amendment of 2026-12-24: Path of Building refused the build
+  // (copy sheet docs/design/copy/refused.md); turning the calc on changes nothing
+  var NO_CALC_REFUSED = "Ailment and stun avoidance, flask and charm numbers need Path of " +
+    "Building to load this build.";
   var COPIED = "Copied - paste it into the search box in game";
 
   /* TC-UPGRADE-PER-SLOT: the same rule as ALPrices.tradeLink (web/prices.js):
@@ -118,7 +122,8 @@
     });
     // AREA-AUDIT P7-5: no "once the calc is on" while it is on and pending
     var hint = h.calc_on === false && h.calc_pending !== true &&
-      (rows.length || h.has_stats) ? NO_CALC : "";
+      (rows.length || h.has_stats) ?
+      (h.calc_refused === true ? NO_CALC_REFUSED : NO_CALC) : "";
     return { rows: rows, hint: hint };
   }
 
@@ -137,7 +142,8 @@
           (dropped === 1 ? " term" : " terms") + " left out." : "",
         link: rowLink(r) };
     });
-    return { rows: rows, hint: n.pob_weights ? "" : NO_WEIGHTS };
+    return { rows: rows, hint: n.pob_weights || (doc.health && doc.health.calc_refused === true) ?
+      "" : NO_WEIGHTS };
   }
 
   var EMPTY = "No build yet. Load one on the Build card.";
@@ -246,7 +252,8 @@
     oneLine(msg, said);
     var list = doc.getElementById("health-list");
     list.replaceChildren();
-    var top = v.warnings.slice(0, TOP);
+    var top = v.warnings.slice(0,
+      v.message && v.message !== ALL_CLEAR ? TOP - 2 : TOP); // the core's sentence wraps
     list.hidden = !top.length;
     top.forEach(function (w) {
       var li = el(doc, "li", "health-row one-line");
@@ -269,6 +276,6 @@
   return { view: view, nextView: nextView, defView: defView, numberRows: numberRows, paint: paint,
     tradeLink: tradeLink, EMPTY: EMPTY, NO_HEALTH: NO_HEALTH, TOP: TOP, NEXT_SIZE: NEXT_SIZE, NUM_SIZE: NUM_SIZE,
     SEVERITY: SEVERITY,
-    ALL_CLEAR: ALL_CLEAR, NO_CALC: NO_CALC, NO_STATS: NO_STATS, NO_WEIGHTS: NO_WEIGHTS,
+    ALL_CLEAR: ALL_CLEAR, NO_CALC: NO_CALC, NO_CALC_REFUSED: NO_CALC_REFUSED, NO_STATS: NO_STATS, NO_WEIGHTS: NO_WEIGHTS,
     NO_WEIGHTS_CALC: NO_WEIGHTS_CALC, COPIED: COPIED };
 }));
