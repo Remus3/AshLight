@@ -308,7 +308,7 @@ test("the empty card teaches the press with the bound key and says where the che
   assert.equal(shown(doc.getElementById("ic-body")), false);
   const rows = doc.getElementById("ic-empty").children.map((r) => r.textContent);
   // OVL-KEYS-WEB: no bound key yet, so no key is named
-  assert.deepEqual(rows, ["Hover, Ctrl+C, let go of Ctrl, then", "press the item check key.",
+  assert.deepEqual(rows, ["Hover item, Ctrl+C, let go of Ctrl,", "press the item check key.",
     "Checks stay here."]);
   rows.forEach((r) => assert.ok(r.length <= IC.ROW_CHARS, r));
   // the bound key from the snapshot (F-026); the card time is no longer
@@ -316,7 +316,7 @@ test("the empty card teaches the press with the bound key and says where the che
   IC.paint(doc, { play: {}, hotkeys: { eval: { key: "Ctrl+Shift+F9" } },
     overlay_layout: { card_s: 60 } });
   const again = doc.getElementById("ic-empty").children.map((r) => r.textContent);
-  assert.deepEqual(again, ["Hover, Ctrl+C, let go of Ctrl, then", "press Ctrl+Shift+F9.",
+  assert.deepEqual(again, ["Hover item, Ctrl+C, let go of Ctrl,", "press Ctrl+Shift+F9.",
     "Checks stay here."]);
   // LIVE-SEARCHSTR-FIX: a long key keeps the whole order and is never cut
   for (const key of ["Alt+Shift+E", "Ctrl+Shift+PageDown", "Ctrl+Alt+Shift+Backspace"]) {

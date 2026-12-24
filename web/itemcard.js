@@ -116,7 +116,7 @@
      this card: Settings names it). */
   function emptyRows(snap) {
     var key = (itemKey(snap) || NO_KEY) + ".";
-    var teach = "Hover, " + COPY_KEY + ", let go of Ctrl, then press " + key;
+    var teach = "Hover item, " + COPY_KEY + ", let go of Ctrl, press " + key;
     return wrapRows(teach, ROW_CHARS, 2).concat([STAYS]);
   }
 
