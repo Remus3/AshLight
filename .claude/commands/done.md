@@ -23,22 +23,32 @@ remaining steps and repeats nothing destructive.
 ### 1. Local gate - commit only when green
 
 - `git status -s` - identify this session's files.
+- `python tools/leak_sweep.py --tree` - must print no HALT. Always run it.
+- **Skip the whole suite and npm** when both already passed on this code: a
+  log of this session (an integrator's batch run counts, decision 0060 item 3)
+  shows green counts for a commit, and `git diff --name-only <that commit>`
+  plus the untracked files names only `docs/`, `ROADMAP.md`, `CLAUDE.md`,
+  `AL-NEXT-SESSION.txt` or other `.md` prose. Then run what
+  `python tools/test_select.py --base <that commit>` prints, which covers the
+  tests that read those files, and record the log and commit in the hand-off's
+  Status line. In every other case run both:
 - `python ops/fleet_kit/fleet_suite_gate.py run --owner <id> -- python tools/suite_run.py`
   (`<id>` = this agent's claims owner id `<session_id>.<agent_id>`).
 - `npm test --prefix app` when `app/node_modules` exists.
-- `python tools/leak_sweep.py --tree` - must print no HALT.
-- Run fresh this turn; never carry a sub-agent's green forward. RED: fix and
-  re-run; a pre-existing unrelated red becomes the hand-off's first action.
+- Read the counts in the log itself, never only a sub-agent's word for them.
+  RED: fix and re-run; a pre-existing unrelated red becomes the hand-off's
+  first action.
 - Wave gate (decision 0060, CLAUDE.md Gates): package agents run the files
   `python tools/test_select.py` prints; the whole suite runs once per merge
-  batch, and this run is the session batch's one.
+  batch. This run is that one when no integrator ran it.
 
 ### 2. Commit (batched, coherent), then push main when origin exists
 
 - Refuse to stage `config/local.json`, `config/leak_needles.json`, `.env*`,
   `*.key`, `*.pem`, anything under `ops/runtime/` or the sidecar.
 - Stage named files only, never `git add -A`.
-- `python ops/fleet_kit/fleet_gitlock.py run --owner <id> -- git commit ...`
+- `python ops/fleet_kit/fleet_gitlock.py run --owner <id> -- git commit -F <file>`
+  (a message file of your own, FLEET 16a).
 - Body records adjudicated decisions (decision / alternatives / why).
 - No AI / bot attribution line (FLEET-COMMON 17). Never `--amend`, never
   `--no-verify`.
@@ -121,6 +131,4 @@ render is one hand-off line, never a ritual failure.
 
 ### Safety rails
 
-- Never force-push, `--amend` or `--no-verify`; main is pushed only in step 2.
-  Never commit secrets.
 - Never run `/clear` yourself. Never touch the game client in any step.
