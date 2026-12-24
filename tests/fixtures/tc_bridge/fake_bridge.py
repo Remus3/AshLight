@@ -6,6 +6,8 @@ must ignore (PoB prints to stdout). Commands beyond the real ones drive the
 failure paths: "sleep" hangs, "die" exits mid-request. A build XML with
 "broken" is taken over (Life 2000) and then answers an error, one with
 "halfraise" fails after its gear is raised, and an item text "hang" hangs.
+A build "refused" and an item "crash" stop PoB the way its own error message
+does: that reply is a "stuck" one, and no later load has any effect.
 """
 
 import json
@@ -22,7 +24,7 @@ def send(obj):
 
 
 def main():
-    state = {"xml": None, "items": []}
+    state = {"xml": None, "items": [], "stuck": False}
     marker = os.environ.get("ALB_FAKE_MARKER")
     if marker:
         with open(marker, "a", encoding="ascii") as f:
@@ -38,6 +40,12 @@ def main():
         cmd = req.get("cmd")
         if cmd == "ping":
             send({"id": rid, "ok": True, "result": {"pong": True}})
+        elif cmd == "load_build" and state["stuck"]:
+            send({"id": rid, "ok": True, "result": {"loaded": True}})
+        elif (cmd == "load_build" and "refused" in req.get("xml", "")) or (
+                cmd == "set_item" and req.get("text") == "crash"):
+            state.update(stuck=True, xml="broken", raised=False)
+            send({"id": rid, "ok": False, "error": "PoB stopped", "stuck": True})
         elif cmd == "load_build":
             state["xml"] = req.get("xml")
             state["items"] = []
