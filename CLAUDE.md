@@ -517,9 +517,11 @@ full text and win on any difference (decision 0110).
   be acknowledged (decision 0013, amended). Reverses if: an endpoint is
   forbidden, GGG policy changes, or the operator rules per-feature opt-in.
 - Build view: one card slot (press card, newest trade, zone / act card, key
-  hint), card time 20 / 60 / 200 s; clipboard writes only on the player's
-  click (decision 0014, amended). Reverses if: design section 10 allows two
-  cards or decision 0003 restricts clipboard writes.
+  hint), card time 20 / 60 / 200 s; a level-up makes at most one card, the
+  Kindler passive and the gems it opens together; clipboard writes only on the
+  player's click (decision 0014, amended). Reverses if: design section 10
+  allows two cards, decision 0003 restricts clipboard writes, or players miss
+  the level-up card in play or a press often removes it unread.
 - VERDICT-WORDS: one word per claim, one list in text/itemcheck.py; an unknown
   code reads Not checked; upgrade notices only from "upgrade" (decision 0014
   amendment 2026-12-23). Reverses if: players read "Can't tell" as a failure.
