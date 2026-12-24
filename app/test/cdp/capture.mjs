@@ -109,6 +109,20 @@ export function themeWaitMs(ci = CI) {
   return ci ? 45000 : 15000;
 }
 
+/** Poll a loading page until it is complete and (needFrame, the dashboard)
+    its first state frame went through the shot clock, for loadWaitMs() of
+    polls, or until lost() says a page file did not load. True when the page
+    was complete at the last look. */
+export async function pageReady({ evaluate, lost, needFrame, nap = sleep, ci = CI }) {
+  let complete = false;
+  for (let i = 0; i < loadWaitMs(ci) / LOAD_POLL_MS && !lost(); i++) {
+    await nap(LOAD_POLL_MS);
+    complete = (await evaluate("document.readyState")) === "complete";
+    if (complete && (!needFrame || (await evaluate("window.__alShotFrames")) > 0)) { break; }
+  }
+  return complete;
+}
+
 /** The run's watchdog: 60 s, 180 s under AL_CI, or a shorter deadline. */
 export function watchdogMs(deadlineMs, ci = CI) {
   return Math.min(ci ? 180000 : 60000, deadlineMs || Infinity);
@@ -628,13 +642,7 @@ async function capture(opts, target) {
     const load = async () => {
       missing = [];
       await open(want.href);
-      let complete = false;
-      for (let i = 0; i < loadWaitMs() / LOAD_POLL_MS && !missing.length; i++) {
-        await sleep(LOAD_POLL_MS);
-        complete = (await evaluate("document.readyState")) === "complete";
-        if (complete && (want.overlay || (await evaluate("window.__alShotFrames")) > 0)) { break; }
-      }
-      return complete;
+      return pageReady({ evaluate, lost: () => missing.length > 0, needFrame: !want.overlay });
     };
     let complete = await load();
     if (missing.length && missing.every((f) => f.includes(NO_SOCKETS))) {
