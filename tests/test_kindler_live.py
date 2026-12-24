@@ -102,7 +102,7 @@ def test_live_every_early_attack_skill_scores_above_zero(warm_bridge):
         tab = {"class": t["class"],
                "toggles": dict(genstore.default_toggles(), **{toggle: "yes"})}
         for level in (5, 20):
-            si = kindler.stage_index(t, kindler.level_band(level))
+            si = kindler.stage_index(t, {"level": level})
             skills = t["stages"][si]["skills"]
             doc = kindler.generate(inputs, tab, level, calc, limit=len(skills))
             assert doc["scored"] and not doc["partial"], doc

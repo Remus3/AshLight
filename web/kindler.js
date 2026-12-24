@@ -182,6 +182,7 @@
     noFocus: "No item focus for this stage.",
     noApply: "not used by this skill",
     attributes: "Gem attribute needs are not checked. Attribute passives can help.",
+    attributesShort: "These gems may need more attributes than this plan gives.",
     applyCredit: "Path of Building says which links a skill uses.",
     failed: "Can't read the plan right now. AshLight tries again when something changes."
   };
@@ -329,6 +330,7 @@
       return {
         id: str(st.id), label: str(st.label) || "Stage", trigger: obj(st.trigger) || {},
         level: int(st.level),
+        spiritWeapon: str(st.spirit_weapon), attributesShort: st.attributes_short === true,
         skills: arr(st.skills).map(function (sk) {
           var g = gemOf(sk);
           g.supports = arr(sk && sk.supports).map(function (x) {
@@ -390,6 +392,23 @@
     }
     if (g.action === "drop") { return [{ text: "Drop " }, gem]; }
     return [{ text: "Pick up " }, gem, { text: lvl }];
+  }
+
+  /* KINDLER-TRUTH: the sceptre a minion plan needs ("" for the others). */
+  function weaponLine(st) {
+    return st.spiritWeapon ? "Hold a " + st.spiritWeapon + ". Its Spirit is for your minions." : "";
+  }
+
+  /* The muted line under a plan page. */
+  function creditText(page, st, focus) {
+    if (page === "items") { return FOCUS_WORDS[focus] || ""; }
+    if (page === "passives") { return PLAN_WORDS.attributes; }
+    if (page !== "skills") { return ""; }
+    var unused = st.skills.some(function (sk) {
+      return sk.supports.some(function (x) { return x.applies === false; });
+    });
+    return [st.attributesShort ? PLAN_WORDS.attributesShort : "",
+            unused ? PLAN_WORDS.applyCredit : ""].filter(Boolean).join(" ");
   }
 
   /* The three values the follow resolver reads from a snapshot, or null. */
@@ -1156,6 +1175,7 @@
       }
       rows.push({ li: li, list: "ul", cls: "kindler-list", rows: sk.supports.length > 2 ? 2 : 1 });
     });
+    if (weaponLine(st)) { rows.push(para(weaponLine(st), "row-meta")); }
     rows.push(head("Gem changes"));
     if (!st.gems.length) { rows.push(para(PLAN_WORDS.noGems, "row-meta muted")); }
     var sups = {};
@@ -1292,12 +1312,7 @@
       b.setAttribute("tabindex", p[0] === s.page ? "0" : "-1");
     });
     var credit = $("kindler-plan-credit");
-    var unused = st.skills.some(function (sk) {
-      return sk.supports.some(function (x) { return x.applies === false; });
-    });
-    var said = s.page === "items" ? FOCUS_WORDS[pv.focus] || ""
-      : s.page === "skills" && unused ? PLAN_WORDS.applyCredit
-      : s.page === "passives" ? PLAN_WORDS.attributes : "";
+    var said = creditText(s.page, st, pv.focus);
     if (credit) { credit.hidden = !said; setText(credit, said); }
     var where = tab.id + "|" + i + "|" + s.page;
     if (s.partAt !== where) { s.partAt = where; s.part = 0; }
@@ -1600,7 +1615,7 @@
     setField: function (f) { return setField(S, f); },
     generate: function () { return generate(S); },
     PLAN_PAGES: PLAN_PAGES, FOCUS_WORDS: FOCUS_WORDS, PLAN_WORDS: PLAN_WORDS,
-    planView: planView, triggerText: triggerText, gemStep: gemStep, ordinal: ordinal,
+    planView: planView, triggerText: triggerText, gemStep: gemStep, weaponLine: weaponLine, creditText: creditText, ordinal: ordinal,
     hereOf: hereOf,
     follow: function (snap) { if (S) { followPlay(S, snap); } },
     useSource: function (snap) { if (S) { useSource(S, snap); } },

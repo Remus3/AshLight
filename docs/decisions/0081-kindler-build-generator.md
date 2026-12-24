@@ -376,17 +376,32 @@ allows_unique; decision 0115.
   9. The witch plans with a sceptre (Rattling Sceptre, a level 1 base with
      100 Spirit in the pinned PoB data) as her one item, scored the same
      way. Without it her skeletons took 46 of 30 Spirit in Act 2 and 66 of
-     60 in Act 3. Planning within quest Spirit alone was rejected: from Act
-     2 on it holds one skeleton skill, which is another build.
-  10. A gem step names the level the gem works from ("from Lv 31"), from the
-     pinned gem level curve (plug/gemunlock.py). Without the calc component
-     it says nothing.
+     60 in Act 3. The skills now ask for an estimated 133 of 160 Spirit at
+     most. That is UNCONFIRMED until Path of Building runs: the Demon Magus
+     the ascendancy grants, and what it reserves, is not counted. The
+     Skills page names the sceptre at every stage. Planning within quest
+     Spirit alone was rejected: from Act 2 on it holds one skeleton skill,
+     which is another build.
+  10. A gem step names the level the gem works from ("from Lv 31"): the
+     cached export's crafting_level on GEM_LEVEL_NEEDS, so also without the
+     calc component. A gem that plug/gemunlock.py's level index puts at
+     another level names none. A support names none: the export has no
+     level for it. A gem that works from the start names none.
   11. Gem attribute needs are not checked, and the Passives page says so. The
      cached gem data has no requirement field. By PoB's own formula, as a
      one-off estimate, the witch from Act 2 on and the ranger's endgame have
      fewer Attribute points than their gems ask for without gear; PoB
-     scores the gems anyway.
-- Measured (pin v0.26.0): 99 class, toggle and level-band rankings, top
+     scores the gems anyway. Those stages carry attributes_short, and the
+     Skills page says so; a test recomputes the mark.
+  12. The scored stage is kindlerplan.current_stage's: the player's place,
+     else the first stage that ends at or above the level. The old rule
+     took the last stage ending inside the level's ten-level band, so
+     levels 21 to 30 scored the Act 1 stage while the plan and Play showed
+     Act 2. The result key holds the scored stages instead of the band.
+  13. A settings export leaves "rules" out: v0.10.0 refuses the whole import
+     for a field it does not know. An imported score reads as old.
+- Measured before points 9 and 12, so STALE until the ranking is rerun
+  (pin v0.26.0): 99 class, toggle and level-band rankings, top
   pick changed in 21, at most 10 candidates. Causes: at levels
   41 to 50 Spark (139) now passes Arc (119): on tree 1_0 the two are close,
   and either the stage's gem level or the new third support puts Spark

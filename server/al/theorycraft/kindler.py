@@ -16,10 +16,9 @@ one tab of the Kindler store (theorycraft.genstore). The engine:
    (most first), then template id. Each template gives one variant per
    skill of its scored stage (variant i = skill i is the main skill), in
    authored order. At most MAX_CANDIDATES in all.
-2. The scored stage is the level band's: the last stage whose plan level
-   is at or under the band's top (the first stage when none is); with no
-   known character level the band is BAND_ALL and the last stage is scored
-   (the template's endgame stage when it has one, decision 0115).
+2. The scored stage is the one the plan page and Play show
+   (kindlerplan.current_stage: the player's place, else the first stage
+   that ends at or above the level); with neither known the last stage (the template's endgame stage when it has one, decision 0115).
 3. Composes each candidate as PoB XML (compose_xml): the class and the
    ascendancy by the cached GGG tree export's own class index and
    ascendancy id (never guessed; no export means nothing is composed), the
@@ -50,7 +49,7 @@ one tab of the Kindler store (theorycraft.genstore). The engine:
    of decision 0024); ties by template id ascending, then variant index
    ascending. No random source; the clock decides only the budget cut.
 6. Keys the result by sha256 of (class, toggle values, archetypes.json
-   sha256, PoB pin, tree export version, level band). A final result is
+   sha256, PoB pin, tree export version, scored stages). A final result is
    kept in memory per key (CACHE_MAX keys), so a repeat Generate on the
    same inputs answers the same bytes without a calc.
 
@@ -224,14 +223,11 @@ def level_band(level):
     return f"{lo}-{lo + BAND_SIZE - 1}"
 
 
-def band_top(band):
-    return None if band == BAND_ALL else int(band.split("-")[1])
-
-
-def result_key(cls, toggles, table_sha, pin, tree_version, band):
-    """sha256 of the six inputs (decision 0081 point 12), canonical JSON."""
+def result_key(cls, toggles, table_sha, pin, tree_version, place):
+    """sha256 of the six inputs (decision 0081 point 12; `place` is spot(),
+    the scored stages), canonical JSON."""
     doc = [cls or "", {k: toggles.get(k, genstore.UNSURE) for k in genstore.TOGGLE_KEYS},
-           table_sha or "", pin or "", tree_version or "", band]
+           table_sha or "", pin or "", tree_version or "", place]
     raw = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(raw.encode("ascii")).hexdigest()
 
@@ -296,26 +292,26 @@ def _with_held(doc, templates, cls, toggles):
     return doc
 
 
-def stage_index(template, band):
-    """The scored stage: the last one whose plan level is at or under the
-    band's top, else the first; the last stage for BAND_ALL."""
-    top = band_top(band)
-    stages = template["stages"]
-    if top is None:
-        return len(stages) - 1
-    pick = 0
-    for i, st in enumerate(stages):
-        if st["level"] <= top:
-            pick = i
-    return pick
+def stage_index(template, here):
+    """The scored stage: the one the plan page and Play show for `here`
+    (kindlerplan.current_stage: the place first, else the first stage that
+    ends at or above the level); the last stage when nothing is known."""
+    from . import kindlerplan  # it imports this module
+    cur = kindlerplan.current_stage(template, here)
+    return cur["stage"] if cur is not None else len(template["stages"]) - 1
 
 
-def candidates(templates, cls, toggles, band, limit=MAX_CANDIDATES):
+def spot(templates, here):
+    """The scored stage of every template, the place part of result_key."""
+    return ",".join(f"{t['id']}:{stage_index(t, here)}" for t in templates)
+
+
+def candidates(templates, cls, toggles, here, limit=MAX_CANDIDATES):
     """[{"template", "variant", "stage", "skill"}] in candidate order, at
     most `limit`. Variant i scores skill i of the stage as the main skill."""
     out = []
     for _n, t in ordered_templates(templates, cls, toggles):
-        si = stage_index(t, band)
+        si = stage_index(t, here)
         skills = t["stages"][si]["skills"]
         for vi, sk in enumerate(skills or [None]):
             if len(out) >= limit:
@@ -508,15 +504,16 @@ def _entry(cand, numbers=None):
     return row
 
 
-def unscored(templates, cls, toggles, key, band, word):
+def unscored(templates, cls, toggles, key, here, word):
     """The calc-off result: the top template by toggle match, then id; no
     number (decision 0081 points 5 and 12)."""
+    band = level_band(here.get("level"))
     order = ordered_templates(templates, cls, toggles)
     if not order:
         return {"key": key, "band": band, "scored": False, "partial": False,
                 "candidates": [], "best": None, "note": NO_MATCH}
     t = order[0][1]
-    si = stage_index(t, band)
+    si = stage_index(t, here)
     skills = t["stages"][si]["skills"]
     row = _entry({"template": t, "variant": 0, "stage": si,
                   "skill": skills[0]["gem"]["name"] if skills else None})
@@ -525,28 +522,28 @@ def unscored(templates, cls, toggles, key, band, word):
 
 
 def generate(inputs, tab, level, calc, clock=time.monotonic, budget_s=BUDGET_S,
-             limit=MAX_CANDIDATES):
+             limit=MAX_CANDIDATES, here=None):
     """The result document of one Generate for `tab` (a genstore tab) at
-    character `level`. `calc` is the calc callable or None (calc off)."""
+    character `level`; `here` (kindlerplan.here_of) adds the place. `calc` is the calc callable or None (calc off)."""
     cls = tab.get("class") or ""
     toggles = dict(genstore.default_toggles(), **(tab.get("toggles") or {}))
-    band = level_band(level)
-    key = result_key(cls, toggles, inputs["table_sha"], inputs["pin"],
-                     inputs["tree_version"], band)
+    here = here if here is not None else {"level": level}
     templates = inputs["view"]["templates"]
-    return _with_held(_generate(templates, cls, toggles, key, band, inputs, calc,
+    key = result_key(cls, toggles, inputs["table_sha"], inputs["pin"],
+                     inputs["tree_version"], spot(templates, here))
+    return _with_held(_generate(templates, cls, toggles, key, here, inputs, calc,
                                 clock, budget_s, limit), templates, cls, toggles)
 
 
-def _generate(templates, cls, toggles, key, band, inputs, calc, clock, budget_s, limit):
+def _generate(templates, cls, toggles, key, here, inputs, calc, clock, budget_s, limit):
     if calc is None:
-        return unscored(templates, cls, toggles, key, band, CALC_OFF)
+        return unscored(templates, cls, toggles, key, here, CALC_OFF)
     tree = inputs["tree"]
     if tree is None:
-        return unscored(templates, cls, toggles, key, band, NO_TREE)
-    cands = candidates(templates, cls, toggles, band, limit)
+        return unscored(templates, cls, toggles, key, here, NO_TREE)
+    cands = candidates(templates, cls, toggles, here, limit)
     if not cands:
-        return unscored(templates, cls, toggles, key, band, NO_MATCH)
+        return unscored(templates, cls, toggles, key, here, NO_MATCH)
     deadline = clock() + budget_s
     scored, partial, failed = [], False, 0
     for cand in cands:
@@ -562,11 +559,11 @@ def _generate(templates, cls, toggles, key, band, inputs, calc, clock, budget_s,
             continue
         scored.append(dict(_entry(cand, numbers)))
     if not scored:
-        doc = unscored(templates, cls, toggles, key, band, NO_SCORE)
+        doc = unscored(templates, cls, toggles, key, here, NO_SCORE)
         doc["partial"] = partial
         return doc
     ranked = rank(scored)
-    return {"key": key, "band": band, "scored": True, "partial": partial,
+    return {"key": key, "band": level_band(here.get("level")), "scored": True, "partial": partial,
             "candidates": ranked, "best": ranked[0], "failed": failed,
             "note": "partial" if partial else ""}
 
@@ -627,14 +624,16 @@ def from_summary(summ, templates):
 
 class Engine:
     """One Generate at a time on its own daemon worker. `calc()` returns
-    the calc callable or None; `level()` the character level or None;
+    the calc callable or None; `level()` the character level or None,
+    `here()` the player's place and level (kindlerplan.here_of);
     `store` is the GenStore whose tab gets the summary."""
 
     def __init__(self, sources, calc, level, store, clock=time.monotonic,
-                 wall=time.time, budget_s=BUDGET_S):
+                 wall=time.time, budget_s=BUDGET_S, here=None):
         self.sources = sources
         self._calc = calc
         self._level = level
+        self._here = here or (lambda: {"level": self._level()})
         self.store = store
         self._clock = clock
         self._wall = wall
@@ -650,7 +649,8 @@ class Engine:
         inputs = self.sources.inputs()
         toggles = dict(genstore.default_toggles(), **(tab.get("toggles") or {}))
         key = result_key(tab.get("class") or "", toggles, inputs["table_sha"],
-                         inputs["pin"], inputs["tree_version"], level_band(self._level()))
+                         inputs["pin"], inputs["tree_version"],
+                         spot(inputs["view"]["templates"], self._here()))
         return inputs, key
 
     def last(self, tab_id):
@@ -717,7 +717,7 @@ class Engine:
             except Exception:  # noqa: BLE001 - a broken provider reads as off
                 calc = None
             doc = generate(inputs, tab, self._level(), calc, clock=self._clock,
-                           budget_s=self.budget_s)
+                           budget_s=self.budget_s, here=self._here())
             with self._lock:
                 self._last[tab_id] = doc
                 if doc["scored"] and not doc["partial"]:

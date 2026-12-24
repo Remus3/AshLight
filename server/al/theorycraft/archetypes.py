@@ -22,7 +22,9 @@ field can carry an expression. Schema 1:
                "stages": [<stage>, ...], "src", "checked" (YYYY-MM-DD)}
     stage:    {"id", "label", "kind" (optional: "levelling", the default,
                or "endgame"), "trigger", "level" (the character level the
-               stage plans for; its point budget), "bonus_points" (optional,
+               stage plans for; its point budget), "attributes_short" (optional,
+               true when its gems ask for more attributes than the route can
+               give: an estimate, KINDLER-TRUTH), "bonus_points" (optional,
                authored passive points beyond levels, e.g. from quests),
                "skills": [{"name", "sockets", "supports": [names]}],
                "gems": [{"name", "action": pick|swap|drop, "level"
@@ -152,7 +154,7 @@ _TEMPLATE_KEYS = {"id", "label", "class", "ascendancy", "toggles", "defence",
 _CONSTRAINT_KEYS = {"no_uniques"}
 _SLOT_KEYS = {"allows_unique"}
 _STAGE_KEYS = {"id", "label", "kind", "trigger", "level", "bonus_points", "skills",
-               "gems", "gem_levels", "passives", "ascendancy", "focus", "src", "checked"}
+               "attributes_short", "gems", "gem_levels", "passives", "ascendancy", "focus", "src", "checked"}
 _SKILL_KEYS = {"name", "sockets", "supports"}
 _GEM_KEYS = {"name", "action", "level", "for"}
 _ASC_KEYS = {"trial", "nodes"}
@@ -345,6 +347,9 @@ def _stage(st, where, seen):
     bonus = st.get("bonus_points", 0)
     if not _int(bonus, 0, MAX_BONUS_POINTS):
         raise ValueError(f"{where} bonus_points is not 0 to {MAX_BONUS_POINTS}")
+    short = st.get("attributes_short", False)
+    if not isinstance(short, bool):
+        raise ValueError(f"{where} attributes_short is not true or false")
     skills = st.get("skills", [])
     if not (isinstance(skills, list) and len(skills) <= MAX_SKILLS):
         raise ValueError(f"{where} skills is not a list")
@@ -371,6 +376,7 @@ def _stage(st, where, seen):
         seen.add(nid)
     return {"id": st["id"], "label": st["label"], "kind": kind, "trigger": trig,
             "level": st["level"], "bonus_points": bonus, "skills": skills,
+            "attributes_short": short,
             "gems": gems, "gem_levels": gem_levels, "passives": passives,
             "ascendancy": asc,
             "focus": _focus(st.get("focus", {}), where),
