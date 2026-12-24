@@ -10,11 +10,13 @@ index 10, generic_attribute_dexterity = 14927), which is what the example
 link names. The live sidecar file is never read (tests/conftest.py guard).
 """
 
+import base64
 import json
+import re
 
 import pytest
 
-from server.al.theorycraft import model, store, treedata, treeurl
+from server.al.theorycraft import bridge, model, store, treedata, treeurl
 
 EXAMPLE = ("https://pathofexile2.com/game/passive-skill-tree/"
            "AAAABwoAAAXO9AAArTcAAjpP1-wAAjpPNGMAAjpPvEYAAA==")
@@ -132,6 +134,103 @@ def test_class_and_ascendancy_bytes_from_the_export(tree):
     assert treeurl.class_bytes(tree, "Monk", "Titan") is None
     assert treeurl.class_bytes(tree, None, None) is None
     assert treeurl.class_bytes(None, "Monk", None) is None
+
+
+# ---- TC-TREE-URL-ASC-CHECK: the two header bytes against Path of Building
+#
+# Checked against PoB, NOT against a link made in game. PoB's DecodeURL
+# (src/Classes/PassiveSpec.lua) refuses every version above 6, so it never
+# reads a version 7 link itself; what is compared is how it reads the same
+# class and ascendancy bytes in a version 6 header. pob_decode is a port of
+# those lines and POB_CLASSES the class table of its tree 1_0; the live test
+# below holds both to the pinned checkout.
+
+POB_CLASSES = {
+    1: ("Witch", ["Infernalist", "Blood Mage", "Lich", "Abyssal Lich"]),
+    2: ("Ranger", ["Deadeye", "Pathfinder"]),
+    3: ("Duelist", ["Master at Arms", "Knight"]),
+    4: ("Shadow", ["Assassin", "Infiltrator"]),
+    6: ("Warrior", ["Titan", "Warbringer", "Smith of Kitava"]),
+    7: ("Sorceress", ["Stormweaver", "Chronomancer", "Disciple of Varashta"]),
+    8: ("Huntress", ["Amazon", "Spirit Walker", "Ritualist"]),
+    9: ("Mercenary", ["Tactician", "Witchhunter", "Gemling Legionnaire"]),
+    10: ("Monk", ["Martial Artist", "Invoker", "Acolyte of Chayula"]),
+    11: ("Druid", ["Oracle", "Shaman"])}
+# The export's unnamed entries (charjson: Ranger2, Duelist3, Shadow3, Druid3)
+# are absent from PoB's lists; only Ranger's sits before a named one.
+PLACEHOLDER_AT = {"Ranger": 1, "Duelist": 2, "Shadow": 2, "Druid": 2}
+# Where the two readings differ: PoB's position for the ascendancy, PoB's
+# reading of our byte. Pathfinder: PoB's list has no Ranger2 entry. Abyssal
+# Lich: byte 4 does not fit PoB's two bits, so PoB cannot read back the byte
+# its own EncodeURL writes for it.
+POB_DIFFERS = {"Pathfinder": (2, "None"), "Abyssal Lich": (4, "None")}
+POB_CASES = [(cls, name, asc) for cls, (name, ascs) in POB_CLASSES.items()
+             for asc in [None, *ascs]]
+POB_LINES = (
+    "if ver > 6 then",
+    "local classId = b:byte(5)",
+    "local ascendancyIds = (ver >= 4) and b:byte(6) or 0",
+    "local ascendClassId = band(ascendancyIds, 3)",
+    "self.curClass.classes[ascendClassId] or self.curClass.classes[0]")
+
+
+def pob_decode(raw):
+    """(class name, ascendancy name) as DecodeURL and SelectAscendClass read
+    a link's bytes, or None for a version or class PoB refuses."""
+    if int.from_bytes(raw[:4], "big") > 6 or raw[4] not in POB_CLASSES:
+        return None
+    name, ascs = POB_CLASSES[raw[4]]
+    pos = raw[5] & 3
+    return name, ascs[pos - 1] if 1 <= pos <= len(ascs) else "None"
+
+
+@pytest.fixture(scope="module")
+def full_tree():
+    """The export's class list with every named ascendancy at its position."""
+    doc = export_doc()
+    for i, c in enumerate(doc["classes"]):
+        names = list(POB_CLASSES.get(i, ("", []))[1])
+        if c["name"] in PLACEHOLDER_AT:
+            names.insert(PLACEHOLDER_AT[c["name"]], None)
+        c["ascendancies"] = [{"id": f"{c['name']}{n + 1}", "name": a}
+                             for n, a in enumerate(names)]
+    return treedata.parse(doc)
+
+
+@pytest.mark.parametrize("cls,name,asc", POB_CASES)
+def test_header_bytes_against_pob(full_tree, cls, name, asc):
+    link = treeurl.from_build(model.parse(xml(cls=name, asc=asc or "None")), full_tree)
+    raw = base64.urlsafe_b64decode(link.rsplit("/", 1)[1])
+    assert raw[4] == cls
+    assert pob_decode(raw) is None  # version 7: PoB refuses the link itself
+    read = pob_decode(b"\x00\x00\x00\x06" + raw[4:6])
+    if asc in POB_DIFFERS:
+        pob_pos, pob_reads = POB_DIFFERS[asc]
+        assert POB_CLASSES[cls][1].index(asc) + 1 == pob_pos
+        assert read == (name, pob_reads)
+        assert raw[5] == {"Pathfinder": 3, "Abyssal Lich": 4}[asc]  # the export's position
+    else:
+        assert read == (name, asc or "None")
+
+
+def test_live_pob_reads_the_header_as_ported():
+    src = bridge.component_paths()["pob_src"]
+    spec, lua = src / "Classes" / "PassiveSpec.lua", src / "TreeData" / "1_0" / "tree.lua"
+    if not (spec.is_file() and lua.is_file()):
+        pytest.skip("pinned PoB checkout absent (setup.ps1 -TcCalc)")
+    text = spec.read_text(encoding="utf-8", errors="replace")
+    for line in POB_LINES:
+        assert line in text, f"PoB drift, compare the ascendancy byte again: {line}"
+    block = re.search(r"^\s*classes=\{.*?^\s*connectionArt=", lua.read_text(
+        encoding="utf-8", errors="replace"), re.S | re.M)[0]
+    found, ascs = {}, []
+    for m in re.finditer(r'\b(internalId|integerId)="?(\w+)"?,\s*name="([^"]+)"', block):
+        if m[1] == "internalId":
+            ascs.append(m[3])
+        else:  # a class's own keys follow its ascendancies
+            found[int(m[2])] = (m[3], ascs)
+            ascs = []
+    assert found == POB_CLASSES
 
 
 def test_export_attribute_hashes(tree):

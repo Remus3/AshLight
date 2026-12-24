@@ -103,3 +103,31 @@ loop's own gate is not called load noise by reading: it is rescued only when
 its recorded reason is a proven time limit and the test then passes alone 3
 times on the same tree. A memory, soak or value red gets no second look and
 stays red until its cause is found.
+
+## Note 2026-12-24 - TC-TREE-URL-ASC-CHECK gate findings (refute round 1)
+
+Decision: the 10 gate failures of this row stand with no code, test or budget
+change. The loop's gate stays the judge (decision 0117 point 3); this note
+rescues nothing.
+
+- tests/test_install_selftest.py::test_broken_code_fails_at_check_without_a_demo_core
+- tests/test_fullstack.py::test_fullstack_calc_on_leg
+- tests/test_math_e2e_live.py: both timed item_check_deltas cases,
+  test_repeat_press_uses_cached_probes,
+  test_augment_stage_within_press_budget
+- tests/test_math_perf.py: all four tests
+
+Why: the diff changes a docstring in treeurl.py, its test file and one plan
+line, so no code these tests run changed. On this tree all 10 passed 3 times,
+named together in one process without xdist. The gate ran at 99 percent CPU on
+average. Measured here: cold start 2.05 s (budget 5), reload median 0.31 s
+(budget 1), luajit peak working set 469 MB (budget 768). The gate output was
+cut off before the assert messages, so the recorded reason of each red is not
+read; for the luajit memory test it is not confirmed whether the time assert or
+the memory assert failed. None was run on main from this lane.
+
+Alternatives: raise the budgets (rejected, no cost is added); revert the
+docstring and tests (rejected, no path from them to these reds is found).
+
+Reverses if: the loop's gate reds any of them again with a memory or value
+reason, or on a quiet machine with only this diff; then find the cause.
