@@ -90,7 +90,7 @@ conditions):
    and one row a level-up, at most 2 steps.
 7. A pasted build's gem rows show their level, so the view can also say
    which plan gem comes next ("Gem at level 22: X"). A met level still
-   reads "needs level 14", never "ready"; an inferred gem stays "unchecked".
+   reads "from Lv 14", never "ready"; an inferred gem stays "unchecked".
 
 Alternatives: hardcode the curve (bundled game data, decision 0009); join
 PoB's skills by name (names collide); stay silent; present the inferred
@@ -127,6 +127,14 @@ contradicts a level or a cut type, or repoe-fork publishes requirements.
    the Recent row do not carry it.
 12. An empty level read is retried when a pinned file or the checkout marker
    changes, so files set up while AshLight runs are picked up.
+13. A Kindler plan counts only while the character has it in use (decision
+   0096). With no build the Progression view shows the first generated plan,
+   whoever made it, so a new character got another one's gem. Without "in
+   use" there is no card, row or gem step, and an uncut gem press reads no
+   plan (decision 0094 point 11 follows).
+14. A gem row's character level reads "from Lv 14" beside "gem level 3". It
+   holds before and after the level is met; "needs level 14" was clearer
+   about neither and overflowed the Progression card at 1024x700.
 
 Alternatives: load the new character's plan inside the log event (file
 reads under the state lock); drop the level-up (its due gem is lost);

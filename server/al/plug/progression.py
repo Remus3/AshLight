@@ -90,6 +90,7 @@ class Holder:
         self.model = None
         self._owner = None   # the character the model was made for
         self._stage = None   # (plan key, stage index) of a Kindler model
+        self._in_use = False  # that plan is the one this character put in use
         self._quick = None
         self._sig = None
         self._next_full = 0.0
@@ -221,7 +222,7 @@ class Holder:
             picker=spec_picker(self.core), prev=self.model, kinds=self._kinds())
         said = NEED_CALC if no_levels else LEVELS_FROM if levels else None
         if levels and model["source"] == "pob":
-            # only the level is known, never the attributes: "needs level 14", not "ready"
+            # only the level is known, never the attributes: "from Lv 14", not "ready"
             for row in model["skills"]:
                 for g in [row] + row["supports"]:
                     g["ready"] = False
@@ -232,8 +233,9 @@ class Holder:
         with self._lock:
             self.model = model
             self._owner = owner
+            self._in_use = chosen is not None
             self._stage = ((tab[0], tab[3]), plan["stage"]) if (
-                plan and plan.get("placed")) else None
+                chosen is not None and plan and plan.get("placed")) else None
             self._last_tree = tree
             self._full = None
         # with nothing to show the snapshot gets no "progression" key at
@@ -250,9 +252,11 @@ class Holder:
 
     def shown(self):
         """(model, the character it was made for, (plan key, stage index) or
-        None): what plug/gemunlock.py announces from."""
+        None, True when its Kindler plan is the one that character put in
+        use): what plug/gemunlock.py announces from. With no build the view
+        shows the first generated plan, whoever made it: never announced."""
         with self._lock:
-            return self.model, self._owner, self._stage
+            return self.model, self._owner, self._stage, self._in_use
 
     def full(self):
         """TREE-INTERACTIVE: the whole main tree for the last model

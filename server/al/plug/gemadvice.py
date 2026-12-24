@@ -5,7 +5,7 @@ attach(core):
 - hands the item check's card parts two more ctx keys: "plan_gems", a
   callable answering the gems of the Kindler stage the Progression view
   shows (theorycraft/gemadvice.stage_gems over the model's skill rows)
-  while no build is pasted, else []; and "gem_table", a callable
+  while the character has that plan in use, else []; and "gem_table", a callable
   answering the cached gems snapshot table beside this core's base list
   (gemadvice.index). The uncut gem card part reads them only on an uncut
   gem press;
@@ -24,11 +24,23 @@ ORDER = 125  # after plug/progression.py (ORDER 120) made core.progression
 SOURCE = "gem-unlock"
 
 
+def in_use(core):
+    """True while the character being played has a Kindler plan in use
+    (decision 0096); a plan that is only generated is nobody's yet."""
+    picker = getattr(core, "build_source", None)
+    return picker is not None and picker.kindler_tab() is not None
+
+
 def plan_gems(core):
+    """The gems of the Kindler stage shown for the character being played,
+    [] unless that character has the plan in use."""
     holder = getattr(core, "progression", None)
-    get = getattr(holder, "get", None)
-    model = get() if callable(get) else None
-    if not isinstance(model, dict) or model.get("source") != "kindler":
+    if holder is None:
+        return []
+    model, owner, _stage, used = holder.shown()
+    who = getattr(getattr(core, "builds", None), "character", gemunlock.ANY)
+    if (not used or owner != who or not isinstance(model, dict)
+            or model.get("source") != "kindler"):
         return []
     return gemadvice.stage_gems(model.get("skills"))
 
@@ -41,5 +53,9 @@ def attach(core):
         extra["plan_gems"] = lambda: plan_gems(core)
         extra["gem_table"] = lambda: gemadvice.index(path)
     feeder = getattr(core, "gem_unlock", None)  # plug/gemunlock.py, ORDER 122
-    progression.add_next_source(SOURCE, lambda ctx: gemunlock.next_steps(
-        ctx, feeder.table() if feeder is not None else None), order=gemunlock.ORDER_STEP)
+
+    def steps(ctx):
+        if feeder is None or (ctx.get("source") == "kindler" and not in_use(core)):
+            return []
+        return gemunlock.next_steps(ctx, feeder.table())
+    progression.add_next_source(SOURCE, steps, order=gemunlock.ORDER_STEP)

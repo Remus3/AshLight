@@ -134,7 +134,9 @@ level character while marked with a higher build level.
    model.SkillGroup keeps it and gemadvice.pob_gems leaves that one gem
    out, so a granted skill that shares a gem's name is never advised.
 11. A Kindler plan in use is read from its stage, not from the build
-   composed from it: that one holds every gem at level 20 for scoring.
+   composed from it: that one holds every gem at level 20 for scoring. A
+   plan that is only generated, not in use, is not read (decision 0095
+   amendment 2026-12-23 point 13).
 
 Answer keys (decision 0094's card part value): kind, level, gems [{name,
 level, have}], more, unchecked [names], unchecked_more, inferred [names, a

@@ -2,8 +2,8 @@
 the gem card through the plug seam (decision 0056).
 
 A core tick keeps the state's gem names and gem table current. The names are
-the active build source's: the current stage of a Kindler plan while the
-Progression view shows one, else the loaded build's enabled gems. The table
+the active build source's: the current stage of the Kindler plan the
+character has in use, else the loaded build's enabled gems. The table
 is the cached repoe-fork gems.json beside the core's base item list
 (DATA-GEMS-SNAP, decision 0009; re-read only on a stat change, last good copy
 kept) with each gem's character level from the pinned PoB skill files
@@ -65,15 +65,17 @@ class Feeder:
     def plan(self):
         """(gem names, the character the plan belongs to, (plan key, stage
         index) of a Kindler plan or None), or None while the Progression
-        model is still another character's."""
+        model is still another character's. A Kindler plan counts only while
+        that character has it in use (ruling 11, decision 0096)."""
         builds = self.core.builds
         who = getattr(builds, "character", gemunlock.ANY)
         holder = getattr(self.core, "progression", None)
-        model, owner, stage = holder.shown() if holder is not None else (None, who, None)
+        model, owner, stage, in_use = (holder.shown() if holder is not None
+                                       else (None, who, None, False))
         if owner != who:
             return None
         if isinstance(model, dict) and model.get("source") == "kindler":
-            return gemunlock.plan_gems(model.get("skills")), who, stage
+            return (gemunlock.plan_gems(model.get("skills")) if in_use else []), who, stage
         return gemunlock.build_gems(getattr(builds, "build", None)), who, None
 
     def tick(self):

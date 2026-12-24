@@ -349,7 +349,7 @@ class _Holder:
         self.doc = doc
 
     def shown(self):
-        return self.doc, gemunlock.ANY, None
+        return self.doc, gemunlock.ANY, None, True
 
 
 def test_a_kindler_plan_in_use_feeds_its_stage_gems(tmp_path):
@@ -502,7 +502,7 @@ def test_the_view_shows_a_pasted_builds_levels_and_one_note(tmp_path):
         assert got["note"] == progression.words.NO_TREE + " " + said
         assert not any("ready" in r["meta"] for r in got["skills"])
         if calc:
-            assert got["skills"][0]["meta"] == "gem level 1, needs level 14"
+            assert got["skills"][0]["meta"] == "gem level 1, from Lv 14"
             assert got["skills"][3]["meta"].endswith("unchecked")
 
 
@@ -649,3 +649,66 @@ def test_a_kindler_view_names_the_source_of_its_levels(tmp_path, monkeypatch):
         holder.tick()
         assert holder.get()["source"] == "kindler"
         assert holder.get()["note"].count(said) == 1
+
+
+# -- only a plan in use is this character's (second review of GEM-LEVEL) --------
+
+@pytest.fixture
+def kindled(full):
+    """The full core after Emberwright generated a Kindler plan (its stages
+    hold Hammer Swing and Ground Crack, both open at level 14)."""
+    import test_build_source as tbs
+    gems = _doc({"Hammer Swing": 5, "Ground Crack": 5, "Flame Wall": 5, "Frost Bomb": 5})
+    full.gem_unlock.path.write_text(json.dumps(gems) + " ", encoding="utf-8")
+    full.kindler.sources = full.kindler_plan.sources = tbs.FixedSources(tbs._inputs())
+    full.tc_calc = tbs.CountCalc()
+    full.say(RELOG, _level(13, "Emberwright"))
+    full.tick_all()
+    full.tab = full.gen_builds.add(cls="Warrior")
+    full.kindler.generate(full.tab, wait=True)
+    full.tick_all()
+    full.use = lambda: tbs._post(full, {"use": "kindler", "id": full.tab})
+    return full
+
+
+def _pass(core):
+    core.progression._next_full = 0.0
+    core.tick_all()
+
+
+def _gem_steps(core):
+    return [s["text"] for s in core.progression.get()["next"] if s["kind"] == "gem-unlock"]
+
+
+@pytest.mark.parametrize("in_use", [False, True])
+def test_a_new_character_never_gets_another_ones_kindler_gems(kindled, in_use):
+    core = kindled
+    if in_use:
+        assert core.use()[0] == 200
+        _pass(core)
+    core.say(RELOG, _level(14, "Newcomer"))
+    for _ in range(3):
+        _pass(core)
+    assert core.builds.character == "Newcomer" and core.builds.build is None
+    # the view may still show the generated plan; it is not hers
+    assert core.progression.get()["source"] == "kindler"
+    assert _texts(core) == [] and _gem_steps(core) == []
+    assert core.last_eval.ctx_extra["plan_gems"]() == []
+    # back to the one who has it in use: her plan's gem, once
+    core.say(RELOG, _level(14, "Emberwright"))
+    _pass(core)
+    texts = _texts(core)
+    assert len(texts) == 1 and ("Flame Wall" in texts[0]) != in_use, texts
+    assert bool(core.last_eval.ctx_extra["plan_gems"]()) is in_use
+    if in_use:
+        assert "Hammer Swing" in texts[0] or "Ground Crack" in texts[0]
+        assert _gem_steps(core)
+
+
+def test_a_plan_put_in_use_starts_silent_and_then_counts(kindled):
+    core = kindled
+    core.use()
+    _pass(core)
+    assert _texts(core) == []
+    core.say(_level(14, "Emberwright"))
+    assert len(_texts(core)) == 1 and "Flame Wall" not in _texts(core)[0]

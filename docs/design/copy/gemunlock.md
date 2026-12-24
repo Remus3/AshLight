@@ -53,5 +53,5 @@ stage of the Kindler plan in use), the level Path of Building's.
 - The Progression view's note, after any other note: without the
   calc component `Gem levels need the calc.` (NEED_CALC); with it,
   `Gem levels: Path of Building. Attributes are not checked.` (LEVELS_FROM).
-  A pasted build's gem rows then read "needs level 14", never "ready"; an
+  A pasted build's gem rows then read "from Lv 14", never "ready"; an
   inferred gem stays "unchecked".

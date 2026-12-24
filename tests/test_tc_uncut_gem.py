@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from server.al import gemunlock
 from server.al.core import Core
 from server.al.state import eval_card_text
 from server.al.plug import gemadvice as gemplug
@@ -495,11 +496,11 @@ def test_snapshot_index_reads_the_cached_file(tmp_path):
 
 def test_plug_plan_gems_reads_only_a_kindler_model():
     class Holder:
-        def __init__(self, model):
-            self.model = model
+        def __init__(self, model, used=True, owner=gemunlock.ANY):
+            self.told = (model, owner, None, used)
 
-        def get(self):
-            return self.model
+        def shown(self):
+            return self.told
 
     class FakeCore:
         pass
@@ -508,9 +509,14 @@ def test_plug_plan_gems_reads_only_a_kindler_model():
     assert gemplug.plan_gems(core) == []
     core.progression = Holder({"source": "pob", "skills": [{"name": "Ember Bolt"}]})
     assert gemplug.plan_gems(core) == []
-    core.progression = Holder({"source": "kindler",
-                               "skills": [{"name": "Ember Bolt", "supports": []}]})
+    plan = {"source": "kindler", "skills": [{"name": "Ember Bolt", "supports": []}]}
+    core.progression = Holder(plan)
     assert [g["name"] for g in gemplug.plan_gems(core)] == ["Ember Bolt"]
+    # a plan only generated, or another character's, is not read
+    core.progression = Holder(plan, used=False)
+    assert gemplug.plan_gems(core) == []
+    core.progression = Holder(plan, owner="Someone")
+    assert gemplug.plan_gems(core) == []
 
 
 BUILD_XML = """<?xml version="1.0" encoding="UTF-8"?>

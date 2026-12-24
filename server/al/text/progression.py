@@ -63,7 +63,7 @@ GEM_LEVEL = "gem level {level}"
 NO_FIT = "doesn't fit"
 WITH = "with {names}"
 NO_SUPPORTS = "no supports linked"
-NEED_LEVEL = "needs level {level}"
+NEED_LEVEL = "from Lv {level}"
 
 
 def plural(n, one, many):
