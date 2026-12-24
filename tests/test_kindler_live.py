@@ -265,6 +265,8 @@ KINDLER_SWEEP = pytest.mark.skipif(
     os.environ.get("AL_KINDLER_LIVE") != "1",
     reason="the sweep of every support at every stage is opt-in (AL_KINDLER_LIVE=1)")
 SWEEP_PARTS = 3
+SWEEP_HINT = ("run AL_KINDLER_LIVE=1 on tests/test_kindler_live.py with -s and take "
+              "SUPPORT_STAGE from the printed gains (decision 0081)")
 
 
 _SCORES = {}  # composed XML -> dps, so no test here loads one build twice
@@ -323,12 +325,20 @@ def test_every_authored_support_has_its_stage_in_the_live_check():
     uses = {t["id"]: _uses(t, lambda x: x["name"] if isinstance(x, dict) else x)
             for t in archetypes.load(archetypes.PATH)["templates"]}
     assert {t: set(rows) for t, rows in SUPPORT_STAGE.items()} == {
-        t: set(rows) for t, rows in uses.items()}
+        t: set(rows) for t, rows in uses.items()}, SWEEP_HINT
     for tid, rows in SUPPORT_STAGE.items():
         for key, stage in rows.items():
-            assert stage in uses[tid][key], (tid, key)
+            assert stage in uses[tid][key], (tid, key, SWEEP_HINT)
     for tid, stage, skill, support in SUPPORT_EXCEPTIONS:
         assert stage in uses[tid][(skill, support)]
+
+
+def test_a_missing_support_row_says_how_to_find_its_stage(monkeypatch):
+    monkeypatch.delitem(SUPPORT_STAGE["sorceress_spark"], ("Arc", "Chain I"))
+    with pytest.raises(AssertionError) as err:
+        test_every_authored_support_has_its_stage_in_the_live_check()
+    assert ("run AL_KINDLER_LIVE=1 on tests/test_kindler_live.py with -s and take "
+            "SUPPORT_STAGE from the printed gains (decision 0081)") in str(err.value)
 
 
 @LIVE_CALC
