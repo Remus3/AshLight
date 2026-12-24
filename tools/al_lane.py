@@ -253,8 +253,9 @@ def seed_config(worktree, root=ROOT):
     """Copy gitignored gate config into a lane worktree when missing, the local
     settings (SEED_LOCAL) on every call, and the fresh report seeds
     (SEED_FRESH) whenever the worktree copy is older or differs (copied with
-    its mtime, so a repeat call is a no-op). Idempotent. Returns the paths
-    changed."""
+    its mtime, so a repeat call is a no-op); one the main checkout no longer
+    has is deleted here too (its ledger consent was revoked). Idempotent.
+    Returns the paths changed."""
     copied = []
     for rel in SEED_CONFIG:
         src, dst = Path(root) / rel, Path(worktree) / rel
@@ -269,6 +270,9 @@ def seed_config(worktree, root=ROOT):
         if src.is_file() and _stale(src, dst):
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
+            copied.append(rel)
+        elif not src.exists() and dst.is_file():
+            dst.unlink()
             copied.append(rel)
     return copied
 

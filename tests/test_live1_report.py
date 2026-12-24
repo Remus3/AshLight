@@ -277,6 +277,25 @@ def test_default_report_without_an_installed_copy(tmp_path, monkeypatch, capsys)
     assert "ledger: missing" in capsys.readouterr().out
 
 
+def test_default_report_names_a_skipped_ledger(tmp_path, monkeypatch, capsys):
+    """LIVE-DATA-LEFTOVERS: a damaged or other-version file of the two is
+    named, not skipped with no word."""
+    _root, runtime, data = two_homes(tmp_path, monkeypatch)
+    wire = _wire()
+    wire.ledger.observe(P + ": Emberwright has been slain.", _ev("death"), now=T0)
+    _write(runtime, wire)
+    for text, state in (('{"schema": 1, "hi', "unreadable"),
+                        ('{"schema": 0, "hits": {}}', "other version")):
+        (data / "logshapes.json").write_text(text, encoding="ascii")
+        assert live1_report.main([]) == 0
+        out = capsys.readouterr().out
+        assert "ledger: found\n  file 2 of 2 skipped: " + state + "\n" in out
+        assert "LIVE-1-DEATH: VERIFIED live" in out
+    (data / "logshapes.json").unlink()
+    assert live1_report.main([]) == 0
+    assert "skipped" not in capsys.readouterr().out
+
+
 def test_default_path_follows_runtime_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("AL_RUNTIME_DIR", str(tmp_path))
     assert live1_report.default_path() == tmp_path.resolve() / "logshapes.json"

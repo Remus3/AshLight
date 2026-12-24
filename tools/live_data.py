@@ -15,9 +15,33 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from server.al import logshapes, paths  # noqa: E402
+from server.al import jsonfile, logshapes, paths  # noqa: E402
 
 RUNTIME_REL = Path("ops/runtime")
+MAX_LEDGER_BYTES = 2 * logshapes.MAX_BYTES
+COPIES = ("checkout", "installed copy")  # the folders of source_dirs, in order
+
+# what one ledger file is (LIVE-DATA-LEFTOVERS); SKIPPED ones add nothing
+FOUND, MISSING, UNREADABLE, OTHER_VERSION = (
+    "found", "missing", "unreadable", "other version")
+SKIPPED = (UNREADABLE, OTHER_VERSION)
+STATES = (FOUND, MISSING) + SKIPPED
+
+
+def read_ledger(path):
+    """(state, document) of one parse ledger file; the document is None
+    unless the state is FOUND. Never restored, never written."""
+    path = Path(path)
+    doc = jsonfile.read_json(path, max_bytes=MAX_LEDGER_BYTES, encoding="ascii",
+                             kind=dict, default=None)
+    if doc is None:
+        try:
+            return (UNREADABLE if path.exists() else MISSING), None
+        except OSError:
+            return UNREADABLE, None
+    if doc.get("schema") != logshapes.SCHEMA:
+        return OTHER_VERSION, None
+    return FOUND, doc
 
 
 def source_dirs(root, ctx):
