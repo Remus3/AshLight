@@ -15,6 +15,9 @@ a trial or picked up a book. Pure constants and functions; stdlib only.
 SOURCE_POB = "From your pasted build"
 SOURCE_POB_SPEC = "From your pasted build, tree {title}"
 SOURCE_KINDLER = "From Kindler tab {label}"
+# a generated plan this character has not put in use (decision 0096): shown
+# on the Progression page only, with no level and no steps
+SOURCE_KINDLER_VIEW = "Kindler tab {label}, not in use for this character"
 SOURCE_NONE = "No build yet. Paste one on Build and items."
 NO_TREE = ("Passive tree data isn't on this computer yet. Turn on web data in "
            "Settings, Reading and web data.")
@@ -36,6 +39,8 @@ ASC_TRIAL_MORE = "After ascendancy trial {trial} (+{n}): {names}"
 GEM_WORD = "Gem"
 SUPPORT_WORD = "Support"
 NOTHING_NEXT = "Nothing new is due at this level."
+NOT_IN_USE = ("To follow this plan with this character, open its Kindler tab and pick "
+              "Use this plan for Play.")
 # a pasted build with one tree holds no order by level (decision 0097)
 ONE_TREE = "Your build has one tree, with no order by level."
 # ... so its notables are listed by name, A to Z, never as steps
@@ -97,17 +102,21 @@ def passive_line(names, toward, limit, chars, then=False):
     return text
 
 
-def notables_line(names, limit):
-    """A one-tree build's notables, A to Z, the first `limit` named and the
-    rest counted; "" with none."""
+def notables_line(names, limit, chars=116):
+    """A one-tree build's notables, A to Z, the first `limit` named (fewer
+    while the line would pass `chars`) and the rest counted; "" with none."""
     names = sorted(set(names), key=lambda n: (n.lower(), n))
     if not names:
         return ""
     if len(names) == 1:
         return NOTABLE_ONE.format(names=names[0])
-    shown, rest = ", ".join(names[:limit]), len(names) - limit
-    return NOTABLES_MORE.format(names=shown, n=rest) if rest > 0 else \
-        NOTABLES.format(names=shown)
+    for count in range(min(limit, len(names)), 0, -1):
+        shown, rest = ", ".join(names[:count]), len(names) - count
+        text = (NOTABLES_MORE.format(names=shown, n=rest) if rest else
+                NOTABLES.format(names=shown))
+        if len(text) <= chars:
+            break
+    return text
 
 
 def tree_label(source, planned, total, level, budget):

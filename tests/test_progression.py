@@ -534,6 +534,9 @@ def test_the_words_are_pinned_exactly():
     assert words.GEM_NOW == "{kind} ready: {name}"
     assert words.GEM_LATER == "{kind} at level {level}: {name}"
     assert words.ASC_TRIAL == "After ascendancy trial {trial}: {names}"
+    assert words.SOURCE_KINDLER_VIEW == "Kindler tab {label}, not in use for this character"
+    assert words.NOT_IN_USE == ("To follow this plan with this character, open its Kindler tab "
+                                "and pick Use this plan for Play.")
     assert words.NOTHING_NEXT == "Nothing new is due at this level."
     assert words.SOURCE_NONE == "No build yet. Paste one on Build and items."
     assert words.names_line(["A", "A", "B", "C"], 2, "(+{n}) {names}",
@@ -779,7 +782,8 @@ def test_kindler_gem_rows_show_a_known_level_and_else_unchecked():
     plan = _gem_plan("Demo Arc", "Demo Rain", "Demo Spark")
     m = _gem_model(21, plan, GEM_LEVELS)
     # the level only, met or not: attributes are not checked, so never "ready"
-    assert [r["meta"] for r in m["skills"]] == ["level 14", "level 31", "unchecked"]
+    assert [r["meta"] for r in m["skills"]] == [
+        words.NEED_LEVEL.format(level=14), words.NEED_LEVEL.format(level=31), "unchecked"]
     assert not any(r["ready"] for r in m["skills"])
     assert all(r["with"] == "with Demo Support 0 (unchecked)" for r in m["skills"])
     # the source is named, as for a pasted build
@@ -809,3 +813,63 @@ def test_the_level_up_steps_never_name_one_gem_twice():
             "Level 14 opens Demo Arc, if attributes allow", "Gem at level 31: Demo Rain"]
     finally:
         progression.remove_next_source("demo-unlock")
+
+
+def test_a_long_notables_line_names_fewer():
+    long = ["First Teachings of the Keeper", "First Principle of the Hollow",
+            "Teachings of the Brotherhood", "Z"]
+    assert words.notables_line(long, 3) == (
+        "Your build's notables, in no order: First Principle of the Hollow, "
+        "First Teachings of the Keeper and 2 more.")
+    assert words.notables_line(["C", "A", "B", "D"], 3).endswith("A, B, C and 1 more.")
+    assert "X" * 200 in words.notables_line(["X" * 200, "Y"], 3)
+
+
+# --- a plan belongs to the character that put it in use (LEVELUP-POINT) ----------------
+
+from test_tc_gem_unlock import RELOG, _level, _pass, full, kindled  # noqa: E402,F401
+
+
+def _shown(core):
+    return core.state.snapshot().get("progression")
+
+
+def _is_nobodys(core):
+    """The Progression page may show the plan; nothing in it is about the
+    played character, and Play is told not to show it."""
+    sm, m = _shown(core), core.progression.get()
+    assert sm["in_use"] is False and sm["level"] is None
+    assert sm["source_line"].endswith(", not in use for this character")
+    assert sm["next"] == [] and sm["empty"] == words.NOT_IN_USE and m["due"] == []
+    assert not any("level" in p or "guide" in p.lower() for p in m["points"])
+
+
+@pytest.mark.parametrize("used", [False, True])
+def test_a_relog_never_shows_another_characters_plan(kindled, used):  # noqa: F811
+    core = kindled
+    if used:
+        assert core.use()[0] == 200
+        _pass(core)
+        assert _shown(core)["in_use"] is True and _shown(core)["character"] == "Emberwright"
+        assert _shown(core)["next"]
+    core.say(RELOG, _level(14, "Newcomer"))
+    # before the next pass the snapshot names Newcomer and the view Emberwright:
+    # the page hides it (test_progression_ui)
+    snap = core.state.snapshot()
+    assert snap["character"] == "Newcomer"
+    assert snap["progression"]["character"] == "Emberwright"
+    for _ in range(3):
+        _pass(core)
+        assert _shown(core)["character"] == "Newcomer"
+        _is_nobodys(core)
+    assert core.progression.get()["new"] == []
+    # her own click makes it hers, with no other change
+    assert core.use()[0] == 200
+    _pass(core)
+    assert _shown(core)["in_use"] is True and _shown(core)["level"] == 14
+    assert _shown(core)["next"]
+    # and the first one gets her own back
+    core.say(RELOG, _level(14, "Emberwright"))
+    _pass(core)
+    back = _shown(core)
+    assert back["character"] == "Emberwright" and back["source"] == ("kindler" if used else "pob")

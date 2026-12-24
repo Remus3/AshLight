@@ -213,12 +213,23 @@ Decision:
 6. The class start is not counted as a planned passive.
 7. A Kindler plan's gem rows show a gem's character level the way a pasted
    build's do (decision 0095 amendment 2026-12-23): only from the calc
-   component's level index, `level 14` and never `ready`, with Path of
+   component's level index, `from Lv 14` and never `ready`, with Path of
    Building named in the note; a support, an inferred cut or a missing calc
    keeps `unchecked`. The strip then also names the stage's next gem by
    level (`Gem at level 31: X`), which the "Level N opens X" step never
    repeats: that one is for a level reached, this one for a level ahead.
-8. The overlay is unchanged. Its passive line is designed, not built
+8. A generated Kindler plan belongs to nobody until a character puts it in
+   use (decision 0096, "Use this plan for Play"). Point 1 took the first
+   generated plan for any character with no build, so after a relog Next up
+   gave one character another's steps. Such a plan now shows on the
+   Progression page only, as `Kindler tab X, not in use for this
+   character`: the whole plan, its first stage's skills, no level, no
+   steps. Play shows nothing of it. The page also hides the view in the
+   moment after a relog in which it still names the last character, and
+   "new since the last change" starts over for another character. Until
+   the first level-up or death after a relog AshLight cannot know who is
+   played (decision 0038), so until then the last character's view stays.
+9. The overlay is unchanged. Its passive line is designed, not built
    (below).
 
 Overlay line, for a later package: only for a Kindler plan in use, only on

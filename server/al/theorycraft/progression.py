@@ -798,6 +798,8 @@ def _points(source, have, asc, level, build, spec, guide_books):
                                for k in (1, 2, 3))
             line = words.WEAPON_SETS_3 if three else words.WEAPON_SETS
             lines.append(line.format(one=one, two=two, three=three))
+    if guide_books is None:
+        return lines
     label, found = guide_books
     if label is None:
         lines.append(words.BOOKS_UNKNOWN)
@@ -850,10 +852,16 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
                 kindler=None, gems=None, picker=None, prev=None, kinds=None):
     """The whole Progression model (see the module docstring).
 
-    `kindler` is None or {"plan", "stage" (index or None), "label"}; it is
-    used only while no PoB build is loaded. `prev` is the last model of the
+    `kindler` is None or {"plan", "stage" (index or None), "label", "in_use"
+    (False: a plan the played character has not put in use, shown with no
+    level and no steps)}; it is used only while no PoB build is loaded. `prev` is the last model of the
     same core: a node due now and not due in `prev` (same source) is listed
     in "new" (the page marks it with a steady edge; nothing moves)."""
+    in_use = not (kindler and build is None and kindler.get("in_use") is False)
+    if not in_use:
+        # a generated plan this character has not put in use: the plan as it
+        # is, with nothing about the character being played
+        level = area_id = zone = None
     level = _int(level)
     tree_ok = tree is not None
     leveled = []  # Kindler gems whose level came from the level index
@@ -887,11 +895,15 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
     elif kindler and isinstance(kindler.get("plan"), dict):
         source = "kindler"
         plan = kindler["plan"]
-        stage_i = _int(kindler.get("stage"))
+        stage_i = _int(kindler.get("stage")) if in_use else None
         if stage_i is not None and not 0 <= stage_i < len(plan.get("stages") or []):
             stage_i = None
-        line = words.SOURCE_KINDLER.format(label=_clip(kindler.get("label") or "Kindler", 32))
+        line = (words.SOURCE_KINDLER if in_use else words.SOURCE_KINDLER_VIEW).format(
+            label=_clip(kindler.get("label") or "Kindler", 32))
         main, asc, due_ids, trial, asc_due = _kindler_states(plan, stage_i, level)
+        if not in_use:
+            main, asc = dict.fromkeys(main, "h"), dict.fromkeys(asc, "h")
+            empty = words.NOT_IN_USE
         # planned up to this level: the first due passive is this level's own
         planned = sum(1 for s in main.values() if s == "h") + (1 if due_ids else 0)
         asc_name = plan.get("ascendancy")
@@ -899,7 +911,8 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
         # the plan's own gem step first; else the stage's next gem by level.
         # Both stay clear of the gem unlock step: it drops the gem the first
         # names, and the second only names gems above the player's level
-        gem_step = _gem_step_kindler(plan, stage_i, level) or _gem_step_pob(skills, level)
+        gem_step = (_gem_step_kindler(plan, stage_i, level)
+                    or _gem_step_pob(skills, level)) if in_use else None
         start = _class_start(tree, plan.get("class"))
     if not tree_ok and source != "none":
         note = words.NO_TREE
@@ -940,9 +953,10 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
             steps.append((ORDER_ASC, {"kind": "ascendancy", "text": words.names_line(
                 names, 2, words.ASC_TRIAL_MORE, words.ASC_TRIAL, trial=trial)}))
     act = acts.act_of(area_id)
-    steps.extend(_hook_steps({"level": level, "area_id": area_id, "zone": zone,
-                              "act": act["key"] if act else None, "source": source,
-                              "build": build, "plan": plan, "stage": stage_i}))
+    if in_use:
+        steps.extend(_hook_steps({"level": level, "area_id": area_id, "zone": zone,
+                                  "act": act["key"] if act else None, "source": source,
+                                  "build": build, "plan": plan, "stage": stage_i}))
     steps.sort(key=lambda s: s[0])
     # the Kindler line fits PASSIVE_CHARS by itself and wraps on the page
     strip = [s if o == ORDER_PASSIVE and source == "kindler" else
@@ -950,13 +964,13 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
     total = len(main) if source == "kindler" else planned
     budget = archetypes.point_budget(level) if level is not None else None
     model = {
-        "schema": SCHEMA, "source": source, "source_line": line, "level": level,
+        "schema": SCHEMA, "source": source, "in_use": in_use, "source_line": line, "level": level,
         "note": note, "tree": tview, "asc": aview, "asc_note": asc_note, "new": new,
         "due": all_due, "skills": _lines(tag_kinds(skills, kinds)), "empty": empty,
         "notables": notables,
         "tree_label": words.tree_label(source, planned, total, level, budget)
         if tview is not None and source != "none" else "",
-        "points": _points(source, planned, asc, level, build, spec, guide_books)
+        "points": _points(source, planned, asc, level, build, spec, guide_books if in_use else None)
         if source != "none" else [],
         "next": strip,
         "counts": {"have": sum(1 for s in main.values() if s == "h"),
@@ -1021,7 +1035,7 @@ def summary(model):
     """The small published part (the snapshot's "progression" view)."""
     if not model:
         return None
-    return {"key": model["key"], "source": model["source"],
+    return {"key": model["key"], "source": model["source"], "in_use": model["in_use"],
             "source_line": model["source_line"], "level": model["level"],
             "note": model["note"], "next": [dict(s) for s in model["next"]],
             "empty": model["empty"], "notables": model["notables"],

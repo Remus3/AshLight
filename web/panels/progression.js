@@ -181,7 +181,16 @@
 
   function summaryOf(snap) {
     var p = snap && snap.progression;
-    return p && typeof p === "object" && typeof p.key === "string" ? p : null;
+    if (!p || typeof p !== "object" || typeof p.key !== "string") { return null; }
+    /* a relog names the new character before its own view is made */
+    if (typeof p.character === "string" && typeof snap.character === "string" &&
+        p.character !== snap.character) { return null; }
+    return p;
+  }
+  /* what Play may show: never a plan this character has not put in use */
+  function playOf(snap) {
+    var sum = summaryOf(snap);
+    return sum && sum.in_use !== false ? sum : null;
   }
   function evalOf(snap) {
     var ev = snap && snap.eval;
@@ -243,7 +252,7 @@
   function step(doc, snap) {
     if (!snap || S.stepped === snap) { return; }
     S.stepped = snap;
-    var sum = summaryOf(snap), evalId = evalOf(snap), now = nowOf(snap);
+    var sum = playOf(snap), evalId = evalOf(snap), now = nowOf(snap);
     if (S.resync) {
       /* back from a hidden page: what moved meanwhile is not news */
       S.resync = false;
@@ -439,7 +448,7 @@
   function paintRegion(doc, snap) {
     var region = doc.getElementById("play-i");
     if (!region) { return; }
-    var sum = summaryOf(snap);
+    var sum = playOf(snap);
     var on = S.mode === "progress" && hasContent(sum);
     var box = on ? buildMini(doc) : doc.getElementById("pg-mini");
     show(box, on);
@@ -900,7 +909,7 @@
     var sum = summaryOf(snap);
     var m = S.model;
     setText(doc.getElementById("pg-source"),
-      sum ? sum.source_line + " - " + levelWord(sum.level) : "");
+      sum ? sum.source_line + (sum.in_use === false ? "" : " - " + levelWord(sum.level)) : "");
     var note = doc.getElementById("pg-note");
     setText(note, (sum && sum.note) || (m && m.note) || "");
     show(note, !!note.textContent);

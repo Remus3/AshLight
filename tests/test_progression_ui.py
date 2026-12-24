@@ -399,6 +399,52 @@ def test_a_level_up_shows_what_the_point_is_for():
     assert one["cardLegend"] == "Filled: planned. Dot: not in the plan. Grey lines: context."
 
 
+OWNER_JS = LEVELUP_JS.split("let data =")[0] + r"""
+let data = "";
+process.stdin.on("data", (c) => { data += c; });
+process.stdin.on("end", () => {
+  const sums = JSON.parse(data), panel = body.appendChild(mk("section")); panel.id = "panel-build";
+  let snap = null;
+  P.reset(); P.wire(doc, { api: () => new Promise(() => {}), getSnap: () => snap });
+  const t = (id) => { const n = doc.getElementById(id); return n && !n.hidden ? n.textContent : ""; };
+  const at = (who, sum) => {
+    snap = { now: 1, character: who, progression: sum };
+    P.paint(doc, snap);
+    const mini = doc.getElementById("pg-mini"), offer = doc.getElementById("pg-offer");
+    return { mode: region.getAttribute("data-pg"), mini: !!(mini && !mini.hidden),
+             offer: !!(offer && !offer.hidden) };
+  };
+  const out = {};
+  at("A", sums.a20); out.mine = at("A", sums.a21);
+  out.relog = at("B", sums.a21);          // the view still names A
+  out.unused = at("B", sums.unused);      // a generated plan B does not use
+  P.setOpen(doc, true, false); P.paint(doc, snap = Object.assign({}, snap));
+  out.source = t("pg-source");
+  out.back = at("A", sums.a21);
+  process.stdout.write(JSON.stringify(out));
+});
+"""
+
+
+def test_play_never_shows_a_plan_of_another_character():
+    """A view made for another character, or a generated plan this character
+    has not put in use, gives Play no "Next up" and no button to it; the
+    Progression page names the plan and says it is not in use."""
+    t = pf.tree()
+
+    def kin(level, who, **extra):
+        m = progression.build_model(tree=t, level=level, kindler=dict(
+            {"plan": pf.plan(t), "stage": 1, "label": "Demo"}, **extra))
+        return dict(progression.summary(m), character=who)
+    got = run(OWNER_JS, {"a20": kin(20, "A"), "a21": kin(21, "A"),
+                         "unused": kin(14, "B", in_use=False)})
+    assert got["mine"] == {"mode": "on", "mini": True, "offer": False}
+    away = {"mode": "off", "mini": False, "offer": False}
+    assert got["relog"] == away and got["unused"] == away
+    assert got["source"] == "Kindler tab Demo, not in use for this character"
+    assert got["back"]["mini"] or got["back"]["offer"]
+
+
 OPEN_JS = LEVELUP_JS.split("let data =")[0] + r"""
 const panel = body.appendChild(mk("section")); panel.id = "panel-build";
 const pasted = body.appendChild(mk("button")); pasted.id = "kindler-pasted";
