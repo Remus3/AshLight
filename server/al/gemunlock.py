@@ -17,9 +17,11 @@ most one card per level-up and one row in the recent events (the dashboard
 twin). The gems belong to one character: a level-up of another one (the first
 line after a relog comes before the plans are swapped) waits until that
 character's own plan is fed. A Kindler stage that brings in a gem whose level
-has already passed names it once too, when the plan first reaches it. No plan, no snapshot, no calc, or a gem with no known level (every
-support, every tier 1 gem): nothing. Stdlib only; the caller holds the state
-lock.
+has already passed names it once too, when the plan first reaches it. A
+level-up can itself move the plan to its next stage, before or without a zone
+line: the gems it opens there are named once as well (GEM-STAGE-RELOG). No
+plan, no snapshot, no calc, or a gem with no known level (every support,
+every tier 1 gem): nothing. Stdlib only; the caller holds the state lock.
 """
 
 from .text import gemunlock as words
@@ -93,8 +95,9 @@ class GemUnlock:
         self.gems = []
         self.index = None
         self.owner = ANY
-        self.stage = None    # (plan key, stage index) of a Kindler plan
+        self.stage = None    # (plan key, stage index or None: no zone placed it yet)
         self.last = None
+        self._up = None      # the last level-up on a Kindler plan, see _level_up
         self._wait = None    # (character, prev, level): its plan is not fed yet
         self._chars = {}     # character -> {"said": gem keys, "mark": see _entered}
 
@@ -148,38 +151,66 @@ class GemUnlock:
             self._wait = (name, prev, level)
             return []
         self._wait = None
+        up = self._up
+        if up is not None and not up["fed"] and self._is_up(name, prev):
+            prev = up["prev"]  # two level-ups before one feed
+        self._level_up(name, prev, level, fed=False)
         return self._say(name, level, unlocked(prev, level, self.gems, self.index), now)
+
+    def _level_up(self, name, prev, level, fed):
+        """Keep the level-up: it can move a Kindler plan to its next stage,
+        whose gems come only with a later feed. A build has no stages."""
+        self._up = None if self.stage is None else {
+            "name": name, "prev": prev, "level": level, "plan": self.stage[0], "fed": fed}
+
+    def _is_up(self, name, level):
+        """True while the kept level-up is `name`'s to `level`, on this plan."""
+        up = self._up
+        return (up is not None and self.stage is not None
+                and (up["name"], up["level"], up["plan"]) == (name, level, self.stage[0]))
 
     def settle(self, name, level, now):
         """After set(): the rows of `name`'s level-up that waited for this
-        plan, else of a stage the plan just reached; [] mostly."""
+        plan, or that moved the plan to this stage, else of a stage the plan
+        just reached; [] mostly."""
         if self._wait is not None and self._wait[0] != name:
             self._wait = None
         if not self._mine(name):
             return []
+        rows = []
         if self._wait is not None:
             _name, prev, at_level = self._wait
             self._wait = None
+            self._level_up(name, prev, at_level, fed=True)
             rows = self._say(name, at_level, unlocked(prev, at_level, self.gems, self.index), now)
-            if rows:
-                return rows
-        fresh = self._entered(name)
+        elif self._is_up(name, level) and not self._up["fed"]:
+            self._up["fed"] = True
+            rows = self._say(name, level, self._opened(), now)
+        if rows:
+            return rows
+        fresh = self._entered(name, level)
         if not fresh:
             return []
         return self._say(name, level, unlocked(1, level, fresh, self.index), now, stage=True)
 
-    def _entered(self, name):
+    def _opened(self):
+        """The unlocked() rows of the kept level-up in the gems fed now."""
+        return unlocked(self._up["prev"], self._up["level"], self.gems, self.index)
+
+    def _entered(self, name, level):
         """The gems a Kindler plan's stage adds the first time the plan goes
         past every stage shown so far. The first stage seen of a plan is where
-        the player already is, so it adds none; nor does an unknown stage."""
-        if self.stage is None:
+        the player already is, so it adds only what the level-up before it
+        opened (a level line that came before any zone line); a stage no zone
+        placed yet adds none."""
+        if self.stage is None or self.stage[1] is None:
             return []
         plan, i = self.stage
         char = self._char(name)
         mark = char["mark"]
         if mark is None or mark[0] != plan:
             char["mark"] = (plan, i, frozenset(self.gems))
-            return []
+            return [r["name"] for r in self._opened()] if self._is_up(name, level) else []
         if i <= mark[1]:
             return []
         char["mark"] = (plan, i, mark[2] | frozenset(self.gems))
