@@ -14,7 +14,9 @@ import os
 import pytest
 
 import play_states as ps
+import tc_live_util
 from server.al import ports
+from tc_live_util import leased_port  # noqa: F401 (a fixture)
 
 pytestmark = pytest.mark.server
 
@@ -205,10 +207,15 @@ def test_recipe_builds_pinned_and_yields_its_fields(name, tmp_path):
 
 
 @pytest.mark.slow  # two real core starts; 3.53 s under parallel load (stage 0.2.0-rc.1)
-def test_states_swap_under_one_port(tmp_path):
-    with ps.open_state("a", tmp_path / "one") as st:
+def test_states_swap_under_one_port(tmp_path, leased_port):
+    # the test owns the lease, not the first stack: a stack's own lease ends
+    # with it, and another worker takes the lowest free port, the one freed
+    with ps.open_state("a", tmp_path / "one", port=leased_port) as st:
         port, url = st.port, st.url
+        assert port == leased_port
         assert st.state()["tailer"]["consented"] is False
+    with pytest.raises(pytest.skip.Exception):  # still ours between the cores
+        tc_live_util.lease_port(candidates=[port], wait_s=0)
     with ps.open_state("a2", tmp_path / "two", port=port) as st:
         assert st.port == port and st.url == url
         assert st.state()["tailer"]["consented"] is True
