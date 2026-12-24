@@ -113,7 +113,7 @@ Beispiel
 # `Implicits: N` line and `{tag}` prefixes.
 EVAL_BUILD_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <PathOfBuilding2>
-\t<Build level="80" className="Ranger" ascendClassName="None"/>
+\t<Build level="80" className="Ranger" ascendClassName="None" targetVersion="0_1"/>
 \t<Items activeItemSet="1">
 \t\t<Item id="1">
 Rarity: RARE

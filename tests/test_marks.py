@@ -79,6 +79,8 @@ CALC_TESTS = {
                                 "test_live_reload_does_not_leak_state",
                                 "test_live_outputs_match_pob_gui_within_0_1_percent",
                                 "test_live_a_refused_build_never_changes_the_next_answer",
+                                "test_live_a_build_with_a_newer_tree_gives_no_numbers",
+                                "test_live_a_build_for_another_game_version_gives_no_numbers",
                                 "test_live_confined_calls_fail"},
     "tests/test_audit_pass7.py": {"test_live_flask_and_charm_outputs_reach_the_build_view"},
     "tests/test_tc_pob_drift_guard.py": {"test_live_launch_object_and_output_keys",

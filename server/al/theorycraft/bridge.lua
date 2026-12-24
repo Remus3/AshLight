@@ -9,7 +9,8 @@
 -- Protocol: one JSON request per stdin line, {"id": n, "cmd": ...}; one
 -- reply per request on stdout as  ALB1 {"id": n, "ok": true, "result": {}}
 -- or  ALB1 {"id": n, "ok": false, "error": "..."}, with "stuck": true when
--- PoB stopped on an error of its own (the client then ends this process).
+-- PoB stopped on an error of its own (the client then ends this process),
+-- plus "refused": {newer, kind?, version?} when it did not load the build.
 -- Anything PoB prints is
 -- sent to stderr (or, if it bypasses print, carries no ALB1 prefix and the
 -- client ignores it). One ready frame with id 0 is sent after start.
@@ -208,8 +209,8 @@ end
 
 -- ------------------------------------------------------------- frames --
 
-local function send(id, ok, payload, stuck)
-  local frame = { id = id, ok = ok, stuck = stuck }
+local function send(id, ok, payload, stuck, refused)
+  local frame = { id = id, ok = ok, stuck = stuck, refused = refused }
   if ok then frame.result = payload or {} else frame.error = tostring(payload) end
   out_handle:write(PREFIX, encode(frame), "\n")
   out_handle:flush()
@@ -387,6 +388,37 @@ handlers["ping"] = function()
   return { pong = true }
 end
 
+-- "0_5" newer than "0_4"; false for anything that is no such version
+local function is_newer(version, known)
+  local a, b = tostring(version):match("^(%d+)_(%d+)")
+  local c, d = tostring(known):match("^(%d+)_(%d+)")
+  if not a or not c then return false end
+  a, b, c, d = tonumber(a), tonumber(b), tonumber(c), tonumber(d)
+  return a > c or (a == c and b > d)
+end
+
+-- Why PoB did not load the build, from the sections PoB itself parsed: its
+-- target version (buildMode:Init) or a passive tree version PoB does not
+-- have (TreeTab:Load).
+local function refusal(build)
+  for _, node in ipairs(build.xmlSectionList or {}) do
+    if node.elem == "Build" then
+      local v = node.attrib and node.attrib.targetVersion or ""
+      if v ~= liveTargetVersion then
+        return { kind = "target", version = v, newer = is_newer(v, liveTargetVersion) }
+      end
+    elseif node.elem == "Tree" then
+      for _, spec in ipairs(node) do
+        local v = type(spec) == "table" and spec.elem == "Spec" and spec.attrib.treeVersion
+        if v and not treeVersions[v] then
+          return { kind = "tree", version = v, newer = is_newer(v, latestTreeVersion) }
+        end
+      end
+    end
+  end
+  return { newer = false }
+end
+
 handlers["load_build"] = function(req)
   if type(req.xml) ~= "string" or req.xml == "" then error("xml required", 0) end
   if type(loadBuildFromXML) == "function" then
@@ -397,9 +429,14 @@ handlers["load_build"] = function(req)
     m.main:SetMode("BUILD", false, "AshLight", req.xml)
     frame()
   end
-  frame()
   local build = build_mode()
-  if not build or not build.calcsTab then error("PoB did not load the build", 0) end
+  -- Init sets abortSave to false as its last step only: any refusal before
+  -- that leaves true or nil, and the numbers of the build before
+  if not build or build.abortSave ~= false then
+    error({ refused = refusal(build or {}) }, 0)
+  end
+  frame()
+  if not build.calcsTab then error("PoB did not load the build", 0) end
   -- TC-LIVE: a load does not always recalculate on the next frame (seen
   -- with a sparse build after a full one: the old mainOutput stayed), so
   -- rebuild the output once here; reads never see a stale build.
@@ -734,7 +771,9 @@ while true do
         send(req.id, false, "unknown command: " .. tostring(req.cmd))
       else
         local hok, result = pcall(handler, req)
-        if pob_stopped() then
+        if not hok and type(result) == "table" and result.refused then
+          send(req.id, false, "Path of Building refused the build", true, result.refused)
+        elseif pob_stopped() then
           send(req.id, false, "Path of Building stopped with an error", true)
         elseif hok then
           send(req.id, true, result)

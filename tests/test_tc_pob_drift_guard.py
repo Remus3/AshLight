@@ -65,6 +65,24 @@ SHAPE = [
     ("HeadlessWrapper.lua", r"dofile\(\s*\"Launch\.lua\"\s*\)", "dofile(\"Launch.lua\")",
      "dofile"),
     ("HeadlessWrapper.lua", r"promptMsg", "mainObject.promptMsg", "promptMsg"),
+    # a load PoB refuses (decision 0022, amendment of 2026-12-24)
+    ("Launch.lua", r"function\s+launch:ShowPrompt\([^)]*\)\s*self\.promptMsg\s*="
+     r"[\s\S]+?function\s+launch:ShowErrMsg\([\s\S]{0,400}?self:ShowPrompt\(",
+     "launch:ShowErrMsg() setting promptMsg", "promptMsg"),
+    ("Modules/Build.lua",
+     r"self:OpenConversionPopup\(\)\s*return\s*end\s*self\.abortSave\s*=\s*true"
+     r"[\s\S]+?if\s+self\.treeTab:Load\([^\n]*\n\s*self:CloseBuild\(\)\s*return"
+     r"[\s\S]+?self\.calcsTab:BuildOutput\(\)[\s\S]+?self\.abortSave\s*=\s*false"
+     r"\s*self:SyncLoadouts\(\)\s*end",
+     "build.abortSave false only as the last step of buildMode:Init", "abortSave"),
+    ("Modules/Build.lua", r"t_insert\(self\.xmlSectionList,\s*node\)",
+     "build.xmlSectionList", "xmlSectionList"),
+    ("Classes/TreeTab.lua", r"node\.attrib\.treeVersion\s+and\s+not\s+"
+     r"treeVersions\[node\.attrib\.treeVersion\]\s+then[\s\S]{0,400}?return\s+true",
+     "TreeTab:Load refusing an unknown tree version", "treeVersions["),
+    ("GameVersions.lua", r"^liveTargetVersion\s*=\s*\"", "liveTargetVersion",
+     "liveTargetVersion"),
+    ("GameVersions.lua", r"^latestTreeVersion\s*=", "latestTreeVersion", "latestTreeVersion"),
     ("Modules/Main.lua", r"self\.modes\[\"BUILD\"\]", "main.modes[\"BUILD\"]",
      'modes["BUILD"]'),
     ("Modules/Main.lua", r"function\s+main:SetMode\s*\(", "main:SetMode()", "SetMode"),
