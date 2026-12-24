@@ -1,0 +1,1 @@
+ -- done 2026-12-24 (closed, decision 0117 point 3: the gate-rescue source now watches B1 and files a row)

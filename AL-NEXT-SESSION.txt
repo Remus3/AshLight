@@ -16,7 +16,7 @@ RELEASED 0.8.0 (session 68, 2026-12-11): prep 63568dbc, tag v0.8.0, release and 
 RELEASED 0.9.0 (session 75, 2026-12-17): prep and tag 1889c306, release run re-read PASS, attestation verified; REL-DUE-20261213 and REL-090-PUBLISH closed (a3886b43). Never re-publish 0.9.0.
 RELEASED 0.10.0 (session 78, 2026-12-19): tag v0.10.0 on e68175c1, release.yml 50529614441 attempt 2 green (attempt 1 red on the shots flake, row TEST-SHOTS-CI-FLAKE), read-back PASS, attestation verified for AshLight-0.10.0-app.zip. REL-DUE-20261219 stays closed as filed (f140ea2e, no-release line written before the retry); this line is the published fact, do not reopen the row. Never re-publish 0.10.0.
 
-Next action: "continue" = session start plus loop and inbox (decision 0113 standing order). FIRST read the CI result of main's head (line CI). Then TC-LOAD-BUDGET-QUIET (bullet) if no tree holds the suite gate. Then the operator-only items (OPERATOR ASK lines, POB-GUI-REF-V0-26-0, OA-38). After any machine reboot, relaunch the lane driver via its launch.py (LOOP-DRIVER-REBOOT). LANE-WATCH and LIVE-VERDICTS-CHECK every session.
+Next action: "continue" = session start plus loop and inbox (decision 0113 standing order). FIRST read the CI result of main's head (line CI). Then the SESSION WORK bullet. Never batch asks for the operator. After any machine reboot, relaunch the lane driver via its launch.py (LOOP-DRIVER-REBOOT). LANE-WATCH and LIVE-VERDICTS-CHECK every session.
 CORRECTION (session 76): the older claim that the loop retries `failed` rows by itself is wrong. The tick never re-dispatches a `failed` record, and never adjudicates again a commit that already has a ruling (tools/loop_steps/adjudicate_dispatch.py). A session moves them.
 Then pick from ground truth: the first unblocked session item
 below, else the loop item records. Order: (1) read
@@ -63,8 +63,8 @@ main before spawning isolated agents); else loop work only, no wave.
 1. Waves 10 to 62 are closed (sessions 12 to 28; GATE-HOLD-D dropped).
 
 Session start checks: if ops/runtime/ggg_docs/REG_OPEN exists, GGG reopened
-OAuth app registration: update ROADMAP TC-OAUTH-REG, put the apply act in the
-batched operator ask (OA-36); application docs/ops/ggg-oauth-application.md
+OAuth app registration: update ROADMAP TC-OAUTH-REG and tell the operator once
+(docs/plan/09 entry 1); application docs/ops/ggg-oauth-application.md
 (decision 0048). Read back 2026-11-24 (session 28 /done): absent.
 
 Operator records (the three lines below stay in this file, verbatim):
@@ -81,46 +81,36 @@ and 5 (step 4, OA-2). If a line is lost or edited, the Q-23 default holds:
 stay local, nothing is pushed.
 
 Carried forward (not acted on yet):
-- POB-GUI-REF-V0-26-0 (row, BLOCKED: operator; batch into the one ask): the operator reads the v0.26.0 reference numbers in the PoB GUI (CombinedDPS -11.3 percent, FullDPS -2.2 percent, Life -1.4 percent vs the v0.25.0 reference, accepted dated in the sidecar gui_expected-v0.25.0.json).
+- STANDING OPERATOR ORDER (2026-12-24): "again - operator does not wish to do anything manually... you do it." No asks, no manual checks (CLAUDE.md Minimal interaction, decision 0117). What only the operator can do: docs/plan/09-operator-acts.md, two entries. Every older operator ask was sorted and closed there; do not re-ask one.
+- SESSION WORK that used to be an ask (all while the game is idle, decision 0117 point 10): POB-GUI-REF-V0-26-0 (pinned v0.26.0 portable build, no synthesized input, only its own window); REL-UPDATE-E2E-RC (Windows Sandbox, local artifacts, no tag, no publish); TC-URL-POBCODES (robots.txt, then the terms page, once, decision 0050 amendment 2026-12-24).
+- RELEASED INTO THE LOOP (2026-12-24): TC-PRESS-FIXTURES, then DATA-LOOT-TALLY, TC-WAYSTONE-TUNE, TC-WAYSTONE-TUNE-UI, TC-AFFIX-LINE; TC-TREE-URL-ASC-CHECK; UTIL-SEARCHSTR-TABLET; TEST-DEMO-PORT-FLAKE. Uncut-gem fixtures (decision 0094) stay labelled as authored.
+- DECISION 0075 LINE: 0117 point 9 records "no overlay rotation line". Add a dated pointer to 0075 (and 0100) when no builder holds those files.
+- RED TIMING TESTS (decision 0117 point 3): the loop gate reruns timing-only reds alone 3 times (tools/suite_confirm.py); rescues are logged in ops/loop/control/gate_rescues.jsonl. If a defect ever reaches main through one, remove it.
 - POB-V0-27-0 (row filed 2026-12-20 by the pob-release watch, BLOCKED: session, undated): PoB-PoE2 v0.27.0 is out (pin v0.26.0), static trial red; a session runs the live trial, then `tc_drift.py apply` or records a HOLD naming the failing rows (decision 0025). Date its BLOCKED line when worked (decision 0112).
-- OPERATOR ASK (sessions 77 and 78, posted to the operator in chat session 78, unanswered; batch into the one ask): pob.codes terms + robots.txt for TC-URL-POBCODES; PoB GUI v0.26.0 reference numbers POB-GUI-REF-V0-26-0; OA-38 reasons for the four Refused verdicts; OVL-ROT-LINE ruling; INSTALLED COPY / REL-AUTO-E2E idle-apply run; 1.0 patch notes, Act 5 session, 1.0 PoB export; PEER-REVIEW robots flag; HISTORY REBUILD confirm; DATA-PRICE-ALT-ASK; Q-02 / A-01 / Q-09 (line OPERATOR DECISIONS).
 - W51 ORDER (MAIN 2026-12-19 10:44): done, ANSWER HOP 2 sent 2026-12-19 14:03. Never answer again.
 - OPERATOR ORDER 2026-12-17: keep headless lanes on research plus implement, UI/UX audit plus updates, code audit, engine improvements, update / upgrade sweeps (recorded in the decision 0113 amendment). Of the session 75 rows only POB-GUI-REF-V0-26-0 is still open.
-- TC-LOAD-BUDGET-QUIET (row, loop record gave-up after 2 attempts; a session item): needs an idle machine. Session 80: 90 checks from 11:52 to 12:37 found no idle window (another tree held the suite gate throughout, CPU median 25 percent); nothing measured, decision 0024 unchanged. Session 81 /done: that hold was still there at 14:03 (205 min, exclusive-overrun). Polling script: AL sidecar Scratch folder, tc-load-budget-quiet/quiet_perf.py (args: repo, gate owner id, runs wanted, poll limit s, out json; it reports to the progress task budget-land-quiet). Known: contended 1.769 s uncached, 0.674 s cached; 4.32 and 4.59 s uncached at 90-100 percent CPU pass the 3.5 s ceiling (0024 R7 amendment 2026-12-17).
 - KIT IDENTITY GAPS (closed 2026-12-22): kit v40 adopted; it refuses both tags of our 2026-12-20-1034 FIX and test_kit_tag_gap_is_closed is a plain test now. Optional: retire push_guard's own tagger check (kept as a second line, decision 0046 note 2026-12-22).
 - CI WATCH (session 80, causes unproven): a CI runner stalled 8 s in play_fit setup (run 50563881304); web/buildline.css probably failed to load (run 50563820091). Both tests now print diagnostics; if either recurs, read them first.
-- TC-URL-POBCODES (row, BLOCKED to 2027-01-16): needs the operator's paste of the pob.codes terms and robots.txt text (OPERATOR ASK session 76).
-- OPERATOR ASK (session 76, batch into the one ask): paste the pob.codes terms of use and robots.txt text (TC-URL-POBCODES).
-- W49 (session 64): ANSWER HOP 2 sent to MAIN 2026-12-05 15:18, delivered 1/1 re-hashed; AL-W49-1..4 DONE. Start-line item DONE session 65 (W49-START-LINE: CLAUDE.md Start bullet names `python tools/roadmap.py blocked --past`, bound by tests/test_blocked_dates.py). W49-3 awaits the operator's four "Save reason" clicks in Settings > Checks (Tried in game) before the four -FIX rows can start (folds into OPERATOR ACTS (m)).
+- W49 (session 64): ANSWER HOP 2 sent to MAIN 2026-12-05 15:18, delivered 1/1 re-hashed; AL-W49-1..4 DONE. Never answer again.
 - AUTO RELEASE (session 52, decision 0102): done sessions 53-59; full text: block "SESSION 77 /done (2)" of docs/handoff-archive/AL-2026-12-18.txt.
-- REL-UPDATE-E2E-RC (session 48 row, operator act): the end-to-end update proof on a real rc; stays with the operator acts.
-- LIVE-VERDICTS-CHECK (session 45): each session reads Checks > Tried in game via tools/live_verdicts.py; session 45 found no new verdicts; sessions 48, 49, 50 and 51 (2026-11-29): no new verdicts (same 7 rows from 2026-11-22; still 4 refused waiting on act (m), OVL-FPS waiting on act (a)), the four *-FIX rows stay refused with no note; the four *-FIX rows stay BLOCKED on operator act (m).
-  sessions 57 to 81: no new verdicts since 2026-11-22 (same 7 rows: four Refused TC-BUILDFILE-LIVE, LIVE-SEARCHSTR, LIVE-FILTER, LIVE-FILTER-MERGE; OVL-FPS Worked; the four *-FIX rows open, OA-38; OVL-FPS closed ed41ec26); detail: archive block "SESSION 75 /done (2)" of AL-2026-12-17.txt.
+- LIVE-VERDICTS-CHECK (every session): run tools/live_verdicts.py. The four refused checks are closed as "not confirmed in game" (decision 0117 point 11). A NEW Refused verdict files a row; a Worked verdict is recorded as the confirmation. Last read: the four retries of 2026-12-05, refused with notes.
 - TC-ROT-WATCH (sessions 50-52): only TC-ROT-LIVE remains; a session acts only on a gave-up record (decision 0055); full text: block "SESSION 77 /done (2)" of docs/handoff-archive/AL-2026-12-18.txt.
 - PLAN-W67 (session 51): if a session-wave row unblocks, plan wave 67 (Next action paragraph "If a session row unblocks"); none unblocked sessions 51 to 59.
-- OVL-ROT-LINE (session 50 row, BLOCKED: operator): the operator rules whether the overlay gets a rotation line (decision 0100 item 7; amends 0014 / 0075 or a recorded no); in the one batched operator ask as act (n).
-- PEER-REVIEW ROBOTS FLAG (session 55, for the operator, in the one batched ask): peer tool B's robots.txt disallows named AI training crawlers, ClaudeBot among them; the reads were for the operator-ordered review, not training, recorded in the decision 0050 addendum. The operator may rule whether further reads of that host stop.
-- LANE-WATCH (session 56, session; session 81 /done 2026-12-20 14:02: driver running, tick 85 idle, runs 37/120, no backoff, HALT / STOP_DRIVER / REG_OPEN absent, LaneLoop Ready, lanes 0-2 done; item records 293 merged, 33 superseded, 7 no-change, 3 gave-up (TC-LOAD-BUDGET-QUIET; RES-POB-0-26-CHANGES and RUN-OVL-BUDGET-CLOSE stale, harmless); older readings: docs/handoff-archive/AL-2026-12-19.txt, AL-2026-12-20.txt): check ops/loop/control/backoff.json first (a new failed batch may renew it). If the proxy limit returns, the operator restarts the headless proxy (or signs in inside it) so its probe reads ok, else moves lanes with `python ops/fleet_kit/fleet_headless.py route set single --config-dir <dir>` (operator choice; one batched ask). Act only on a gave-up, failed or adjudicate item record (decision 0055).
+- LANE-WATCH (session 56, session; session 81 /done 2026-12-20 14:02: driver running, tick 85 idle, runs 37/120, no backoff, HALT / STOP_DRIVER / REG_OPEN absent, LaneLoop Ready, lanes 0-2 done; item records 293 merged, 33 superseded, 7 no-change, 3 gave-up (TC-LOAD-BUDGET-QUIET; RES-POB-0-26-CHANGES and RUN-OVL-BUDGET-CLOSE stale, harmless); older readings: docs/handoff-archive/AL-2026-12-19.txt, AL-2026-12-20.txt): check ops/loop/control/backoff.json first (a new failed batch may renew it). If the proxy limit returns, the operator restarts the headless proxy (or signs in inside it) so its probe reads ok, else moves lanes with `python ops/fleet_kit/fleet_headless.py route set single --config-dir <dir>` (a sign-in is the operator's: tell them once, directly). Act only on a gave-up, failed or adjudicate item record (decision 0055).
 - RUN-OVL-BUDGET-CLOSE STALE RECORD (session 72): its gave-up item record (2026-12-12 08:19, 2 attempts) came from a split ROADMAP row (BLOCKED lost); row repaired 6c5893f5 (waiting, unblocks 2026-12-18); loop_merge adjudicate refuses gave-up state, so the record was left untouched. Session 74: confirmed harmless (record unchanged, row not dispatched); act on it again only if the loop re-dispatches the row.
-- OPERATOR ASK (session 74, batch into the one ask): give reasons for the Refused verdicts on LIVE-SEARCHSTR (x3), TC-BUILDFILE-LIVE, LIVE-FILTER and LIVE-FILTER-MERGE in Checks > Tried in game (OPERATOR ACTS (m)). Optionally play one map with tools/ovl_check.py armed so decision 0006's B19 line can be written (OPERATOR ACTS (a)).
 - FLAKE WATCH (session 74): tests/test_math_e2e_live.py::test_killed_calc_falls_back_then_recovers went red once in a gated whole-suite run and was green on its own (the session 74 /done suite was green). If it reds again, file a TEST- row (decision 0080: no rerun plugin).
-- INSTALLED COPY / REL-AUTO-E2E (operator act, in the one batched ask): the installed copy under the AL sidecar Install folder is on 0.8.0, not 0.5.0 (install.json, switched and confirmed 2026-12-13T00:50Z). Start it with web data on and leave it running with the game idle and NO Update now click, so it takes 0.9.0 by itself. That is the proof row REL-AUTO-E2E waits for; no idle apply is proven yet. No Claude-side install (decision 0113). Read back logs/reports/last-update.json after.
 - PRE-RELEASE FLAG (session 56, unproven): whether GitHub accepts the pre-release flag on an immutable release (research 0066 Q1) is untried; trying it on v0.2.0 would pull a live release, so test only on a release that is meant to be withdrawn.
-- PEER-ROWS (session 55, 8de45465): all 10 peer rows merged (sessions 58 and 59); 1 BLOCKED (UTIL-SEARCHSTR-TABLET). Decisions 0103 to 0107 recorded. Decision 0108 used session 60 (REL-APPLY-LOOP-BOUND). Next free decision number: 0117 (0114-0116 used session 73) (session 66 NOTE). Never name peer tools A or B in a tracked file.
-- HISTORY REBUILD CONFIRM (session 59, for the operator, in the one batched ask): five never-pushed main commits were rebuilt with identical trees (aa49f0cf -> 2f822db2) to drop an old keep commit the pre-push sweep flagged; the session read the history-rewrite rule as covering pushed history only. Reverses if: the operator rules any local rebuild of main needs MAIN's ORDER via fleet_rewrite.py.
-- OPERATOR ASK (session 68, batch into the one ask): paste the PoE2 1.0 patch notes (closes the research 0021 / 0074 gaps: Act 5/6 area ids, log and filter syntax, league details); play one 1.0 session into Act 5 with AshLight running (GATE-ACT5-SEEN / UTIL-10-LOG); paste a 1.0 PoB export as a fixture (runbook 9a.4).
+- PEER-ROWS (session 55, 8de45465): all 10 peer rows merged (sessions 58 and 59); 1 BLOCKED (UTIL-SEARCHSTR-TABLET). Decisions 0103 to 0107 recorded. Decision 0108 used session 60 (REL-APPLY-LOOP-BOUND). Next free decision number: 0118. Never name peer tools A or B in a tracked file.
 - KINDLER 1.0 TREE (session 68): the four templates were re-routed on the 1.0.0 preview tree (33d2a9ce); redo them if the final 1.0 tree differs.
 - GH BYPASS WATCH (session 68): GitHub logs "bypassed 2 of 2 required status checks" on direct pushes to main; watch it (the required checks fleet-identity-guard and test still run after the push). CI readings: line CI below.
-- OPERATOR ACTS (session 40, batched into the one ask): OA-4 DONE 2026-11-29 (read back usesCustomOpenGraphImage true); send docs/ops/price-alt-ask-draft.md to poe2scout (DATA-PRICE-ALT-ASK); paste a real uncut gem item text so the synthetic fixtures of decision 0094 can be checked.
 - RES-MAP-CONTENT-LINES (session 40): re-check due 2026-12-31 (re-dated session 75: re-checked 2026-12-17, logshapes.json still last written 2026-11-29 15:12, no map shapes, no play since). Earlier reads (session 66 ledger span, session 45 LEDGER-WRITER): archive block "SESSION 75 /done (2)" of AL-2026-12-17.txt.
-- SELF-FILL-WATCH (session 66, decision 0113): over 2 weeks from 2026-12-05, check the self-fill rows against 0113's reverses-if: over 50 percent of filed rows rejected, self-fill over 25 percent of build spend, or runs near the 120 cap; if met, apply the reversal recorded in decision 0113.
+- SELF-FILL-WATCH (decision 0113, caps widened by 0117 to 6 a day / 60 of 120 / none past 100): over 2 weeks from 2026-12-24 check the reverses-if of its 2026-12-24 amendment (over half of the rows rejected, two usage-limit backoffs in 7 days, or row or order work refused at the cap); if met, go back to 3 / 30 / 80.
 - LEDGER-WRITER leftover (session 45, small, optional): the ledger plug being attached in the running core was not confirmed (core alive only); confirm via /api/debug or the Checks "Game log" notes after the next play.
 - CI BADGE (session 40, optional): the CI badge was left out because test_readme only allows assets/brand and docs/shots images; optionally rule on allowing the GitHub-served ci badge.
 - DEMO SHOTS (session 40; session 54: log-quiet banner gone 9238d8b1, light shots render Light 363c829d). Open shots review notes (session 54, optional): the overlay shot still reads "offline" (Nov 28 render); the Settings shot shows a "game may be closed" line beside "Reading Client.txt"; Build and Run shots are mostly empty states; the 360 px shots are unused.
 - SUITE IO PRIORITY (session 54, 32b12b4b): loop suites now run at normal I/O and memory priority even during play; if that hurts play, move the fix to a task priority change in tools/loop_task.py instead.
 - TC-AUGMENT-WHATIF Settled line (session 40): its wording now says 5 s (amended); keep it.
 - STANDING OPERATOR ORDER: keep GitHub maintained. The weekly REVIEW-GH rows run the six-lens review, and any README, guide or .github change gets a six-lens review before push (memory github-upkeep).
-- TEST-SPLIT-B1-WATCH (row filed, BLOCKED: session): B1 test_real_loop_body red once at 0.920 percent (3 clock steps, 46.9 ms) in the wave 59 batch 3 whole suite under the split phase 2; 3 isolated gated reruns passed (0.616/0.000/0.000), every whole suite since green (session 28: three, incl. /done). If it reds again, apply decision 0060's split reverses-if (SPLIT_TIMING False, or B1 after both streams), never move the budget.
 - ELECTRON (session 67): pin on 45.6.1 (loop bump cdd0b60a, zip sizes corrected a7fdb240; row ELECTRON-PIN-SIZE-CHECK makes the bump verify sizes and hashes); the next bump follows decision 0070 (patch / minor weekly, at least 3 days old). Session 68: the 45.7.0 bump is due about 2026-12-13; the loop files it.
 - Design findings open without a row: TD23-1 (folds into PLAY-F-189A, wave 35); nits CP-3, PN6-1, TD23-E (OPEN FINDINGS line).
 - ACL (session 11): the AshLight checkout folder ACL was made private
@@ -128,45 +118,13 @@ Carried forward (not acted on yet):
   AL sidecar Logs folder, acl-before-20261119-185409 (icacls save). The
   dashboard "Private files" Checks row clears on the next core start; read it
   back then.
-- OPERATOR ACT OA-6 (GP-16): the repository settings line stays an operator act (docs/plan/09-operator-acts.md OA-6); default in force until done.
 - OWED LIVE CHECKS (sessions 11, 12): tray tooltip / About / footer version line
   (RUN-BUILD-STAMP-UI); real `npm ci --ignore-scripts` (OVL-NPM-LOCK); real
   setup.ps1 / run.ps1 with the Electron fetch and client start
   (OVL-ELECTRON-SETUP); tray-only memory <= 250 MB, read from the new client
   sampler (RUN-BUDGET-LOG-CLIENT, wave 14).
 - a bullet is loop work only when it starts with 'LOOP:'; none today (the augment-stage timing bullet was dropped session 42: Hc25fb4 read back merged, 018f1832).
-- OPERATOR (optional, default in force): OA-19 / OA-20 tick the
-  parse-ledger consent line in Settings (RUN-LEDGER-WIRE landed), then play
-  as usual; other OA items: OPERATOR ACTS bullet.
 - OPERATOR ANSWERS 2026-11-26 (session 29): OA-5 and OA-9 answered, defaults kept; OA-8 DONE (web_data on, contact the issues page, acked). Every other OA / open decision: default in force. Full line: archive block "SESSION 68 /done (2)" of AL-2026-12-11.txt.
-- OA-2 (message to poe.ninja) is skipped in writing (operator order 2026-11-18); optional later; it unlocks release polling only on a written yes (decision 0072); not a flip gate.
-- OPERATOR ACTS (one batched ask, docs/plan/09-operator-acts.md, OA-1 to
-  OA-37; all optional, defaults in force, no wave waits): (a) OVL-FPS (row closed session 74, ed41ec26; optional, writes decision 0006's B19 line):
-  play one map with tools/ovl_check.py armed, Windowed Fullscreen (OA-33;
-  OVL-CHECK w21; the 2026-11-22 Worked verdict covers only the FPS display
-  check; RAM half needs no act); (b) no separate LIVE-1 session: tick the
-  parse-ledger consent once, then play (OA-19, OA-20), one login for
-  TEST-LIVE-CLICKS; (c) TC-OAUTH-REG when GGG reopens registration
-  (OA-36); (e) logon autostart scripts\autostart.ps1 -Enable (OA-7;
-  decision 0011, OFF by default). Act (d) is done by GP-09; acts (g) OA-8
-  and (k) OA-9 are answered 2026-11-26 (line OPERATOR ANSWERS); act (f), OA-12,
-  is done (hooks wired 021c7b7, AUTO-26 proof). OA-3 not needed (GP-15 read back immutable releases enabled,
-  session 33); OA-13 (the release phrase) is DONE (v0.2.0 published session 52) and no longer needed (decision 0102: an interactive session publishes with release.py auto; only 1.0.0 keeps the phrase). (l) paste one real GGG
-  passive tree link of a character with an ascendancy (row
-  TC-TREE-URL-ASC-CHECK; checks the ruled ascendancy byte of
-  server/al/theorycraft/treeurl.py); (m) redo the four in-game checks
-  that came back refused 2026-11-22 (all seven clicks within 19 s, no
-  note), each with a short note saying what the game showed: a copied
-  search string in a game search box (LIVE-SEARCHSTR), the downloaded
-  filter snippet (LIVE-FILTER), a merged filter (LIVE-FILTER-MERGE), an
-  AshLight .build loaded in game (TC-BUILDFILE-LIVE); Checks > Tried in
-  game, type the note, click Worked or Refused (rows *-FIX, wave 61); (n) rule
-  whether the overlay gets a rotation line (row OVL-ROT-LINE, decision 0100
-  item 7).
-- OPERATOR DECISIONS still open (docs/plan/09-operator-acts.md; defaults in force, carried session 29): A-01 (OA-18, GGG developer-docs pages; default: no new work reads the four other pages, SHAPE_ALL_PAGES off), A-03 (OA-29, Steam library scan for Client.txt; default: no finding widens discovery), Q-02 (OA-25, a build file the player picks; default: no file pick, the hotkey load ships alone), Q-09 (OA-26, two one-minute key checks; default: the item key stays, the second key unset).
-- OPERATOR DECISION: phone view needs LAN access; CLAUDE.md keeps LAN off
-  (OA-27, ruling Q-11; default P0, no network path; units CARRY-19,
-  OPEN-18, F-205; no package until the operator names a design).
 - TC-OAUTH-REG (row parked; application prepared, decision 0048, scope
   account:characters): BLOCKED until GGG reopens OAuth app registration
   (public client PKCE, loopback redirect in 8960-8979; equipment / skills /
@@ -174,17 +132,7 @@ Carried forward (not acted on yet):
   still CLOSED. Then O1 / TC-IMPORT and TC-IMPORT-UI (parked; groundwork
   w15-w17 merged): live import via the ggg_api provider stub; TC-CURX also
   waits on registration (no package; F-206).
-- LIVE rows (all BLOCKED, need the operator or the live game): LIVE-1
-  unseen lines (RUN-LEDGER-CORE w5, -WIRE w16, -REPORT w18,
-  RUN-LIVE1-FIXTURES parked); TEST-LIVE-CLICKS, one operator login while
-  the core runs (RUN-LIVE-CLICKS-STRIKE w1, -CLOSE parked; the floor bars
-  game input); OVL-BUDGET in-map (RUN-BUDGET-LOG-CORE / -CLIENT w14,
-  RUN-OVL-BUDGET-CLOSE parked); OVL-FPS in-map (OVL-CHECK w21, OVL-FPS
-  closed session 74 ed41ec26); TC-BUILDFILE-LIVE, LIVE-FILTER, LIVE-FILTER-MERGE,
-  LIVE-SEARCHSTR refused 2026-11-22 with no note (close rows done wave 61;
-  retry rows TC-BUILDFILE-LIVE-FIX, LIVE-FILTER-FIX, LIVE-FILTER-MERGE-FIX,
-  LIVE-SEARCHSTR-FIX, OA-38 (docs/plan/09)); LIVE-WAYSTONE
-  (RUN-LEDGER-WIRE w16, RUN-LIVE1-FIXTURES parked).
+- LIVE rows (LIVE-1, LIVE-WAYSTONE, PLAY-MAP-MODE-ON, RUN-OVL-BUDGET-CLOSE, DATA-GUIDE-GAP-TUNE, GATE-ACT5-SEEN): they close from AshLight's own records of normal play; the evidence for each is in docs/plan/09. Never ask for a play session. TEST-LIVE-CLICKS read back complete on the installed copy 2026-12-24.
 - LAUNCH-GATE (AUTO-07): opens UTIL-10-DATA / -NOTES / -LOG by itself (GATE-POE2-10 done session 75); full text: block "SESSION 77 /done (2)" of docs/handoff-archive/AL-2026-12-18.txt.
 
 Context: CLAUDE.md (Settled list), docs/plan/07-execution-plan.md, 08-orchestration.md, 09-operator-acts.md, docs/plan/packages.json (plan of record; tools/plan_check.py check / wave <n> / rows), ROADMAP.md (open rows; done rows pruned into docs/roadmap/archive/2026-11.md; docs/roadmap/new|done row files folded by /done), docs/decisions/README.md, docs/design/reviews.log, ops/loop/control/HALT, ops/runtime/ggg_docs/, ops/loop/control/loop_items/, ops/loop/control/progress/lane-driver.json.
