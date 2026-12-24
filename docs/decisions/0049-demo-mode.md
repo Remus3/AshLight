@@ -97,3 +97,38 @@ tests/test_demo_mode.py.
 
 A demo core is ever seen opening a file outside its fixture and scratch
 dirs, or the operator rules a demo instance unwanted.
+
+## A demo core ends with its parent (DEMO-CORE-ORPHAN, 2026-12-24)
+
+Decision: a demo core exits by itself once the process that started it is
+gone. `demo.ParentWatch` takes a handle on the parent at start (wait and
+query-limited rights only) and the main loop asks it once a pass, so the
+core ends within about a second through its normal clean exit: port closed,
+token and heartbeat removed, `last-exit.json` reason stop, detail "parent
+process gone". A parent that ended before the handle was taken, or whose pid
+another process reused, counts as gone; a parent Windows will not open is
+not watched. Only `--demo` makes the watch; a normal core outlives the
+script or client that started it and has no such check.
+
+Alternatives: a job object with kill on close (each test and tool would have
+to make one, and the kill skips the clean exit); end of file on stdin (every
+starter passes DEVNULL); an idle timeout (a slow test would lose its core).
+
+Why: a killed test or tool left its core running on a port of 8970-8975;
+four were found on 2026-12-24.
+
+Limit: only the direct parent is watched. A launcher that sits between (a
+venv's python.exe) and outlives the real starter keeps the core alive.
+
+Reverses if: a tool needs a demo core that outlives its starter, or the
+check ends a core whose parent still runs.
+
+Record shape: this section is headed by its row, not as a dated amendment.
+A dated amendment needs a clause in the CLAUDE.md Settled line for 0049
+(tests/test_audit_batch4.py), and a lane does not write CLAUDE.md (decision
+0077: the integrator does). It adds behaviour and changes no part of the
+0049 ruling. Clause for the integrator to add to that line: "a demo core
+exits once its parent process is gone (decision 0049, section of
+2026-12-24)". Alternatives: edit CLAUDE.md in the lane (barred); keep the
+dated heading and leave the test red. Reverses if: the integrator wants it
+as a dated amendment, then heading and Settled clause land together.

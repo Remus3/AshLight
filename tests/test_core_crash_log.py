@@ -254,6 +254,22 @@ def test_stop_request_writes_stop(tmp_path, monkeypatch):
     assert doc["pid"] == os.getpid()
 
 
+def test_a_normal_core_never_watches_its_parent(tmp_path, monkeypatch):
+    """DEMO-CORE-ORPHAN: only a demo core ends with its parent; the player's
+    core outlives the script or client that started it."""
+    from server.al import demo
+
+    def refuse(*a, **k):
+        raise AssertionError("a normal core looked at its parent")
+    monkeypatch.setattr(demo, "ParentWatch", refuse)
+    monkeypatch.setattr(os, "getppid", refuse)
+
+    def stop(c):
+        (c["runtime"] / entry.STOP_FILE).write_text("stop\n", encoding="ascii")
+    doc = _run_main(tmp_path, monkeypatch, stop)
+    assert doc["reason"] == "stop" and doc["detail"] == entry.STOP_FILE
+
+
 def test_hot_reload_restart_writes_reload(tmp_path, monkeypatch):
     def reload(c):
         (c["runtime"] / hotreload.RESTART_FILE).write_text("reload\n", encoding="ascii")
