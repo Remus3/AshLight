@@ -434,7 +434,9 @@ def test_no_build_keep_part_words():
     assert (t["word"], t["tone"], t["head"]) == ("Vendor", "note",
                                                  "Vendor - 0 of 5 met, Lv 24")
     assert t["notes"] == [
-        "Vendor: it meets 0 of 5 levelling thresholds for level 24, and 2 are needed."]
+        "Vendor: it meets 0 of 5 levelling thresholds for level 24, and 2 are needed.",
+        "Judged on mods only; base defence is not checked."]
     t = eval_card_text(dict(base, parts={"keep": {"status": "no_level"}}))
-    assert (t["word"], t["head"], t["answers"]) == ("Can't tell", "Can't tell - no build", False)
+    assert (t["word"], t["head"], t["answers"]) == (
+        "Can't tell", "Can't tell - level unknown", False)
     assert t["notes"] == ["Keep or vendor needs your character level from Client.txt."]

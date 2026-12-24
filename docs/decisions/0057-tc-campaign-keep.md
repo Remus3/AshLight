@@ -154,9 +154,14 @@ Choices left open by the rulings (ruled by the builder):
 - Shields and bucklers use the bands (ruling 1 names no check for them) and
   never read Vendor.
 
-Measured on CONSTRUCTED items: affixes drawn by spawn weight from the cached
-Path of Building v0.26.0 pools, 60 per class, rarity and level (1, 10, 21, 40
-and 60). Not real drops, so read them as a comparison, not as drop rates.
+Measured on CONSTRUCTED items made from the cached Path of Building v0.26.0
+data, 60 per class, rarity and level (1, 10, 21, 40 and 60). These are not
+drop rates: every cached spawn weight is 0 or 1 (repoe-fork's export too), so
+the data says which affixes an item can roll, never how often, and it holds
+no rate for rarities or bases. tools/level_rules_share.py repeats the "now"
+side under two tier assumptions (every tier alike; half the weight per tier
+up), which differ by 10 points or less over all levels;
+tests/test_level_rules_share.py guards the shares.
 
 - 401 uniques, level 21: Vendor 373, Keep 28; now Can't tell 401.
 - Weapons, foci and quivers, normal / magic / rare: Vendor 100, 100 and 98
