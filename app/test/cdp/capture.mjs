@@ -92,6 +92,10 @@ const CI = process.env.AL_CI === "1";
 const GET_MS = CI ? 15000 : 5000;
 // The page load, first shot-clock state frame included, 3x under AL_CI. The
 // frame is waited for as part of the load, never guessed from a fixed time.
+// It is spent as a count of LOAD_POLL_MS polls, not as wall-clock time: each
+// poll also takes its browser round trips, so the wait stretches on a busy
+// machine. The watchdog bounds the whole run.
+export const LOAD_POLL_MS = 50;
 export function loadWaitMs(ci = CI) {
   return ci ? 45000 : 15000;
 }
@@ -624,10 +628,9 @@ async function capture(opts, target) {
     const load = async () => {
       missing = [];
       await open(want.href);
-      const until = Date.now() + loadWaitMs();
       let complete = false;
-      while (Date.now() < until && !missing.length) {
-        await sleep(50);
+      for (let i = 0; i < loadWaitMs() / LOAD_POLL_MS && !missing.length; i++) {
+        await sleep(LOAD_POLL_MS);
         complete = (await evaluate("document.readyState")) === "complete";
         if (complete && (want.overlay || (await evaluate("window.__alShotFrames")) > 0)) { break; }
       }

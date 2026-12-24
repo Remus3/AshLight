@@ -453,12 +453,12 @@ def test_the_load_wait_the_watchdog_and_the_missing_file_rule(tmp_path):
     # the watchdog; only a script or a stylesheet counts as a page file
     script = tmp_path / "waits.mjs"
     script.write_text(
-        'import { loadWaitMs, missingFile, watchdogMs } from "%s";\n'
+        'import { LOAD_POLL_MS, loadWaitMs, missingFile, watchdogMs } from "%s";\n'
         'const at = (url, source = "network", level = "error") =>\n'
         '  missingFile({ source, level, url, text: "net::ERR_X" });\n'
         'const u = "http://127.0.0.1:8970";\n'
         'process.stdout.write(JSON.stringify({\n'
-        '  load: [loadWaitMs(), loadWaitMs(false), loadWaitMs(true)],\n'
+        '  poll: LOAD_POLL_MS, load: [loadWaitMs(), loadWaitMs(false), loadWaitMs(true)],\n'
         '  dog: [watchdogMs(0, false), watchdogMs(0, true), watchdogMs(5000, true),\n'
         '    watchdogMs(999999, false)],\n'
         '  files: [at(u + "/web/app.js"), at(u + "/web/app.css?v=1"), at(u + "/api/rates"),\n'
@@ -474,8 +474,12 @@ def test_the_load_wait_the_watchdog_and_the_missing_file_rule(tmp_path):
         out = json.loads(r.stdout.strip().splitlines()[-1])
         assert out["load"] == [45000 if ci else 15000, 15000, 45000]
         assert out["dog"] == [60000, 180000, 5000, 60000]
+        assert out["poll"] == 50
         assert out["files"] == ["/web/app.js: net::ERR_X", "/web/app.css: net::ERR_X",
                                 None, None, None, None]
+    # a count of polls, which stretches on a busy machine; a wall-clock end
+    # failed renders the old helper passed
+    assert "i < loadWaitMs() / LOAD_POLL_MS" in HELPER.read_text(encoding="ascii")
 
 
 @needs_node

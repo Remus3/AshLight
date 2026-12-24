@@ -468,8 +468,9 @@ def _replayed(doc):
     shot clock (capture.mjs dashReplayScript: "frames" a positive int). The
     count is the loaded page's, not the shot's: for a later shot of one page
     it proves that the page still shows state from the shot clock, not that
-    a new frame came. The core sends one only on a state change or at its
-    15 s heartbeat, so asking for a new one would make every shot wait."""
+    a new frame came. The core sends a state frame only when the state
+    changed (its 15 s heartbeat is otherwise a keep-alive event with no
+    state), so a wait for a new one might never end."""
     n = doc.get("frames")
     return isinstance(n, int) and not isinstance(n, bool) and n > 0
 
@@ -523,7 +524,10 @@ def render(root=ROOT, fixture=None, out=None, *, start=DemoChild, capture=run_ca
                 raise Failed(f"no time left for {names}: over {RENDER_S:.0f} s")
             cmd = capture_cmd(node, root, browser, scratch / f"profile-{i}", url,
                               out / shot["file"], shot, [(out / s["file"], s) for s in also])
-            rc, doc = capture(cmd, root, left)
+            try:
+                rc, doc = capture(cmd, root, left)
+            except Failed as exc:
+                raise Failed(f"capture of {names}: {exc}") from None
             if rc == REFUSED or "refused" in doc:
                 raise Refused(f"capture.mjs refused {names}: {doc.get('refused')}")
             if rc != 0 or not doc.get("ok"):

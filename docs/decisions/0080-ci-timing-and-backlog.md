@@ -178,15 +178,19 @@ file and why are not proven; ERR_NO_BUFFER_SPACE is the known such error on
 these runners. capture.mjs now names a script or stylesheet that did not load
 and stops at once, and loads the page once more only when that socket error
 is the only one (the play_fit.mjs rule). The first frame is part of the page
-load's own bound (15 s, 45 s under AL_CI), so the extra 45 s wait is gone and
-a local run no longer checks only once after 0.8 s. tools/shots.py takes the
+load's own bound, so the extra 45 s wait is gone and a local run no longer
+checks only once after 0.8 s. That bound is a count of polls (300 of 50 ms,
+900 under AL_CI), each plus its browser round trips, as the old 150 of
+100 ms were: 15 s of wall clock on a quiet machine, more on a busy one. A
+first version stopped at 15 s of wall clock and failed under load. tools/shots.py takes the
 16 dashboard shots with 2 page loads in 2 browsers, not 16 of each, which
 opens far fewer sockets, and a whole render has one 80 s deadline, below
 pytest's 120 s hang guard, in CI too; the demo core's start and log read
 count towards it. The first shot of a page load proves that a state frame
 came through the shot clock. A later one proves only that the same page is
-still there with that state, its tab and its theme: the core sends a new
-frame only on a state change or at its 15 s heartbeat. Reverses if: the test is red again
+still there with that state, its tab and its theme: the core sends a state
+frame only when the state changed; its 15 s heartbeat is otherwise a
+keep-alive event with no state. Reverses if: the test is red again
 naming a file with another error (then that error is the defect), or with no
 file named (then the feed is).
 
