@@ -165,6 +165,27 @@ Blob reads now go through one `git cat-file --batch` (tools/sbom.py
 side by side, and a test bounds the process starts of one build. No timeout,
 ceiling or sums check changed.
 
+## Record 2026-12-24: SHOTS-TEST-GUARD (the TEST-SHOTS-CI-FLAKE reversal is met)
+
+`ci` run 51546181322 (b7e47ee0, job test, attempt 1) got no first frame in
+45 s, so the 2026-12-19 record's "reverses if" holds: it was not a slow read.
+Failing one page file at a time locally, a lost script (app.js, registry.js,
+fmt.js or panels/feedpace.js) gives that exact message with the tab shown,
+after the whole wait (46 s); a lost /api/state read and /events stream
+recover in 3.5 s by the page's own retry. So the page had most likely lost a
+script, and no wait could help. The run logged no network error, so which
+file and why are not proven; ERR_NO_BUFFER_SPACE is the known such error on
+these runners. capture.mjs now names a script or stylesheet that did not load
+and stops at once, and loads the page once more only when that socket error
+is the only one (the play_fit.mjs rule). The first frame is part of the page
+load's own bound (15 s, 45 s under AL_CI), so the extra 45 s wait is gone and
+a local run no longer checks only once after 0.8 s. tools/shots.py takes the
+16 dashboard shots with 2 page loads in 2 browsers, not 16 of each, which
+opens far fewer sockets, and a whole render has one 80 s deadline, below
+pytest's 120 s hang guard, in CI too. Reverses if: the test is red again
+naming a file with another error (then that error is the defect), or with no
+file named (then the feed is).
+
 ## Amendment 2026-12-24 (decision 0117 point 3): a second look in the loop
 
 There is still no rerun plugin, and CI and releases rerun nothing. In the

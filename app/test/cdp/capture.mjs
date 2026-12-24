@@ -8,7 +8,8 @@
 //
 //   node capture.mjs <browser exe> <profile dir> <page url> <out.png>
 //        [--width=1440] [--height=900] [--scheme=dark|light] [--wait-ms=800]
-//        [--tab=play|build|run|settings]
+//        [--tab=play|build|run|settings] [--also=<tab>,<w>x<h>,<out.png>]...
+//        [--deadline-ms=<ms>]
 //   node capture.mjs <browser exe> <profile dir> <overlay file url> <out.png>
 //        --core=<demo core url> [--width=..] [--height=..] [--scheme=..]
 //   node capture.mjs --plan <browser exe> <profile dir> <page url> <out.png>
@@ -35,6 +36,13 @@
 // when its own GET /api/theme is answered, which can be after the first
 // state frame. So this helper reads the demo core's choice itself and
 // captures only once the page's root element shows it (shownTheme).
+// SHOTS-TEST-GUARD: a page file (.js, .css) that did not load leaves a page
+// that can never get a frame, or an unstyled one, so it is named and ends
+// the run at once (missingFiles); only when Windows ran out of loopback
+// sockets (NO_SOCKETS, the dash_console.mjs and play_fit.mjs rule) is the
+// page loaded once more. --also takes further shots of the same loaded
+// page (another tab, size and file) in the same browser. --deadline-ms can
+// only shorten the watchdog.
 // Before any browser starts, every check below must pass, in this order:
 //   1. no network: the url is plain http to exactly 127.0.0.1 with an
 //      explicit port that is not the core port or the dev port (both read
@@ -82,19 +90,32 @@ const CI = process.env.AL_CI === "1";
 // one loopback GET (core or DevTools); decision 0080 widens it 3x in CI,
 // where a cold headless browser can take over 5 s to list its targets
 const GET_MS = CI ? 15000 : 5000;
-// REL-CI-RELEASE-FLAKES (decision 0080): how long a dashboard shot keeps
-// polling for its first shot-clock state frame after the settle wait. 0
-// locally (one check, unchanged); under AL_CI 45 s, since a slow runner's
-// page can still be on its first /api/state read. TEST-SHOTS-CI-FLAKE: 3x
-// the 15 s that gave up on a release runner; inside the CI watchdog below.
-export function frameWaitMs(ci = CI) {
-  return ci ? 45000 : 0;
+// The page load, first shot-clock state frame included, 3x under AL_CI. The
+// frame is waited for as part of the load, never guessed from a fixed time.
+export function loadWaitMs(ci = CI) {
+  return ci ? 45000 : 15000;
 }
+// decision 0080: Windows ran out of loopback sockets, the one load error a
+// page is loaded once more for
+export const NO_SOCKETS = "net::ERR_NO_BUFFER_SPACE";
 
 // CI-RED-V39: how long a dashboard shot waits for the page to show the demo
 // core's Theme choice; it ends as soon as it shows. 3x under AL_CI.
 export function themeWaitMs(ci = CI) {
   return ci ? 45000 : 15000;
+}
+
+/** The run's watchdog: 60 s, 180 s under AL_CI, or a shorter deadline. */
+export function watchdogMs(deadlineMs, ci = CI) {
+  return Math.min(ci ? 180000 : 60000, deadlineMs || Infinity);
+}
+
+/** "/web/app.js: <error>" when a browser log entry says a script or a
+    stylesheet of the page did not load, else null. */
+export function missingFile(entry) {
+  if (!entry || entry.source !== "network" || entry.level !== "error") { return null; }
+  const file = /^https?:\/\/[^/]+(\/[^?#]*\.(?:css|js))(?:[?#]|$)/.exec(entry.url || "");
+  return file ? `${file[1]}: ${entry.text}` : null;
 }
 
 /** The data-theme value web/theme.js sets for a stored choice: "dark",
@@ -312,10 +333,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function parseArgs(argv) {
   const opts = { width: 1440, height: 900, scheme: "dark", waitMs: 800, plan: false,
-    tab: null, core: null };
+    tab: null, core: null, also: [], deadlineMs: 0 };
   const pos = [];
   for (const a of argv) {
-    const m = /^--(width|height|scheme|wait-ms|tab|core)=(.*)$/.exec(a);
+    const m = /^--(width|height|scheme|wait-ms|tab|core|also|deadline-ms)=(.*)$/.exec(a);
     if (a === "--plan") { opts.plan = true; }
     else if (m) {
       if (m[1] === "scheme") {
@@ -327,6 +348,15 @@ function parseArgs(argv) {
       } else if (m[1] === "core") {
         if (!m[2]) { refuse("--core needs a demo core url"); }
         opts.core = m[2];
+      } else if (m[1] === "also") {
+        const s = /^([a-z]+),(\d{3,4})x(\d{3,4}),(.+)$/.exec(m[2]);
+        if (!s || !TABS.includes(s[1])) { refuse("--also is <tab>,<width>x<height>,<out.png>"); }
+        const [width, height] = [Number(s[2]), Number(s[3])];
+        if ([width, height].some((n) => n < 200 || n > 4000)) { refuse("--also size out of range"); }
+        opts.also.push({ tab: s[1], width, height, out: s[4] });
+      } else if (m[1] === "deadline-ms") {
+        opts.deadlineMs = Number(m[2]);
+        if (!Number.isInteger(opts.deadlineMs) || opts.deadlineMs < 1) { refuse("--deadline-ms out of range"); }
       } else {
         const n = Number(m[2]);
         const [lo, hi] = m[1] === "wait-ms" ? [0, 10000] : [200, 4000];
@@ -338,6 +368,7 @@ function parseArgs(argv) {
   }
   if (pos.length !== 4) { refuse("usage: capture.mjs [--plan] <browser> <profile dir> <page url> <out.png>"); }
   [opts.browser, opts.profile, opts.url, opts.out] = pos;
+  if (opts.also.length && !opts.tab) { refuse("--also goes only with --tab"); }
   return opts;
 }
 
@@ -416,13 +447,15 @@ export function replayScript(state) {
     page loads, passes every state answer (the GET /api/state body and
     each "state" frame) through shotFrame, so the demo log's days-old lines
     do not show the quiet-log banner. window.__alShotFrames counts the
-    frames passed. Nothing else is changed; no request is added. */
+    frames passed, __alShotBusy the page's reads still out. Nothing else is changed; no request is added. */
 export function dashReplayScript() {
   return `(function () {
   "use strict";
   var SHOT_ZONE_S = ${SHOT_ZONE_S};
   var shotFrame = ${shotFrame.toString()};
   window.__alShotFrames = 0;
+  window.__alShotBusy = 0;
+  function read() { window.__alShotBusy -= 1; }
   function fix(text) {
     var f;
     try { f = shotFrame(JSON.parse(text)); } catch (e) { return text; }
@@ -453,6 +486,8 @@ export function dashReplayScript() {
     window.fetch = function (input, init) {
       var url = typeof input === "string" ? input : String((input && input.url) || "");
       var p = nativeFetch.call(window, input, init);
+      window.__alShotBusy += 1;
+      p.then(read, read);
       if (!STATE.test(url)) { return p; }
       return p.then(function (r) {
         if (!r.ok) { return r; }
@@ -485,8 +520,11 @@ async function capture(opts, target) {
     await new Promise((r, j) => { ws.addEventListener("open", r); ws.addEventListener("error", j); });
     let seq = 0;
     const pending = new Map();
+    let missing = []; // the current load's page files that did not load
     ws.addEventListener("message", (e) => {
       const m = JSON.parse(e.data);
+      const lost = m.method === "Log.entryAdded" ? missingFile(m.params.entry) : null;
+      if (lost) { missing.push(lost); }
       if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
     });
     const send = (method, params = {}) => new Promise((r) => {
@@ -496,9 +534,11 @@ async function capture(opts, target) {
       const r = await send("Runtime.evaluate", { expression, returnByValue: true });
       return r.result && r.result.result ? r.result.result.value : undefined;
     };
+    const size = (s) => send("Emulation.setDeviceMetricsOverride",
+      { width: s.width, height: s.height, deviceScaleFactor: 1, mobile: false });
     await send("Page.enable");
-    await send("Emulation.setDeviceMetricsOverride",
-      { width: opts.width, height: opts.height, deviceScaleFactor: 1, mobile: false });
+    await send("Log.enable");
+    await size(opts);
     await send("Emulation.setEmulatedMedia",
       { features: [{ name: "prefers-color-scheme", value: opts.scheme }] });
     if (want.overlay) {
@@ -510,72 +550,101 @@ async function capture(opts, target) {
       // the dashboard's own feed, on the overlay shot's fixed clock
       await send("Page.addScriptToEvaluateOnNewDocument", { source: dashReplayScript() });
     }
-    await send("Page.navigate", { url: want.href });
-    let ready = false;
-    for (let i = 0; i < (CI ? 450 : 150) && !ready; i++) {
-      await sleep(100);
-      ready = (await evaluate("document.readyState")) === "complete";
-    }
-    if (!ready) { throw new Error("the page never finished loading"); }
-    const tabShown = opts.tab ? `(function () {
-        var b = document.getElementById("tab-" + ${JSON.stringify(opts.tab)});
-        return !!b && b.getAttribute("aria-selected") === "true";
-      })()` : "true";
-    if (opts.tab) {
-      // the tab comes from the frozen TABS list; AshLight's own tab code shows it
-      await evaluate(`window.ALTabs && window.ALTabs.show(document, ${JSON.stringify(opts.tab)}, false)`);
+    const painted = async (maxMs) => {
+      const until = Date.now() + maxMs;
+      do {
+        await send("Runtime.evaluate", { awaitPromise: true, expression: `new Promise(function (r) {
+          requestAnimationFrame(function () { requestAnimationFrame(function () { r(0); }); }); })` });
+      } while ((await evaluate("window.__alShotBusy")) > 0 && Date.now() < until);
+    };
+    // one shot of the loaded page
+    const one = async (shot) => {
+      if (shot !== opts) { await size(shot); }
+      const tabShown = shot.tab ? `(function () {
+          var b = document.getElementById("tab-" + ${JSON.stringify(shot.tab)});
+          return !!b && b.getAttribute("aria-selected") === "true";
+        })()` : "true";
+      if (shot.tab) {
+        // the tab comes from the frozen TABS list; AshLight's own tab code shows it
+        await evaluate(`window.ALTabs && window.ALTabs.show(document, ${JSON.stringify(shot.tab)}, false)`);
+        if ((await evaluate(tabShown)) !== true) {
+          throw new Error(`the ${shot.tab} tab could not be shown`);
+        }
+      }
+      // the first shot waits for the page's late reads; a later one is ready
+      // once its two paints are done and no read it started is still out
+      if (shot === opts) { await sleep(opts.waitMs); } else { await painted(opts.waitMs); }
+      // the page is still AshLight's own page (the demo core page, or the
+      // overlay file page) and the demo core still holds
+      const where = await evaluate(
+        "({o: location.origin, h: location.href, t: document.contentType})");
+      const home = !!where && (want.overlay ? isOverlayUrl(where.h) : where.o === target.origin);
+      if (!home || where.t !== "text/html") {
+        refuse("the browser left AshLight's page; nothing captured");
+      }
       if ((await evaluate(tabShown)) !== true) {
-        throw new Error(`the ${opts.tab} tab could not be shown`);
+        throw new Error(`the ${shot.tab} tab is no longer shown`);
       }
-    }
-    await sleep(opts.waitMs);
-    // the page is still AshLight's own page (the demo core page, or the
-    // overlay file page) and the demo core still holds
-    const where = await evaluate(
-      "({o: location.origin, h: location.href, t: document.contentType})");
-    const home = !!where && (want.overlay ? isOverlayUrl(where.h) : where.o === target.origin);
-    if (!home || where.t !== "text/html") {
-      refuse("the browser left AshLight's page; nothing captured");
-    }
-    if ((await evaluate(tabShown)) !== true) {
-      throw new Error(`the ${opts.tab} tab is no longer shown`);
-    }
-    if (!want.overlay) {
-      const theme = shownTheme(await getJson(target.port, "/api/theme",
-        { "X-AL-Token": target.token }));
-      const shows = () => evaluate('document.documentElement.getAttribute("data-theme")');
-      const until = Date.now() + themeWaitMs();
-      let now = await shows();
-      while (now !== theme && Date.now() < until) {
-        await sleep(100);
-        now = await shows();
+      if (!want.overlay) {
+        const theme = shownTheme(await getJson(target.port, "/api/theme",
+          { "X-AL-Token": target.token }));
+        const shows = () => evaluate('document.documentElement.getAttribute("data-theme")');
+        const until = Date.now() + themeWaitMs();
+        let now = await shows();
+        while (now !== theme && Date.now() < until) {
+          await sleep(100);
+          now = await shows();
+        }
+        if (now !== theme) {
+          throw new Error(`the page never showed the core's theme (${theme}, shows ${now})`);
+        }
       }
-      if (now !== theme) {
-        throw new Error(`the page never showed the core's theme (${theme}, shows ${now})`);
+      const frames = want.overlay ? null : await evaluate("window.__alShotFrames");
+      if (!want.overlay && !(frames > 0)) {
+        throw new Error("the dashboard got no state frame on the shot clock");
       }
-    }
-    let frames = want.overlay ? null : await evaluate("window.__alShotFrames");
-    if (!want.overlay) {
-      const until = Date.now() + frameWaitMs();
-      while (!(frames > 0) && Date.now() < until) {
-        await sleep(100);
-        frames = await evaluate("window.__alShotFrames");
+      await checkDemoCore(target);
+      // the one capture call of the repo: AshLight's own page, demo core, headless
+      const answer = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
+      const data = answer.result && answer.result.data;
+      if (typeof data !== "string" || !data) { throw new Error("the browser returned no image"); }
+      const png = Buffer.from(data, "base64");
+      if (png.length < 24 || png.toString("latin1", 1, 4) !== "PNG") { throw new Error("not a PNG"); }
+      fs.writeFileSync(shot.outAbs, png);
+      const done = { out: shot.outAbs, bytes: png.length,
+        width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+      if (!want.overlay) { done.frames = frames; }
+      return done;
+    };
+    // one load: ready once the page is complete and (the dashboard) its
+    // first state frame went through the shot clock
+    const open = (url) => send("Page.navigate", { url });
+    const load = async () => {
+      missing = [];
+      await open(want.href);
+      const until = Date.now() + loadWaitMs();
+      let complete = false;
+      while (Date.now() < until && !missing.length) {
+        await sleep(50);
+        complete = (await evaluate("document.readyState")) === "complete";
+        if (complete && (want.overlay || (await evaluate("window.__alShotFrames")) > 0)) { break; }
       }
+      return complete;
+    };
+    let complete = await load();
+    if (missing.length && missing.every((f) => f.includes(NO_SOCKETS))) {
+      await sleep(1000); // let closed sockets go
+      await open("about:blank");
+      complete = await load();
     }
-    if (!want.overlay && !(frames > 0)) {
-      throw new Error("the dashboard got no state frame on the shot clock");
+    if (missing.length) { throw new Error(`the page did not load ${missing.join("; ")}`); }
+    if (!complete) { throw new Error("the page never finished loading"); }
+    const shots = [];
+    for (const shot of [opts, ...opts.also]) {
+      shots.push(await one(shot));
     }
-    await checkDemoCore(target);
-    // the one capture call of the repo: AshLight's own page, demo core, headless
-    const shot = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
-    const data = shot.result && shot.result.data;
-    if (typeof data !== "string" || !data) { throw new Error("the browser returned no image"); }
-    const png = Buffer.from(data, "base64");
-    if (png.length < 24 || png.toString("latin1", 1, 4) !== "PNG") { throw new Error("not a PNG"); }
-    fs.writeFileSync(opts.outAbs, png);
-    const done = { ok: true, out: opts.outAbs, bytes: png.length,
-      width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
-    if (!want.overlay) { done.frames = frames; }
+    const done = { ok: true, ...shots[0] };
+    if (opts.also.length) { done.shots = shots; }
     return done;
   } finally {
     try { if (ws) { ws.close(); } } catch { /* closing */ }
@@ -591,7 +660,7 @@ export async function main(argv) {
   try {
     opts = parseArgs(argv);
     ({ target, page } = checkTarget(opts, readPorts()));
-    opts.outAbs = checkOut(opts.out);
+    for (const shot of [opts, ...opts.also]) { shot.outAbs = checkOut(shot.out); }
     opts.profile = checkProfile(opts.profile);
     let st;
     try { st = fs.statSync(opts.browser); } catch { st = null; }
@@ -608,12 +677,12 @@ export async function main(argv) {
       tab: opts.tab, out: opts.outAbs } });
     return 0;
   }
+  const limit = watchdogMs(opts.deadlineMs);
   const watchdog = setTimeout(() => {
-    say({ error: "watchdog" });
+    say({ error: `watchdog: not done in ${Math.round(limit / 1000)} s` });
     if (browserChild) { browserChild.kill(); }
     process.exit(4);
-  },
-    CI ? 180000 : 60000);
+  }, limit);
   try {
     opts.page = page;
     say(await capture(opts, target));

@@ -21,6 +21,9 @@
   Theme choice set to its scheme (POST /api/theme, read back); a core that
   does not take it fails the render; every committed light shot differs
   from its dark twin;
+- SHOTS-TEST-GUARD: one browser and one page load take a scheme's dashboard
+  shots; a stalled capture ends inside RENDER_S, below pytest's hang guard,
+  by name and with no process left;
 - TEST-SHOTS-CI-FLAKE: render's bound on one helper run is 3x under AL_CI=1
   and unchanged without it (decision 0080);
 - with node and a browser present, one real render from a real demo core.
@@ -31,6 +34,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -40,7 +44,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
 
 import shots  # noqa: E402
-from server.al import demo, hello, ports  # noqa: E402
+from server.al import demo, hello, keepalive, ports  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "demo"
 TOKEN = "s" * 48
@@ -103,17 +107,27 @@ class FakeChild:
         return 0
 
 
+def _answer(cmd, frames=2):
+    """The helper's answer: every image of cmd written, and each dashboard
+    shot with its count of state frames on the shot clock (None: no count)."""
+    outs = [cmd[5]] + [c.split(",", 2)[2] for c in cmd if c.startswith("--also=")]
+    rows = []
+    for png in outs:
+        Path(png).write_bytes(PNG)
+        rows.append({"out": png})
+        if any(c.startswith("--tab=") for c in cmd) and frames is not None:
+            rows[-1]["frames"] = frames
+    return 0, {"ok": True, **rows[0], **({"shots": rows} if len(rows) > 1 else {})}
+
+
 class Capture:
     def __init__(self):
         self.cmds = []
 
-    def __call__(self, cmd, root):
+    def __call__(self, cmd, root, left_s):
+        assert 0 < left_s <= shots.RENDER_S
         self.cmds.append(cmd)
-        Path(cmd[5]).write_bytes(PNG)
-        doc = {"ok": True, "out": cmd[5]}
-        if any(c.startswith("--tab=") for c in cmd):
-            doc["frames"] = 2  # the dashboard's feed on the shot clock
-        return 0, doc
+        return _answer(cmd)
 
 
 @pytest.fixture
@@ -280,7 +294,7 @@ def test_render_refuses_a_listener_that_fails_the_hello_proof(tmp_path, fake_wor
 
 
 def test_render_stops_on_a_helper_refusal_and_writes_no_manifest(tmp_path, fake_world):
-    def refusing(cmd, root):
+    def refusing(cmd, root, left_s):
         return 2, {"refused": "not a demo core"}
     out = tmp_path / "o"
     children = []
@@ -309,17 +323,27 @@ def test_render_leaves_the_live_runtime_folder_untouched(tmp_path, fake_world):
 
 def test_the_browser_command_is_the_helpers_headless_set(tmp_path, fake_world):
     rc, cap, _ = _render(tmp_path / "o")
-    assert rc == 0 and len(cap.cmds) == len(shots.SHOTS)
+    batches = shots.batches()
+    assert rc == 0 and len(cap.cmds) == len(batches) == 4
+    # SHOTS-TEST-GUARD: every shot once, a scheme's dashboard shots together
+    assert sorted(s["file"] for b in batches for s in b) == sorted(
+        s["file"] for s in shots.SHOTS)
+    assert [len(b) for b in batches] == [8, 8, 1, 1]
+    assert all(len({(s["page"], s["scheme"]) for s in b}) == 1 for b in batches)
     helper = (ROOT / shots.HELPER).read_text(encoding="utf-8")
     flags = helper[helper.index("BROWSER_FLAGS = Object.freeze(["):]
     flags = flags[:flags.index("]);")]
     assert '"--headless=new"' in flags and '"--disable-gpu"' in flags
     assert '"--remote-debugging-port=0"' in flags
     overlay = (ROOT / shots.OVERLAY_PAGE).resolve().as_uri()
-    for cmd, shot in zip(cap.cmds, shots.SHOTS):
+    for cmd, batch in zip(cap.cmds, batches):
+        shot = batch[0]
         assert cmd[0] == "node" and Path(cmd[1]) == ROOT / shots.HELPER
         assert cmd[2] == "browser.exe"
-        opts = [c for c in cmd if c.startswith("--")]
+        opts = [c for c in cmd if c.startswith("--") and not c.startswith("--also=")]
+        assert [c for c in cmd if c.startswith("--also=")] == [
+            f"--also={s['tab']},{s['width']}x{s['height']},{tmp_path / 'o' / s['file']}"
+            for s in batch[1:]]
         last = "--core" if shot["page"] == shots.OVERLAY_PAGE else "--tab"
         assert [o.split("=")[0] for o in opts] == ["--width", "--height", "--scheme", last]
         assert "--plan" not in cmd and not any("headless" in c for c in cmd)
@@ -344,12 +368,12 @@ def test_a_dashboard_shot_not_on_the_shot_clock_fails_with_no_manifest(
     # SHOTS-DASH-FIXED-CLOCK: a dashboard capture must report its state
     # frames replayed through shotFrame, else the shot could show the
     # quiet-log banner of the fixture's days-old lines
-    def no_replay(cmd, root):
-        Path(cmd[5]).write_bytes(PNG)
-        doc = {"ok": True, "out": cmd[5]}
+    def no_replay(cmd, root, left_s):
+        code, doc = _answer(cmd)
+        doc["shots"][-1].pop("frames")  # one shot of the batch is enough
         if frames is not None:
-            doc["frames"] = frames
-        return 0, doc
+            doc["shots"][-1]["frames"] = frames
+        return code, doc
 
     out = tmp_path / "o"
     rc, _, said = _render(out, capture=no_replay)
@@ -362,12 +386,10 @@ def test_every_dashboard_shot_is_replayed_and_the_overlay_needs_no_count(
         tmp_path, fake_world):
     seen = []
 
-    def counting(cmd, root):
-        Path(cmd[5]).write_bytes(PNG)
-        tab = any(c.startswith("--tab=") for c in cmd)
-        seen.append(tab)
-        return 0, ({"ok": True, "out": cmd[5], "frames": 1} if tab
-                   else {"ok": True, "out": cmd[5]})
+    def counting(cmd, root, left_s):
+        code, doc = _answer(cmd, frames=1)
+        seen.extend("frames" in row for row in doc.get("shots", [doc]))
+        return code, doc
 
     rc, _, said = _render(tmp_path / "o", capture=counting)
     assert rc == 0, said
@@ -389,11 +411,17 @@ def test_the_capture_wait_is_3x_only_under_al_ci(tmp_path, monkeypatch, ci, fact
         monkeypatch.setenv("AL_CI", ci)
     seen = []
 
-    def fake_run(cmd, **kw):
-        seen.append(kw["timeout"])
-        return subprocess.CompletedProcess(cmd, 0, '{"ok": true}\n', "")
+    class FakePopen:
+        returncode = 0
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+        def __init__(self, cmd, **kw):
+            pass
+
+        def communicate(self, timeout):
+            seen.append(timeout)
+            return '{"ok": true}\n', None
+
+    monkeypatch.setattr(subprocess, "Popen", FakePopen)
     assert shots.run_capture(["node"], tmp_path) == (0, {"ok": True})
     assert seen == [90.0 * factor]
 
@@ -403,13 +431,58 @@ def test_the_helper_ends_itself_before_render_kills_it(monkeypatch):
     # first-frame wait fits inside the watchdog, so a slow run ends with the
     # helper's own reason
     text = (ROOT / shots.HELPER).read_text(encoding="utf-8")
-    dog = re.search(r"CI \? (\d+) : (\d+)\);\s+try \{", text)
-    wait = re.search(r"return ci \? (\d+) : (\d+);", text)
+    dog = re.search(r"Math\.min\(ci \? (\d+) : (\d+), deadlineMs", text)
+    wait = re.search(r"function loadWaitMs\(ci = CI\) \{\s+return ci \? (\d+) : (\d+);", text)
     assert dog and wait
     for ci, group in (("1", 1), ("", 2)):
         monkeypatch.setenv("AL_CI", ci)
         watchdog_ms = int(dog.group(group))
         assert int(wait.group(group)) < watchdog_ms < shots.capture_s() * 1000
+
+
+# ------------------------------------------------------------ one deadline
+
+STALL = """
+import pathlib, subprocess, sys, time
+kid = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+pathlib.Path(sys.argv[1]).write_text(str(kid.pid))
+time.sleep(60)
+"""
+
+
+def test_a_stalled_capture_fails_by_name_and_leaves_no_process(tmp_path, fake_world,
+                                                               monkeypatch):
+    # SHOTS-TEST-GUARD: the whole render, its stop included, ends before
+    # pytest's hang guard kills the worker
+    guard = int(re.search(r"^faulthandler_timeout = (\d+)",
+                          (ROOT / "pytest.ini").read_text(encoding="ascii"), re.M).group(1))
+    assert shots.RENDER_S + shots.KILL_GRACE_S + shots.STOP_S < guard
+    monkeypatch.setattr(shots, "RENDER_S", 2.0)
+    monkeypatch.setattr(shots, "KILL_GRACE_S", 0.5)
+    note, cmds = tmp_path / "kid.txt", []
+
+    def stalled(cmd, root, left_s):
+        cmds.append(cmd)
+        return shots.run_capture([sys.executable, "-c", STALL, str(note)], root, left_s)
+
+    t0 = time.monotonic()
+    rc, _, said = _render(tmp_path / "o", capture=stalled)
+    assert rc == shots.FAILED and "still running after" in said[-1], said
+    assert time.monotonic() - t0 < 15 and len(cmds) == 1
+    assert FakeChild.last.stopped
+    assert not (tmp_path / "o" / shots.MANIFEST).exists()
+    kid = int(note.read_text())
+    end = time.monotonic() + 5
+    while keepalive.pid_alive(kid) and time.monotonic() < end:
+        time.sleep(0.05)
+    assert not keepalive.pid_alive(kid)
+
+
+def test_no_capture_starts_after_the_deadline(tmp_path, fake_world, monkeypatch):
+    monkeypatch.setattr(shots, "RENDER_S", 0.0)
+    rc, cap, said = _render(tmp_path / "o")
+    assert rc == shots.FAILED and cap.cmds == []
+    assert "no time left for play-dark-1440.png and 7 more" in said[-1]
 
 
 # ------------------------------------------------------------ light theme
@@ -420,13 +493,12 @@ def test_each_dashboard_shot_is_taken_under_its_own_theme(tmp_path, fake_world):
     # the demo core's Theme choice to the shot's scheme before each capture
     seen = []
 
-    def themed(cmd, root):
-        Path(cmd[5]).write_bytes(PNG)
+    def themed(cmd, root, left_s):
+        code, doc = _answer(cmd)
         scheme = [c for c in cmd if c.startswith("--scheme=")][0].split("=", 1)[1]
         if any(c.startswith("--tab=") for c in cmd):
-            seen.append((scheme, FakeChild.last.theme))
-            return 0, {"ok": True, "out": cmd[5], "frames": 1}
-        return 0, {"ok": True, "out": cmd[5]}
+            seen.extend([(scheme, FakeChild.last.theme)] * len(doc["shots"]))
+        return code, doc
 
     rc, _, said = _render(tmp_path / "o", capture=themed)
     assert rc == 0, said

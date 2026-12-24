@@ -39,11 +39,11 @@ URL_RE = re.compile(r"http://127\.0\.0\.1:(\d+)/#token=([0-9A-Za-z_\-]+)")
 SCRATCH_RE = re.compile(r"^demo mode: fixture .+; scratch (.+)$")
 
 
-def run_helper(args, preload=None, timeout=60):
+def run_helper(args, preload=None, timeout=60, helper=HELPER):
     cmd = [NODE]
     if preload:
         cmd.append(f"--import={preload}")
-    cmd += [str(HELPER), *args]
+    cmd += [str(helper), *args]
     r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=ci_scale(timeout),
                        creationflags=NO_WINDOW)
@@ -61,28 +61,38 @@ def _child_env(sidecar):
     return env
 
 
-# CI-RED-V39: the same entry point with the page's GET /api/theme answered
-# late (argv 1, seconds), as on a slow runner. Only a browser's read waits
-# (its User-Agent says Mozilla); the capture helper's own read does not.
-SLOW_THEME = """
-import sys, time
+# CI-RED-V39, SHOTS-TEST-GUARD: the same entry point with faults of a slow or
+# socket-starved runner (argv 1, JSON): "delay" {route: seconds} answers a
+# browser's read late (its User-Agent says Mozilla; the capture helper's own
+# read does not wait); "drop" {file under web/: n} answers 503 n times.
+FAULTY = """
+import json, sys, time
 from server.al import __main__, http
-delay = float(sys.argv.pop(1))
-real = http.GET_ROUTES["/api/theme"]
-def late(handler, *args):
-    if "Mozilla" in (handler.headers.get("User-Agent") or ""):
-        time.sleep(delay)
-    return real(handler, *args)
-http.GET_ROUTES["/api/theme"] = late
+faults = json.loads(sys.argv.pop(1))
+def late(real, delay):
+    def route(handler, *args):
+        if "Mozilla" in (handler.headers.get("User-Agent") or ""):
+            time.sleep(delay)
+        return real(handler, *args)
+    return route
+for path, delay in faults.get("delay", {}).items():
+    http.GET_ROUTES[path] = late(http.GET_ROUTES[path], delay)
+left, real_static = faults.get("drop", {}), http.Handler._static
+def static(handler, rel):
+    if left.get(rel, 0) > 0:
+        left[rel] -= 1
+        return handler._send(503, b"", http.TYPES["." + rel.rsplit(".", 1)[1]])
+    return real_static(handler, rel)
+http.Handler._static = static
 sys.exit(__main__.main(sys.argv[1:]))
 """
 
 
 @contextlib.contextmanager
-def run_demo_core(tmp_path, theme_delay_s=0):
+def run_demo_core(tmp_path, faults=None):
     """A real `python -m server.al --demo <fixture> --port 0` process:
-    (port, token). theme_delay_s > 0 runs it through SLOW_THEME."""
-    entry = ["-c", SLOW_THEME, str(theme_delay_s)] if theme_delay_s else ["-m", "server.al"]
+    (port, token). faults (a dict) runs it through FAULTY."""
+    entry = ["-c", FAULTY, json.dumps(faults)] if faults else ["-m", "server.al"]
     proc = subprocess.Popen(
         [sys.executable, *entry, "--demo", str(FIXTURE), "--port", "0"],
         cwd=str(ROOT), env=_child_env(tmp_path / "sidecar"), stdin=subprocess.DEVNULL,

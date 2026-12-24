@@ -352,7 +352,7 @@ def test_capture_waits_for_a_theme_answer_later_than_the_settle_wait(tmp_path):
     browser = find_browser()
     if not browser:
         pytest.skip("headless Chrome / Edge not found")
-    with run_demo_core(tmp_path, theme_delay_s=4) as (port, token):
+    with run_demo_core(tmp_path, {"delay": {"/api/theme": 4}}) as (port, token):
         status, body = _req(port, "POST", "/api/theme", {"theme": "light"}, token=token)
         assert status == 200, body
         _w, _h, rows = _capture(browser, tmp_path, "late", port, token)
