@@ -11,6 +11,7 @@ PoB GUI reference or the cached tree export is absent."""
 import copy
 import json
 import math
+import os
 
 import pytest
 
@@ -168,6 +169,7 @@ def test_live_every_stage_uses_its_act_settings_and_fitting_supports(warm_bridge
                 assert raw["FireResist"] == 0 and 0 <= raw["Spirit"] - spirit <= 1, (where, raw)
             left = calc.raw(kindler._Xml(xml), ["SpiritUnreserved"])["SpiritUnreserved"]
             assert left >= 0, (where, left)
+            _dps(calc, xml)  # loaded already: the support check reads it again
 
 
 @LIVE_CALC
@@ -190,8 +192,8 @@ def test_live_a_support_swap_does_not_lower_the_skill_it_serves(warm_bridge):
                     old = copy.deepcopy(t)
                     old["stages"][si]["skills"][vi]["supports"][at.index(g["name"])] = \
                         known[g["for"]]
-                    new_dps, old_dps = (kindler.score_xml(calc, kindler.compose_xml(
-                        x, si, vi, ids))["dps"] for x in (t, old))
+                    new_dps, old_dps = (_dps(calc, kindler.compose_xml(x, si, vi, ids))
+                                        for x in (t, old))
                     assert new_dps >= old_dps, (t["id"], st["id"], sk["gem"]["name"], g)
             known.update({s["name"]: s for sk in st["skills"] for s in sk["supports"]})
 
@@ -200,38 +202,153 @@ def test_live_a_support_swap_does_not_lower_the_skill_it_serves(warm_bridge):
 # without that stays by decision; each names its ROADMAP row. Meat Shield I
 # makes minions deal and take 35 percent less damage; the score has no
 # minion life in it (row KINDLER-MEAT-SHIELD).
-SUPPORT_PARTS = 3
 SUPPORT_EXCEPTIONS = {
     ("witch_skeletons", stage, "Skeletal Arsonist", "Meat Shield I")
     for stage in ("act1", "act2", "act3", "act4", "interludes", "maps", "endgame")}
+# {template: {(skill, support): stage}}: the stage where the full sweep of
+# 2026-12-24 found the support's smallest gain; on a tie, a stage another
+# support of the skill uses too (fewer builds to load), then the last one.
+# The default run scores each support there; AL_KINDLER_LIVE=1 also runs
+# every stage (decision 0081 says when).
+SUPPORT_STAGE = {
+    "warrior_mace_slam": {
+        ("Boneshatter", "Brutality I"): "act3",
+        ("Boneshatter", "Stun I"): "endgame",
+        ("Boneshatter", "Close Combat I"): "endgame",
+        ("Boneshatter", "Execute I"): "endgame",
+        ("Rolling Slam", "Concentrated Area"): "act1",
+        ("Earthquake", "Concentrated Area"): "endgame",
+        ("Earthquake", "Aftershock I"): "endgame",
+        ("Earthquake", "Enduring Impact I"): "endgame",
+        ("Earthquake", "Fist of War I"): "endgame",
+    },
+    "sorceress_spark": {
+        ("Spark", "Pierce I"): "endgame",
+        ("Spark", "Elemental Penetration"): "endgame",
+        ("Spark", "Lightning Attunement"): "maps",
+        ("Arc", "Chain I"): "endgame",
+        ("Arc", "Rapid Casting I"): "endgame",
+        ("Arc", "Arcane Surge"): "endgame",
+        ("Arc", "Overamplification"): "endgame",
+        ("Orb of Storms", "Controlled Destruction"): "interludes",
+    },
+    "witch_skeletons": {
+        ("Unearth", "Concentrated Area"): "act1",
+        ("Skeletal Arsonist", "Meat Shield I"): "act2",
+        ("Skeletal Arsonist", "Elemental Army"): "endgame",
+        ("Skeletal Arsonist", "Infernal Legion I"): "endgame",
+        ("Skeletal Sniper", "Rapid Attacks I"): "act4",
+        ("Skeletal Sniper", "Heavy Projectiles I"): "act2",
+        ("Skeletal Sniper", "Feeding Frenzy I"): "act4",
+        ("Skeletal Sniper", "Hulking Minions"): "act3",
+        ("Skeletal Sniper", "Minion Mastery"): "interludes",
+        ("Skeletal Sniper", "Crazed Minions"): "endgame",
+        ("Skeletal Frost Mage", "Muster"): "act3",
+        ("Skeletal Frost Mage", "Bidding I"): "endgame",
+    },
+    "ranger_lightning_arrow": {
+        ("Lightning Arrow", "Pierce I"): "endgame",
+        ("Lightning Arrow", "Elemental Penetration"): "endgame",
+        ("Lightning Arrow", "Lightning Attunement"): "maps",
+        ("Lightning Rod", "Concentrated Area"): "act1",
+        ("Rain of Arrows", "Concentrated Area"): "act2",
+        ("Rain of Arrows", "Rapid Attacks I"): "act2",
+        ("Tornado Shot", "Concentrated Area"): "maps",
+        ("Tornado Shot", "Rapid Attacks I"): "maps",
+        ("Tornado Shot", "Projectile Acceleration"): "maps",
+        ("Tornado Shot", "Elemental Focus"): "maps",
+    },
+}
+SUPPORT_CASES = sorted({(tid, skill) for tid, rows in SUPPORT_STAGE.items()
+                        for skill, _support in rows})
+KINDLER_SWEEP = pytest.mark.skipif(
+    os.environ.get("AL_KINDLER_LIVE") != "1",
+    reason="the sweep of every support at every stage is opt-in (AL_KINDLER_LIVE=1)")
+SWEEP_PARTS = 3
 
 
-@LIVE_CALC
-@pytest.mark.slow  # one PoB build per authored support (TEST-SLOW-BUDGET)
-@pytest.mark.parametrize("part", range(SUPPORT_PARTS))
-@pytest.mark.parametrize("tid", TEMPLATE_IDS)
-def test_live_every_support_scores_at_least_as_high_as_without_it(warm_bridge, tid, part):
-    """KINDLER-MULTISHOT-SCORE: no authored support lowers its skill's score.
-    Each part takes every SUPPORT_PARTS-th stage."""
+_SCORES = {}  # composed XML -> dps, so no test here loads one build twice
+
+
+def _dps(calc, xml):
+    if xml not in _SCORES:
+        _SCORES[xml] = kindler.score_xml(calc, xml)["dps"]
+    return _SCORES[xml]
+
+
+def _uses(t, name):
+    """{(skill, support): [stage id]} of one template, in stage order;
+    `name` reads a skill's and a support's name."""
+    out = {}
+    for st in t["stages"]:
+        for sk in st["skills"]:
+            for sup in sk["supports"]:
+                out.setdefault((name(sk), name(sup)), []).append(st["id"])
+    return out
+
+
+def _assert_no_support_lowers_its_skill(bridge, tid, wanted):
+    """`wanted(stage index, stage id, skill, support)` picks what is scored."""
     inputs = kindler.Sources().inputs()
     if inputs["tree"] is None or not inputs["view"]["templates"]:
         pytest.skip("cached tree export or template table absent")
-    calc = calcwire.make_calc(lambda: warm_bridge)
+    calc = calcwire.make_calc(lambda: bridge)
     t = next(x for x in inputs["view"]["templates"] if x["id"] == tid)
-    ids, lower = kindler.tree_ids(inputs["tree"], t), {}
-    mine = [(si, st) for si, st in enumerate(t["stages"]) if si % SUPPORT_PARTS == part]
-    for si, st in mine:
+    ids, lower, seen = kindler.tree_ids(inputs["tree"], t), {}, set()
+    for si, st in enumerate(t["stages"]):
         for vi, sk in enumerate(st["skills"]):
-            if not sk["supports"]:
+            skill = sk["gem"]["name"]
+            picked = [n for n, sup in enumerate(sk["supports"])
+                      if wanted(si, st["id"], skill, sup["name"])]
+            if not picked:
                 continue
-            have = kindler.score_xml(calc, kindler.compose_xml(t, si, vi, ids))["dps"]
-            for n, sup in enumerate(sk["supports"]):
+            have = _dps(calc, kindler.compose_xml(t, si, vi, ids))
+            for n in picked:
+                key = (tid, st["id"], skill, sk["supports"][n]["name"])
                 bare = copy.deepcopy(t)
                 del bare["stages"][si]["skills"][vi]["supports"][n]
-                without = kindler.score_xml(
-                    calc, kindler.compose_xml(bare, si, vi, ids))["dps"]
+                without = _dps(calc, kindler.compose_xml(bare, si, vi, ids))
+                seen.add(key)
+                print(*key, have, without)  # the gains, with pytest -s
                 if have < without:
-                    lower[(tid, st["id"], sk["gem"]["name"], sup["name"])] = (have, without)
-    allowed = {k for k in SUPPORT_EXCEPTIONS
-               if k[0] == tid and k[1] in {st["id"] for _si, st in mine}}
-    assert set(lower) == allowed, "\n".join(f"{k}: {v}" for k, v in sorted(lower.items()))
+                    lower[key] = (have, without)
+    assert seen
+    assert set(lower) == SUPPORT_EXCEPTIONS & seen, "\n".join(
+        f"{k}: {v}" for k, v in sorted(lower.items()))
+
+
+def test_every_authored_support_has_its_stage_in_the_live_check():
+    """No Path of Building needed: the short live check leaves no support
+    out, and each exception names a support a plan still uses."""
+    uses = {t["id"]: _uses(t, lambda x: x["name"] if isinstance(x, dict) else x)
+            for t in archetypes.load(archetypes.PATH)["templates"]}
+    assert {t: set(rows) for t, rows in SUPPORT_STAGE.items()} == {
+        t: set(rows) for t, rows in uses.items()}
+    for tid, rows in SUPPORT_STAGE.items():
+        for key, stage in rows.items():
+            assert stage in uses[tid][key], (tid, key)
+    for tid, stage, skill, support in SUPPORT_EXCEPTIONS:
+        assert stage in uses[tid][(skill, support)]
+
+
+@LIVE_CALC
+@pytest.mark.slow  # two PoB builds or fewer per authored support (TEST-SLOW-BUDGET)
+@pytest.mark.parametrize("tid, name", SUPPORT_CASES)
+def test_live_every_support_scores_at_least_as_high_as_without_it(warm_bridge, tid, name):
+    """KINDLER-MULTISHOT-SCORE: no authored support lowers its skill's score,
+    checked at the stage where it gains least."""
+    rows = SUPPORT_STAGE[tid]
+    _assert_no_support_lowers_its_skill(
+        warm_bridge, tid, lambda si, stage, skill, sup: (
+            skill == name and rows[(skill, sup)] == stage))
+
+
+@KINDLER_SWEEP
+@LIVE_CALC
+@pytest.mark.slow  # one PoB build per support and stage (TEST-SLOW-BUDGET)
+@pytest.mark.parametrize("part", range(SWEEP_PARTS))
+@pytest.mark.parametrize("tid", TEMPLATE_IDS)
+def test_live_sweep_every_support_at_every_stage(warm_bridge, tid, part):
+    """Each part takes every SWEEP_PARTS-th stage."""
+    _assert_no_support_lowers_its_skill(
+        warm_bridge, tid, lambda si, stage, skill, sup: si % SWEEP_PARTS == part)

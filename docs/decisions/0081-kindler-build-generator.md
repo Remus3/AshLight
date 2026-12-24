@@ -434,7 +434,11 @@ allows_unique; decision 0115.
   is the best one.
 - Multishot I left Spark and Lightning Arrow: it halved their one-target
   score, and groups are not measured. A live test scores every authored
-  support with and without it.
+  support with and without it, at the stage where it gains least. The sweep
+  of every stage is opt-in: run it with AL_KINDLER_LIVE=1 on
+  tests/test_kindler_live.py when a support in archetypes.json changes or
+  the Path of Building pin moves, and update SUPPORT_STAGE from the gains
+  it prints (pytest -s).
 - Left as authored: the ranger's Act 3 swap of Rain of Arrows (48 if kept)
   for Tornado Shot (10). The 48 is not comparable: Path of Building scores
   Rain of Arrows as one enemy hit every 0.12 s without a pause, whatever
