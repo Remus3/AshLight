@@ -8,10 +8,10 @@ import threading
 
 import pytest
 
+import build_source_util as bs
 import judge_fixtures as jf
 import kindler_fixtures as fx
 import srcpaths
-import test_build_source as bs
 from server.al import playview
 from server.al import state as state_mod
 from server.al.plug import buildsource as source_plug
@@ -25,10 +25,10 @@ NAME = bs.NAME
 
 
 def _core(tmp_path, cls="Warrior", calc=None, paste=False):
-    core = bs._Core(tmp_path, calc or bs.CountCalc())
+    core = bs.SourceCore(tmp_path, calc or bs.CountCalc())
     core.state.char_class = cls
     plug.attach(core)
-    core.kindler.sources = bs.FixedSources(bs._inputs())
+    core.kindler.sources = bs.FixedSources(bs.kindler_inputs())
     core.kindler_plan.sources = core.kindler.sources
     core.builds.sync()
     if paste:
@@ -47,7 +47,7 @@ def _view(core):
 
 
 def _post(core, body=None):
-    req = bs._Req(core, {} if body is None else body)
+    req = bs.FakeReq(core, {} if body is None else body)
     plug.post_starter(req, {}, None)
     return req.sent
 
@@ -108,7 +108,7 @@ def test_a_pasted_build_or_a_chosen_plan_means_no_starter(tmp_path):
 
 def test_no_tree_data_says_what_is_missing(tmp_path):
     core = _core(tmp_path)
-    core.kindler.sources._inputs = dict(bs._inputs(), tree=None, tree_version="")
+    core.kindler.sources._inputs = dict(bs.kindler_inputs(), tree=None, tree_version="")
     core.starter._inputs_at = None
     _tick(core)
     assert _view(core)["state"] == "tree"
@@ -232,7 +232,7 @@ def test_the_plans_scoring_weapon_is_no_item_to_compare_with(tmp_path):
     view = archetypes.resolve(table, tree=archetypes.tree_graph(fx.tree_doc()),
                               bases=kindler._load_bases(path))
     core = _core(tmp_path)
-    core.kindler.sources = bs.FixedSources(dict(bs._inputs(), view=view))
+    core.kindler.sources = bs.FixedSources(dict(bs.kindler_inputs(), view=view))
     _click(core)
     build = core.builds.build
     assert model.parse(build.raw_xml).equipped("Weapon 1"), "PoB still scores with it"
@@ -266,7 +266,7 @@ def test_a_relog_during_the_run_keeps_the_plan_with_its_character(tmp_path):
 
 
 def test_a_plan_is_offered_only_to_its_own_character(tmp_path):
-    core, tab = bs._core(tmp_path, paste=False)
+    core, tab = bs.source_core(tmp_path, paste=False)
     pick = core.build_source
     pick.store.note_made(tab, "Someone Else", 5)
     pick.tick(force=True)
@@ -277,7 +277,7 @@ def test_a_plan_is_offered_only_to_its_own_character(tmp_path):
 
 
 def test_an_older_plan_with_no_maker_is_offered_only_to_its_class(tmp_path):
-    core, tab = bs._core(tmp_path, paste=False)
+    core, tab = bs.source_core(tmp_path, paste=False)
     for cls, want in (("Warrior", tab), ("Titan", tab), ("Witch", None)):
         core.state.char_class = cls
         core.build_source.tick(force=True)
@@ -323,14 +323,14 @@ def test_a_login_in_doubt_shows_no_plan_and_takes_no_click(tmp_path):
     core = _core(tmp_path)
     core.state._plan_doubt = lambda: True
     assert _post(core) == (400, {"error": words.DOUBT, "reason": "doubt"})
-    code, doc = bs._post(core, {"use": "pasted"})
+    code, doc = bs.post_source(core, {"use": "pasted"})
     assert code == 400 and doc["reason"] == "doubt"
     assert core.gen_builds.view()["tabs"] == []
     line = _line(core)  # the real snapshot carries character_doubt
     assert line["switch"] == {
-        "label": "Playing Hero? Pin it.", "use": "pin", "id": "Hero",
+        "label": "Yes, pin it", "use": "pin", "id": "Hero",
         "title": "Pins Hero until you unpin it on Run. A new character needs only a level-up."}
-    assert line["row2"] == words.PIN_ROW and line["can_paste"] is False
+    assert line["row2"] == "Playing Hero? If new, level up once." and line["can_paste"] is False
     core.state._plan_doubt = lambda: False
     assert _line(core)["switch"]["use"] == "starter"
     v = playview.build_view(dict(_kin(), character_doubt=True, character="A"))
@@ -470,12 +470,12 @@ def test_every_new_line_fits_and_stands_on_the_copy_sheet():
         encoding="ascii")
     rows = [words.STARTER_OFFER, words.STARTER_TREE, words.STARTER_TREE_OFF,
             words.STARTER_FULL, words.STARTER_LATE, words.STARTER_MAKING,
-            words.STARTER_FAILED, words.WHO, words.PIN_ROW, words.WEAR, words.REPLACED, words.KINDLER_WRONG, words.KINDLER_OLD,
+            words.STARTER_FAILED, words.WHO, words.WEAR, words.REPLACED, words.KINDLER_WRONG, words.KINDLER_OLD,
             playview.BUILD_AHEAD] + list(words.NOTE_ROW.values())
     for text in rows + [words.STARTER_WAIT.format(s=55, budget=60)]:
         assert len(text) <= playview.CAP_BUILD_ROW, text
         assert text.isascii()
-    for text in rows + [words.STARTER_WAIT, words.STARTER_USE, words.STARTER_LABEL, words.PIN,
+    for text in rows + [words.STARTER_WAIT, words.STARTER_USE, words.STARTER_LABEL, words.PIN_ROW,
                         words.PIN_TITLE]:
         assert f"`{text}`" in sheet, text
     label = words.STARTER_LABEL.format(cls="Mercenary")
@@ -497,7 +497,7 @@ def test_the_route_takes_an_empty_body_only(tmp_path):
 # --- Generate on the Kindler tab ----------------------------------------------
 
 def _generate(core, tab_id):
-    req = bs._Req(core, {"id": tab_id})
+    req = bs.FakeReq(core, {"id": tab_id})
     kindler_plug.post_generate(req, {}, None)
     core.kindler.join(10)
     _tick(core)
@@ -616,7 +616,7 @@ def test_an_empty_tab_of_another_class_is_not_used_again(tmp_path):
 
 
 def test_a_plan_of_unknown_maker_waits_for_the_class(tmp_path):
-    core, tab = bs._core(tmp_path, paste=False)
+    core, tab = bs.source_core(tmp_path, paste=False)
     core.state.char_class = None
     core.build_source.tick(force=True)
     assert core.state.snapshot()["build_source"]["offer"] is None

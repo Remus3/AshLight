@@ -646,8 +646,8 @@ def build_view(snap):
         if who:
             # one click settles it when the last character is the one playing
             return {"state": state, "kit": kit, "glyph": _glyph(kit), "word": word,
-                    "row1": "", "row2": source_words.PIN_ROW, "can_paste": False,
-                    "switch": {"label": source_words.PIN.format(name=who), "use": "pin",
+                    "row1": "", "row2": source_words.PIN_ROW.format(name=who), "can_paste": False,
+                    "switch": {"label": source_words.PIN, "use": "pin",
                                "id": who, "title": source_words.PIN_TITLE.format(name=who)}}
         return {"state": state, "kit": kit, "glyph": _glyph(kit), "word": word, "row1": "",
                 "row2": source_words.WHO, "can_paste": state == "none", "switch": None}

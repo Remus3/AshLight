@@ -10,52 +10,12 @@ import os
 import pytest
 
 import kindler_fixtures as fx
-from build_source_util import CountCalc, FixedSources, kindler_inputs, post_source
+from build_source_util import (NAME, PASTED_XML, CountCalc, FixedSources, SourceCore,
+                               kindler_inputs, post_source, source_core)
 from server.al import playview
-from server.al import state as state_mod
 from server.al.plug import buildsource as plug
 from server.al.plug import progression as prog_plug
-from server.al.theorycraft import (buildsource, codec, genstore, kindler, kindlerplan,
-                                   store as build_store)
-
-NAME = "Hero"
-PASTED_XML = ('<PathOfBuilding2><Build level="90" className="Witch" '
-              'ascendClassName="Infernalist" mainSocketGroup="1"/>'
-              '<Tree activeSpec="1"><Spec title="End" nodes="1,2,3"/></Tree>'
-              '<Skills/><Items/></PathOfBuilding2>')
-
-
-class _Core:
-    def __init__(self, runtime, calc):
-        self.runtime = runtime
-        self.state = state_mod.SessionState()
-        self.state.character = NAME
-        self.state.level = 3
-        self.builds = build_store.BuildStore(build_store.default_path(runtime),
-                                             per_character=True)
-        self.builds.character_of = lambda: self.state.character
-        self.tc_calc = calc
-        self.ticks = []
-
-    def add_tick(self, name, fn=None):
-        self.ticks.append((name, fn))
-
-
-def _core(tmp_path, calc=None, generate=True, paste=True):
-    """A core with the plugs attached; a pasted build for NAME and one
-    generated Kindler tab, unless told otherwise."""
-    core = _Core(tmp_path, calc or CountCalc())
-    plug.attach(core)
-    core.kindler.sources = FixedSources(kindler_inputs())
-    core.kindler_plan.sources = core.kindler.sources
-    prog_plug.attach(core)
-    core.builds.sync()
-    if paste:
-        core.builds.load_code(codec.encode(PASTED_XML))
-    tab = core.gen_builds.add(cls="Warrior")
-    if generate:
-        core.kindler.generate(tab, wait=True)
-    return core, tab
+from server.al.theorycraft import buildsource, codec, genstore, kindler, kindlerplan
 
 
 def _pasted_bytes(core):
@@ -99,7 +59,7 @@ def test_the_summary_keeps_the_best_stage_and_variant():
 # --- the choice ------------------------------------------------------------------
 
 def test_the_pasted_build_is_in_use_by_default(tmp_path):
-    core, tab = _core(tmp_path)
+    core, tab = source_core(tmp_path)
     core.state.char_class = "Warrior"  # a plan of unknown maker needs it
     core.build_source.tick(force=True)
     view = core.state.snapshot()["build_source"]
@@ -109,7 +69,7 @@ def test_the_pasted_build_is_in_use_by_default(tmp_path):
 
 
 def test_using_the_kindler_plan_keeps_the_pasted_file(tmp_path):
-    core, tab = _core(tmp_path)
+    core, tab = source_core(tmp_path)
     before = _pasted_bytes(core)
     code, doc = post_source(core, {"use": "kindler", "id": tab})
     assert code == 200 and doc["use"] == "kindler" and doc["saved"] is True
@@ -127,7 +87,7 @@ def test_using_the_kindler_plan_keeps_the_pasted_file(tmp_path):
 
 
 def test_the_plan_stage_follows_play(tmp_path):
-    core, tab = _core(tmp_path)
+    core, tab = source_core(tmp_path)
     post_source(core, {"use": "kindler", "id": tab})
     assert core.builds.build.level == 6
     core.state.level = 12
@@ -143,10 +103,10 @@ def test_the_plan_stage_follows_play(tmp_path):
 
 
 def test_a_restart_restores_the_plan_with_no_calc_and_no_generate(tmp_path):
-    core, tab = _core(tmp_path)
+    core, tab = source_core(tmp_path)
     post_source(core, {"use": "kindler", "id": tab})
     calc = CountCalc()
-    again = _Core(tmp_path, calc)
+    again = SourceCore(tmp_path, calc)
     plug.attach(again)
     again.kindler.sources = FixedSources(kindler_inputs())
     again.builds.sync()
@@ -159,7 +119,7 @@ def test_a_restart_restores_the_plan_with_no_calc_and_no_generate(tmp_path):
 
 
 def test_a_new_paste_makes_the_pasted_build_the_one_in_use(tmp_path):
-    core, tab = _core(tmp_path)
+    core, tab = source_core(tmp_path)
     post_source(core, {"use": "kindler", "id": tab})
     core.builds.load_code(codec.encode(PASTED_XML.replace('level="90"', 'level="91"')))
     assert core.builds.build.level == 91 and core.builds.override is None
@@ -169,7 +129,7 @@ def test_a_new_paste_makes_the_pasted_build_the_one_in_use(tmp_path):
 
 
 def test_a_changed_file_wins_only_when_newer_than_the_choice(tmp_path):
-    core, tab = _core(tmp_path)
+    core, tab = source_core(tmp_path)
     post_source(core, {"use": "kindler", "id": tab})
     path = core.builds.active_path()
     at = core.build_source.store.get(NAME)["at"]
@@ -187,7 +147,7 @@ def test_a_changed_file_wins_only_when_newer_than_the_choice(tmp_path):
 
 
 def test_a_closed_tab_reads_as_the_pasted_build(tmp_path):
-    core, tab = _core(tmp_path)
+    core, tab = source_core(tmp_path)
     post_source(core, {"use": "kindler", "id": tab})
     core.gen_builds.close(tab)
     core.build_source.tick(force=True)
@@ -199,7 +159,7 @@ def test_no_tree_saves_the_choice_and_says_it_waits(tmp_path):
     """FIX-FV-KINDLER-1: with no cached passive tree (web data off) the
     choice is kept, Play keeps the pasted build, the view says why, and
     the plan applies by itself once the tree lands."""
-    core, tab = _core(tmp_path)
+    core, tab = source_core(tmp_path)
     full = kindler_inputs()
     core.kindler.sources._inputs = dict(full, tree=None, tree_version="")
     code, doc = post_source(core, {"use": "kindler", "id": tab})
@@ -269,12 +229,12 @@ def test_the_waiting_words_fit_and_match_the_pages():
                                   {"use": "pasted", "id": "k1"},
                                   {"use": "pasted", "extra": 1}])
 def test_the_route_refuses_bad_bodies(tmp_path, body):
-    core, _tab = _core(tmp_path, generate=False)
+    core, _tab = source_core(tmp_path, generate=False)
     assert post_source(core, body) == (400, {"error": plug.BAD, "reason": "bad"})
 
 
 def test_the_route_needs_a_result_and_a_character(tmp_path):
-    core, tab = _core(tmp_path, generate=False)
+    core, tab = source_core(tmp_path, generate=False)
     no_result = {"error": plug.NO_RESULT, "reason": "no_result"}
     assert post_source(core, {"use": "kindler", "id": tab}) == (400, no_result)
     assert post_source(core, {"use": "kindler", "id": "k99"}) == (400, no_result)
@@ -318,7 +278,7 @@ def test_a_refusal_carries_one_fixed_reason_word():
 
 
 def test_a_name_the_file_may_not_hold_is_a_bad_refusal(tmp_path):
-    core, tab = _core(tmp_path)
+    core, tab = source_core(tmp_path)
     long_name = "x" * (buildsource.MAX_NAME + 1)
     core.state.character = long_name
     core.builds.character = long_name
@@ -363,7 +323,7 @@ def test_the_play_build_line_names_the_source_and_one_switch():
 
 
 def test_progression_uses_the_chosen_plan_over_the_pasted_build(tmp_path):
-    core, tab = _core(tmp_path)
+    core, tab = source_core(tmp_path)
     core.progression.tick()
     assert core.progression.get()["source"] == "pob"
     post_source(core, {"use": "kindler", "id": tab})

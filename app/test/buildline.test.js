@@ -267,8 +267,8 @@ test("a login in doubt offers the pin and posts the name", async () => {
   const said = [];
   BL.wire(doc, { tabs: { say: (d, t) => said.push(t) },
     api: (m, p, b) => { calls.push([m, p, b]); return Promise.reject(new Error("HTTP 500")); } });
-  BL.paint(doc, snapWith({ state: "doubt", row2: "New character? Just level up once.",
-    switch: { label: "Playing Ashdemo? Pin it.", use: "pin", id: "Ashdemo", title: "Pins Ashdemo." } }));
+  BL.paint(doc, snapWith({ state: "doubt", row2: "Playing Ashdemo? If new, level up once.",
+    switch: { label: "Yes, pin it", use: "pin", id: "Ashdemo", title: "Pins Ashdemo." } }));
   const swap = doc.getElementById("bl-swap");
   assert.equal(doc.getElementById("bl-word").textContent, "[-] New login");
   assert.equal(swap.getAttribute("title"), "Pins Ashdemo.");

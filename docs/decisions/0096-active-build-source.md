@@ -138,11 +138,11 @@ Decision:
 5. After a login that may be another character (`character_doubt`, decision
    0092 amendment of this date) region B reads "New login" or "No build",
    with no build name and no plan button. When the log knew a character
-   before that login, one button settles it at once: "Playing <name>? Pin it." posts
-   the pin (POST /api/character, decision 0038), its tooltip says the pin
-   holds until it is freed on Run, and row 2 says "New character? Just
-   level up once.", for the pin would name the wrong one. With
-   nobody known, row 2 is "Level up once so AshLight knows you." A click on
+   before that login, one button settles it at once: row 2 asks "Playing <name>?
+   If new, level up once." and "Yes, pin it" posts the pin (POST
+   /api/character, decision 0038; its tooltip says it holds until it is
+   freed on Run). A name in the button ran out of the region at 1024 px.
+   With nobody known, row 2 is "Level up once so AshLight knows you." A click on
    any plan is refused meanwhile, or it would be filed under the last
    character's name.
 6. The name of the build in use has a row to itself beside a button: at
