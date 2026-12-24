@@ -102,6 +102,8 @@ def _on_emit(rec):
         _last[kind] = {"t": rec.get("t"), "outcome": rec.get("outcome"),
                        "ms": ms if isinstance(ms, (int, float)) and not isinstance(ms, bool)
                        else None}
+        if kind == "press":
+            _last[kind]["at"] = rec.get("at")  # the press time its card carries
 
 
 def subscribe():
@@ -207,10 +209,13 @@ def overlay_row(fact, now):
 # -- last item check
 def press_fact(core):
     """The last press record plus "verdict", the word of the item card it
-    made (None without one); press_row shows only the PRESS_VERDICTS words."""
+    made; press_row shows only the PRESS_VERDICTS words. A press publishes
+    its card before its record, so the card counts only when its press time
+    ("at") is the record's (CHECKS-PRESS-VERDICT-PAIR); else no "verdict"."""
     rec = last("press")
     card = getattr(getattr(core, "state", None), "eval", None)
-    if rec is not None and isinstance(card, dict):
+    if (rec is not None and isinstance(card, dict)
+            and rec.get("at") is not None and card.get("at") == rec["at"]):
         rec["verdict"] = eval_card_text(card).get("word")
     return rec
 

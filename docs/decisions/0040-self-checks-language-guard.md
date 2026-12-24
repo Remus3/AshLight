@@ -150,3 +150,26 @@ means no row. Core.diag_facts adds loop_tick_age_s and electron_eol, read
 only by a real core. No request, no process. Reverses if: the loop moves
 its status file or the "updated" field, the pin drops "eol", or the 2 h
 or 30 day thresholds misfire in use.
+
+## Amendment 2026-12-24 (CHECKS-PRESS-VERDICT-PAIR)
+
+Decision: the Checks "Last item check" row shows a card's verdict only when
+the card belongs to the press it reports. The `press` emit (decision 0067)
+carries `at`, the epoch press time its item card carries, or null, beside
+outcome and ms. It reaches the typed event log as a number; no item text.
+The verdict shows only when the two times are equal.
+
+Alternatives: emit the metric before the card is published (the outcome and
+ms are only known at the end of the press); compare the record's `t` with a
+time window (guesses). Why: an exact pairing key. Reverses if: a record may
+not hold a press time, or cards get their own press id.
+
+Gate findings, refute rounds 1 and 2: `tools/suite_run.py: TimeoutExpired`
+stands with no code change. The loop gives the gate command 1800 s
+(tools/loop_base.py GATE_TIMEOUT_S), which includes the suite gate's queue
+wait of up to 3600 s (ops/fleet_kit/fleet_suite_gate.py), and the loop
+classes the timeout as an infrastructure failure (INFRA_RX). Nothing added
+by this change waits or loops; the cause of the timeouts was not measured.
+Alternatives: raise GATE_TIMEOUT_S above the queue wait (loop behaviour,
+outside this row). Reverses if: a gate log shows the suite itself running
+past the limit on this diff.

@@ -710,9 +710,10 @@ class Core:
         RUN-METRICS-SITES (decision 0067): each press is counted as
         `press|<outcome>` (item, not_item, unscored, build, build_failed,
         empty or error) with its milliseconds in the `press_ms` ring;
-        never the item text."""
+        never the item text.
+        CHECKS-PRESS-VERDICT-PAIR: the emit's `at` is the card's press time."""
         t0 = time.monotonic()
-        outcome = "error"
+        outcome, at = "error", None
         with self._press_lock:
             self._presses += 1
         try:
@@ -743,7 +744,7 @@ class Core:
             ms = round((time.monotonic() - t0) * 1000.0, 1)
             metrics.inc(f"press|{outcome}")
             metrics.timing("press_ms", ms)
-            metrics.emit("press", outcome=outcome, ms=ms)
+            metrics.emit("press", outcome=outcome, ms=ms, at=at)
 
     def _press_hooks(self, text, at):
         """TC-ROT-SITUATION: hand the press text to each plug press hook;
