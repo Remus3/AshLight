@@ -273,3 +273,17 @@ Reverses if: the cached export starts stating gem level requirements
 that contradict the authored levels across a patch, players read the
 popover level as a promise, or the operator rules authored gem levels
 unwanted.
+
+## Amendment 2026-12-23 (GEM-LEVEL-POB): the export states no gem level
+
+The premise that the gems snapshot can hold a gem's character level
+requirement does not hold: the cached repoe-fork poe2 export has no such
+field for any gem. It states `crafting_level`, the gem's tier (decision
+0094 amendment 2026-12-23). A gem's character level comes from three pinned
+PoB skill files instead, read as text under decision 0091's conditions and
+only with the calc component (decision 0095 amendment 2026-12-23). The
+popover is unchanged: it still omits what its own caches do not state. The
+snapshot probe now requires `crafting_level` with a value of 1 or more in
+at least one entry, so an export that drops, renames or empties it keeps
+the last good copy.
+Reverses if: repoe-fork publishes gem level requirements.

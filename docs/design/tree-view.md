@@ -58,13 +58,13 @@ a round ascendancy frame as context lines in the dim link path.
  asc: {... same, name}, new: [ids], due: [ids],
  skills: [{name, level, need, checked, ready, meta, with,
            supports: [{name, level, need, checked, ready, applies}]}],
- points: [lines], next: [{kind, text}], empty, counts}
+ points: [lines], next: [{kind, text}], empty, notables, tree_label, counts}
 ```
 
 - kind: s small, n notable, k keystone, j jewel socket, c class start,
   a ascendancy start, t Attribute node. An edge row may carry an arc
   centre: [i, j, state, x, y]. tree may carry hub [x, y, r]; asc carries
-  frame [x, y, r] (export units). state: h planned by this level, d take next,
+  frame [x, y, r] (export units). state: h planned, d take next (from this level's own point),
   l planned later, o not in the plan.
 - Framing: the box is the planned nodes plus 600 export units (at least
   2,400 wide and tall), else the class start. The view takes the planned
@@ -101,7 +101,7 @@ TC-UNCUT-GEM and TC-GEM-UNLOCK add next-up steps with
 ## 5. Placement and fit
 
 - Play, region I: the "Next up" view (head "Next up" and the level, the
-  strip in 20 px rows, the mini-tree framed on the due nodes and each
+  strip, wrapped, a one-tree build's notables, the picture's label, the mini-tree framed on the due nodes and each
   one's nearest planned node within 500 units, with larger node floors
   and a 3 px due ring, the legend and, with an item check present, one
   "Item check" button). The first paint shows the item card; while it
@@ -127,7 +127,7 @@ TC-UNCUT-GEM and TC-GEM-UNLOCK add next-up steps with
   cockpit (1.6fr: the tree with its hover line and legend; 1fr: next up,
   skills and supports, ascendancy at 8rem and points stacked), one in the
   flow class. Skill and point rows wrap; when the column is full the last
-  rows leave for a "+n more" line (skills first, then points). While the
+  rows leave for a "+n more" line (skills first, then points, then steps). While the
   card shows Pasted build does not look picked. Measured: card slack 4 to
   5 px, no column clips, tree 587 x 426 px at 1024x700 and 1128 x 635 px
   at 1920x950.

@@ -183,3 +183,70 @@ export); pan and zoom are direct pointer manipulation only, with no
 easing, inertia or animated transition; allocate and deallocate are
 instant. Point 9 no-motion otherwise stands; own shapes only; the overlay
 is untouched; decision 0002 budgets must hold. See decision 0114.
+
+## Amendment 2026-12-24 (LEVELUP-POINT, wave 83 ruling 6)
+
+Point 1 (f), 2, 4 and 8. On a level-up the view says what the point is
+for.
+
+Decision:
+
+1. Kindler states start one passive earlier. Level N has
+   point_budget(N) points, and the last of them is the one the level-up to
+   N brings. That passive and the 2 after it are "take next"; the ones
+   before it are planned; the rest are later. Before, the level's own
+   passive was drawn as done and "take next" named the points of the 3
+   levels after it (warrior plan, level 21: it said `Two Handed Damage`
+   where the plan's point is `Attribute`). The point line still counts the
+   level's passive (`Passives: 20 planned by level 21`).
+2. The step reads `Take next: <names>, toward <next notable>.`, in the
+   plan's order: the due passives before the plan's next notable or
+   keystone, at most 2 names. When the due passive is itself a notable or
+   keystone it reads `Take next: <name>, then toward <next notable>.`,
+   because the next aim is often on another branch.
+3. "Attribute" stays "Attribute". AshLight never infers which one.
+4. The zone's bonus is no longer a step: Right now on Play already says it.
+   The Points list still names the act's zones with a book.
+5. The picture carries a label (`Passive tree: 20 of 69 planned by level
+   21.`). Steps wrap instead of losing their end to the page's edge; Play shows the first step and as
+   many more as keep the strip within 140 characters, the card shows all 3.
+6. The class start is not counted as a planned passive.
+7. A Kindler plan's gem rows show a gem's character level the way a pasted
+   build's do (decision 0095 amendment 2026-12-23): only from the calc
+   component's level index, `from Lv 14` and never `ready`, with Path of
+   Building named in the note; a support, an inferred cut or a missing calc
+   keeps `unchecked`. The strip then also names the stage's next gem by
+   level (`Gem at level 31: X`), which the "Level N opens X" step never
+   repeats: that one is for a level reached, this one for a level ahead.
+8. A generated Kindler plan belongs to nobody until a character puts it in
+   use (decision 0096, "Use this plan for Play"). Point 1 took the first
+   generated plan for any character with no build, so after a relog Next up
+   gave one character another's steps. Such a plan now shows on the
+   Progression page only, as `Kindler tab X, not in use for this
+   character`: the whole plan, its first stage's skills, no level, no
+   steps. Play shows nothing of it. The page also hides the view in the
+   moment after a relog in which it still names the last character, and
+   "new since the last change" starts over for another character. Until
+   the first level-up or death after a relog AshLight cannot know who is
+   played (decision 0038), so until then the last character's view stays.
+9. The overlay is unchanged. Its passive line is designed, not built
+   (below).
+
+Overlay line, for a later package: only for a Kindler plan in use, only on
+the player's own level-up, `Passive: <name>`, at most 26 characters, the
+name being the first due passive (a longer name is cut with "..."). A
+one-tree or banded pasted build gets none. It needs a place in the one card
+slot beside the town card and the gem unlock card (one level-up may bring
+both), so it waits for both.
+
+Alternatives: keep the drawn states and change the words only (rejected:
+the line and the dashed ring would name different passives); count book
+points into the order (rejected: AshLight cannot see which books were
+read).
+
+Why: a player glancing over after a level-up needs the passive this point
+is for, and the aim stays useful when book points put them ahead.
+
+Reverses if: Kindler plans start to count book points, a template orders
+its passives so that the aim is not where the named passive leads, or
+players ahead of the plan through books find the names misleading.

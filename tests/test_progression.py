@@ -147,10 +147,13 @@ def test_kindler_states_follow_the_level_budget(tree):
     order = [p["id"] for st in plan["stages"] for p in st["passives"]]
     m = kmodel(tree, 29, plan=plan)
     states = {r[0]: r[4] for r in m["tree"]["n"]}
-    assert [states[i] for i in order[:28]] == ["h"] * 28
-    assert [states[i] for i in order[28:31]] == ["d"] * 3
-    assert all(states[i] == "l" for i in order[31:])
-    assert m["counts"] == {"have": 28, "due": 3, "later": 29, "asc_have": 0, "asc_due": 2}
+    # level 29 has 28 points: the 28th is the one this level brings, so it
+    # is due (LEVELUP-POINT); the 27 before it are planned
+    assert [states[i] for i in order[:27]] == ["h"] * 27
+    assert [states[i] for i in order[27:30]] == ["d"] * 3
+    assert all(states[i] == "l" for i in order[30:])
+    assert m["counts"] == {"have": 27, "due": 3, "later": 30, "asc_have": 0, "asc_due": 2}
+    assert m["points"][0] == "Passives: 28 planned by level 29"
     # the budget line only repeats the planned count here: left out (PG-15)
     assert not any("not counting books" in p for p in m["points"])
 
@@ -162,8 +165,8 @@ def test_a_level_up_moves_the_due_nodes_and_lists_the_new_ones(tree):
     after = kmodel(tree, 30, plan=plan, prev=before)
     assert before["key"] != after["key"]
     states = {r[0]: r[4] for r in after["tree"]["n"]}
-    assert states[order[28]] == "h" and states[order[31]] == "d"
-    assert after["new"] == [order[31]]
+    assert states[order[27]] == "h" and states[order[30]] == "d"
+    assert after["new"] == [order[30]]
     # the first model of a core lists nothing as new (nothing to compare)
     assert before["new"] == []
     # an unchanged input gives the same key (the page reads nothing new)
@@ -209,9 +212,8 @@ def test_a_pob_build_shows_its_active_spec_with_no_due_nodes(tree):
         "Demo Support 0", "Demo Support 1"]
     assert row["meta"] == "gem level 20, unchecked"
     assert row["with"] == "with Demo Support 0 (unchecked), Demo Support 1 (unchecked)"
-    # the book of this zone shows on the strip
-    assert m["next"] == [{"kind": "book", "text": progression.step_text(
-        "Here: A book of 2 points - bring the demo lute back.")}]
+    # the zone's bonus is Right now's line; the strip never repeats it
+    assert m["next"] == []
 
 
 @pytest.mark.parametrize("sets, line", [
@@ -303,7 +305,7 @@ def test_gem_timing_reads_the_gems_snapshot_and_marks_the_next_one(tree):
     m = progression.build_model(build=b, tree=tree, level=30, gems=gems)
     row = m["skills"][0]
     assert row["ready"] and row["meta"] == "gem level 20, ready"
-    assert row["with"] == "with Demo Support 0 (ready), Demo Support 1 (level 33)"
+    assert row["with"] == "with Demo Support 0 (ready), Demo Support 1 (from Lv 33)"
     assert {"kind": "gem", "text": "Support at level 33: Demo Support 1"} in m["next"]
 
 
@@ -319,12 +321,10 @@ def test_kindler_gem_steps_say_ready_or_the_level(tree):
 # --- books -------------------------------------------------------------------------
 
 def test_books_are_counted_from_the_guide_and_never_claimed():
-    label, found, here = progression.books(pf.GUIDE, "G1_4", "Demo Farm")
-    assert label == "Act 1" and found == ["Demo Woods", "Demo Farm"]
-    assert here == "A book of 2 points - bring the demo lute back."
-    assert progression.books(pf.GUIDE, None, "Demo Farm") == (None, [], None)
-    assert progression.books(pf.GUIDE, "G2_1", "x") == ("Act 2", [], None)
-    for text in (words.BOOKS_ACT, words.BOOKS_NONE, words.BOOKS_UNKNOWN, words.BOOK_HERE):
+    assert progression.books(pf.GUIDE, "G1_4") == ("Act 1", ["Demo Woods", "Demo Farm"])
+    assert progression.books(pf.GUIDE, None) == (None, [])
+    assert progression.books(pf.GUIDE, "G2_1") == ("Act 2", [])
+    for text in (words.BOOKS_ACT, words.BOOKS_NONE, words.BOOKS_UNKNOWN):
         low = text.lower()
         assert "taken" not in low and "picked" not in low and "got" not in low
 
@@ -520,17 +520,28 @@ def test_the_route_answers_the_last_model(tree):
 # --- words ---------------------------------------------------------------------------
 
 def test_the_words_are_pinned_exactly():
-    assert words.TAKE_NEXT == "Take next: {names}"
+    assert words.TAKE_NEXT == "Take next: {names}."
+    assert words.TAKE_NEXT_TOWARD == "Take next: {names}, toward {toward}."
+    assert words.TAKE_NEXT_THEN == "Take next: {names}, then toward {toward}."
+    assert words.NOTABLES == "Your build's notables, in no order: {names}."
+    assert words.NOTABLES_MORE == "Your build's notables, in no order: {names} and {n} more."
+    assert words.NOTABLE_ONE == "Your build's one notable: {names}."
+    assert words.TREE_LEVEL == "Passive tree: {have} of {total} planned by level {level}."
+    assert words.TREE_ALL == "Passive tree: {total} planned."
+    assert words.TREE_ALL_POINTS == ("Passive tree: {total} planned. Points by level "
+                                     "{level}: {budget}, plus books.")
     assert words.NEXT_BAND == "Next tree: {n} more {passives}"
     assert words.GEM_NOW == "{kind} ready: {name}"
     assert words.GEM_LATER == "{kind} at level {level}: {name}"
     assert words.ASC_TRIAL == "After ascendancy trial {trial}: {names}"
-    assert words.BOOK_HERE == "Here: {text}"
+    assert words.SOURCE_KINDLER_VIEW == "Kindler tab {label}, not in use for this character"
+    assert words.NOT_IN_USE == ("To follow this plan with this character, open its Kindler tab "
+                                "and pick Use this plan for Play.")
     assert words.NOTHING_NEXT == "Nothing new is due at this level."
     assert words.SOURCE_NONE == "No build yet. Paste one on Build and items."
-    assert words.names_line(["A", "A", "B", "C"], 2, words.TAKE_NEXT_MORE,
-                            words.TAKE_NEXT) == "Take next (+1): A (2), B"
-    assert words.names_line(["A"], 2, words.TAKE_NEXT_MORE, words.TAKE_NEXT) == "Take next: A"
+    assert words.names_line(["A", "A", "B", "C"], 2, "(+{n}) {names}",
+                            "{names}") == "(+1) A (2), B"
+    assert words.names_line(["A"], 2, "(+{n}) {names}", "{names}") == "A"
     for name in dir(words):
         v = getattr(words, name)
         if isinstance(v, str) and not name.startswith("_"):
@@ -607,3 +618,258 @@ def test_the_ascendancy_box_says_why_it_is_empty(tree):
     assert words.ASC_NONE == "No ascendancy in this build yet."
     assert words.ASC_NOT_IN_TREE == "{name} isn't in the saved tree data yet."
     assert words.ONE_TREE == "Your build has one tree, with no order by level."
+
+
+# --- the level-up line (LEVELUP-POINT, decisions 0092 and 0097 amended) ----------
+
+ORDER_WORDS = ("next", "first", "then", "take any", "toward", "start with", "before", "after")
+TAKEN_WORDS = ("taken", "you have", "allocated", "missing", "left to take", "already")
+
+
+def _named_tree(names):
+    """A line of passives from one start: names[i] = (name, kind)."""
+    nodes = {"100": {"skill": 100, "name": "WARRIOR", "classStartIndex": [0], "x": 0, "y": 0,
+                     "out": ["1"], "in": ["root"]}}
+    for i, (name, kind) in enumerate(names, 1):
+        nodes[str(i)] = {"skill": i, "name": name, "stats": ["+1 demo"], "x": 100 * i, "y": 0,
+                         "isNotable": kind == "n", "isKeystone": kind == "k",
+                         "isGenericAttribute": kind == "t",
+                         "out": [str(i + 1)] if i < len(names) else [],
+                         "in": [str(i - 1) if i > 1 else "100"]}
+    return treedata.parse({"classes": [{"name": "Warrior", "ascendancies": []}],
+                           "nodes": nodes, "edges": []})
+
+
+def _line_model(names, level, prev=None):
+    t = _named_tree(names)
+    plan = {"class": "Warrior", "ascendancy": None, "stages": [
+        {"level": 1, "budget": 0, "passives": [{"id": i} for i in range(1, len(names) + 1)],
+         "skills": [], "gems": [], "ascendancy": None}]}
+    return progression.build_model(tree=t, level=level, prev=prev,
+                                   kindler={"plan": plan, "stage": 0, "label": "Demo"})
+
+
+ROUTE = ([("Attribute", "t")] * 3 + [("Demo Damage", "s")] * 2 + [("Demo Peak", "n")]
+         + [("Demo Speed", "s"), ("Demo Rush", "n"), ("Demo Oath", "k"), ("Demo Tail", "s")])
+
+
+@pytest.mark.parametrize("level, text", [
+    (2, "Take next: Attribute (3), toward Demo Peak."),
+    # the third point is this level's own, never skipped
+    (4, "Take next: Attribute, Demo Damage (2), toward Demo Peak."),
+    (6, "Take next: Demo Damage, toward Demo Peak."),
+    # the point is the notable itself: the aim after it is a new one
+    (7, "Take next: Demo Peak, then toward Demo Rush."),
+    (9, "Take next: Demo Rush, then toward Demo Oath."),
+    (10, "Take next: Demo Oath."),
+    (11, "Take next: Demo Tail."),
+])
+def test_a_kindler_plan_names_this_levels_point_and_its_aim(level, text):
+    m = _line_model(ROUTE, level)
+    assert m["next"][0] == {"kind": "passive", "text": text}
+    # the drawing's dashed ring is the passive the line names first
+    due = [r[0] for r in m["tree"]["n"] if r[4] == "d"]
+    assert due[0] == max(1, level - 1)
+
+
+@pytest.mark.parametrize("level", [None, 1, 12])
+def test_no_point_or_a_finished_order_names_nothing(level):
+    m = _line_model(ROUTE, level)
+    assert m["due"] == [] and not [s for s in m["next"] if s["kind"] == "passive"]
+
+
+def test_the_passive_line_says_attribute_and_never_which():
+    text = _line_model(ROUTE, 2)["next"][0]["text"].lower()
+    for w in ("strength", "dexterity", "intelligence"):
+        assert w not in text
+
+
+def test_a_long_passive_line_drops_a_name_before_it_cuts_one():
+    long = "Critical Damage and reduced Armour, Evasion and Energy Shield"[:60]
+    m = _line_model([(long, "s"), ("Another Quite Long Passive Name", "s"),
+                     ("First Teachings of the Keeper", "n")], 2)
+    text = m["next"][0]["text"]
+    assert text == f"Take next: {long}, toward First Teachings of the Keeper."
+    assert len(text) <= progression.PASSIVE_CHARS
+
+
+def _one_tree(tree, names, level):
+    """A one-tree pasted build over the named line."""
+    t = _named_tree(names)
+    b = pf.model.parse(pf.build_xml(t, [100] + list(range(1, len(names) + 1))))
+    assert len(b.specs) == 1
+    return progression.build_model(build=b, tree=t, level=level)
+
+
+def test_a_one_tree_build_lists_its_notables_in_no_order(tree):
+    names = [("Zeal", "n"), ("Attribute", "t"), ("Echo", "n"), ("alder", "n"), ("Oath", "k"),
+             ("Moss", "n"), ("Birch", "n"), ("Fern", "n"), ("Cedar", "n")]
+    m = _one_tree(tree, names, 5)
+    assert m["notables"] == ("Your build's notables, in no order: alder, Birch, Cedar "
+                             "and 4 more.")
+    assert m["empty"] == words.ONE_TREE and m["next"] == []
+    assert m["counts"]["due"] == 0 and m["due"] == [] and m["new"] == []
+    for w in ORDER_WORDS + TAKEN_WORDS:
+        assert w not in m["notables"].lower(), w
+    assert progression.summary(m)["notables"] == m["notables"]
+    # few notables: no "more"; one: its own sentence; none: nothing
+    assert _one_tree(tree, names[:3], 5)["notables"] == \
+        "Your build's notables, in no order: Echo, Zeal."
+    assert _one_tree(tree, names[:2], 5)["notables"] == "Your build's one notable: Zeal."
+    assert _one_tree(tree, names[1:2], 5)["notables"] == ""
+
+
+def test_only_a_one_tree_build_gets_the_notables_line(tree):
+    assert kmodel(tree, 29)["notables"] == ""
+    nodes = pf.path_from_start(tree, 40)
+    multi = pf.model.parse(pf.build_xml(tree, nodes, specs=[("Level 1-20", nodes[:15]),
+                                                            ("Level 21-40", nodes)]))
+    assert progression.build_model(build=multi, tree=tree, level=25)["notables"] == ""
+    # ids of another tree version name nothing
+    b = pf.model.parse(pf.build_xml(tree, [60001, 60002, 60003]))
+    assert progression.build_model(build=b, tree=tree, level=10)["notables"] == ""
+
+
+def test_the_tree_label_says_when_the_plan_passes_the_points(tree):
+    names = [("Demo %d" % i, "s") for i in range(28)]
+    assert _one_tree(tree, names, 21)["tree_label"] == (
+        "Passive tree: 28 planned. Points by level 21: 20, plus books.")
+    # the plan fits the points: just its size; the class start is no passive
+    assert _one_tree(tree, names, 29)["tree_label"] == "Passive tree: 28 planned."
+    assert _one_tree(tree, names, None)["tree_label"] == "Passive tree: 28 planned."
+    assert _line_model(ROUTE, 5)["tree_label"] == "Passive tree: 4 of 10 planned by level 5."
+    assert _line_model(ROUTE, None)["tree_label"] == "Passive tree: 10 planned."
+    assert progression.build_model(tree=tree, level=5)["tree_label"] == ""
+    s = progression.summary(_line_model(ROUTE, 5))
+    assert s["tree_label"] == "Passive tree: 4 of 10 planned by level 5."
+
+
+def test_the_strip_never_repeats_the_zone_bonus(tree):
+    for zone in ("Demo Woods", "Demo Farm"):
+        b = pf.build(tree, 30)
+        for m in (progression.build_model(build=b, tree=tree, level=30, area_id="G1_4",
+                                          zone=zone, guide=pf.GUIDE), kmodel(tree, 29)):
+            assert not [s for s in m["next"] if "book" in s["text"].lower()]
+            # the zones that hold one stay on the Points list
+            assert any("Demo Woods, Demo Farm" in p for p in m["points"])
+
+
+# --- a Kindler plan's gem levels (GEM-LEVEL-POB, decision 0095) -------------------
+
+def _gem_plan(*names, picks=()):
+    """A one-stage plan as the real templates resolve: every gem named, no
+    level stated ("checked" with level None)."""
+    return {"class": "Warrior", "ascendancy": None, "stages": [
+        {"level": 15, "budget": 14, "passives": [], "ascendancy": None,
+         "skills": [{"name": n, "level": None, "checked": True, "sockets": 1, "supports": [
+             {"name": "Demo Support 0", "level": None, "checked": True, "applies": None}]}
+                    for n in names],
+         "gems": [{"name": n, "action": "pick", "for": None, "level": lv, "checked": True}
+                  for n, lv in picks]}]}
+
+
+GEM_LEVELS = {"demo arc": {"name": "Demo Arc", "level": 14},
+              "demo rain": {"name": "Demo Rain", "level": 31}}
+
+
+def _gem_model(level, plan, gems):
+    return progression.build_model(level=level, gems=gems,
+                                   kindler={"plan": plan, "stage": 0, "label": "Demo"})
+
+
+def test_kindler_gem_rows_show_a_known_level_and_else_unchecked():
+    from server.al.text.gemunlock import LEVELS_FROM
+    plan = _gem_plan("Demo Arc", "Demo Rain", "Demo Spark")
+    m = _gem_model(21, plan, GEM_LEVELS)
+    # the level only, met or not: attributes are not checked, so never "ready"
+    assert [r["meta"] for r in m["skills"]] == [
+        words.NEED_LEVEL.format(level=14), words.NEED_LEVEL.format(level=31), "unchecked"]
+    assert not any(r["ready"] for r in m["skills"])
+    assert all(r["with"] == "with Demo Support 0 (unchecked)" for r in m["skills"])
+    # the source is named, as for a pasted build
+    assert m["note"].endswith(LEVELS_FROM)
+    assert {"kind": "gem", "text": "Gem at level 31: Demo Rain"} in m["next"]
+    # without the calc there is no index: as before, and nothing credited
+    off = _gem_model(21, plan, None)
+    assert {r["meta"] for r in off["skills"]} == {"unchecked"}
+    assert LEVELS_FROM not in off["note"] and off["next"] == []
+
+
+def test_the_level_up_steps_never_name_one_gem_twice():
+    from server.al import gemunlock
+    index = {k: {"name": v["name"], "kind": "skill", "need": v["level"], "inferred": False}
+             for k, v in GEM_LEVELS.items()}
+    progression.add_next_source("demo-unlock", lambda ctx: gemunlock.next_steps(ctx, index),
+                                order=gemunlock.ORDER_STEP)
+    try:
+        for picks in ((), (("Demo Arc", 14),), (("Demo Arc", 15),), (("Demo Rain", 14),)):
+            plan = _gem_plan("Demo Arc", "Demo Rain", picks=picks)
+            for level in range(10, 33):
+                text = [s["text"] for s in _gem_model(level, plan, GEM_LEVELS)["next"]]
+                for name in ("Demo Arc", "Demo Rain"):
+                    assert sum(name in t for t in text) <= 1, (picks, level, text)
+        plan = _gem_plan("Demo Arc", "Demo Rain")
+        assert [s["text"] for s in _gem_model(14, plan, GEM_LEVELS)["next"]] == [
+            "Level 14 opens Demo Arc, if attributes allow", "Gem at level 31: Demo Rain"]
+    finally:
+        progression.remove_next_source("demo-unlock")
+
+
+def test_a_long_notables_line_names_fewer():
+    long = ["First Teachings of the Keeper", "First Principle of the Hollow",
+            "Teachings of the Brotherhood", "Z"]
+    assert words.notables_line(long, 3) == (
+        "Your build's notables, in no order: First Principle of the Hollow, "
+        "First Teachings of the Keeper and 2 more.")
+    assert words.notables_line(["C", "A", "B", "D"], 3).endswith("A, B, C and 1 more.")
+    assert "X" * 200 in words.notables_line(["X" * 200, "Y"], 3)
+
+
+# --- a plan belongs to the character that put it in use (LEVELUP-POINT) ----------------
+
+from test_tc_gem_unlock import RELOG, _level, _pass, full, kindled  # noqa: E402,F401
+
+
+def _shown(core):
+    return core.state.snapshot().get("progression")
+
+
+def _is_nobodys(core):
+    """The Progression page may show the plan; nothing in it is about the
+    played character, and Play is told not to show it."""
+    sm, m = _shown(core), core.progression.get()
+    assert sm["in_use"] is False and sm["level"] is None
+    assert sm["source_line"].endswith(", not in use for this character")
+    assert sm["next"] == [] and sm["empty"] == words.NOT_IN_USE and m["due"] == []
+    assert not any("level" in p or "guide" in p.lower() for p in m["points"])
+
+
+@pytest.mark.parametrize("used", [False, True])
+def test_a_relog_never_shows_another_characters_plan(kindled, used):  # noqa: F811
+    core = kindled
+    if used:
+        assert core.use()[0] == 200
+        _pass(core)
+        assert _shown(core)["in_use"] is True and _shown(core)["character"] == "Emberwright"
+        assert _shown(core)["next"]
+    core.say(RELOG, _level(14, "Newcomer"))
+    # before the next pass the snapshot names Newcomer and the view Emberwright:
+    # the page hides it (test_progression_ui)
+    snap = core.state.snapshot()
+    assert snap["character"] == "Newcomer"
+    assert snap["progression"]["character"] == "Emberwright"
+    for _ in range(3):
+        _pass(core)
+        assert _shown(core)["character"] == "Newcomer"
+        _is_nobodys(core)
+    assert core.progression.get()["new"] == []
+    # her own click makes it hers, with no other change
+    assert core.use()[0] == 200
+    _pass(core)
+    assert _shown(core)["in_use"] is True and _shown(core)["level"] == 14
+    assert _shown(core)["next"]
+    # and the first one gets her own back
+    core.say(RELOG, _level(14, "Emberwright"))
+    _pass(core)
+    back = _shown(core)
+    assert back["character"] == "Emberwright" and back["source"] == ("kindler" if used else "pob")

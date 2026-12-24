@@ -77,6 +77,22 @@ def size_class(w, h):
     return ("full" if w >= 1200 * s and h >= 760 * s else "compact"), s
 
 
+def one_tree_model():
+    """The tallest one-tree build strip: three long names and a count, the
+    longest tree label, and three hook steps instead of the empty line."""
+    t = pf.tree(long_names=True)
+    b = pf.build(t, 60)
+    m = progression.build_model(build=b, tree=t, level=29, area_id="G1_4", zone="Demo Woods",
+                                guide=pf.GUIDE)
+    names = ["First Teachings of the Keeper", "First Principle of the Hollow",
+             "Teachings of the Brotherhood", "Z1", "Z2"]
+    m["notables"] = progression.words.notables_line(names, progression.NOTABLES_SHOWN)
+    m["next"] = [{"kind": "gem", "text": "Support usable now (+3): " + "Demo gem name " + str(i)}
+                 for i in range(3)]
+    m["key"] = progression.digest(m)
+    return m
+
+
 def worst_model():
     t = pf.tree(long_names=True)
     plan = pf.plan(t, long_names=True, skills=8, supports=6)
@@ -89,9 +105,13 @@ def worst_model():
                                                          "label": "W" * 32}, prev=prev)
     # the longest strip the server can compose: three long steps
     m["next"] = [{"kind": k, "text": progression.step_text(t)} for k, t in (
-        ("passive", "Take next: " + pf.LONG + ", " + pf.LONG + " (+1 more)"),
+        ("gem", "Gem usable now: Demo skill with a long name, a b c d"),
         ("gem", "Support at level 31: Demo support 0 with a long name, a b c d e"),
-        ("book", "Here: A book of 2 points - beat the demo boss in the woods and more"))]
+        ("ascendancy", "After ascendancy trial 1: Demo one, Demo two and more"))]
+    # the longest passive line of the real tree export (2026-12-23)
+    m["next"][0] = {"kind": "passive", "text": progression.words.passive_line(
+        ["Critical Damage and reduced Armour, Evasion and Energy Shield"[:60]] * 2,
+        "First Teachings of the Keeper", progression.NAMED_MAX, progression.PASSIVE_CHARS)}
     m["key"] = progression.digest(m)
     return m
 
@@ -234,12 +254,12 @@ def page(sizes=SIZES, theme=None, model=None):
             f"<pre id=\"{OUT}\"></pre>\n{frames}</body>\n</html>\n")
 
 
-def measure(browser, folder, sizes=SIZES):
+def measure(browser, folder, sizes=SIZES, model=None):
     """{"<w>x<h> <kind>": measures} for every frame."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     p = folder / "progress.html"
-    p.write_text(page(sizes), encoding="utf-8")
+    p.write_text(page(sizes, model=model), encoding="utf-8")
     cmd = [browser, "--headless=new", "--disable-gpu", "--in-process-gpu", "--no-first-run",
            "--no-default-browser-check", "--disable-extensions", "--hide-scrollbars",
            "--force-device-scale-factor=1", f"--user-data-dir={folder / 'profile'}",
@@ -383,6 +403,19 @@ def test_every_size_and_kind_was_measured(measures):
         # without an item check (the empty card teaches the item key)
         if key.endswith(" play-eval") or key.endswith(" play"):
             assert m["button"], key
+
+
+@pytest.fixture(scope="module")
+def one_tree_measures(tmp_path_factory):
+    browser = find_browser()
+    if not browser:
+        pytest.skip("headless Chrome / Edge not found")
+    return measure(browser, tmp_path_factory.mktemp("one_tree_fit"), model=one_tree_model())
+
+
+def test_a_one_tree_build_fits_every_size(one_tree_measures):
+    fails = failures(one_tree_measures)
+    assert not fails, "\n".join(fails[:40]) + "\n\n" + "\n".join(figures(one_tree_measures))
 
 
 def test_the_progression_view_fits_every_size(measures):
