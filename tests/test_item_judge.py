@@ -7,10 +7,12 @@ no game process, every file under tmp_path.
 """
 
 import dataclasses
+import itertools
 import json
 
 import pytest
 
+import tc_defence_evidence as defence_evidence
 from judge_fixtures import (CHARACTER, CountingCalc, as_worn, build, check, gloves, item,
                             planned, ring, wand, weapon, worn)
 from server.al import playcards
@@ -1492,3 +1494,64 @@ def test_harm_the_mod_data_holds_blocks_the_upgrade(tmp_path, bad):
 def test_a_chance_to_avoid_is_no_harm(tmp_path):
     good = "10% chance to Avoid being Poisoned"
     assert said(vs(tmp_path, ring(70, good), ring(40), "Ring 1")) == ("upgrade", None)
+
+
+# -- DEFENCE-UNUSED (decision 0024 amendment 2026-12-24): the rule "ignore a
+# defence the build does not use" against Path of Building's recorded swaps
+
+UNUSED_COUNTS = {
+    # build: {reading of "unused": (the defences, settled, agree, about_same, contradicted)}
+    "reference": {"total": ("armour", 592, 538, 48, 6), "gear": ("armour", 592, 538, 48, 6)},
+    "iron_reflexes": {"total": ("evasion", 560, 352, 184, 24),
+                      "gear": ("armour", 592, 381, 211, 0)},
+    "eldritch_battery": {"total": ("armour es", 1261, 951, 278, 32),
+                         "gear": ("armour", 592, 333, 211, 48)},
+    "chaos_inoculation": {"total": ("armour", 592, 528, 53, 11),
+                          "gear": ("armour", 592, 528, 53, 11)},
+    "ruinic_helm": {"total": ("armour", 592, 496, 82, 14), "gear": ("armour", 592, 496, 82, 14)},
+    "leather_bound_gauntlets": {"total": ("armour", 592, 438, 124, 30),
+                                "gear": ("armour", 592, 438, 124, 30)},
+}
+
+
+@pytest.mark.parametrize("name", defence_evidence.VARIANTS)
+def test_ignoring_an_unused_defence_contradicts_path_of_building(name):
+    """One contradiction keeps the rule out, and each build has some."""
+    table = defence_evidence.load()
+    for rule, want in UNUSED_COUNTS[name].items():
+        drop = defence_evidence.unused(table["builds"][name], rule)
+        count, bad = defence_evidence.compare(table, name, rule)
+        assert (count["pairs"], count["trades"]) == (2208, 1921)
+        assert (" ".join(sorted(drop)), count["settled"], count["agree"], count["about_same"],
+                count["contradicted"]) == want, rule
+        assert len(bad) == count["contradicted"]
+    assert any(want[-1] for want in UNUSED_COUNTS[name].values())
+
+
+@pytest.mark.parametrize("name", defence_evidence.VARIANTS)
+def test_the_check_as_it_is_contradicts_no_recorded_swap(name):
+    table = defence_evidence.load()
+    items, swaps, firm = table["items"], table["builds"][name]["swaps"], 0
+    for (i, new), (j, old) in itertools.permutations(enumerate(items), 2):
+        if new[0] != old[0]:
+            continue
+        verdict = defence_evidence.judge(defence_evidence.item_text(new),
+                                         defence_evidence.item_text(old), new[0])[0]
+        firm += verdict != "unsure"
+        assert defence_evidence.OPPOSITE.get(verdict) != defence_evidence.pob_verdict(
+            swaps[i], swaps[j]), (new, old)
+    assert firm == 287
+
+
+def test_a_helmet_with_an_unused_defence_stays_unsure():
+    """The reference bow build has no armour at all, and still gains 2.4
+    percent EHP from this helmet's 445 armour for 40 life."""
+    table = defence_evidence.load()
+    new, old = (next(i for i in table["items"] if i[1] == base and i[3:] == roll) for base, roll in (
+        ("Gladiatorial Helm", [40, 80]), ("Freebooter Cap", [80, 0])))
+    a, b = defence_evidence.item_text(new), defence_evidence.item_text(old)
+    assert defence_evidence.judge(a, b, "Helmet") == ("unsure", "defence_conflict")
+    assert defence_evidence.judge(a, b, "Helmet", frozenset({"armour"})) == ("downgrade", None)
+    swaps = table["builds"]["reference"]["swaps"]
+    got = [swaps[table["items"].index(i)] for i in (new, old)]
+    assert defence_evidence.pob_verdict(*got) == "upgrade"
