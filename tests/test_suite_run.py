@@ -419,20 +419,41 @@ def _sources(folder, exts):
             yield p
 
 
+_BANNED_IMPORTS = ("xdist", "execnet")
+
+
+def _imports_banned(src, name="<src>"):
+    # an import spells the module name in its (ASCII) source, so a file
+    # without one is not parsed
+    if not any(b in src for b in _BANNED_IMPORTS):
+        return False
+    for node in ast.walk(ast.parse(src, name)):
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names = [node.module or ""]
+        else:
+            continue
+        if any(n.split(".")[0] in _BANNED_IMPORTS for n in names):
+            return True
+    return False
+
+
+def test_import_scan_sees_each_import_form():
+    for src in ("import xdist\n", "import os, execnet\n",
+                "from xdist.plugin import x\n",
+                "def f():\n    from execnet import makegateway\n"):
+        assert _imports_banned(src), src
+    for src in ("import os\n", "S = 'xdist'\n", "from .xdistance import x\n"):
+        assert not _imports_banned(src), src
+
+
 def test_no_product_code_imports_xdist():
     hits = []
     for folder in ("server", "tools"):
         for p in _sources(folder, {".py"}):
-            tree = ast.parse(p.read_text(encoding="utf-8"), str(p))
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Import):
-                    names = [a.name for a in node.names]
-                elif isinstance(node, ast.ImportFrom):
-                    names = [node.module or ""]
-                else:
-                    continue
-                if any(n.split(".")[0] in ("xdist", "execnet") for n in names):
-                    hits.append(str(p.relative_to(ROOT)))
+            if _imports_banned(p.read_text(encoding="utf-8"), str(p)):
+                hits.append(str(p.relative_to(ROOT)))
     for p in _sources("app", {".js", ".cjs", ".mjs"}):
         if re.search(r"\bxdist\b", p.read_text(encoding="utf-8", errors="replace")):
             hits.append(str(p.relative_to(ROOT)))

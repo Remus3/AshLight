@@ -25,6 +25,7 @@ design 0001 section 9 links each sheet; the sheets hold the templates, the
 rules stay in design 0001.
 """
 import ast
+import functools
 import graphlib
 import re
 import shutil
@@ -228,38 +229,38 @@ def is_sentence(text):
     return len(real) >= 3
 
 
-def _docstrings(tree):
-    out = set()
-    for n in ast.walk(tree):
-        if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef,
-                          ast.AsyncFunctionDef)) and n.body:
-            first = n.body[0]
-            if isinstance(first, ast.Expr) and isinstance(
-                    first.value, ast.Constant) and isinstance(
-                    first.value.value, str):
-                out.add(id(first.value))
-    return out
-
-
 def sentence_count(path):
-    tree = _parse(path)
-    docs = _docstrings(tree)
-    inner = set()
+    return _count_sentences(path.read_text(encoding="utf-8"))
+
+
+@functools.lru_cache(maxsize=None)
+def _count_sentences(src):
+    """Cached by source text: a temp copy shares the counts of the tree.
+
+    One walk: ast.walk is breadth first, so a docstring's owner and an
+    f-string are always seen before the constants they rule out.
+    """
+    skip = set()
     n = 0
-    for node in ast.walk(tree):
-        if isinstance(node, ast.JoinedStr):
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, str) and id(node) not in skip:
+                n += is_sentence(node.value)
+        elif isinstance(node, ast.JoinedStr):
             text = ""
             for part in node.values:
-                inner.add(id(part))
+                skip.add(id(part))
                 if isinstance(part, ast.Constant):
                     text += str(part.value)
                 else:
                     text += "x"
             n += is_sentence(text)
-    for node in ast.walk(tree):
-        if (isinstance(node, ast.Constant) and isinstance(node.value, str)
-                and id(node) not in docs and id(node) not in inner):
-            n += is_sentence(node.value)
+        elif isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                               ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(
+                    first.value, ast.Constant):
+                skip.add(id(first.value))
     return n
 
 
@@ -421,12 +422,33 @@ def test_planted_text_module_outside_the_gate_fails(tmp_path):
 
 
 def test_stale_exempt_entry_fails(tmp_path):
-    root = _copy(tmp_path)
-    stale = dict(EXEMPT)
-    stale["server/al/zz_gone.py"] = "a module that does not exist"
-    out = check_text(root, stale)
-    assert out == ["server/al/zz_gone.py: fewer than %d sentences or gone, "
-                   "remove it from EXEMPT" % SENTENCE_MIN]
+    # a small planted tree: test_copy_is_clean checks the real table
+    al = tmp_path / "server" / "al"
+    al.mkdir(parents=True)
+    (tmp_path / "tools").mkdir()
+    shutil.copy2(ROOT / "tools" / "design_gate.py", tmp_path / "tools")
+    for name, count in (("zz_full", SENTENCE_MIN), ("zz_few", SENTENCE_MIN - 1)):
+        (al / (name + ".py")).write_text("".join(
+            '"""Not a player sentence here."""\n' if i < 0 else
+            'S%d = "This is player sentence number %d here."\n' % (i, i)
+            for i in range(-1, count)), encoding="utf-8")
+    exempt = {"server/al/%s.py" % n: "a planted module"
+              for n in ("zz_full", "zz_few", "zz_gone")}
+    assert check_text(tmp_path, exempt) == [
+        "server/al/%s.py: fewer than %d sentences or gone, "
+        "remove it from EXEMPT" % (n, SENTENCE_MIN)
+        for n in ("zz_few", "zz_gone")]
+
+
+def test_sentence_count_skips_docstrings_and_fstring_parts(tmp_path):
+    p = tmp_path / "m.py"
+    p.write_text(
+        '"""A module docstring is skipped."""\n'
+        'class Box:\n   """A class docstring is skipped."""\n'
+        'def f(x):\n    """A function docstring is skipped."""\n'
+        '    return f"The whole line counts {x} only once here"\n'
+        'S = "A plain sentence counts once."\n', encoding="utf-8")
+    assert sentence_count(p) == 2
 
 
 def test_stale_cycle_allow_entry_fails(tmp_path):
