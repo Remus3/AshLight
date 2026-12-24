@@ -750,9 +750,29 @@ full text and win on any difference (decision 0110).
   0051). Reverses if: the ACL breaks a supported layout, a player shares the
   folder on purpose and objects, or the per-user home makes it moot.
 - WORN-GEAR: the last checked item can be filed as its slot's worn item (no
-  new read); mod lines, base and slot only, bounded, cleared with run history;
-  compared before the plan (decision 0052). Reverses if: the operator rules
-  item-derived files unwanted, or a baseline leaks names or paths.
+  new read), also from a card with nothing to compare against, never
+  unidentified; mod lines, base, slot, printed numbers, item state, rune
+  sockets, other property lines and unread lines only, never a name or raw
+  text, bounded, cleared with run history; a filed weapon clears the hand it
+  can't share; compared before the plan (decision 0052, amended). Reverses if:
+  the operator rules item-derived files unwanted, or a stored line or number
+  leaks names or paths.
+- ITEM-JUDGE: no firm item verdict against a known unscored offence, defence
+  or harm line, a lost or gained skill the build may use, a lost or gained
+  empty socket, charm slot or Runic Ward (an older worn entry says it is
+  older); an item better in every number and mod gets a firm answer unless a
+  skill at stake differs, never by quality alone; a skill that alone blocks
+  reads "Better numbers" or "Worse numbers", code unsure, no notice; a defence
+  trade beyond 20 percent, block chance included, stays "Can't tell"; a plan
+  more than 5 levels above the player's known level judges no gear; printed
+  DPS and defences are never turned into points; unidentified, unmet,
+  unusable, unique, jewel, flask and charm say so (decision 0024 amendment
+  2026-12-24, amends 0004, 0014, 0032, 0045, 0052, 0096, 0106). Reverses if:
+  most calc-off checks stay "Can't tell" in play, players equip on "Better
+  numbers" and regret the skill or read it as "Upgrade", a permitted fact says
+  which skill is cast, the skill can be scored, a passed swap loses a skill in
+  use, printed DPS often contradicts PoB, close plans are gated, or the log
+  level lags.
 - Parts seam: Electron main-process features are app/parts/NN-name.js files
   loaded in name order; app/main.js keeps the windows, IPC handlers and the
   one clipboard read (decision 0053). Reverses if: a part needs an order names
@@ -781,10 +801,15 @@ full text and win on any difference (decision 0110).
   server/al/plug/ module, run only after the handler guard (decision 0056).
   Reverses if: the F-193 route table replaces it, discovery fails installed,
   or a plug bypasses the token, Host / Origin or CSP checks.
-- CAMPAIGN-KEEP: with no build the item check answers keep / vendor from
-  AshLight's own level_rules.json (never run as code); a build or worn item
-  wins (decision 0057). Reverses if: thresholds misfire in levelling, a
-  licence objection appears, or worn gear leaves it unused.
+- CAMPAIGN-KEEP: with nothing to compare against, the item check answers from
+  AshLight's own level_rules.json (never run as code): weapons, foci and
+  quivers keep on strong lines (1 magic, 2 rare), other gear on level bands or
+  listed lines; Vendor only for armour or a belt with nothing met, notable or
+  unread, white from level 16; uniques get no verdict (decision 0057,
+  amended). Reverses if: weapons under the minimums prove clear upgrades, real
+  rare weapons read Keep over 70 percent, real rare armour reads Can't tell
+  over 60 percent, a Vendor proves wrong, or a PoB pin move or licence
+  objection hits the numbers.
 - Hotkeys: at most 2 global keys by default, re-registered on config change,
   taken keys fall back to a safe Ctrl / Alt list (never a game key); the core
   registers none (decision 0058, amended). Reverses if: a fallback clashes
@@ -951,9 +976,11 @@ full text and win on any difference (decision 0110).
   reverses, or the operator rules it unwanted.
 - TC-SPEC-FOLLOW: a pasted build's tree spec follows the character level by a
   fixed title rule, else PoB's active spec, never a guess; only <Tree
-  activeSpec> changes (decision 0089). Reverses if: PoB stops honouring
-  activeSpec, real titles defeat the rule, players want the active spec kept,
-  or 0038's level source changes.
+  activeSpec> changes; on another tree the saved PoB numbers are dropped, and
+  only the calc's own take their place (decision 0089, amended). Reverses if:
+  PoB stops honouring activeSpec or saves outputs per spec, real titles defeat
+  the rule, players want the active spec kept or miss the plan's numbers, or
+  0038's level source changes.
 - REVIEW-GH: a weekly github-page watcher source (four metadata reads,
   web_data gate) files a REVIEW-GH-<date> row for a six-lens design review of
   the public docs (decision 0090). Reverses if: GitHub drops the community
