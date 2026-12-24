@@ -553,19 +553,19 @@ LINES = ["+12 to Dexterity", "+3 to maximum Life", "10% increased Light Radius",
          "+30 to maximum Energy Shield", "Adds 1 to 2 Physical Damage to Attacks"]
 
 
-def test_only_plain_armour_and_belts_can_read_vendor():
+@pytest.mark.parametrize("rarity", ["Normal", "Magic", "Rare", "Unique"])
+def test_only_plain_armour_and_belts_can_read_vendor(rarity):
     """No weapon, off-hand, ring, amulet or unique can produce Vendor."""
     got = set()
     for cls in EVERY:
-        for rarity in ("Normal", "Magic", "Rare", "Unique"):
-            for level in (1, 21, 60):
-                for lines in [()] + [(ln,) for ln in LINES]:
-                    value, t = answer(text_of(cls, rarity, *lines), level)
-                    assert value is not None, (cls, rarity)
-                    assert (value["status"] == "vendor") == (t["word"] == "Vendor")
-                    if value["status"] == "vendor":
-                        got.add((cls, rarity))
-    assert got == {(c, r) for c in VENDOR for r in ("Normal", "Magic", "Rare")}
+        for level in (1, 21, 60):
+            for lines in [()] + [(ln,) for ln in LINES]:
+                value, t = answer(text_of(cls, rarity, *lines), level)
+                assert value is not None, cls
+                assert (value["status"] == "vendor") == (t["word"] == "Vendor")
+                if value["status"] == "vendor":
+                    got.add(cls)
+    assert got == (set() if rarity == "Unique" else set(VENDOR))
 
 
 def test_a_rule_file_cannot_widen_vendor():
