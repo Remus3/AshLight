@@ -175,15 +175,11 @@ def test_calc_not_called_without_build_or_slot():
     assert calc.calls == []
 
 
-def test_empty_slot_probes_on_the_checked_item():
+def test_an_empty_planned_slot_is_no_comparator_and_starts_no_calc():
     calc = FakeCalc()
     b = _build(EVAL_BUILD_XML.replace(GLOVES_SLOT, ""))
     r = tc_evaluate.evaluate(RARE_GLOVES, b, calc=calc)
-    c = r["comparisons"][0]
-    assert c["empty"] and r["calc"]["source"] == "pob"
-    assert c["ehp"]["delta"] > 0
-    assert any(call.get("Gloves", "").startswith(RARE_GLOVES.rstrip("\n")) and
-               call["Gloves"] != RARE_GLOVES for call in calc.calls)
+    assert (r["ok"], r["error"]) == (False, "slot unknown") and calc.calls == []
 
 
 # -- TC-UPGRADE gets the weights --------------------------------------------
@@ -232,7 +228,8 @@ def test_card_text_pob_and_notices():
     t = eval_card_text(st.eval)
     # MATH-COMPARE (decision 0032): the card names the item the swap replaces
     assert t["calc"] == "Path of Building: this item in Gloves replaces Old Grip. " \
-                        "DPS -36% (from 100 to 64). EHP +12.7% (from 4720 to 5320)."
+                        "DPS -36% (from 100 to 64). EHP +12.7% (from 4720 to 5320). " \
+                        "Both items are compared at the quality they can still reach, usually 20%."
     assert t["line"] == "DPS -36%, EHP +12.7%"
     zero = dict(st.eval, comparisons=[dict(st.eval["comparisons"][0],
                                            dps={"old": 0, "new": 64, "pct": None})])

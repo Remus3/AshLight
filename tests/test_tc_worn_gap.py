@@ -19,13 +19,16 @@ from server.al.theorycraft import evaluate as tc_evaluate
 from server.al.theorycraft import item as item_parser
 from server.al.theorycraft import model, worngear
 from server.al.theorycraft import worngap
-from tc_eval_fixtures import EVAL_BUILD_XML
+from tc_eval_fixtures import EVAL_BUILD_XML as EVAL_XML
 
 ROOT = Path(__file__).resolve().parents[1]
 
 DPS_PER = {"adds # to # lightning damage to attacks": 2.0, "#% increased attack speed": 3.0}
 EHP_PER = {"+# to maximum life": 10.0, "+#% to cold resistance": 20.0,
            "+#% to lightning resistance": 20.0, "+#% to fire resistance": 20.0}
+
+# within five levels of the test character (evaluate.PLAN_LEVELS)
+EVAL_BUILD_XML = EVAL_XML.replace('level="80"', 'level="45"')
 
 
 class FakeCalc:

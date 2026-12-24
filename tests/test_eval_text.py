@@ -153,10 +153,10 @@ def test_error_card_text():
     t = eval_card_text({"ok": False, "error": "no build loaded",
                         "item": {"name": "Grim Clutch"}})
     assert (t["head"], t["item"], t["line"]) == \
-        ("No build loaded", "Grim Clutch", "Paste a build first")
+        ("Can't tell - no build", "Grim Clutch", "No build to compare")
     assert t["sentence"] == NO_BUILD_SENTENCE
     assert (t["notes"], t["word"], t["tone"], t["answers"]) == (
-        [], "Not checked", "note", False)
+        [], "Can't tell", "note", False)
     # RUN-NO-DEAD-ENDS (research 0042 F20 d): a press with no item names none
     t = eval_card_text({"ok": False, "error": "not an item", "item": {}})
     assert (t["head"], t["item"], t["line"]) == \
@@ -177,21 +177,17 @@ def test_error_card_text():
         assert "None" not in str(t) and "undefined" not in str(t)
 
 
-def test_unnamed_verdict_sentences_lead_with_the_reason():
-    """TCVF-1 (TC-VERDICT-FALLBACK-WORD): an unnamed verdict keeps the card
-    word Not checked, but the head and sentences that report a real
-    comparison start with the reason, never with "Not checked:"."""
+def test_an_unnamed_verdict_reports_no_comparison():
+    """TCVF-1, changed by wave 83 ruling 10: a verdict code this version does
+    not know keeps the word Not checked and claims neither points nor "about
+    the same" (tests/test_verdict_words.py has every known code)."""
     from server.al.playcards import _strip_word
     t = eval_card_text(card(verdict="odd", score_delta=0.4,
                             comparisons=[comp("Ring 1", "odd", 0.4, name="Old Loop"),
                                          comp("Ring 2", None, 2, empty=True)]))
-    assert t["word"] == "Not checked"
-    assert t["head"] == "+0.4 vs Ring 1"
-    assert t["sentence"] == "About the same as your Ring 1 (Old Loop), +0.4 points."
-    rows = [c["sentence"] for c in t["comparisons"]]
-    assert rows[1] == "Your build has nothing in Ring 2 (+2 points)."
-    assert not any("Not checked" in x for x in [t["head"], t["sentence"]] + rows)
-    assert _strip_word(t["sentence"], t["word"]) == t["sentence"]
+    assert (t["word"], t["head"]) == ("Not checked", "Not checked vs Ring 1")
+    for text in [t["sentence"]] + [c["sentence"] for c in t["comparisons"]]:
+        assert text == "Not checked: AshLight has no verdict for this item."
     assert _strip_word("Not checked: 3 points more", "Not checked") == "3 points more"
     named = eval_card_text(card(verdict="sidegrade", score_delta=0.4,
                                 comparisons=[comp("Ring 1", "sidegrade", 0.4, name="Old Loop")]))
@@ -203,7 +199,7 @@ def test_every_mark_has_a_word():
     down = eval_card_text(card(verdict="downgrade", score_delta=-3))
     assert (down["word"], down["tone"]) == ("Downgrade", "downgrade")
     odd = eval_card_text(card(verdict=None))
-    assert (odd["word"], odd["tone"]) == ("Not checked", "")
+    assert (odd["word"], odd["tone"]) == ("Not checked", "note")
     risky = {"ok": False, "error": "no gear slot for this item class",
              "waystone": {"tier": 5, "risky": [{"label": "Monsters fire extra projectiles",
                                                 "short": "Extra projectiles"}]}}
@@ -268,7 +264,7 @@ def test_alert_head_takes_line3():
     alert = ALERTS[0][0]
     t = eval_card_text(card(unidentified=True), alert)
     assert t["line"] == "Mods hidden: identify it"
-    assert t["notes"] == [build_alert_text(alert)["text"]]
+    assert t["notes"] == []  # nothing was compared, so no build caveat
     # error and waystone cards are left as they are
     for c in ({"ok": False, "error": "no build loaded"},
               {"ok": False, "error": "not an item"},
@@ -420,7 +416,7 @@ def test_rerun_without_an_item_is_a_no_op(core):
 def test_no_build_keep_part_words():
     """TC-CAMPAIGN-KEEP (decision 0057): with no build, the keep part of a
     gear card gives the Keep / Vendor word, head and notes; the overlay
-    line keeps the build next step and the dashboard sentence stays."""
+    line says no build was compared and the dashboard sentence stays."""
     keep = {"status": "keep", "level": 24, "need": 2, "of": 5, "count": 2, "missed": [],
             "met": [{"label": "life", "min": 25, "have": 31},
                     {"label": "fire res", "min": 12, "have": 14}]}
@@ -428,7 +424,7 @@ def test_no_build_keep_part_words():
     t = eval_card_text(dict(base, parts={"keep": keep}))
     assert (t["word"], t["tone"], t["answers"]) == ("Keep", "upgrade", True)
     assert (t["head"], t["item"], t["line"]) == (
-        "Keep - 2 of 5 met, Lv 24", "Grim Clutch", "Paste a build first")
+        "Keep - 2 of 5 met, Lv 24", "Grim Clutch", "No build to compare")
     assert t["sentence"] == NO_BUILD_SENTENCE
     assert t["notes"] == [
         "Worth keeping: it meets 2 of 5 levelling thresholds for level 24.",
@@ -438,7 +434,9 @@ def test_no_build_keep_part_words():
     assert (t["word"], t["tone"], t["head"]) == ("Vendor", "note",
                                                  "Vendor - 0 of 5 met, Lv 24")
     assert t["notes"] == [
-        "Vendor: it meets 0 of 5 levelling thresholds for level 24, and 2 are needed."]
+        "Vendor: it meets 0 of 5 levelling thresholds for level 24, and 2 are needed.",
+        "Judged on mods only; base defence is not checked."]
     t = eval_card_text(dict(base, parts={"keep": {"status": "no_level"}}))
-    assert (t["word"], t["head"], t["answers"]) == ("Not checked", "No build loaded", False)
+    assert (t["word"], t["head"], t["answers"]) == (
+        "Can't tell", "Can't tell - level unknown", False)
     assert t["notes"] == ["Keep or vendor needs your character level from Client.txt."]

@@ -63,7 +63,52 @@ def build_alert_text(alert):
     return None
 
 
+def other_word(source):
+    """The other item of a compare in one word: a planned one is not
+    "yours"."""
+    return "plan" if source == "plan" else "yours"
+
+
+# a defence code: (short word, name)
+DEFENCES = {"armour": ("Armour", "Armour"), "evasion": ("Evasion", "Evasion"),
+            "es": ("ES", "Energy shield"), "spirit": ("Spirit", "Spirit")}
+ROLLS = {"better": "Nothing on it is worse", "worse": "Nothing on it is better"}
+
+
+def printed_pair(data):
+    """(short word, new, old) of the printed number that settled a verdict,
+    or None when none did."""
+    data = _dict(data)
+    known = DEFENCES.get(data.get("defence")) if isinstance(data.get("defence"), str) else None
+    for word, a, b in (("DPS", "dps_new", "dps_old"),
+                       (known and known[0], "def_new", "def_old")):
+        pair = data.get(a), data.get(b)
+        if word and not any(isinstance(v, bool) or not isinstance(v, (int, float))
+                            for v in pair):
+            return (word,) + pair
+    return None
+
+
+def rolls_line(data):
+    """The line of a verdict where one item is better in everything, or None."""
+    every = _dict(data).get("every")
+    return ROLLS.get(every) if isinstance(every, str) else None
+
+
+def printed_line(data, source=None):
+    """"DPS 94, yours 42" of the printed number that settled a card or
+    notice, or None when none did."""
+    pair = printed_pair(data)
+    if pair is None:
+        return None
+    return f"{pair[0]} {_num_text(pair[1])}, {other_word(source)} {_num_text(pair[2])}"
+
+
 def _upgrade_delta(n):
+    fact = printed_line(n, n.get("against"))
+    rolls = rolls_line(n)
+    if fact or rolls:
+        return fact or rolls[0].lower() + rolls[1:]
     d = n.get("score_delta") or 0
     if n.get("source") in ("pob", "pob_cached"):
         return _signed(d) + "%"
@@ -72,24 +117,23 @@ def _upgrade_delta(n):
 
 def upgrade_notice_text(n):
     """One upgrade notice: `head` (new or not, slot, item), `line` (what it
-    replaces and by how much) and `fit` (class / level fit)."""
+    replaces, or which planned item it beats, and by how much) and `fit`
+    (what it was judged against)."""
     n = _dict(n)
     name = _text(n.get("name") or n.get("base"), "Unnamed item")
     slot = _text(n.get("slot"), "its slot")
     head = ("New upgrade" if n.get("new") else "Upgrade") + f" for {slot}: {name}"
     delta = _upgrade_delta(n)
-    if n.get("empty") or not n.get("replaces"):
-        line = f"Goes in your empty {slot} slot, {delta}."
+    if n.get("against") == "plan":
+        line = f"Beats your build's {_text(n.get('replaces'), 'item')}, {delta}."
     else:
         line = f"Replaces {_text(n.get('replaces'), 'your item')}, {delta}."
-    fit = _dict(n.get("fit"))
-    if fit.get("kind") == "level" and not fit.get("ok", True):
-        fit_text = (f"Needs level {_num_text(fit.get('need'))}; you are level "
-                    f"{_num_text(fit.get('level'))}.")
-    elif fit.get("build_class"):
-        fit_text = f"Fits your {_text(fit.get('build_class'), 'current')} build."
+    if n.get("build_class"):
+        fit_text = f"Judged for your {_text(n.get('build_class'), 'current')} build."
+    elif n.get("against") == "plan":
+        fit_text = "Judged for your build."
     else:
-        fit_text = "Fits your build."
+        fit_text = "Judged against the item you wear."
     return {"head": head, "line": line, "fit": fit_text}
 
 

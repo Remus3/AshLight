@@ -347,7 +347,7 @@ C_TRADES = [("Secondbuyer_WithALongAccountName wants Example Unique Quarterstaff
 CAMPAIGN_TIP = (6, "[-]", "Tip", "Campaign deaths",
                 ["Campaign deaths cost no experience. The Deaths card",
                  "shows where each one happened."], "")
-WRONG_CLASS = ("wrong_class", "Wrong class", "Ranger, level 80",
+WRONG_CLASS = ("wrong_class", "Wrong class", "Ranger, level 6",
                "Copy a PoB code, then check it.")
 for _name in ("c", "c2", "d", "c5"):
     EXPECT[_name] = dict(EXPECT["b"], trades=C_TRADES, notices=[CAMPAIGN_TIP],
@@ -370,7 +370,7 @@ MAP_EVENTS = {"death": "Ashdemo died in Crypt", "level": "Ashdemo reached level 
 MAP_TIP = (6, "[-]", "Tip", "First map",
            ["Your first map. Unlike the campaign, deaths in", "endgame maps cost experience."],
            "")
-FITS = ("fits", "Build fits", "Ranger, level 80", "Checks use your stat weights.")
+FITS = ("fits", "Build fits", "Ranger, level 6", "Checks use your stat weights.")
 EXPECT["f"] = {"strip": MAP_STRIP, "events": MAP_EVENTS, "build": FITS,
                "trades": [("Secondbuyer wants Example Unique - 40 exalted",
                            "new, tab Sale (6,8)")],

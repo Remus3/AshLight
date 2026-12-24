@@ -131,7 +131,8 @@ def test_link_ring_uses_the_best_slot():
 
 
 def test_link_empty_slot_falls_back_to_the_checked_item():
-    result = tc_evaluate.evaluate(RARE_GLOVES, _build(EVAL_BUILD_XML.replace(GLOVES_SLOT, "")))
+    result = tc_evaluate.evaluate(RARE_GLOVES, _build())
+    result["comparisons"][0].update(empty=True, equipped=None)
     doc = upgrade.link(result)
     assert doc["source"] == "item" and doc["base"] == "Example Gloves"
     assert doc["slot"] == "Gloves"

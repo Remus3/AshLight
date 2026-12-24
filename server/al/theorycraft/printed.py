@@ -1,0 +1,270 @@
+"""The numbers an item prints, as facts and gates for a check with the calc
+off (wave 83 rulings 3 and 12; decision 0024 amendment 2026-12-24).
+
+The game prints final values: damage ranges, attacks per second, armour,
+evasion, energy shield, Spirit. This module multiplies and compares those
+printed values and nothing else: no crit, no conversion, no skill, no
+build number (decision 0004). A printed number is never turned into
+points; it can only allow a verdict or turn one into "can't tell".
+
+- dps(parsed): the midpoints of the printed damage ranges times the printed
+  attacks per second, or None when a part is missing or did not parse.
+- compare(new, old, slot): a Gate, what the printed numbers of two items
+  allow. theorycraft/evaluate.py applies it.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+BAND = 0.2  # ruling 3: 20 percent, a judgement (tooltip DPS is not build DPS)
+ATTACK, SCEPTRE, CASTER, ARMOUR, FOCUS, OTHER = (
+    "attack", "sceptre", "caster", "armour", "focus", "other")
+TWO_HANDED, BASE_MISSING = "two_handed", "base_missing"
+
+_CASTER = ("wand", "staff", "staves")
+_ONE_HAND = ("wand", "sceptre", "one hand mace", "one hand sword", "one hand axe",
+             "claw", "dagger", "spear", "flail")
+_TWO_HAND = ("staff", "staves", "crossbow", "quarterstaff", "quarterstaves", "warstaff",
+             "two hand mace", "two hand sword", "two hand axe", "talisman")
+_ARMOUR_CLASSES = ("body armour", "helmet", "glove", "boot", "shield", "tower shield",
+                   "targe", "crest shield", "buckler")
+_ARMOUR_SLOTS = ("Helmet", "Body Armour", "Gloves", "Boots")
+_WEAPON_SLOTS = ("Weapon 1", "Weapon 2")
+# item text with no class line (a build's item): the class its base names.
+# A base that names none stays unknown and is judged as the strictest kind
+_BASE_WORDS = ("quarterstaff", "wand", "staff", "sceptre", "focus", "quiver", "crossbow",
+               "bow", "shield", "buckler", "targe")
+
+# mod lines whose effect a weapon's printed DPS already holds
+_LOCAL_DAMAGE = re.compile(
+    r"adds # to # (physical|fire|cold|lightning|chaos) damage"
+    r"|#% increased (physical damage|attack speed)", re.I)
+# weapon-local too, but no part of the printed DPS: never points, still unread
+_LOCAL_CRIT = re.compile(
+    r"(\+#%|#%) (to|increased) critical (hit chance|damage bonus)", re.I)
+_LOCAL_DEFENCE = re.compile(
+    r"(\+# to (maximum )?|#% increased )"
+    r"(armour|evasion( rating)?|energy shield)"
+    r"((,| and|, and) (armour|evasion( rating)?|energy shield))*", re.I)
+_LOCAL_SPIRIT = re.compile(r"\+# to spirit|#% increased spirit", re.I)
+
+
+def _class(parsed):
+    c = (parsed.item_class or "").strip().lower()
+    if c in ("staves", "quarterstaves", "foci"):
+        return {"staves": "staff", "quarterstaves": "quarterstaff", "foci": "focus"}[c]
+    if c:
+        return c[:-1] if c.endswith("s") else c
+    words = [w.strip(",'").lower() for w in (parsed.base or "").split()]
+    return next((w for w in _BASE_WORDS if w in words), "")
+
+
+def kind(parsed, slot):
+    """Which printed numbers decide for this item in `slot`. Unknown weapons
+    read as attack weapons and unknown off-hands as armour: both then need
+    printed numbers, so nothing is guessed."""
+    c = _class(parsed)
+    if c == "sceptre":
+        return SCEPTRE
+    if c in _CASTER:
+        return CASTER
+    if c == "focus":
+        return FOCUS
+    if c == "quiver" or slot not in _WEAPON_SLOTS + _ARMOUR_SLOTS:
+        return OTHER
+    if c in _ARMOUR_CLASSES or slot in _ARMOUR_SLOTS:
+        return ARMOUR
+    return ATTACK
+
+
+def hands(parsed):
+    """1 or 2 for a weapon class, None for a bow (its quiver shares the
+    slot rules of both sides), an off-hand or an unknown class."""
+    c = _class(parsed)
+    return 1 if c in _ONE_HAND else 2 if c in _TWO_HAND else None
+
+
+def dps(parsed):
+    """Printed damage per second, or None (a part missing or unread)."""
+    if parsed is None or parsed.damage_unread or not parsed.damage \
+            or not parsed.attacks_per_second:
+        return None
+    hit = sum((d["min"] + d["max"]) / 2 for d in parsed.damage)
+    return hit * parsed.attacks_per_second or None
+
+
+def defences(parsed):
+    """{"armour", "evasion", "es"} as printed (a defence the item does not
+    print is 0), or None when it prints none or one did not parse."""
+    got = {"armour": parsed.armour, "evasion": parsed.evasion, "es": parsed.energy_shield}
+    if all(v is None for v in got.values()):
+        return None
+    if any(u.get("kind") in ("armour", "evasion", "energy_shield") for u in parsed.unread):
+        return None
+    return {k: v or 0 for k, v in got.items()}
+
+
+def same_base(new, old):
+    a, b = (" ".join((p.base or "").lower().split()) for p in (new, old))
+    return bool(a) and a == b
+
+
+def _shown(n):
+    n = round(n, 1)
+    return int(n) if float(n).is_integer() else n
+
+
+@dataclass
+class Gate:
+    """What the printed numbers of two items allow."""
+    refuse: str = None  # a reason code: no verdict, whatever the mods say
+    dps: tuple = None  # (new, old) of two weapons of one class
+    same_weapon: bool = False  # both print the very same weapon numbers
+    mixed: bool = False  # two weapons whose DPS can't settle it
+    moved: list = field(default_factory=list)  # (defence, new, old), over the band
+    quality: tuple = None  # (new, old) when a printed number counted and they differ
+    _held: tuple = ()  # patterns of the lines the printed numbers hold
+    _out: tuple = ()  # patterns of the lines left out of the points
+
+    def held(self, key):
+        """True for a stat line the printed numbers of both items hold."""
+        return any(p.fullmatch(key) for p in self._held)
+
+    def out_of_points(self, key):
+        return any(p.fullmatch(key) for p in self._out)
+
+    def dps_way(self):
+        """1 / -1 when the printed DPS is 20 percent higher / lower, else 0."""
+        new, old = self.dps
+        return 1 if new >= old * (1 + BAND) else -1 if new <= old * (1 - BAND) else 0
+
+    def data(self):
+        """The numbers for reason_data."""
+        out = {}
+        if self.dps:
+            out.update(dps_new=_shown(self.dps[0]), dps_old=_shown(self.dps[1]))
+        if self.quality:
+            out.update(quality_new=self.quality[0], quality_old=self.quality[1])
+        return out
+
+    def against(self, way):
+        """reason_data of the defence that moved furthest against a verdict
+        (way 1: an upgrade, -1: a downgrade, 0: about the same), or None."""
+        rows = [m for m in self.moved if way == 0 or (m[1] < m[2]) == (way > 0)]
+        if not rows:
+            return None
+
+        def far(m):
+            return abs(m[1] - m[2]) / max(m[1], m[2])
+        name, new, old = max(rows, key=far)
+        out = {"defence": name, "def_new": _shown(new), "def_old": _shown(old)}
+        other = [m for m in self.moved if (m[1] < m[2]) != (new < old)]
+        if other:  # a trade: one defence for another
+            name, new, old = max(other, key=far)
+            out["trade"] = {"defence": name, "def_new": _shown(new), "def_old": _shown(old)}
+        return out
+
+
+def numbers(parsed, slot):
+    """{name: value} of every printed number that can make the item better,
+    or None when one is missing."""
+    k = kind(parsed, slot)
+    out = {}
+    if k == ATTACK:
+        n = dps(parsed)
+        if n is None:
+            return None
+        out.update(dps=n, attacks=parsed.attacks_per_second)
+        for d in parsed.damage:
+            out[d["type"]] = out.get(d["type"], 0) + (d["min"] + d["max"]) / 2
+    elif k in (ARMOUR, FOCUS):
+        out = defences(parsed)
+        if out is None:
+            return None
+    if parsed.spirit is not None:
+        out["spirit"] = parsed.spirit
+    elif k == SCEPTRE:
+        return None
+    return out
+
+
+# classes whose base sets nothing the text leaves out, so two bases compare
+# by their lines and numbers. An amulet base can grant a skill; a body
+# armour, shield or weapon base sets a movement penalty, block or crit
+_ANY_BASE = ("helmet", "glove", "boot", "belt", "ring", "quiver")
+
+
+def comparable(new, old):
+    """True when two items differ in nothing but what they print: one base,
+    or one class of _ANY_BASE; the same granted skill at the same level;
+    and for two bases, charm slots on both or on neither."""
+    a, b = ({k.lower(): v for k, v in p.properties.items()} for p in (new, old))
+    if a.get("grants skill") != b.get("grants skill"):
+        return False
+    if same_base(new, old):
+        return True
+    return (_class(new) == _class(old) and _class(new) in _ANY_BASE
+            and a.get("charm slots") == b.get("charm slots"))
+
+
+def tie_way(new, old, slot, gate):
+    """1 / -1 for two armour pieces when a defence moved over the band and
+    no defence, nor Spirit, points the other way; else 0. The base of a
+    body armour or shield also sets what no line prints (its movement
+    penalty, its block), so those need one base."""
+    if not gate.moved or not {kind(new, slot), kind(old, slot)} <= {ARMOUR, FOCUS}:
+        return 0
+    if not (_class(new) == _class(old) and _class(new) in ("helmet", "glove", "boot")
+            or same_base(new, old)):
+        return 0
+    a, b = numbers(new, slot), numbers(old, slot)
+    ways = {(v > 0) - (v < 0) for v in (a.get(k, 0) - b.get(k, 0) for k in set(a) | set(b))}
+    return 0 if {1, -1} <= ways else 1 if 1 in ways else -1
+
+
+def _moved(new, old):
+    rows = []
+    for name in new:
+        a, b = new[name], old[name]
+        if a < b * (1 - BAND) or a > b * (1 + BAND):
+            rows.append((name, a, b))
+    return rows
+
+
+def _quality(new, old):
+    a, b = new.quality or 0, old.quality or 0
+    return (a, b) if a != b else None
+
+
+def compare(new, old, slot):
+    """The Gate of two parsed items in `slot`."""
+    a, b = kind(new, slot), kind(old, slot)
+    ha, hb = hands(new), hands(old)
+    if ha and hb and ha != hb:
+        return Gate(refuse=TWO_HANDED)
+    if ATTACK in (a, b):
+        x, y = dps(new), dps(old)
+        if a != b or x is None or y is None:
+            return Gate(refuse=BASE_MISSING)
+        same = (_class(new) == _class(old) and new.damage == old.damage
+                and new.attacks_per_second == old.attacks_per_second)
+        return Gate(dps=(x, y), same_weapon=same, mixed=_class(new) != _class(old),
+                    quality=_quality(new, old), _held=(_LOCAL_DAMAGE,),
+                    _out=(_LOCAL_DAMAGE, _LOCAL_CRIT))
+    if SCEPTRE in (a, b):
+        if a != b or new.spirit is None or old.spirit is None:
+            return Gate(refuse=BASE_MISSING)
+        return Gate(moved=_moved({"spirit": new.spirit}, {"spirit": old.spirit}),
+                    quality=_quality(new, old), _held=(_LOCAL_SPIRIT,))
+    if a != b and not {a, b} <= {ARMOUR, FOCUS}:
+        # a quiver, focus and wand are no copies of one thing: what each
+        # base gives (block, energy shield, a skill) is on one side only
+        return Gate(refuse=BASE_MISSING)
+    if ARMOUR in (a, b) or a == b == FOCUS:
+        x, y = defences(new), defences(old)
+        if x is None or y is None:
+            if ARMOUR in (a, b) and not same_base(new, old):
+                return Gate(refuse=BASE_MISSING)
+            return Gate()
+        return Gate(moved=_moved(x, y), quality=_quality(new, old), _held=(_LOCAL_DEFENCE,))
+    return Gate()

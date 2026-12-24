@@ -161,7 +161,9 @@ def test_ring_compares_both_rings(build):
     assert [c["slot"] for c in r["comparisons"]] == ["Ring 1", "Ring 2"]
     by = {c["slot"]: c for c in r["comparisons"]}
     assert by["Ring 1"]["verdict"] == ev.UPGRADE and by["Ring 1"]["score_delta"] == 67
-    assert by["Ring 2"]["verdict"] == ev.DOWNGRADE and by["Ring 2"]["score_delta"] == -75
+    assert (by["Ring 2"]["verdict"], by["Ring 2"]["reason"]) == (ev.UNSURE, "unread_new")
+    assert by["Ring 2"]["score_delta"] == -75 and "Lightning Damage" in (
+        by["Ring 2"]["reason_data"]["stat"])
     assert r["slot"] == "Ring 1" and r["verdict"] == ev.UPGRADE
 
 
@@ -180,14 +182,15 @@ def test_sidegrade_band_and_downgrade(build):
 
 def test_empty_slot_and_edge_cases(build):
     r = ev.evaluate(MAGIC_BOOTS, build, None)
-    assert r["verdict"] == ev.UPGRADE and r["comparisons"][0]["empty"]
-    assert r["score"] == 70
+    # an empty planned slot is no comparator (decision 0024, 2026-12-24)
+    assert (r["ok"], r["error"], r["verdict"]) == (False, "slot unknown", None)
+    assert r["score"] == 70 and r["comparisons"] == []
     assert ev.evaluate(MAGIC_BOOTS, None, None)["error"] == "no build loaded"
-    assert ev.evaluate(JEWEL, build, None)["error"] == "no gear slot for this item class"
+    assert ev.evaluate(JEWEL, build, None)["error"] == "not judged"
     assert ev.evaluate(CURRENCY, build, None)["ok"] is False
     assert ev.evaluate(GERMAN, build, None)["error"] == "not an item"
     staff = ev.evaluate(UNIQUE_STAFF, build, None)
-    assert staff["slot"] == "Weapon 1" and staff["score"] == 15 + 80
+    assert staff["error"] == "slot unknown" and staff["score"] == 15 + 80
 
 
 # -- weights document and persistence

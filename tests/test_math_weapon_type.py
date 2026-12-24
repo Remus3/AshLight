@@ -1,7 +1,7 @@
 """MATH-WEAPON-TYPE (decision 0032 amendment): when Path of Building itself
 reports that the build's main skill cannot use the checked weapon (PoB's
 own disableReason, read through the bridge's "main_skill" command), the card
-says "Your main skill can't use this weapon type" as a real downgrade, not
+says "Not for this build: your main skill can't use this weapon type", not
 PoB's -100 % DPS number and not the "numbers don't add up" fallback. The
 sanity fallback stays for every other 0 DPS / nonsense answer. Unit legs
 use fakes; the live leg skips without the calc component."""
@@ -124,14 +124,14 @@ def _unusable_calc(slots=("Weapon 1", "Weapon 2")):
     return calc
 
 
-def test_evaluate_gives_a_downgrade_with_the_weapon_type_notice():
+def test_evaluate_says_unusable_with_the_weapon_type_notice():
     b = model.parse(_weapons_xml("Example Wand"))  # dual wield: both hands
     r = tc_evaluate.evaluate(ONE_HAND, b, calc=_unusable_calc())
-    assert r["ok"] and r["verdict"] == "downgrade"
+    assert r["ok"] and (r["verdict"], r["reason"]) == ("unusable", "weapon_type")
     assert r["calc"] == {"source": "pob", "notice": "weapon_type"}
     assert [c["slot"] for c in r["comparisons"]] == ["Weapon 1", "Weapon 2"]
     for c in r["comparisons"]:
-        assert c["verdict"] == "downgrade"
+        assert c["verdict"] == "unusable"
         assert c["weapon_unusable"] == {"skill": "Ice Shot"}
         assert "dps" not in c and "ehp" not in c  # no -100 % number
 
@@ -141,17 +141,17 @@ def test_evaluate_prefers_a_hand_the_skill_can_use():
     r = tc_evaluate.evaluate(ONE_HAND, b, calc=_unusable_calc(slots=("Weapon 1",)))
     assert r["slot"] == "Weapon 2" and r["calc"] == {"source": "pob", "notice": None}
     w1 = next(c for c in r["comparisons"] if c["slot"] == "Weapon 1")
-    assert w1["weapon_unusable"] and w1["verdict"] == "downgrade"
+    assert w1["weapon_unusable"] and w1["verdict"] == "unusable"
 
 
 # -- card text -------------------------------------------------------------
 
-HEAD = "Downgrade - wrong weapon"
+HEAD = "Not for this build"
 LINE = "Main skill can't use it"
-CALC = ("Your main skill can't use this weapon type, so this item is a downgrade "
-        "for this build. Path of Building counts no damage from Ice Shot with it "
+CALC = ("Your main skill can't use this weapon type, so this item is not for "
+        "this build. Path of Building counts no damage from Ice Shot with it "
         "in Weapon 1.")
-COMP = "Downgrade: your main skill can't use this weapon type in Weapon 1 (Main Twig)."
+COMP = "Not for this build: your main skill can't use this weapon type in Weapon 1 (Main Twig)."
 
 
 def test_card_says_the_main_skill_cannot_use_this_weapon_type():
@@ -200,5 +200,5 @@ def test_live_bow_build_cannot_use_a_wand(warm_bridge):
     assert got["weapon_unusable"]["reason"] == MAIN_HAND
     assert got["weapon_unusable"]["skill"]
     r = tc_evaluate.evaluate(WAND, build, calc=calc, slot="Weapon 1")
-    assert r["verdict"] == "downgrade"
+    assert r["verdict"] == "unusable"
     assert r["calc"] == {"source": "pob", "notice": "weapon_type"}

@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT))
 
 from server.al.theorycraft import codec  # noqa: E402
-from tc_eval_fixtures import EVAL_BUILD_XML, RARE_GLOVES  # noqa: E402
+from tc_eval_fixtures import LOW_BUILD_XML, LOW_GLOVES  # noqa: E402
 from demo_kit import DemoProcess, live_paths, _stat  # noqa: E402
 
 pytestmark = pytest.mark.server
@@ -67,11 +67,11 @@ def probe(tmp_path_factory):
     try:
         proc.wait_for(lambda: proc.get("/api/health").get("tailing"), "tailing")
         out = {"report_before": proc.get("/api/report")["report"]}
-        out["press_no_build"] = _post(proc, "/api/eval", {"item": RARE_GLOVES})
+        out["press_no_build"] = _post(proc, "/api/eval", {"item": LOW_GLOVES})
         t0 = time.monotonic()
         out["load"] = _post(proc, "/api/build-code",
-                            {"code": codec.encode(EVAL_BUILD_XML)})
-        out["press"] = _post(proc, "/api/eval", {"item": RARE_GLOVES})
+                            {"code": codec.encode(LOW_BUILD_XML)})
+        out["press"] = _post(proc, "/api/eval", {"item": LOW_GLOVES})
         out["press_s"] = time.monotonic() - t0
         out["state"] = proc.get("/api/state")
         out["report_after"] = proc.get("/api/report")["report"]

@@ -8,8 +8,9 @@ and the result key (build XML, pairs, level band, PoB pin). A key that is
 neither cached nor running starts one read on the Holder's own daemon
 worker, only while:
 
-- the worn_gear switch is on, a build is loaded, the calc is opted in and
-  at least one slot holds both a worn and a planned item;
+- the worn_gear switch is on, a build is loaded that is not planned too
+  far above the character (decision 0024), the calc is opted in and at
+  least one slot holds both a worn and a planned item;
 - the calc is already up (decision 0103's run window: the read never
   starts the calc process; a reap by TC-CALC-IDLE ends it before its next
   call, and it reruns once a press or build load brings the calc back);
@@ -134,14 +135,14 @@ class Holder:
         store = getattr(core, "worn", None)
         if build is None or store is None or not self._flag("worn_enabled", True):
             return None
-        slot_pairs = worngap.pairs(build, store, getattr(st, "character", None))
+        level = getattr(st, "level", None)
+        slot_pairs = worngap.pairs(build, store, getattr(st, "character", None), level)
         if not slot_pairs:
             return None
         if getattr(core, "tc_calc", None) is None and not self._flag("tc_calc_enabled", False):
             return None  # the calc is off: nothing shows, not even a cached read
         calc, alive = self._calc()
-        key = worngap.result_key(build.raw_xml, slot_pairs, getattr(st, "level", None),
-                                 self._pin())
+        key = worngap.result_key(build.raw_xml, slot_pairs, level, self._pin())
         read = self._result(key)
         if read is None:
             if calc is None:

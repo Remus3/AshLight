@@ -130,3 +130,15 @@ the cached poe.ninja prices, Show only, never Hide (decision 0032 and its
 amendment). Reverses if: a legit 0-DPS swap state should show, PoB
 renames its weapon disableReason texts, off-hand bases lose their
 words, or the tier thresholds misfire in play.
+
+## Amendment 2026-12-24 (ITEM-JUDGE, wave 83 rulings 2 and 13)
+
+- A weapon Path of Building says the main skill can't use has its own
+  verdict code, "unusable" (reason "weapon_type"), in place of a worded
+  downgrade; the words are unchanged. It is the headline only when no other
+  slot has a better answer, and it raises no notice.
+- An empty planned slot is no comparator, so the "goes in the empty slot"
+  sentence no longer shows on an item check.
+
+Reverses if: a legit 0-DPS swap state should show, or PoB renames its
+weapon disableReason texts.

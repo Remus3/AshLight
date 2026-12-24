@@ -172,3 +172,38 @@ books read 'A book of 2 points' (kind other), with no passive or weapon-set
 claim. Reverses if: the operator pastes the reward or zone text (OA-37), an
 allowed source settles the kind of point, or a skipped area proves to need a
 guide in play.
+
+## Amendment 2026-12-23 (TOWN-CARD-FIX): towns
+
+- No level advice in a town or hideout. `underlevel.is_quiet` is the one
+  check for the under-level line and the guide's advice (point 4). The area
+  id decides: "_town", or "hideout" except a `Map...` id (the snapshot lists
+  monsters in MapHideoutShoreline_Claimable). The zone name is read only
+  without an id, and the snapshot's town flag also counts.
+- In a town `next` is the main-path zone after the furthest one the
+  character entered (`zoneguide.town_next`), the tracker's rule of point 5.
+  It is None when not known: no visits, an any-order act, a later act under
+  way, nothing left, or an earlier main-path zone never entered. That last
+  case still names the zone when the snapshot links it to an entered zone
+  and to no town, so there is one way in.
+- A town's authored words name its first next zone. Once `next` is another
+  zone, an objective that points at the old zone gives way to the act
+  default, and such a short or layout line is left out. A town card whose
+  short names the next zone is headed by the town's name.
+- The log shows a zone entered, never finished. So once a zone past the town
+  was entered, the view's `after` names the furthest one and the words are
+  "After Clearfell:" / "Mud Burrow" (card lines 2 and 3; "After your
+  furthest zone:" when the name does not fit) and "After Clearfell: Mud Burrow." on
+  the dashboard. It holds with Clearfell half done, done, or with zones
+  AshLight missed. "Next:" stays only when no zone past the town was
+  entered. Rejected: "Finish your zone first" (wrong once it is finished).
+- Whose zones they are: decision 0038 amendment 2026-12-23. While that is in
+  doubt the guide uses this login's zones only and says "Quest progress
+  shows after your next level-up." in place of the quest tracker.
+- Outside a town `next` stays the authored way on, visited or not.
+- Alternatives: the first main-path zone not entered (rejected: it names the
+  Trial of the Sekhemas for good when the player passes it by, against the
+  tracker's rule); always the zone after the furthest one (rejected: act 2
+  branches at the caravan, so it would name Deshar with Keth still open).
+- Reverses if: a branch is named too early in play, the blank next zone in
+  act 2 leaves players stuck, or a verified quest line gives the step.

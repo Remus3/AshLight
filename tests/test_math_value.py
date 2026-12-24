@@ -118,9 +118,9 @@ class _State:
         self.card = card
 
 
-ITEM = """Item Class: Boots
+ITEM = """Item Class: Rings
 Rarity: Magic
-Swift Example Boots of Warmth
+Swift Example Ring of Warmth
 --------
 Item Level: 30
 --------

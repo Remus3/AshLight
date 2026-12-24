@@ -157,7 +157,7 @@ def test_no_build_and_nothing_worn_for_the_slot_stays_no_build_loaded(tmp_path):
     assert not r["ok"] and r["error"] == "no build loaded"
     base = wg.Baseline(_store(tmp_path), "Tester", None)
     r = ev.evaluate(RARE_GLOVES, None, baseline=base)
-    assert r["error"] == "no build loaded" and "plan" not in r
+    assert r["error"] == "no build loaded" and r["plan"] is None
     # another character's worn ring is not this one's baseline
     r = ev.evaluate(RING_B, None, baseline=wg.Baseline(_store(tmp_path), "Other", None))
     assert r["error"] == "no build loaded"
@@ -267,19 +267,16 @@ def test_without_baseline_unchanged(text, with_calc):
     kw2 = {"calc": FakeCalc()} if with_calc else {}
     z = ev.evaluate(text, b, baseline=None, **kw2)
     assert a == z
-    assert "plan" not in a and all("source" not in c for c in a["comparisons"])
+    assert a["plan"] is None and all(c["source"] == "plan" for c in a["comparisons"])
     assert ev.evaluate(text, None) == ev.evaluate(text, None, baseline=None)
 
 
-def test_empty_baseline_with_build_matches_no_baseline_but_marks(tmp_path):
+def test_empty_baseline_with_build_matches_no_baseline(tmp_path):
     b = _build()
     base = wg.Baseline(_store(tmp_path), "Tester", b)
     a = ev.evaluate(ADVANCED_RING, b)
     z = ev.evaluate(ADVANCED_RING, b, baseline=base)
-    assert z.pop("plan") is None
-    for c in z["comparisons"]:
-        assert c.pop("source") == "plan"
-    assert a == z
+    assert a == z and z["plan"] is None
 
 
 @pytest.mark.parametrize("verdict,want", [

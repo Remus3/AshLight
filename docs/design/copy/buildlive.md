@@ -23,8 +23,13 @@ here, not in design 0001.
   fresh PoB code to keep item checks right.`; list `Upgrades from items
   you checked`, `1 item you checked is an upgrade now.` / `<n> items you
   checked are upgrades now.` (no list and no text with none), rows `New upgrade for <slot>: <item>` (or
-  `Upgrade for ...`), `Replaces <name>, <+n points|+n%>.` / `Goes in
-  your empty <slot> slot, <delta>.`, fit `Fits your <class> build.` or
-  `Needs level <n>; you are level <n>.` The card clears by itself when
+  `Upgrade for ...`), `Replaces <name>, <delta>.` against the item you
+  wear or `Beats your build's <name>, <delta>.` against a planned one,
+  where the delta is `<+n points|+n%>`, or `DPS <new>, yours <old>` for
+  two weapons judged by their printed DPS; fit `Judged for your <class>
+  build.`, `Judged for your build.` with no class named, or `Judged
+  against the item you wear.` with no build. No
+  notice for an item you can't use yet, nor while the build is planned
+  too far above your level. The card clears by itself when
   the build is fixed (re-pasted, or the character's file changes) or a
   re-score drops the item; no timer and no dismiss button.

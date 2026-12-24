@@ -25,3 +25,13 @@ a new or changed overlaycard template is edited here, not in design 0001.
   (ACT_ANY_SLOWER), `Ties any char's best` (ACT_ANY_SAME); each
   within CARD_LINE (26) with a `99:59:59` gap. Empty when no other
   character has a saved run of the act.
+
+## Town zone card (TOWN-CARD-FIX, 2026-12-23)
+
+- Head: the town's short; the town's name when the short is `Next: <zone>`.
+- Line 2: `Next: <zone>` while no zone past the town was entered. After
+  that the head is the town's name, line 2 `After <furthest zone>:`
+  (`After your furthest zone:` when over 26 characters) and line 3 the next
+  zone. The log shows a zone entered, never finished: do not write that a
+  zone is done.
+- No level line in a town. No known next zone: no card.
