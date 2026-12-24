@@ -63,17 +63,23 @@ def build_alert_text(alert):
     return None
 
 
-def printed_dps(data):
+def other_word(source):
+    """The other item of a compare in one word: a planned one is not
+    "yours"."""
+    return "plan" if source == "plan" else "yours"
+
+
+def printed_dps(data, source=None):
     """"DPS 94, yours 42" of a card's or notice's printed weapon numbers,
     or None when it has none."""
     new, old = (_dict(data).get(k) for k in ("dps_new", "dps_old"))
     if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (new, old)):
         return None
-    return f"DPS {_num_text(new)}, yours {_num_text(old)}"
+    return f"DPS {_num_text(new)}, {other_word(source)} {_num_text(old)}"
 
 
 def _upgrade_delta(n):
-    dps = printed_dps(n)
+    dps = printed_dps(n, n.get("against"))
     if dps:
         return dps
     d = n.get("score_delta") or 0
@@ -97,6 +103,8 @@ def upgrade_notice_text(n):
         line = f"Replaces {_text(n.get('replaces'), 'your item')}, {delta}."
     if n.get("build_class"):
         fit_text = f"Judged for your {_text(n.get('build_class'), 'current')} build."
+    elif n.get("against") == "plan":
+        fit_text = "Judged for your build."
     else:
         fit_text = "Judged against the item you wear."
     return {"head": head, "line": line, "fit": fit_text}

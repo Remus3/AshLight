@@ -723,6 +723,8 @@ def item_view(snap):
             elif ev.get("error") == "no build loaded" and not _dict(ev.get("parts")).get("uncut"):
                 answer = (check_words.NO_BUILD_PLAY_WORN if ev.get("can_file") is True
                           else check_words.NO_BUILD_PLAY)
+            elif ev.get("error") == "plan ahead" and ev.get("can_file") is True:
+                answer = check_words.PLAN_AHEAD_PLAY_WORN
         # RUN-NO-DEAD-ENDS (research 0042 F20 d): an error card with no item
         # names none (the card hides an empty name), never "Unnamed item"
         name = _name(t.get("item")) or ("" if kind == "error" else "Unnamed item")
@@ -777,9 +779,9 @@ def item_view(snap):
 # -- U: kept checks ---------------------------------------------------------------
 
 def _gain(n):
-    dps = _num(n.get("dps_new"))
-    if dps is not None and _num(n.get("dps_old")) is not None:
-        return f"DPS {dps:g}"  # two weapons by their printed DPS: no points
+    dps, old = _num(n.get("dps_new")), _num(n.get("dps_old"))
+    if dps is not None and old is not None:
+        return f"DPS {dps:g} vs {old:g}"  # by their printed DPS: no points
     d = _num(n.get("score_delta"))
     d = 0.0 if d is None else round(float(d), 1)
     if d == 0:

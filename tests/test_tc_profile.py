@@ -236,10 +236,17 @@ def _verdict(text, build, doc):
 def test_the_caster_wand_is_no_downgrade():
     b = _build(_gem("Example Bolt"), worn=WORN_WAND)
     before = _verdict(NEW_WAND, b, wm.defaults())
-    assert (before["verdict"], before["score_delta"]) == ("downgrade", -52)
+    assert (before["verdict"], before["score_delta"]) == ("unsure", -52)  # ruling 12
     after = _verdict(NEW_WAND, b, profile.apply(wm.defaults(), profile.choose(b, INDEX)))
     assert after["verdict"] == "upgrade"
     assert after["unweighted"] == []
+
+
+def test_a_minion_skill_is_named_as_one():
+    """evaluate.without_offence() hangs on this tag."""
+    for gem in ("Example Bones", "Example Pact"):
+        assert "minion" in profile.choose(_build(_gem(gem)), INDEX)["tags"]
+    assert "minion" not in profile.choose(_build(_gem("Example Bolt")), INDEX)["tags"]
 
 
 def test_an_attack_weapon_scores_nothing_for_a_caster():

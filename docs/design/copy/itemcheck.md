@@ -63,11 +63,14 @@ a new or changed itemcheck template is edited here, not in design 0001.
   - `DPS <new>, yours <old>`: `DPS alone does not decide it: <new>, yours
     <old>.`; no numbers `DPS does not settle
     it`: `the printed DPS does not settle it.`
-  - `<Armour|Evasion|ES|Spirit> <new>, yours <old>`: `its mods and <armour|
-    evasion|energy shield|Spirit> disagree: <new>, yours <old>.`; over 26 `Base numbers disagree`; no numbers `the base
+  - `<Armour|Evasion|ES|Spirit> <new>, yours <old>`: `the mods alone do
+    not decide it. <Armour|Evasion|Energy shield|Spirit>: <new>, yours
+    <old>.`; over 26 `Base numbers disagree`; no numbers `the base
     numbers and the mods point different ways.`
-  - `Off-hand counts too`: `this weapon needs both hands. Your off-hand
-    counts too.`
+  - the DPS and defence reasons add `Quality differs: <new>%, yours
+    <old>%.` when it does (the numbers are compared as printed)
+  - `Off-hand counts too`: `only one of the two weapons needs both hands.
+    The off-hand counts too.`
   - any other reason `See the dashboard`: `AshLight can't compare these two
     items.`
   - every reason but the old mod one then names the other side: `Compared
@@ -99,6 +102,22 @@ a new or changed itemcheck template is edited here, not in design 0001.
     is far above your level.`)
   - `Can't tell - no item`, `Nothing to compare with`; `Can't tell: AshLight
     does not know what you wear there.`
+- the way out (dashboard; the slot unknown sentence also shows on Play):
+  `No build to compare`, `Plan is level <n>, not used` end with `To
+  compare, check the item you wear in this slot, then pick I wear this.`;
+  `Nothing to compare with` reads `Can't tell: to compare, check the item
+  you wear in this slot, then pick I wear this.` Play, no build: `Paste a
+  PoB code, or check the item you wear and pick I wear this.`; Play, plan
+  ahead: `Plan too high, not used. Check what you wear, then pick I wear
+  this.` Only while the worn gear
+  setting is on, since the button is hidden without it
+- two weapons judged by their printed DPS (calc off): head `<Verdict> vs
+  <slot>`, no points; line `DPS <new>, yours <old>`; dashboard `<Verdict>:
+  printed DPS <new>, yours <old>. Its other mods do not change
+  that. Compared with your <slot> (<name>).`, with the quality sentence before
+  the last one when it differs
+- weights fitted to the main skill (decision 0024, 2026-12-23): the
+  dashboard's scoring line starts `Weighted for <skill> (<spell|attack>).`
 - not checked (error `not judged`): `Not checked - jewel`, `Jewels are not
   judged`, `AshLight does not judge jewels.`; `Not checked - flask`, `Flasks
   are not judged`, `AshLight does not judge flasks.`, with both numbers
@@ -108,7 +127,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
   kind is not judged`, `AshLight does not judge this kind of item.`
 - the other side by its source, dashboard only: `your worn <slot>`, `your
   build's <slot>` (a planned item), `your <slot>` when it is not stated;
-  the overlay head stays `vs <slot>`
+  the overlay head stays `vs <slot>`; beside a number the other side is
+  `yours <n>`, or `plan <n>` for a planned item (DPS, defences, quality)
 - uncut gem (wave 83 ruling 7; word `Not checked`; notes: gemadvice sheet):
   head `Level <n> <kind> gem` (level unknown: `Uncut <kind> gem`), no
   item name (the head has it);

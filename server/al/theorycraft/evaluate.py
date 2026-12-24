@@ -196,22 +196,39 @@ def _clean(n):
     return int(n) if float(n).is_integer() else n
 
 
+# the printed weapon DPS as a judged fact, beside the stat keys of _known()
+_PRINTED_DPS = "printed dps"
+
+
+def without_offence(doc):
+    """The weights document for a main skill whose damage the default rows
+    do not measure (a minion's): the default offence rows leave the points
+    and count as unscored, and so does the printed weapon DPS. The player's
+    own rows stay."""
+    mine = {k.lower() for k in weights_mod.overrides_of(doc)["weights"]}
+    rows = doc.get("weights") or {}
+    drop = [k for k in rows if profile_mod.is_offence(k) and k.lower() not in mine]
+    return dict(doc, weights={k: w for k, w in rows.items() if k not in drop},
+                unjudged=[k.lower() for k in drop] + [_PRINTED_DPS])
+
+
 def _known(weights):
     """The lower-case stat keys that count as judged: the table's rows (a
     row at 0 was judged), and for a document the default rows too (the
-    player removed the ones it lacks)."""
+    player removed the ones it lacks) unless without_offence() took them."""
     doc = weights_mod.defaults() if weights is None else weights
     rows = doc.get("weights")
     if not isinstance(rows, dict):
-        return {k.lower() for k in doc}
-    return {k.lower() for k in rows} | {k.lower() for k in weights_mod.DEFAULT_WEIGHTS}
+        return {k.lower() for k in doc} | {_PRINTED_DPS}
+    known = {k.lower() for k in rows} | {k.lower() for k in weights_mod.DEFAULT_WEIGHTS}
+    return (known | {_PRINTED_DPS}) - set(doc.get("unjudged") or ())
 
 
-# ruling 12's lines beside profile.is_offence: life, energy shield,
+# ruling 12's lines beside profile.is_offence: life, energy shield, ward,
 # resistances and movement speed
-_DEFENCE = re.compile(r"\blife\b|energy shield|resistance|movement speed", re.I)
-_NOT_DEFENCE = re.compile(r"\bflasks?\b|\bleech|per enemy (killed|hit)|\bminions?\b|\ballies\b",
-                          re.I)
+_DEFENCE = re.compile(r"\blife\b|energy shield|\bward\b|resistance|movement speed", re.I)
+_NOT_DEFENCE = re.compile(r"\bflasks?\b|\bleech|\bcosts?\b|per enemy (killed|hit)|\bminions?\b"
+                          r"|\ballies\b", re.I)
 # a line whose words do not say if more of it is good: it blocks both ways
 _UNCLEAR = re.compile(r"\b(lose|loses|lost|costs?|cannot|can't|no|enem(y|ies)|taken|instead"
                       r"|sacrifice|converted|bypass|requirements?|curses?)\b", re.I)
@@ -279,7 +296,7 @@ def _settle(raw, new, old, known, gate):
     v = raw
     if gate.dps and not gate.same_weapon:
         way = gate.dps_way()
-        if not way or raw == (DOWNGRADE if way > 0 else UPGRADE):
+        if not way or _PRINTED_DPS not in known or raw == (DOWNGRADE if way > 0 else UPGRADE):
             return UNSURE, "dps_mixed", data
         v = UPGRADE if way > 0 else DOWNGRADE
     moved = gate.against({UPGRADE: 1, DOWNGRADE: -1}.get(v, 0))
@@ -546,7 +563,8 @@ def _mods_stage(out, rows, new, calc, build, blend, cache=None):
 def _cached_known(weights):
     """_known() of weights PoB measured: a 0 for a stat its DPS and EHP
     never move for was not judged."""
-    return {k.lower() for k, w in weights.items() if w or k.lower() not in _BLIND}
+    return {k.lower() for k, w in weights.items()
+            if w or k.lower() not in _BLIND} | {_PRINTED_DPS}
 
 
 def _pob_band(delta, _old_score):

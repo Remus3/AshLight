@@ -183,12 +183,15 @@ class LastEval:
 
     def _weights(self, build):
         """(weights document, its basis): the player's weights with the
-        default rows fitted to the build's main skill (profile.choose)."""
+        default rows fitted to the build's main skill (profile.choose). A
+        minion skill has no fitted rows, so its damage lines are unscored."""
         doc = self.weights.get() or weights_mod.defaults()
         if not callable(self.gems_file):
             return doc, None
         try:
             choice = profile.choose(build, profile.index(self.gems_file()))
+            if choice["basis"] is None and "minion" in choice["tags"]:
+                return tc_evaluate.without_offence(doc), choice
             return profile.apply(doc, choice), choice
         except Exception as exc:  # noqa: BLE001 - the plain weights still score
             LOG.warning("weight profile not used (%s)", type(exc).__name__)

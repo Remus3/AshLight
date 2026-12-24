@@ -38,7 +38,7 @@ from . import weights as weights_mod
 SPELL, ATTACK = "spell", "attack"
 ELEMENTS = ("fire", "cold", "lightning", "chaos", "physical")
 _ELEMENTAL = ("fire", "cold", "lightning")
-_SHOWN_TAGS = ("melee", "projectile", SPELL, ATTACK)
+_SHOWN_TAGS = ("melee", "projectile", SPELL, ATTACK, "minion")
 WHYS = ("no_build", "no_group", "no_gem", "no_data", "unknown_gem", "ambiguous", "no_kind")
 NAME_MAX = 80
 WATCH_MAX = 4

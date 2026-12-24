@@ -18,7 +18,7 @@ import math
 import re
 
 from ..theorycraft import cardparts
-from .buildlive import build_alert_text, printed_dps
+from .buildlive import build_alert_text, other_word, printed_dps
 from .common import CARD_LINE, _dict, _dicts, _key, _num_text, _points, _signed, _signed_points, _text
 from .price import EMPTY_CLIPBOARD, EMPTY_CLIPBOARD_TEXT, NOT_AN_ITEM_TEXT, no_item
 from .waystone import waystone_text
@@ -107,7 +107,8 @@ NO_BUILD_PLAY = "No build loaded yet. Paste a PoB code under Build and items."
 NO_BUILD_PLAY_WORN = "Paste a PoB code, or check the item you wear and pick I wear this."
 # the way out of a gear check with nothing to compare against, said only
 # while the "I wear this" button can file the item
-WEAR_TEXT = "Check the item you wear there, then pick I wear this."
+WEAR_TEXT = "To compare, check the item you wear in this slot, then pick I wear this."
+PLAN_AHEAD_PLAY_WORN = "Plan too high, not used. Check what you wear, then pick I wear this."
 WEAR_ERRORS = ("no build loaded", "plan ahead", "slot unknown")
 # error code: the mark word ("build loaded" and "share link not loaded" get
 # theirs from cardparts/buildload.py)
@@ -151,9 +152,9 @@ REASON_TEXT = {
     "two_handed": "only one of the two weapons needs both hands. The off-hand counts too.",
 }
 REASON_UNKNOWN_TEXT = "AshLight can't compare these two items."
-DPS_TEXT = "DPS alone does not decide it: {new}, yours {old}."
-DEFENCE_TEXT = "the mods alone do not decide it. {name}: {new}, yours {old}."
-QUALITY_TEXT = " Quality differs: {new}%, yours {old}%."
+DPS_TEXT = "DPS alone does not decide it: {new}, {other} {old}."
+DEFENCE_TEXT = "the mods alone do not decide it. {name}: {new}, {other} {old}."
+QUALITY_TEXT = " Quality differs: {new}%, {other} {old}%."
 UNREAD_TEXT = " Not scored: {stat}."
 COMPARED_TEXT = " Compared with {yours} ({name})."
 # defence code: (short for the overlay, name in a sentence)
@@ -242,6 +243,7 @@ def _unsure_text(reason, data, comp, slot):
     reason = _key(reason)
     line = REASON_LINE.get(reason, REASON_UNKNOWN_LINE)
     text = REASON_TEXT.get(reason, REASON_UNKNOWN_TEXT)
+    other = other_word(comp.get("source"))
     if reason == "unread_old":
         text = text.replace("your {slot}", _your(comp, slot))
     if reason in ("unread_new", "unread_old") and isinstance(data.get("stat"), str) \
@@ -249,27 +251,28 @@ def _unsure_text(reason, data, comp, slot):
         text += UNREAD_TEXT.format(stat=data["stat"].strip().replace("#", "N"))
     if reason == "dps_mixed":
         new, old = _number(data.get("dps_new")), _number(data.get("dps_old"))
-        line = _pair_line("DPS {new}, yours {old}", new, old, line)
+        line = _pair_line("DPS {new}, %s {old}" % other, new, old, line)
         if new is not None and old is not None:
-            text = DPS_TEXT.format(new=_num_text(new), old=_num_text(old))
+            text = DPS_TEXT.format(new=_num_text(new), old=_num_text(old), other=other)
     if reason == "defence_conflict" and _key(data.get("defence")) in DEFENCES:
         short, name = DEFENCES[data["defence"]]
         new, old = _number(data.get("def_new")), _number(data.get("def_old"))
-        line = _pair_line(short + " {new}, yours {old}", new, old, line)
+        line = _pair_line("%s {new}, %s {old}" % (short, other), new, old, line)
         if new is not None and old is not None:
-            text = DEFENCE_TEXT.format(name=name, new=_num_text(new), old=_num_text(old))
+            text = DEFENCE_TEXT.format(name=name, new=_num_text(new), old=_num_text(old),
+                                       other=other)
     if reason in ("dps_mixed", "defence_conflict"):
-        text += _quality_text(data)
+        text += _quality_text(data, other)
     if reason != "unread_old" and _dict(comp.get("equipped")):
         text += COMPARED_TEXT.format(yours=_your(comp, slot), name=_equipped_name(comp))
     return line, f"{VERDICT_WORD['unsure']}: {text}"
 
 
-def _quality_text(data):
+def _quality_text(data, other):
     new, old = _number(data.get("quality_new")), _number(data.get("quality_old"))
     if new is None or old is None or new == old:
         return ""
-    return QUALITY_TEXT.format(new=_num_text(new), old=_num_text(old))
+    return QUALITY_TEXT.format(new=_num_text(new), old=_num_text(old), other=other)
 
 
 def _later_text(reason, data):
@@ -501,11 +504,10 @@ def _compare_sentence(comp):
     if comp.get("empty"):
         return f"{verdict}: your build has nothing in {slot} ({_signed_points(delta)})."
     name, yours = _equipped_name(comp), _your(comp, slot)
-    dps = printed_dps(data)
+    dps = printed_dps(data, comp.get("source"))
     if dps:
-        mods = "no worse" if code == "upgrade" else "no better"
-        return (f"{verdict}: printed {dps}. Its other mods are {mods}."
-                + _quality_text(data) + COMPARED_TEXT.format(yours=yours, name=name))
+        return (f"{verdict}: printed {dps}. Its other mods do not change that."
+                + _quality_text(data, other_word(comp.get("source"))) + COMPARED_TEXT.format(yours=yours, name=name))
     if comp.get("verdict") == "upgrade":
         return f"{verdict}: {_points(delta)} more than {yours} ({name})."
     if comp.get("verdict") == "downgrade":
@@ -722,7 +724,7 @@ def _eval_lines(card):
         out["calc"] = _calc_text(card, best, len(comps))[0]
         out["head"], out["line"], out["sentence"] = _reason_text(card, code, best, slot)
         return out
-    dps = printed_dps(card.get("reason_data"))
+    dps = printed_dps(card.get("reason_data"), best.get("source"))
     out["head"] = (f"{verdict} vs {slot}" if dps else
                    _delta_head(verdict, card.get("score_delta"), slot, best.get("empty")))
     counted = [stat_delta_text(s.get("key"), s.get("delta"))

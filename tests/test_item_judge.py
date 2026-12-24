@@ -242,6 +242,14 @@ def test_only_a_dropped_line_that_could_be_a_mod_counts(tmp_path):
     assert [r[0] for r in up] == ["Your Spells deal extra Damage"]
 
 
+def test_a_printed_defence_nobody_reads_yet_blocks(tmp_path):
+    new = gloves(5, printed="Armour: 50\nRunic Ward: 40")
+    r = vs(tmp_path, new, gloves(60), "Gloves")
+    assert said(r) == ("unsure", "unread_new") and "Runic Ward" in r["reason_data"]["stat"]
+    new = gloves(5, printed="Armour: 50\nBlock chance: 26%\nCritical Hit Chance: 5%")
+    assert said(vs(tmp_path, new, gloves(60), "Gloves")) == ("downgrade", None)
+
+
 def test_a_row_the_player_set_is_judged(tmp_path):
     doc = wm.defaults()
     doc["weights"][UNSCORED.replace("12", "#")] = 0
@@ -537,12 +545,12 @@ def test_a_dps_upgrade_is_said_in_dps_everywhere(tmp_path):
     last.run(SPEAR_94)
     out = eval_card_text(st.eval)
     assert (out["head"], out["line"]) == ("Upgrade vs Weapon 1", "DPS 94.1, yours 42")
-    assert out["sentence"] == ("Upgrade: printed DPS 94.1, yours 42. Its other mods are no "
-                               "worse. Compared with your worn Weapon 1 (Other Spear).")
+    assert out["sentence"] == ("Upgrade: printed DPS 94.1, yours 42. Its other mods do "
+                               "not change that. Compared with your worn Weapon 1 (Other Spear).")
     n = st.upgrades["items"][0]
     assert upgrade_notice_text(n)["line"] == "Replaces Other Spear, DPS 94.1, yours 42."
     assert upgrade_notice_text(n)["fit"] == "Judged against the item you wear."
-    assert playcards._gain(n) == "DPS 94.1"
+    assert playcards._gain(n) == "DPS 94.1 vs 42"
 
 
 def test_the_way_out_is_named_only_when_the_item_can_be_filed(tmp_path):
@@ -550,16 +558,26 @@ def test_the_way_out_is_named_only_when_the_item_can_be_filed(tmp_path):
     last.run(gloves(80))
     assert st.eval["error"] == "no build loaded" and st.eval["can_file"] is True
     assert eval_card_text(st.eval)["sentence"].endswith(
-        "Check the item you wear there, then pick I wear this.")
+        "To compare, check the item you wear in this slot, then pick I wear this.")
     last.worn_on = lambda: False
     last.rerun()
     assert "I wear this" not in eval_card_text(st.eval)["sentence"]
     card = dict(st.eval, error="slot unknown", can_file=True)
     assert eval_card_text(card)["sentence"] == (
-        "Can't tell: check the item you wear there, then pick I wear this.")
+        "Can't tell: to compare, check the item you wear in this slot, then pick "
+        "I wear this.")
 
 
-@pytest.mark.parametrize("error", ["no build loaded", "slot unknown"])
+def test_a_planned_item_is_never_called_yours():
+    b = build(21, Gloves=planned("Other Gloves", "+40 to maximum Life").replace(
+        "Implicits: 0", "Energy Shield: 85\nImplicits: 0"))
+    r = check(gloves(80), b)
+    assert said(r) == ("unsure", "defence_conflict")
+    out = eval_card_text(live.compact(r))
+    assert out["line"] == "ES 0, plan 85" and "yours" not in out["sentence"]
+
+
+@pytest.mark.parametrize("error", ["no build loaded", "slot unknown", "plan ahead"])
 def test_the_play_card_shows_the_way_out_whole(error):
     card = {"ok": False, "error": error, "can_file": True, "item": {"name": "X"},
             "comparisons": []}
@@ -584,6 +602,33 @@ def test_a_profile_is_applied_and_named(tmp_path):
     assert eval_card_text(st.eval)["calc"].startswith("Weighted for Example Bolt (spell). ")
     row = [s for s in st.eval["comparisons"][0]["stats"] if "Attack Speed" in s["key"]]
     assert row[0]["score_delta"] == 0
+
+
+def test_a_minion_build_gets_no_firm_verdict_from_damage_lines(tmp_path, monkeypatch):
+    """The default damage weights agree with PoB on a third of the pairs
+    there, so they count as unscored (ruling 12)."""
+    from server.al.theorycraft import profile
+    spell = "40% increased Spell Damage"
+    st, last = last_eval(tmp_path, build(21), Ring_1=ring(5), Weapon_1=SPEAR_42)
+    last.gems_file = lambda: tmp_path / "none.json"
+    last.run(ring(5, spell))
+    assert st.eval["verdict"] == "upgrade"  # another main skill
+    monkeypatch.setattr(profile, "choose", lambda *_a: {
+        "basis": None, "skill": "Example Minion", "elements": [],
+        "tags": ["minion"], "why": "no_kind"})
+    last.run(ring(5, spell))
+    assert (st.eval["verdict"], st.eval["reason"]) == ("unsure", "unread_new")
+    assert st.eval["weighted_for"] is None
+    last.run(ring(40))
+    assert st.eval["verdict"] == "upgrade"  # life is judged as before
+    last.run(SPEAR_94)
+    assert (st.eval["verdict"], st.eval["reason"]) == ("unsure", "dps_mixed")
+    # a row the player set himself counts
+    doc = wm.defaults()
+    doc["weights"]["#% increased Spell Damage"] = 3
+    last.weights.get = lambda: doc
+    last.run(ring(5, spell))
+    assert st.eval["verdict"] == "upgrade"
 
 
 # -- worn gap -----------------------------------------------------------------------

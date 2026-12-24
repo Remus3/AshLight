@@ -257,3 +257,85 @@ by this: base damage is not a mod (ruling 3).
 Reverses if: the main group is often a utility skill, the export drops or
 renames the tags, or the agreement below falls under the plain defaults'
 after a pin move.
+
+## Amendment 2026-12-24 (ITEM-JUDGE, wave 83 rulings 2, 3, 4, 12 and 13)
+
+Decision: no item verdict that is wrong, or that a line or base number the
+check does not score could reverse. `theorycraft/evaluate.py` decides in
+this order; the first that applies gives the answer.
+
+1. Unidentified: error "unidentified", no comparison, points or rows.
+2. A jewel, flask or charm: error "not judged", with the calc on too (DPS
+   and EHP do not move for a flask). A flask names both recoveries when a
+   flask is worn there; the plan's flask prints none.
+3. Which item is compared. The worn one first (decision 0052). A planned
+   one only while the build's level is at most 5 above the character's
+   (`PLAN_LEVELS`), only when its own level requirement is reached, and
+   never an empty slot: "nothing planned" is not "nothing worn". Too far:
+   error "plan ahead", no calc run against that plan, no upgrade notice.
+   No comparator: error "slot unknown". An unknown log level gates nothing.
+4. An item the character can't use (its level requirement above the log
+   level, an attribute the item marks "(unmet)", or the game's own line)
+   reads "later" with what it would be, or error "not yet" with nothing to
+   compare. Attributes are never inferred. A level-up re-scores the
+   checked items by itself (`plug/evallevel.py`).
+5. With the calc on, a valid Path of Building result decides; a weapon its
+   main skill can't use reads "unusable".
+6. With the calc off, a unique on either side reads "unsure".
+7. Printed numbers gate and are never points (`theorycraft/printed.py`).
+   Two attack weapons of one class: the DPS (range midpoints times attacks
+   per second) must move 20 percent and the other mods must not disagree,
+   else "dps_mixed". A defence or Spirit that moves more than 20 percent
+   the other way blocks the verdict ("defence_conflict"). A weapon or
+   sceptre with no numbers on one side, or armour of two bases with none,
+   reads "base_missing". One two-hander against one one-hander reads
+   "two_handed".
+8. A line with no weight that could reverse the answer blocks it: a
+   benefit on the new item blocks a downgrade, on the other item an
+   upgrade, a penalty the opposite, either one a sidegrade. Lines that
+   count are the damage side (`profile.is_offence`) and life, energy
+   shield, ward, resistances and movement speed.
+
+Choices the rulings left open:
+
+- Unscored lines are compared as differences: the same line with the same
+  roll on both items changes nothing. So an item against itself is a
+  Sidegrade whatever it carries.
+- A line whose direction is unclear ("Enemies deal ...", "... instead")
+  blocks both ways.
+- Two weapons with the same printed numbers have no DPS difference to
+  weigh, so their other mods decide.
+- A better copy of the same weapon under 20 percent more DPS reads
+  "dps_mixed": the ruling's band, taken word for word.
+- A local critical line is out of the points like the other local lines,
+  but the DPS does not hold it, so it still counts as unscored.
+- A defence that rises more than 20 percent also blocks a Sidegrade.
+- "two_handed" applies in both directions and never reads the stored
+  off-hand: an old worn file may hold a pair no hands can.
+- Several slots: upgrade, then unsure, sidegrade, downgrade, unusable, so a
+  slot that can't be told is not hidden behind a downgrade.
+- A build whose main skill is a minion has no fitted weights, and the
+  default damage weights agree with Path of Building on 34 percent of the
+  pairs there (2026-12-23 amendment). So its damage lines and a weapon's
+  printed DPS count as unscored (`evaluate.without_offence`): they never
+  make an upgrade or a downgrade. The player's own rows, life, energy
+  shield and resistances still count.
+- A stat the player gave a weight, 0 included, is judged. A 0 that Path of
+  Building measured is not taken for movement speed or Spirit, which its
+  DPS and EHP never show.
+- Known gap: a granted skill and a dropped line that names no stat never
+  block. With the calc on, movement speed does not move the verdict.
+
+Alternatives: a caveat under a big verdict word (the word still misleads);
+refuse on any unscored line (almost no verdicts); printed DPS as points (an
+invented rate, and one step from a build calculation); an own model of
+base damage for planned weapons (base numbers without quality and local
+mods applied would be one more thing to get wrong).
+
+Why: a blocked verdict costs a look, a wrong one costs the item. The
+answers are pure text work on the press's first stage; its budgets stand.
+
+Reverses if: most calc-off checks end "unsure" in play (then score the
+commonest blocking lines, which the card names), printed DPS verdicts
+contradict Path of Building often, players with a close plan are gated by
+the 5 levels, or the log level lags level-ups.
