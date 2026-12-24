@@ -197,6 +197,142 @@ def test_crash_replays_the_raised_gear_and_a_new_build_drops_it(tmp_path):
         b.close()
 
 
+# --- a request that did not end cleanly never changes a later answer -------
+# (BUILD-NUMBERS-TRUTH). The fake's Life is 1000 for a build, 10 more for each
+# swapped-in item and 2000 for a "broken" build; calcwire maps it to "ehp".
+
+class _Xml:
+    def __init__(self, raw_xml, gear=None):
+        self.raw_xml, self.gear = raw_xml, gear
+
+
+WORN = _Xml("<PathOfBuilding2/>")
+
+
+def test_a_failed_build_load_never_answers_for_the_build_before(tmp_path):
+    b, _ = _fake(tmp_path)
+    try:
+        calc = calcwire.make_calc(lambda: b)
+        assert calc(WORN, {})["ehp"] == 1000
+        with pytest.raises(bridge.BridgeError):
+            calc(_Xml("<broken/>"), {})
+        assert calc(WORN, {})["ehp"] == 1000
+        with pytest.raises(bridge.BridgeError):
+            calc(_Xml("<broken/>"), {})
+        assert calc.raw(WORN, ["Life"]) == {"Life": 1000}
+    finally:
+        b.close()
+
+
+def test_a_failed_quality_raise_never_reaches_the_build_view(tmp_path):
+    b, _ = _fake(tmp_path)
+    try:
+        calc = calcwire.make_calc(lambda: b)
+        half = _Xml("<halfraise/>", gear={"Belt": object()})
+        with pytest.raises(bridge.BridgeError):
+            calc(half, {})
+        assert calc.raw(half, ["Raised"]) == {}
+    finally:
+        b.close()
+
+
+def test_a_timed_out_swap_never_reaches_the_next_read(tmp_path):
+    b, marker = _fake(tmp_path)
+    try:
+        calc = calcwire.make_calc(lambda: b)
+        assert calc(WORN, {})["ehp"] == 1000
+        b.timeout = 0.5
+        with pytest.raises(bridge.BridgeTimeout):
+            calc(WORN, {"Belt": "one", "Helmet": "hang"})
+        b.timeout = 10.0
+        assert calc(WORN, {})["ehp"] == 1000
+        assert _starts(marker) == 2
+    finally:
+        b.close()
+
+
+def test_another_calc_on_the_same_process_leaves_no_item_behind(tmp_path):
+    b, _ = _fake(tmp_path)
+    try:
+        one, two = calcwire.make_calc(lambda: b), calcwire.make_calc(lambda: b)
+        assert one(WORN, {})["ehp"] == 1000
+        assert two(WORN, {"Belt": "new"})["ehp"] == 1010
+        assert one(WORN, {})["ehp"] == 1000
+    finally:
+        b.close()
+
+
+def test_two_calcs_never_mix_their_steps_on_one_process(tmp_path):
+    """The first calc is held between its load and its read while the second
+    one wants to swap an item in."""
+    b, _ = _fake(tmp_path)
+    loaded, swapped = threading.Event(), threading.Event()
+    real_outputs, real_set = b.outputs, b.set_item
+
+    def outputs(keys=None):
+        if threading.current_thread() is first:
+            loaded.set()
+            swapped.wait(0.5)  # the second calc's chance to get in between
+        return real_outputs(keys)
+
+    def set_item(text, slot=None):
+        got = real_set(text, slot=slot)
+        swapped.set()
+        return got
+
+    b.outputs, b.set_item = outputs, set_item
+    one, two = calcwire.make_calc(lambda: b), calcwire.make_calc(lambda: b)
+    box = {}
+    first = threading.Thread(target=lambda: box.update(one=one(WORN, {})), daemon=True)
+    try:
+        first.start()
+        assert loaded.wait(10)
+        assert two(WORN, {"Belt": "new"})["ehp"] == 1010
+        first.join(10)
+        assert box["one"]["ehp"] == 1000
+    finally:
+        b.close()
+
+
+def test_a_replaced_process_is_loaded_before_it_is_read(tmp_path):
+    """The shared bridge was shut down and made anew under a held calc."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    old, new = _fake(tmp_path / "a")[0], _fake(tmp_path / "b")[0]
+    now = [old]
+    try:
+        calc = calcwire.make_calc(lambda: now[0])
+        assert calc(WORN, {})["ehp"] == 1000
+        now[0] = new
+        assert calc(WORN, {})["ehp"] == 1000
+    finally:
+        old.close()
+        new.close()
+
+
+def test_a_replay_that_fails_half_way_is_not_answered_from(tmp_path, monkeypatch):
+    b, _ = _fake(tmp_path)
+    real, failed = b._send, []
+
+    def send(cmd, args, timeout):
+        if cmd == "set_item" and not failed:
+            failed.append(cmd)
+            raise bridge.BridgeError("item refused")
+        return real(cmd, args, timeout)
+
+    try:
+        b.load_build("<PathOfBuilding2/>")
+        b.set_item("one")
+        b._proc.kill()
+        b._proc.wait(5)
+        monkeypatch.setattr(b, "_send", send)
+        with pytest.raises(bridge.BridgeError):
+            b.outputs(["Life"])
+        assert b.outputs(["Life"]) == {"Life": 1010}
+    finally:
+        b.close()
+
+
 def test_new_build_drops_old_items_from_replay(tmp_path):
     b, _ = _fake(tmp_path)
     try:

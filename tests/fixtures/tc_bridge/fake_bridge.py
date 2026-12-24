@@ -3,7 +3,9 @@ server/al/theorycraft/bridge.lua does, with no LuaJIT and no PoB.
 
 Lines on stdout that do not start with the frame prefix are noise the client
 must ignore (PoB prints to stdout). Commands beyond the real ones drive the
-failure paths: "sleep" hangs, "die" exits mid-request.
+failure paths: "sleep" hangs, "die" exits mid-request. A build XML with
+"broken" is taken over (Life 2000) and then answers an error, one with
+"halfraise" fails after its gear is raised, and an item text "hang" hangs.
 """
 
 import json
@@ -40,14 +42,22 @@ def main():
             state["xml"] = req.get("xml")
             state["items"] = []
             state["raised"] = False
+            if "broken" in state["xml"]:
+                send({"id": rid, "ok": False, "error": "load failed half way"})
+                continue
             send({"id": rid, "ok": True, "result": {"loaded": True}})
         elif cmd == "raise_gear_quality":
             state["raised"] = True
+            if "halfraise" in (state["xml"] or ""):
+                send({"id": rid, "ok": False, "error": "raise failed half way"})
+                continue
             send({"id": rid, "ok": True, "result": {"raised": 2}})
         elif cmd == "set_item":
             if state["xml"] is None:
                 send({"id": rid, "ok": False, "error": "no build loaded"})
                 continue
+            if req.get("text") == "hang":
+                time.sleep(60)
             state["items"].append(req.get("text"))
             send({"id": rid, "ok": True,
                   "result": {"slot": req.get("slot") or "Weapon 1"}})
@@ -55,7 +65,8 @@ def main():
             if state["xml"] is None:
                 send({"id": rid, "ok": False, "error": "no build loaded"})
                 continue
-            out = {"Life": 1000 + 10 * len(state["items"]), "TotalDPS": 123.5,
+            base = 2000 if "broken" in state["xml"] else 1000
+            out = {"Life": base + 10 * len(state["items"]), "TotalDPS": 123.5,
                    "FullDPS": 130.25}
             if state["raised"]:
                 out["Raised"] = True
