@@ -4,7 +4,9 @@ card, its event row and its Progression next-up steps.
 Copy sheet: docs/design/copy/gemunlock.md. The card (overlayview
 CARD_HOLDERS "gem") answers first: line 1 says how many gems of the plan the
 new level opens, line 2 and line 3 name them, each inside the 26-character
-card line (CARD_LINE, design 0001 section 9 rule 6). The recent events row,
+card line (CARD_LINE, design 0001 section 9 rule 6). When the plan's passive
+for this level is known, text/levelcard.py words the card instead (decision
+0014 amendment 2026-12-24). The recent events row,
 its dashboard twin, names up to ROW_NAMES gems. The next-up steps
 (theorycraft/progression.add_next_source) name one gem each, at most
 STEPS_MAX, inside STEP_CHARS. No line says the player owns a gem or meets its
