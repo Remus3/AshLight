@@ -74,3 +74,22 @@ def test_tick_lock_deleted_mid_suite_passes_halt_change_fails(tmp_path):
     (ctl / "HALT").write_text("stop\n", encoding="ascii")
     after = fleet_test_guard.snapshot(tmp_path, ignore=IGNORE)
     assert fleet_test_guard.verdict(*fleet_test_guard.compare(before, after)) != ""
+
+
+def test_a_claim_mid_suite_passes_the_guard(tmp_path):
+    hold = tmp_path / loop_base.WAVE_OWNED_REL
+    lock = hold.with_suffix(".lock")
+    side = lock.with_name(f".{lock.name}.new.0123abcd")
+    hold.parent.mkdir(parents=True)
+    hold.write_text("{}\n", encoding="ascii")
+    before = fleet_test_guard.snapshot(tmp_path, ignore=IGNORE)
+    hold.write_text('{"prefixes": ["a.py"]}\n', encoding="ascii")
+    for folder in (lock, side):
+        folder.mkdir()
+        (folder / "pid").write_text("1234\n", encoding="ascii")
+    hold.with_name(f"{hold.name}.1234.tmp").write_text("{}\n", encoding="ascii")
+    after = fleet_test_guard.snapshot(tmp_path, ignore=IGNORE)
+    assert fleet_test_guard.verdict(*fleet_test_guard.compare(before, after)) == ""
+    hold.unlink()  # the last release removes the file
+    after = fleet_test_guard.snapshot(tmp_path, ignore=IGNORE)
+    assert fleet_test_guard.verdict(*fleet_test_guard.compare(before, after)) == ""
