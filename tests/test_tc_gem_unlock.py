@@ -319,8 +319,6 @@ def test_the_plug_feeds_build_gems_and_levels(tmp_path):
     # no plan: neither the snapshot nor PoB's files are read
     assert core.gem_unlock.levels.reads == 0 and core.state.gem_unlock.gems == []
     core.builds.build = model.parse(_xml("Spark", "Frost Bomb"))
-    for fn in core.builds.listeners:
-        fn(core.builds.build)
     tick()
     assert core.state.gem_unlock.gems == ["Spark", "Frost Bomb"]
     index = core.state.gem_unlock.index
@@ -350,8 +348,8 @@ class _Holder:
     def __init__(self, doc):
         self.doc = doc
 
-    def get(self):
-        return self.doc
+    def shown(self):
+        return self.doc, gemunlock.ANY, None
 
 
 def test_a_kindler_plan_in_use_feeds_its_stage_gems(tmp_path):
@@ -504,5 +502,150 @@ def test_the_view_shows_a_pasted_builds_levels_and_one_note(tmp_path):
         assert got["note"] == progression.words.NO_TREE + " " + said
         assert not any("ready" in r["meta"] for r in got["skills"])
         if calc:
-            assert got["skills"][0]["meta"].endswith("level 14")
+            assert got["skills"][0]["meta"] == "gem level 1, needs level 14"
             assert got["skills"][3]["meta"].endswith("unchecked")
+
+
+# -- the plan belongs to a character (review of 6ec77a35) ----------------------
+
+RELOG = {"type": "char_select"}
+
+
+@pytest.fixture
+def full(tmp_path):
+    """The real core with two characters: Emberwright (Witch) with Flame Wall
+    pasted, Frostwright with Frost Bomb; both gems open at level 14. Only the
+    snapshot, the curve and the switch of the calc are stand-ins."""
+    from server.al.core import Core
+    from server.al.theorycraft import codec
+    log = tmp_path / "Client.txt"
+    log.write_bytes(b"")
+    cache = tmp_path / "rt" / "gamedata"
+    cache.mkdir(parents=True)
+    (cache / "gems.json").write_text(json.dumps(DOC), encoding="utf-8")
+    core = Core(runtime=tmp_path / "rt", log_path=str(log), tail=False)
+    try:
+        core.gem_unlock.path = cache / "gems.json"
+        core.gem_unlock.levels = _Levels()
+        core.tc_calc_enabled = lambda: True
+        core.say = lambda *events: [core.state.apply(dict(
+            e if isinstance(e, dict) else parser.parse_line(e),
+            recv_ts=core.state._clock())) for e in events]
+        for who, gem in (("Emberwright", "Flame Wall"), ("Frostwright", "Frost Bomb")):
+            core.say(RELOG, _level(12, who))
+            core.tick_all()
+            core.builds.load_code(codec.encode(_xml(gem)))
+            core.tick_all()
+        yield core
+    finally:
+        core.close()
+
+
+def _texts(core):
+    return [r["text"] for r in _rows(core.state)]
+
+
+FLAME = "Level 14 opens your plan's Flame Wall; attributes are not checked."
+FROST = "Level 14 opens your plan's Frost Bomb; attributes are not checked."
+
+
+def test_a_level_up_after_a_relog_names_only_that_characters_gems(full):
+    # Frostwright is loaded; Emberwright's first line after the relog
+    full.say(RELOG, _level(14, "Emberwright"))
+    assert full.state.character == "Emberwright"
+    assert _texts(full) == []            # her plan is not loaded yet: wait
+    full.tick_all()
+    assert full.builds.character == "Emberwright"
+    assert _texts(full) == [FLAME]       # her own due gem, not lost
+    assert full.state.snapshot()["card"]["line2"] == "Flame Wall"
+    full.tick_all()
+    assert _texts(full) == [FLAME]
+    # and back: a different character's gem again waits for its own plan
+    full.say(RELOG, _level(14, "Frostwright"))
+    assert _texts(full) == [FLAME]
+    full.tick_all()
+    assert _texts(full) == [FLAME, FROST]
+
+
+def test_a_due_gem_waits_across_a_second_level_up(full):
+    full.say(RELOG, _level(13, "Emberwright"), _level(14, "Emberwright"))
+    full.tick_all()
+    assert _texts(full) == [FLAME]
+
+
+def test_a_relog_to_a_character_without_a_plan_shows_nothing(full):
+    full.say(RELOG, _level(14, "Newcomer"))
+    full.tick_all()
+    full.tick_all()
+    assert _texts(full) == []
+
+
+def test_the_same_level_line_twice_makes_one_row():
+    st, clock = _state()
+    _feed(st, clock, _level(13), _level(14), _level(14))
+    assert len(_rows(st)) == 1
+    st, clock = _state()                 # the first line of all, twice
+    _feed(st, clock, _level(14), _level(14))
+    assert len(_rows(st)) == 1
+
+
+def test_a_stage_that_brings_a_gem_of_a_passed_level_names_it_once():
+    st, clock = _state(build_gems=None)
+
+    def show(stage, *gems, plan="p"):
+        st.set_gem_unlock(gems=list(gems), owner="Emberwright", stage=(plan, stage))
+    _feed(st, clock, _level(14), at=T0)
+    show(0, "Spark", "Flame Wall")
+    assert _rows(st) == []               # the stage shown first is not news
+    show(1, "Flame Wall", "Frost Bomb", "Spark", "Arcane Surge")
+    text = ("Your plan's new stage adds Frost Bomb, already open at level 14; "
+            "attributes are not checked.")
+    assert [r["text"] for r in _rows(st)] == [text]
+    card = _card(st, T0)
+    assert (card["head"], card["line2"], card["line3"]) == ("New plan stage: 1 gem",
+                                                            "Frost Bomb", "")
+    # back to an earlier zone and forward again: nothing twice
+    show(0, "Spark", "Flame Wall", "Ice Nova")
+    show(1, "Flame Wall", "Frost Bomb", "Spark", "Arcane Surge")
+    assert len(_rows(st)) == 1
+    # its gem of a later level keeps its own level-up card
+    _feed(st, clock, _level(15), at=T0 + 50)
+    assert [r["text"] for r in _rows(st)][1:] == [
+        "Level 15 opens your plan's Arcane Surge; attributes are not checked."]
+    # another plan starts silent
+    show(3, "Ice Nova", plan="q")
+    assert len(_rows(st)) == 2
+
+
+def test_an_unknown_stage_never_announces():
+    st, clock = _state(build_gems=None)
+    _feed(st, clock, _level(14))
+    st.set_gem_unlock(gems=["Spark"], owner="Emberwright", stage=("p", 0))
+    st.set_gem_unlock(gems=["Spark", "Frost Bomb"], owner="Emberwright", stage=None)
+    assert _rows(st) == []
+
+
+def test_the_stage_words_fit():
+    assert words.stage_card_lines([f"G{i}" for i in range(64)])[0] == "New plan stage: 64 gems"
+    lines = words.stage_card_lines(["A Very Long Gem Name Of Many Words",
+                                    {"name": "Bone Archer", "inferred": True}])
+    assert lines[2] == "Check: Bone Archer"
+    assert all(len(x) <= CARD_LINE for x in lines)
+
+
+def test_a_kindler_view_names_the_source_of_its_levels(tmp_path, monkeypatch):
+    from server.al.plug import progression as view
+    _snapshot_file(tmp_path)
+    core = _Core(tmp_path)
+    _attach(core)
+    core.state.level = 14
+    monkeypatch.setattr(view.Holder, "_kindler_tab", lambda self: ("t", "x", True, "k", 1))
+    monkeypatch.setattr(view.Holder, "_kindler", lambda self, tab: {
+        "plan": {"stages": [{"skills": [{"name": "Frost Bomb", "supports": []}], "gems": []}]},
+        "stage": 0, "label": "x"})
+    for calc, said in ((True, words.LEVELS_FROM), (False, words.NEED_CALC)):
+        core.calc = calc
+        holder = view.Holder(core)
+        holder.tick()
+        assert holder.get()["source"] == "kindler"
+        assert holder.get()["note"].count(said) == 1

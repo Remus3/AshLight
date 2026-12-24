@@ -90,7 +90,7 @@ conditions):
    and one row a level-up, at most 2 steps.
 7. A pasted build's gem rows show their level, so the view can also say
    which plan gem comes next ("Gem at level 22: X"). A met level still
-   reads "level 14", never "ready"; an inferred gem stays "unchecked".
+   reads "needs level 14", never "ready"; an inferred gem stays "unchecked".
 
 Alternatives: hardcode the curve (bundled game data, decision 0009); join
 PoB's skills by name (names collide); stay silent; present the inferred
@@ -102,3 +102,32 @@ a gem's own tooltip.
 
 Reverses if (added): PoB relicenses or reshapes the files, a game menu
 contradicts a level or a cut type, or repoe-fork publishes requirements.
+
+### Second review, same day
+
+8. The plan belongs to a character. The first level-up after a relog
+   switches the character before its plan is loaded, so it named the old
+   character's gem. The plan is now fed with its character's name (the
+   Progression model and the build store must agree on it); a level-up of
+   anyone else waits and is announced once, from that character's own plan,
+   on the next core pass. With no plan it is dropped.
+9. A Kindler stage can bring in a gem whose level passed long ago, so no
+   level-up ever named it. The first time the plan goes past every stage
+   shown so far, such gems get one card ("New plan stage: 1 gem") and one
+   Recent row. The stage the plan is first seen at says nothing, and neither
+   does one placed only by character level (the login screen) or by a
+   hideout's area level. Measured by replaying the four templates over the
+   cached zone list, with trips back and to a hideout: at most 1 stage card
+   in a whole run. The cap of this decision reads: one card and one row per
+   level-up or new stage, and a gem is never named twice to a character
+   while AshLight runs.
+10. A log line that repeats the current level opens nothing.
+11. Path of Building is credited in the Progression view's note for a
+   Kindler plan too, whenever its levels are in use; the overlay card and
+   the Recent row do not carry it.
+12. An empty level read is retried when a pinned file or the checkout marker
+   changes, so files set up while AshLight runs are picked up.
+
+Alternatives: load the new character's plan inside the log event (file
+reads under the state lock); drop the level-up (its due gem is lost);
+announce a stage's gems at every stage change (repeats on each trip back).

@@ -80,8 +80,10 @@ PROBES = {
     # may sit at the top or under base_item / active_skill, so the probe
     # counts readable names instead of naming one field. gemadvice.table reads
     # crafting_level as the gem tier (decision 0094 amendment 2026-12-23):
-    # without it the last good copy stays
-    "gems": {"kind": "object", "min": 150, "fields": ("crafting_level",), "names": 100},
+    # without it, or with no tier of 1 or more in any entry (tiered), the
+    # last good copy stays
+    "gems": {"kind": "object", "min": 150, "fields": ("crafting_level",),
+             "tiered": "crafting_level", "names": 100},
     # ITEM-INFO-GEM-DETAIL: gemdetail.derive reads each skill's stat_sets
     # (stat_text per level) and the tag words (an object of words)
     "skills": {"kind": "object", "min": 2000, "fields": ("stat_sets",)},
@@ -195,6 +197,10 @@ def probe(name, doc, table=None):
                    reason=f"only {out['names']} gem names, at least {named} expected")
     elif out["missing"]:
         out.update(verdict=FAIL, reason="no entry has " + ", ".join(out["missing"]))
+    elif spec.get("tiered") and not any(
+            type(e.get(spec["tiered"])) is int and e[spec["tiered"]] >= 1
+            for e in entries if isinstance(e, dict)):
+        out.update(verdict=FAIL, reason=f"no entry has a {spec['tiered']} value")
     elif spec.get("weights") and out["weights"]["mapped"] < int(spec.get("weights_min") or 0):
         out.update(verdict=FAIL,
                    reason=(f"only {out['weights']['mapped']} of {out['weights']['keys']}"

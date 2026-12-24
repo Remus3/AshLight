@@ -237,6 +237,13 @@ def test_gems_probe_fails_without_the_gem_tier_field():
     assert res["verdict"] == snapprobe.FAIL and res["missing"] == ["crafting_level"]
 
 
+@pytest.mark.parametrize("value", [None, 0, "5", True])
+def test_gems_probe_fails_when_no_tier_has_a_value(value):
+    doc = {k: dict(e, crafting_level=value) for k, e in _gems().items()}
+    res = snapprobe.probe("gems", doc)
+    assert res["verdict"] == snapprobe.FAIL and "crafting_level" in res["reason"]
+
+
 def test_gems_probe_fails_without_readable_names_or_entries():
     res = snapprobe.probe("gems", _gems(named=False))
     assert res["verdict"] == snapprobe.FAIL and "gem names" in res["reason"]

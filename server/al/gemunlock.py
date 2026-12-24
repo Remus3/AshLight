@@ -14,7 +14,10 @@ game, and nothing says the player owns a gem or meets its attributes.
 A gem opens at a level-up from `prev` to `level` when its need L has
 prev < L <= level (only L == level when prev is unknown). The state shows at
 most one card per level-up and one row in the recent events (the dashboard
-twin). No plan, no snapshot, no calc, or a gem with no known level (every
+twin). The gems belong to one character: a level-up of another one (the first
+line after a relog comes before the plans are swapped) waits until that
+character's own plan is fed. A Kindler stage that brings in a gem whose level
+has already passed names it once too, when the plan first reaches it. No plan, no snapshot, no calc, or a gem with no known level (every
 support, every tier 1 gem): nothing. Stdlib only; the caller holds the state
 lock.
 """
@@ -76,19 +79,31 @@ def next_steps(ctx, index):
     return [{"kind": "gem-unlock", "text": t} for t in words.step_lines(level, rows)]
 
 
+ANY = object()      # the gems of a caller that names no character
+MAX_CHARS = 32      # characters whose shown gems are remembered
+
+
 class GemUnlock:
-    """The build gems, the snapshot index and the last unlock shown
-    ({"at", "level", "names"}, None before one; "names" holds the rows of
-    unlocked(), which text/gemunlock.py words)."""
+    """The plan gems, whose they are, the leveled table and the last unlock
+    shown ({"at", "level", "names", "stage"}, None before one; "names" holds
+    the rows of unlocked(), which text/gemunlock.py words; "stage" True when a
+    plan stage, not a level-up, brought them)."""
 
     def __init__(self):
         self.gems = []
         self.index = None
+        self.owner = ANY
+        self.stage = None    # (plan key, stage index) of a Kindler plan
         self.last = None
+        self._wait = None    # (character, prev, level): its plan is not fed yet
+        self._chars = {}     # character -> {"said": gem keys, "mark": see _entered}
 
-    def set(self, gems=False, index=False):
-        """Any of the build gem names and the snapshot index; an argument
-        left out keeps its value. True on a change."""
+    def set(self, gems=False, index=False, owner=ANY, stage=None):
+        """Any of the plan gem names and the leveled table; an argument left
+        out keeps its value. With gems, `owner` is the character the plan
+        belongs to and `stage` its place in a Kindler plan. True on a change."""
+        if gems is not False:
+            self.owner, self.stage = owner, stage
         new_gems = self.gems if gems is False else [
             g for g in (gems or ())[:MAX_GEMS] if isinstance(g, str) and g]
         new_index = self.index if index is False else (
@@ -98,10 +113,74 @@ class GemUnlock:
         self.gems, self.index = new_gems, new_index
         return True
 
-    def on_level(self, prev, level, now):
+    def _mine(self, name):
+        return self.owner is ANY or (name is not None and self.owner == name)
+
+    def _char(self, name):
+        got = self._chars.pop(name, None) or {"said": set(), "mark": None}
+        self._chars[name] = got  # newest use last
+        while len(self._chars) > MAX_CHARS:
+            del self._chars[next(iter(self._chars))]
+        return got
+
+    def _say(self, name, level, rows, now, stage=False):
+        """Record the rows not shown to this character yet; those rows."""
+        said = self._char(name)["said"]
+        rows = [r for r in rows if gemadvice.norm(r["name"]) not in said]
+        if rows:
+            said.update(gemadvice.norm(r["name"]) for r in rows)
+            self.last = {"at": now, "level": level, "names": list(rows), "stage": stage}
+        return rows
+
+    def on_level(self, prev, level, now, name=None):
         """The player's own level-up: the unlocked() rows (recorded as the
-        last unlock), or [] (the last unlock stays)."""
-        names = unlocked(prev, level, self.gems, self.index)
-        if names:
-            self.last = {"at": now, "level": level, "names": list(names)}
-        return names
+        last unlock), or [] (the last unlock stays). A line that repeats the
+        level opens nothing; a lower level is a new character of that name."""
+        if prev is not None and level is not None:
+            if level == prev:
+                return []
+            if level < prev:
+                self._chars.pop(name, None)
+                prev = None
+        if not self._mine(name):
+            if self._wait is not None and self._wait[0] == name:
+                prev = self._wait[1]
+            self._wait = (name, prev, level)
+            return []
+        self._wait = None
+        return self._say(name, level, unlocked(prev, level, self.gems, self.index), now)
+
+    def settle(self, name, level, now):
+        """After set(): the rows of `name`'s level-up that waited for this
+        plan, else of a stage the plan just reached; [] mostly."""
+        if self._wait is not None and self._wait[0] != name:
+            self._wait = None
+        if not self._mine(name):
+            return []
+        if self._wait is not None:
+            _name, prev, at_level = self._wait
+            self._wait = None
+            rows = self._say(name, at_level, unlocked(prev, at_level, self.gems, self.index), now)
+            if rows:
+                return rows
+        fresh = self._entered(name)
+        if not fresh:
+            return []
+        return self._say(name, level, unlocked(1, level, fresh, self.index), now, stage=True)
+
+    def _entered(self, name):
+        """The gems a Kindler plan's stage adds the first time the plan goes
+        past every stage shown so far. The first stage seen of a plan is where
+        the player already is, so it adds none; nor does an unknown stage."""
+        if self.stage is None:
+            return []
+        plan, i = self.stage
+        char = self._char(name)
+        mark = char["mark"]
+        if mark is None or mark[0] != plan:
+            char["mark"] = (plan, i, frozenset(self.gems))
+            return []
+        if i <= mark[1]:
+            return []
+        char["mark"] = (plan, i, mark[2] | frozenset(self.gems))
+        return [g for g in self.gems if g not in mark[2]]

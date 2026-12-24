@@ -40,6 +40,6 @@ def attach(core):
     if isinstance(extra, dict):
         extra["plan_gems"] = lambda: plan_gems(core)
         extra["gem_table"] = lambda: gemadvice.index(path)
-    feeder = getattr(core, "gem_unlock", None)  # plug/gemunlock.py, ORDER 100
+    feeder = getattr(core, "gem_unlock", None)  # plug/gemunlock.py, ORDER 122
     progression.add_next_source(SOURCE, lambda ctx: gemunlock.next_steps(
         ctx, feeder.table() if feeder is not None else None), order=gemunlock.ORDER_STEP)

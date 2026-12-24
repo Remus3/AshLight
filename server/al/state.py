@@ -52,7 +52,7 @@ from .text.price import (  # noqa: F401 - re-exported, state.<name> stays
     EMPTY_CLIPBOARD, EMPTY_CLIPBOARD_TEXT, LEAGUE_NEW_S, PRICE_AGED_S, PRICE_LISTINGS,
     PRICE_OLD_S, PRICE_STATUSES, PRICE_TEXT, _age_s, _listing_text, _ninja_amount,
     _price_amount, ninja_text, price_card_text)
-from .text.gemunlock import row_text as gem_row_text
+from .text.gemunlock import unlock_row as gem_row_text
 from .text.waystone import (  # noqa: F401 - re-exported, state.<name> stays
     WAYSTONE_LISTED, _reward_pct, _waystone_risk_text, waystone_rewards_text,
     waystone_text)
@@ -292,13 +292,25 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
             self.version += 1
             return True
 
-    def set_gem_unlock(self, gems=False, index=False):
+    def set_gem_unlock(self, gems=False, index=False, owner=gemunlock_mod.ANY, stage=None):
         """TC-GEM-UNLOCK: any of the loaded build's gem names
-        (gemunlock.build_gems) and the gems snapshot index
-        (archetypes.gem_index); an argument left out keeps its value.
-        Nothing shows until a level-up, so no version bump."""
+        and the leveled gem table (gemunlock.GemUnlock.set); an argument
+        left out keeps its value. Shows only the gems of a level-up that
+        waited for its character's plan, or of a plan stage just reached."""
         with self._lock:
-            return self.gem_unlock.set(gems=gems, index=index)
+            changed = self.gem_unlock.set(gems=gems, index=index, owner=owner, stage=stage)
+            now = self._clock()
+            if self.gem_unlock.settle(self.character, self.level, now):
+                self._gem_row(now)
+                self.overlay.gem_unlocked(self, now)
+                self.version += 1
+            return changed
+
+    def _gem_row(self, now):
+        """TC-GEM-UNLOCK: the gem card's dashboard twin row."""
+        self.recent_events.append({"seq": None, "type": "gem_unlock", "at": now,
+                                   "text": gem_row_text(self.gem_unlock.last),
+                                   "trade": False, "whisper": False})
 
     def set_underlevel_gap(self, value):
         """UTIL-UNDERLEVEL: the threshold from the local config (core
@@ -542,7 +554,8 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
                 self.char_class = ev.get("class")
                 prev_level = self.level
                 self.level = ev.get("level")
-                gem_names = self.gem_unlock.on_level(prev_level, self.level, now)
+                gem_names = self.gem_unlock.on_level(prev_level, self.level, now,
+                                                     self.character)
                 self.level_ups += 1
                 self.pace.on_level(self.level, now)
                 self.maps.on_level_up(now)  # UTIL-MAP-LADDER
@@ -635,10 +648,7 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
             self.recent_events.append(self._row(ev, now))
             changed = True
         if gem_names:
-            # TC-GEM-UNLOCK: the gem card's dashboard twin row
-            self.recent_events.append({"seq": None, "type": "gem_unlock", "at": now,
-                                       "text": gem_row_text(self.level, gem_names),
-                                       "trade": False, "whisper": False})
+            self._gem_row(now)
             changed = True
         if active:
             self.stretch.touch(now, self._counters())

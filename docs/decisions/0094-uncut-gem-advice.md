@@ -81,7 +81,7 @@ Decision:
 
 1. Tier = the export's `crafting_level`. Evidence (cache and PoB pin
    v0.26.0, both read 2026-12-23): it equals PoB's Gems.lua `Tier` for
-   all 1243 gem ids the two share. PoB is only the check, not a source.
+   all 1247 gem ids the two share (joined by PoB's `gameId`). PoB is only the check, not a source.
    By name one skill seems to differ, Skeletal Sniper: PoB gives that name
    to two ids, tier 1 and tier 0. The export's `crafting_level` 0 has
    `crafting_types` null.
@@ -99,7 +99,8 @@ Decision:
    its gem levels are not read as socketed. Before, a level 90 build with
    level 20 gems told a level 21 player that no gem needed the cut.
    With either level unknown, PoB's levels count as before.
-6. Words unchanged. Test fixtures use the export's real field names with
+6. The words of the "can make" notes are unchanged; points 7 to 9 change
+   the others. Test fixtures use the export's real field names with
    invented values (tests/fixtures/gems_shape/; decision 0009 item 1 bars
    an excerpt).
 
