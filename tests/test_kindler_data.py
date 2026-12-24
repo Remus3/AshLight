@@ -427,7 +427,9 @@ def test_snapshot_fetches_the_gems_file_resolve_checks(tmp_path):
     assert url.endswith("/skill_gems.json")
     assert ar.gems_path({"AL_SIDECAR_ROOT": str(tmp_path)}).name == ar.GEMS_FILE
     table = {"gems": dict(snapprobe.PROBES["gems"], min=1, names=1)}
-    body = json.dumps(kf.gems_doc()).encode("ascii")
+    # the probe requires crafting_level (decision 0083 amendment 2026-12-23)
+    doc = {k: dict(e, crafting_level=1) for k, e in kf.gems_doc().items()}
+    body = json.dumps(doc).encode("ascii")
     out = snapshot.run(tmp_path, fetch=lambda u, h: (200, {}, body),
                        sources={"gems": url}, now=1_800_000_000, probes=table)
     assert out == {"gems": "fetched"}
