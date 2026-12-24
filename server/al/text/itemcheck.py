@@ -527,15 +527,21 @@ def _compare_sentence(comp):
     fact = printed_line(data, comp.get("source"))
     if fact:
         return (f"{verdict}: printed {fact}. Its other mods do not change that."
-                + _quality_text(data, other_word(comp.get("source"))) + COMPARED_TEXT.format(yours=yours, name=name))
+                + _quality_text(data, other_word(comp.get("source")))
+                + COMPARED_TEXT.format(yours=yours, name=name))
     if rolls_line(data):
         return (f"{verdict}: {ROLLS_TEXT[data['every']]}"
+                + _quality_text(data, other_word(comp.get("source")))
                 + COMPARED_TEXT.format(yours=yours, name=name))
+    quality = _quality_text(data, other_word(comp.get("source")))
     if comp.get("verdict") == "upgrade":
-        return f"{verdict}: {_points(delta)} more than {yours} ({name})."
+        return f"{verdict}: {_points(delta)} more than {yours} ({name}).{quality}"
     if comp.get("verdict") == "downgrade":
-        return f"{verdict}: {_points(delta)} less than {yours} ({name})."
-    return f"{verdict}: about the same as {yours} ({name}), {_signed_points(delta)}."
+        return f"{verdict}: {_points(delta)} less than {yours} ({name}).{quality}"
+    return f"{verdict}: about the same as {yours} ({name}), {_signed_points(delta)}.{quality}"
+
+
+IDLE_ROW_TEXT = "not counted for your skills"  # no gem of the build can use it
 
 
 def _stat_rows(comp):
@@ -543,7 +549,8 @@ def _stat_rows(comp):
     for s in _dicts(comp.get("stats")):
         rows.append({"text": stat_delta_text(s.get("key"), s.get("delta")),
                      "points": _signed_points(s.get("score_delta"))
-                     if s.get("weighted") else "not counted"})
+                     if s.get("weighted") else IDLE_ROW_TEXT if s.get("idle")
+                     else "not counted"})
     return rows
 
 

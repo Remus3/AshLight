@@ -361,7 +361,17 @@ this order; the first that applies gives the answer.
    level, or none stated on both. Any differing line that is reduced, has
    a minus sign, no number, or words where more may be worse (taken, used,
    on you, duration, reflect, cannot) stops the rule, and so do points
-   that say the opposite.
+   that say the opposite. Signs and "reduced" are part of a line: "-25%"
+   never equals "+25%". Rune sockets count, an item that can no longer be
+   changed (corrupted, mirrored) is worse for it, and unread property
+   lines must match. A fact the worn store did not keep is unknown and
+   stops the rule.
+   Quality never decides by itself (review of 686ee276, replaces "quality
+   need not match"): the winner must win as printed and also at the quality
+   each item can reach (20 percent, or its own when fixed or higher),
+   where quality multiplies the printed defences and physical damage. Where
+   its effect is not known (caster weapons, jewellery, lines about quality)
+   the winner's quality may not be the higher one.
 7. Printed numbers gate and are never points (`theorycraft/printed.py`).
    Two attack weapons of one class: the DPS (range midpoints times attacks
    per second) must move 20 percent and the other mods must not disagree,
@@ -370,14 +380,16 @@ this order; the first that applies gives the answer.
    sceptre with no numbers on one side, or armour of two bases with none,
    reads "base_missing". When the points are about the same, two armour
    pieces with no defence lower and one over 20 percent higher follow that
-   defence, unless the points or an unscored line lean the other way; body
-   armour, shields and foci only on one base. One two-hander against one one-hander reads
+   defence, unless the points lean the other way or any other line, socket
+   or fact is lower; body armour, shields and foci only on one base; a
+   difference the quality made is none. One two-hander against one one-hander reads
    "two_handed".
 8. A line with no weight that could reverse the answer blocks it: a
    benefit on the new item blocks a downgrade, on the other item an
    upgrade, a penalty the opposite, either one a sidegrade. Lines that
    count are the damage side (`profile.is_offence`) and life, energy
-   shield, ward, resistances and movement speed.
+   shield, ward, resistances and movement speed, and any line that harms
+   its wearer ("increased Damage taken"), which blocks both ways.
 
 Choices the rulings left open:
 
@@ -389,9 +401,9 @@ Choices the rulings left open:
   points: they can lean the other way inside the band. Such an upgrade
   has no points per currency and ranks by its printed DPS (20 percent or
   more first, then upgrades by points, then the rest).
-- An amulet needs one base: some amulet bases grant a skill. The worn store
-  keeps no granted skill, so a wand, staff, sceptre, shield or spear that
-  states one is never "better in everything" than a worn item.
+- An amulet needs one base: some amulet bases grant a skill.
+- When the points already gave the verdict of rule 6b they are shown, and
+  the DPS only when it moved 20 percent the same way.
 - A line whose direction is unclear ("Enemies deal ...", "... instead")
   blocks both ways.
 - Two weapons with the same printed numbers have no DPS difference to
@@ -400,10 +412,15 @@ Choices the rulings left open:
 - No ceiling rule ("a line too small to matter does not block"): without a
   value per point its largest effect can't be set against a points lead,
   and an invented rate is what this amendment removes. The calc answers it
-  (adjudicator ruling 2026-12-24). Allowed by that ruling and not built:
-  minion and trap skill levels and "Allies in your Presence" lines stop
-  blocking once every enabled gem of the build has known tags and none can
-  use them (a small gain: about 54 blocks in the constructed pairs).
+  (adjudicator ruling 2026-12-24).
+- Lines no gem can use (same ruling, amends ruling 12): with a spell or
+  attack main skill and every enabled gem's tags known, "+N to Level of all
+  Minion / Trap Skills" and "Allies in your Presence ..." do not block when
+  no gem is a minion, companion or trap (`profile.idle_kinds`). The
+  dashboard lists them as "not counted for your skills"; rule 6b still
+  compares them. Reverses if: an item or ascendancy grants minions the gem
+  list misses, an ally line proves to affect you, or party players report
+  misleading verdicts.
 - A defence trade stays "Can't tell"; the card names both sides ("Armour
   up, ES down").
 - A current Kindler stage is no plan ahead (decision 0096), but its gear
@@ -426,8 +443,9 @@ Choices the rulings left open:
   make an upgrade or a downgrade. The player's own rows, life, energy
   shield and resistances still count.
 - A stat the player gave a weight, 0 included, is judged. A 0 that Path of
-  Building measured is not taken for movement speed or Spirit, which its
-  DPS and EHP never show.
+  Building measured is taken for a plain damage line only: not for Spirit,
+  regeneration, movement speed or a resistance, nor for a line with a
+  condition the build does not tick.
 - Known gap: a granted skill and a dropped line that names no stat never
   block. With the calc on, movement speed does not move the verdict.
 

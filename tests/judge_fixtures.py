@@ -54,9 +54,12 @@ def planned(base, *lines, req=None, rarity="RARE"):
                      + ["Implicits: 0"] + list(lines))
 
 
-def worn(tmp_path, the_build=None, **gear):
-    """A Baseline over a store holding `gear`."""
+def worn(tmp_path, the_build=None, complete=True, **gear):
+    """A Baseline over a store holding `gear`; `complete`: whether its
+    entries kept the granted skill, sockets, flags and unread lines."""
     store = wg.WornGear(tmp_path / wg.FILE_NAME)
     for slot, text in gear.items():
         assert store.wear(CHARACTER, text, slot=slot.replace("_", " "))
-    return wg.Baseline(store, CHARACTER, the_build)
+    base = wg.Baseline(store, CHARACTER, the_build)
+    base.complete = lambda slot: complete
+    return base

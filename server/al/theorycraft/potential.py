@@ -17,6 +17,8 @@ the item check already uses (hand or PoB-measured, decision 0024); it
 models no game mechanic and computes no damage or EHP (decision 0004).
 """
 
+import re
+
 from .. import num
 from . import item as item_mod
 from . import weights as weights_mod
@@ -77,6 +79,17 @@ def roll_pct(value, rng):
     return _clean(p)
 
 
+_TWO_RESISTANCES = re.compile(r"\+#% to (Fire|Cold|Lightning|Chaos) and "
+                              r"(Fire|Cold|Lightning|Chaos) Resistances?", re.I)
+
+
+def split_key(key):
+    """The stat keys one line's key stands for: "+#% to Fire and Chaos
+    Resistances" gives its number to both."""
+    m = _TWO_RESISTANCES.fullmatch(key or "")
+    return ["+#%% to %s Resistance" % e.capitalize() for e in m.groups()] if m else [key]
+
+
 def mod_potential(mod):
     """{"key", "value", "low", "high", "rolls": [{value, min, max, pct}]} for
     a mod with at least one ranged value, else None. `low` / `high`: the
@@ -109,8 +122,8 @@ def item_potential(parsed, weights=None):
     rows = []
     for mod in mods:
         key, value = weights_mod.stat_key(mod.text)
-        hit = table.get((key or "").lower())
-        w = hit[1] if hit else 0.0
+        hits = [h for h in (table.get((k or "").lower()) for k in split_key(key)) if h]
+        w = sum((h[1] for h in hits), 0.0)
         pot = mod_potential(mod)
         if pot is None:
             wv = _product(w, value)
@@ -126,7 +139,7 @@ def item_potential(parsed, weights=None):
         score += terms[0]
         worst += min(terms[1], terms[2])
         best += max(terms[1], terms[2])
-        rows.append(dict(pot, weight=_clean(w), weighted=bool(hit)))
+        rows.append(dict(pot, weight=_clean(w), weighted=bool(hits)))
     if not rows:
         return None
     span = best - worst

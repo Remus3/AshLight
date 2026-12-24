@@ -3,8 +3,8 @@ off (wave 83 rulings 3 and 12; decision 0024 amendment 2026-12-24).
 
 The game prints final values: damage ranges, attacks per second, armour,
 evasion, energy shield, Spirit. This module multiplies and compares those
-printed values and nothing else: no crit, no conversion, no skill, no
-build number (decision 0004). A printed number is never turned into
+printed values, taken to one quality where that differs: no crit, no
+conversion, no skill, no build number (decision 0004). A printed number is never turned into
 points; it can only allow a verdict or turn one into "can't tell".
 
 - dps(parsed): the midpoints of the printed damage ranges times the printed
@@ -143,9 +143,7 @@ class Gate:
         out = {}
         if self.dps:
             out.update(dps_new=_shown(self.dps[0]), dps_old=_shown(self.dps[1]))
-        if self.quality:
-            out.update(quality_new=self.quality[0], quality_old=self.quality[1])
-        return out
+        return dict(out, **self.quality_data())
 
     def against(self, way):
         """reason_data of the defence that moved furthest against a verdict
@@ -162,30 +160,73 @@ class Gate:
         if other:  # a trade: one defence for another
             name, new, old = max(other, key=far)
             out["trade"] = {"defence": name, "def_new": _shown(new), "def_old": _shown(old)}
-        return out
+        return dict(out, **self.quality_data())
+
+    def quality_data(self):
+        """{"quality_new", "quality_old"} when they differ, else {}."""
+        return dict(zip(("quality_new", "quality_old"), self.quality or ()))
 
 
-def numbers(parsed, slot):
+def numbers(parsed, slot, quality=None):
     """{name: value} of every printed number that can make the item better,
-    or None when one is missing."""
+    or None when one is missing. `quality`: as they would print at that
+    quality (it multiplies defences and physical damage after the item's
+    own mods: Path of Building's Item.lua, read 2026-12-24)."""
     k = kind(parsed, slot)
+    f = 1 if quality is None else (100 + quality) / (100 + (parsed.quality or 0))
     out = {}
     if k == ATTACK:
-        n = dps(parsed)
-        if n is None:
+        if dps(parsed) is None:
             return None
-        out.update(dps=n, attacks=parsed.attacks_per_second)
         for d in parsed.damage:
-            out[d["type"]] = out.get(d["type"], 0) + (d["min"] + d["max"]) / 2
+            mid = (d["min"] + d["max"]) / 2 * (f if d["type"] == "physical" else 1)
+            out[d["type"]] = out.get(d["type"], 0) + mid
+        out["dps"] = sum(out.values()) * parsed.attacks_per_second
+        out["attacks"] = parsed.attacks_per_second
     elif k in (ARMOUR, FOCUS):
         out = defences(parsed)
         if out is None:
             return None
+        out = {name: v * f for name, v in out.items()}
     if parsed.spirit is not None:
         out["spirit"] = parsed.spirit
     elif k == SCEPTRE:
         return None
     return out
+
+
+QUALITY_TOP = 20  # what currency can raise an item to
+_FIXED = ("corrupted", "twice_corrupted", "mirrored", "unmodifiable")
+
+
+def fixed(parsed):
+    """True when the item can't be changed any more."""
+    return any(parsed.flags.get(f) for f in _FIXED)
+
+
+def _reach(parsed):
+    q = parsed.quality or 0
+    return q if fixed(parsed) else max(q, QUALITY_TOP)
+
+
+def at_reach(new, old, slot):
+    """numbers() of both items at the quality each can still reach, or None
+    when quality differs and its effect is not known (a caster weapon,
+    jewellery, a line about quality). Differences no larger than the game's
+    rounding are taken out. Both flags must be known to the caller."""
+    a, b = numbers(new, slot), numbers(old, slot)
+    if a is None or b is None or (new.quality or 0) == (old.quality or 0):
+        return None if a is None or b is None else (a, b)
+    if kind(new, slot) not in (ATTACK, ARMOUR, FOCUS) or any(
+            "quality" in m.text.lower() for p in (new, old) for m in p.mods):
+        return None
+    a, b = numbers(new, slot, _reach(new)), numbers(old, slot, _reach(old))
+    for name in set(a) & set(b):
+        # two roundings of half a unit, one of them scaled by up to 1.2
+        slack = 1.1 * (a["attacks"] if name == "dps" else 1)
+        if name not in ("attacks", "spirit") and abs(a[name] - b[name]) <= slack:
+            b[name] = a[name]
+    return a, b
 
 
 # classes whose base sets nothing the text leaves out, so two bases compare
@@ -217,8 +258,12 @@ def tie_way(new, old, slot, gate):
     if not (_class(new) == _class(old) and _class(new) in ("helmet", "glove", "boot")
             or same_base(new, old)):
         return 0
-    a, b = numbers(new, slot), numbers(old, slot)
-    ways = {(v > 0) - (v < 0) for v in (a.get(k, 0) - b.get(k, 0) for k in set(a) | set(b))}
+    pairs = [(numbers(new, slot), numbers(old, slot))]
+    at = at_reach(new, old, slot)
+    if at is None or not _moved(*({k: v for k, v in x.items() if k != "spirit"} for x in at)):
+        return 0  # the quality made the difference, or may have
+    ways = {(v > 0) - (v < 0) for a, b in pairs + [at]
+            for v in (a.get(k, 0) - b.get(k, 0) for k in set(a) | set(b))}
     return 0 if {1, -1} <= ways else 1 if 1 in ways else -1
 
 
