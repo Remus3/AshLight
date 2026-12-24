@@ -88,8 +88,6 @@ EXEMPT = {
         "PoB weapon disableReason texts matched from the bridge",
     "server/al/theorycraft/cardparts/buildload.py":
         "build load card sentences for share-link and paste outcomes",
-    "server/al/theorycraft/cardparts/keep.py":
-        "keep or vendor card sentences from the level-band rule result",
     "server/al/theorycraft/charjson.py":
         "ascendancy names mapped from the GGG character export",
     "server/al/theorycraft/health.py":

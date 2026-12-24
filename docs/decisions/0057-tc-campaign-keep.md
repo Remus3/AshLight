@@ -102,3 +102,80 @@ edit cannot break the card.
 
 The thresholds misfire in levelling play, a licence objection to a fact
 source appears, or the worn-gear baseline (F-070) makes the table unused.
+
+## Amendment 2026-12-24 (wave 83 rulings 1, 4 and 13, package LEVEL-RULES)
+
+Problem: the table held only life, resistances and boots speed, so with
+nothing to compare against 373 of the 401 cached unique texts and every
+weapon read `Vendor` at level 21.
+
+Decision (it replaces items 3 to 5 above where they differ):
+
+1. When. The part answers for the errors `no build loaded`, `plan ahead`
+   and `slot unknown`, also with a build loaded whose plan is too far
+   ahead. The item class picks the check family, never the character class.
+2. Keep by presence. Any roll of a listed line, whatever the level:
+   - wand, staff, focus: spell skill levels, spell damage, elemental damage,
+     "Gain % of Damage as Extra", cast speed;
+   - sceptre: Spirit, minion skill levels, ally or minion lines;
+   - attack weapons and quivers: melee, projectile, attack or trap skill
+     levels, added damage, % physical damage, attack speed;
+   - amulet: any skill level line, Spirit, or the level bands.
+   The base type's own implicit line never counts here: every drop of that
+   base has it, so a white quiver would always read `Keep`.
+3. Keep by threshold. Armour, belts, rings, shields and amulets use the level
+   bands unchanged (same numbers, same count, boots speed still a `must`).
+4. Vendor only when all hold: helmet, body armour, gloves, boots or belt;
+   normal, magic or rare; identified; level known; no band check met; no
+   `notable` line (skill levels, a granted skill, Spirit, energy shield, move speed, added
+   damage, attack or cast speed, other damage, critical hits, minion lines);
+   and no line the parser could not read. The slots and rarities are
+   constants in levelrules.py, so an edited table cannot widen them.
+5. Everything else is `Can't tell` with its reason: a count below `need`,
+   boots that meet the count but lack move speed, a notable line, an unread
+   line, or no line of the class's family.
+6. A unique is `Can't tell` at any level. Unidentified is `Can't tell`.
+   Jewels, flasks and charms are in no family, so the part is silent. It is
+   also silent for an item the character cannot use yet (level, "(unmet)",
+   the game's own line); evaluate() answers those with "Not yet".
+7. An attack weapon's printed DPS (midpoints of the printed ranges times
+   attacks per second, only when all of it parses) is one dashboard note. It
+   changes no answer.
+8. Table schema 2: `families` and `notable` join the bands. Words and tones
+   come from text/itemcheck.py.
+
+Choices left open by the rulings (ruled by the builder):
+
+- Other damage, critical hits, minion lines and a granted skill stop Vendor too. The ruling's
+  list names added damage only, its record line says "no offence". The wider
+  reading costs a look, the narrower one an item.
+- Trap skill levels count on attack weapons (trap weapons roll nothing else
+  of that kind).
+- Shields and bucklers use the bands (ruling 1 names no check for them) and
+  never read Vendor.
+
+Measured on CONSTRUCTED items: affixes drawn by spawn weight from the cached
+Path of Building v0.26.0 pools, 60 per class, rarity and level (1, 10, 21, 40
+and 60). Not real drops, so read them as a comparison, not as drop rates.
+
+- 401 uniques, level 21: Vendor 373, Keep 28; now Can't tell 401.
+- Weapons, foci and quivers, normal / magic / rare: Vendor 100, 100 and 98
+  percent; now Can't tell 100 / 37 / 3 percent, Keep 0 / 63 / 97 percent.
+- Armour and belts, Vendor: normal 100, magic 88, rare 67 percent; now 95, 54
+  and 16 percent. Keep is unchanged at 0, 12 and 33 percent.
+
+Known limits: a rare weapon nearly always reads `Keep`, because one of its
+four to six lines is on the list and any roll counts. A rare armour piece
+past level 20 reads `Can't tell` about 7 times in 10. White armour reads
+`Vendor` even at level 1, where any base beats an empty slot.
+
+Alternatives: a profile from the character class (a guess); numeric weapon
+thresholds (false precision, no data on what levels need); no Vendor at all
+(loses the fast, usual answer); count implicit lines (white quivers always
+Keep).
+
+Why: a wrong Vendor costs the item, a Can't tell costs a look.
+
+Reverses if: Can't tell dominates armour checks in play, a Vendor proves
+wrong in play, or Keep on rare weapons proves too common to mean anything
+(then a level-based floor per line).
