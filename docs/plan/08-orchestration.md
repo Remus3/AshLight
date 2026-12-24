@@ -21,6 +21,12 @@ shape and changes two things: the worktrees live under the AL sidecar, and
 a package runs only its named tests while one whole suite runs per merge
 batch on an integration worktree.
 
+Brought up to date 2026-12-24 (operator order on outdated rules and machine
+use). Every package this file names is on main, waves 0 to 66 are done and
+no next wave is planned; the procedure below runs whenever a session plans
+one. The probe record, the unwired worktree method and the closed open
+points are in the git history of this file.
+
 ## Rules that hold in every section
 
 - The main session only dispatches, monitors and reports (CLAUDE.md, FLEET
@@ -44,13 +50,13 @@ batch on an integration worktree.
   docs/research/README.md, docs/plan/README.md and docs/design/reviews.log.
   It returns its row flip, review line, Settled line and index line in its
   result and the wave integrator applies them (section 6). reviews.log and
-  the two docs README indexes merge with `merge=union` once LOOP-LEDGERS
-  (wave 1) is on main; ROADMAP.md never does. Decision numbers are the
+  the two docs README indexes merge with `merge=union`; ROADMAP.md never
+  does. Decision numbers are the
   reserved ones (07, Reserved decision numbers; a package's number is in
   its new_files entry); no package writes a new research note, and no
   agent takes "the next number" of either series.
 - Loop and wave: the loop and a session never take the same row (section 8
-  states the six points and the HALT removal point).
+  states the six points).
 - Game ToS floor (CLAUDE.md): no agent starts the app, the core, the
   overlay or the loop, reads the live Client.txt or sends input anywhere.
   The stricter reading wins; a doubt goes to the adjudicator, which cannot
@@ -62,14 +68,8 @@ batch on an integration worktree.
   branch switch in the main checkout, which stays on main. Commits name
   their paths. Exit 3 from a kit helper or an index.lock error: wait 30 to
   60 s and retry. No AI or bot attribution (FLEET item 17).
-- Heavy commands (a whole suite, a gated subset) run at low priority so
-  play is not disturbed; from the PowerShell tool:
-
-      (Get-Process -Id $PID).PriorityClass = 'BelowNormal'; <command>
-
-- A command named below with "once <PACKAGE> is on main" does not exist
-  before that package lands; the agent reads the tool's own usage text
-  before the first use.
+- Use the whole machine: no command is held for play, a quiet hour or a
+  lower priority. The suite gate's slots are the one queue.
 
 ## 1. Start of a wave session
 
@@ -99,8 +99,8 @@ returns. The start agent, in this order:
 
    is the claim; the ROADMAP rows decide. For the pointer's next wave this
    prints the session packages that are neither flipped nor carried. A
-   row is flipped when ROADMAP.md holds `- [x] <ID> ` or, once AUTO-03 is
-   on main, when docs/roadmap/done/<ID>.md exists (the done file marks
+   row is flipped when ROADMAP.md holds `- [x] <ID> ` or when
+   docs/roadmap/done/<ID>.md exists (the done file marks
    the row done until /done folds it into ROADMAP.md, section 6); a
    carried package is one named by a `DEFERRED:` line of the hand-off:
 
@@ -118,8 +118,8 @@ returns. The start agent, in this order:
 
        python -c "import json,sys; s=json.load(open('docs/plan/packages.json',encoding='utf-8'))['sessions']; print(next(x['waves'] for x in s if int(sys.argv[1]) in x['waves']))" <n>
 
-6. Checks the operator gates (section 9) and, from wave 5 on, writes the
-   folder hold (section 8).
+6. Checks the parked packages (section 9) and writes the folder hold
+   (section 8).
 7. Renders the item-13 checklist through the kit, never by hand: one row
    per carried id, then one row per open id of step 4 in merge order,
    then MERGE, INTEGRATE and CLOSE, then one row per later wave of this
@@ -143,11 +143,9 @@ added with `+`. The status board is not rendered (AL is opt-out).
 ### What is dispatched
 
 - One builder per open worktree package of the wave (`isolation:
-  worktree`, owner session), all at once: at most 12, 11 in wave 1 (14 in
-  waves 4 and 18, 13 in waves 19 and 22: the close-out of 2026-11-18 put
-  the publishing packages there as a fourth merge batch; never more than
-  16, and every batch of at most 4 has its own whole suite: 07, Wave
-  width, ruling R6), plus the carried packages. A package is dispatched
+  worktree`, owner session), all at once: at most 16, and every batch of
+  at most 4 has its own whole suite (07, Wave width, ruling R6), plus the
+  carried packages. A package is dispatched
   only when every id in its
   `deps` has a flipped row; otherwise it is deferred with cause `waits on
   <id>`. Inside a Workflow run (section 10) the tool runs at most
@@ -155,10 +153,8 @@ added with `+`. The status board is not rendered (AL is opt-out).
 - The main-checkout acts (`isolation: none`) as ONE serial chain beside
   the builders: one agent after another in merge order, each committed or
   read back before the next starts. An act that the wave's `gate` text or
-  its own notes place last or alone (GP-09 in wave 5, AUTO-21 in wave 6,
-  REL-CUTOVER-LIVE in wave 24) waits until the last merge batch has moved
-  main. GP-09 additionally holds main from its gate 3 to its read-back,
-  and wave 5 closes only after that (07, ruling R1).
+  its own notes place last or alone waits until the last merge batch has
+  moved main.
 - Loop-owned packages (`owner: loop`) are never dispatched by a session.
 - One watcher (section 3).
 
@@ -178,76 +174,24 @@ wave's integration worktree. No package id holds the word `lane` except a
 loop-owned one, so `fleet_done.py reap` never mistakes a wave worktree for
 a lane.
 
-Whether decision 0012's hook is wired is read, not assumed:
+The harness hooks of decision 0012 are wired (021c7b7), so a builder is
+dispatched WITH harness isolation (Agent tool `isolation: "worktree"`;
+`isolation: 'worktree'` in a Workflow script). The harness calls
+tools/wt_sidecar_hook.py and the agent starts inside a sidecar worktree
+whose name the harness chooses; `git rev-parse --show-toplevel` prints the
+path and `git branch --show-current` the branch (`worktree-<name>`).
 
-    python -c "import json; h=json.load(open('.claude/settings.json',encoding='utf-8')).get('hooks',{}); print('wired' if all('wt_sidecar_hook.py' in json.dumps(h.get(k,'')) for k in ('WorktreeCreate','WorktreeRemove')) else 'not wired')"
+A worktree that needs a fixed name (`w<n>-int`) is made by hand from the
+repository root with the Bash tool:
 
-- Today it prints `not wired` (wiring is the operator act of parked
-  package AUTO-26; an agent cannot edit .claude/settings.json). The
-  method that works now, proven by the probe of 2026-11-18 (below), and
-  the mode of wave 1: the builder is dispatched WITHOUT harness
-  isolation and makes its own worktree by running the hook script by hand
-  from the repository root, with the Bash tool:
+    echo '{"hook_event_name": "WorktreeCreate", "cwd": ".", "name": "w<n>-int"}' | python tools/wt_sidecar_hook.py
 
-      echo '{"hook_event_name": "WorktreeCreate", "cwd": ".", "name": "w<n>-<ID>"}' | python tools/wt_sidecar_hook.py
-
-  The one stdout line is the absolute worktree path. The branch is
-  `worktree-w<n>-<ID>`, cut from HEAD of main. A second run for the same
-  name prints the same path (a resumed package reuses its worktree). The
-  builder then works only under that path: file tools with paths under
-  it, shell calls as `cd "<WT>" && <command>`. This is the same code path
-  the wired hook runs (tests/test_wt_sidecar_hook.py proves it end to
-  end).
-- Once it prints `wired`: the builder is dispatched WITH harness
-  isolation (Agent tool `isolation: "worktree"`; `isolation: 'worktree'`
-  in a Workflow script). The harness calls the hook, the agent starts
-  inside a sidecar worktree whose name the harness chooses;
-  `git rev-parse --show-toplevel` prints the path and
-  `git branch --show-current` the branch (`worktree-<name>`). The first
-  wave after the wiring also closes AUTO-26 (its accept line).
-- Probe (adjudicator LE-92, LE-99). It ran once, on 2026-11-18, in the
-  planning session, by one sub-agent, ahead of the session 1 start the
-  ruling names; session 1 does not repeat it. Method, as the ruling words
-  it:
-
-      echo '{"hook_event_name": "WorktreeCreate", "cwd": ".", "name": "c2-probe"}' | python tools/wt_sidecar_hook.py
-
-  then an Edit and a Write under that path, two named test files, one
-  commit through the git lock, one progress write, and the hook's
-  WorktreeRemove (git worktree remove, no --force). Result: every step was
-  allowed, with no permission prompt and no hook denial, so the unwired
-  method above is used and the fallback below is not. What it proved:
-  - the hook printed one path under the sidecar Worktree folder; the
-    branch was `worktree-<name>`, cut from main;
-  - the Edit and Write tools worked on absolute paths under the worktree,
-    and `git status --porcelain` of the main checkout stayed empty;
-  - `python -m pytest -q <files>` run after `cd "<WT>"` tested the
-    worktree's files, not the main checkout's (40 passed; an untracked
-    file that existed only in the worktree was checked too);
-  - a commit through `fleet_gitlock.py run` landed on the worktree branch
-    only and main did not move; the tracked git hooks ran there (the hooks
-    path is shared through the common git dir), and both leak sweeps found
-    the gitignored needle file of the main checkout (ARMED); the author
-    was the operator identity, no trailer;
-  - `fleet_headless.py progress --root .` run inside the worktree wrote
-    its file into the main checkout and none into the worktree;
-  - the hook's WorktreeRemove refused the tree while it held an
-    uncommitted edit and removed it once `git -C <WT> status --short`
-    printed nothing; the probe branch was deleted, nothing was merged.
-- Fallback, only if the permission system refuses a builder's edits or
-  shell calls under the sidecar path in the unwired method: harness
-  isolation with the harness default folder, `.claude/worktrees/` inside
-  the repository (gitignored), which packages.json names for AUTO-26 as
-  the fallback only. It breaks the Sidecar placement rule (decision 0012,
-  Alternatives), so the hand-off gets one `NOTE:` line and the wiring
-  moves to the top of the batched operator ask. It is a temporary,
-  recorded deviation, taken without waiting (adjudicator LE-92, LE-100);
-  reaped at /done by fleet_done.py reap; ends when OA-12 is pasted. Not
-  taken so far: the probe passed.
+The one stdout line is the absolute path; the branch is `worktree-w<n>-int`,
+cut from HEAD of main; a second run for the same name prints the same path.
 
 ### What the kit does across worktrees
 
-Read on 2026-11-18 by the probe in the source of the vendored kit (v32;
+Read on 2026-11-18 in the source of the vendored kit (v32;
 read, never edited). Builders, the merger and the watcher act on it:
 
 - Git lock: one lock for the whole tree. Every worktree of the repository
@@ -278,10 +222,7 @@ read, never edited). Builders, the merger and the watcher act on it:
   claimed in its absolute form. A shell call that enters a worktree goes
   through the Bash tool with forward slashes (`cd "<WT>" && <command>`).
   The same call through the PowerShell tool with a backslash path made the
-  claims hook record a path that does not exist (harmless, seen once in
-  the probe; it rides in the kit report of AUTO-25). A heavy command that
-  takes the low-priority PowerShell form of the Rules writes the worktree
-  path with forward slashes too.
+  claims hook record a path that does not exist (harmless).
 - Removal: a wave agent never removes a worktree (below). Where one must
   go (a probe, a mistyped name), the order is: revert or commit, read `git
   -C <WT> status --short` empty, then the hook's WorktreeRemove; never
@@ -312,8 +253,8 @@ defined agents keep their own frontmatter and are never overridden.
 
 ### Builder prompt template
 
-`<ID>` is the package id, `<N>` its wave, `<WIRED>` yes or no. The text
-is passed as written; the three values are the only substitutions.
+`<ID>` is the package id, `<N>` its wave. The text is passed as written;
+the two values are the only substitutions.
 
 ```text
 You build ONE work package of the AshLight execution plan: <ID> (wave <N>).
@@ -332,14 +273,10 @@ Your final message is data for the orchestrator: short, facts only.
    The notes name regions and line ranges; they are part of the task.
 
 3. WORKTREE (<WT> below).
-   WIRED = no: from the repository root, with the Bash tool:
-   echo '{"hook_event_name": "WorktreeCreate", "cwd": ".", "name": "w<N>-<ID>"}' | python tools/wt_sidecar_hook.py
-   The one output line is <WT>; your branch is worktree-w<N>-<ID>. If the
-   branch already holds commits of this package (a resumed run), continue
-   from them.
-   WIRED = yes: you already are in your worktree; <WT> is the output of
+   You already are in your worktree; <WT> is the output of
    git rev-parse --show-toplevel, your branch that of
-   git branch --show-current.
+   git branch --show-current. If the branch already holds commits of this
+   package (a resumed run), continue from them.
    <BASE> is the output of  cd "<WT>" && git merge-base main HEAD
    (the commit your work starts from; it stays right on a resumed run).
    Work ONLY under <WT>: every file you read or edit has a path under it;
@@ -374,18 +311,12 @@ Your final message is data for the orchestrator: short, facts only.
 
 7. TESTS. Run the test files named in your tests field, by file name:
    cd "<WT>" && python -m pytest -q <test files>
-   Never the whole suite. Through the suite gate instead, at low priority:
+   The merge batch runs the whole suite. Through the suite gate instead:
    cd "<WT>" && python ops/fleet_kit/fleet_suite_gate.py run --owner <OWNER> -- python -m pytest -q <test files>
-   for tests/test_budgets.py, tests/test_fuzz.py, tests/test_soak.py and
-   tests/test_math_perf.py, for a subset you expect to run over 90 s,
-   and, until TEST-PORT-LEASE is on main, for tests/test_keepalive.py,
-   tests/test_procs.py, tests/test_supervisor.py,
-   tests/test_dash_console.py, tests/test_fullstack.py and
-   tests/test_math_e2e_live.py. A gated run may wait: one suite per tree
-   covers every worktree; keep your progress file fresh while you wait.
-   If tools/test_select.py exists in <WT>,
-   read its usage text and run the lists it prints instead of choosing by
-   hand. If you touch app/ or web/:
+   for the gated list. python tools/test_select.py prints both lists for
+   your diff; run what it prints instead of choosing by hand. A gated run
+   may wait: one suite per tree covers every worktree; keep your progress
+   file fresh while you wait. If you touch app/ or web/:
    cd "<WT>" && npm test --prefix app
    If you add a decision or a dated amendment, leave
    test_every_decision_is_in_settled and
@@ -400,8 +331,7 @@ Your final message is data for the orchestrator: short, facts only.
    cd "<WT>" && python ops/fleet_kit/fleet_gitlock.py run --owner <OWNER> -- git commit -m "<type>(<ID>): <subject>" -- <paths>
    <type> is one of feat, fix, perf, refactor, data, docs, test, chore,
    ops, security, deps, design, tools or loop, whichever fits the change.
-   Once REL-SUBJECT-CHECK is on main (wave 8) the commit-msg hook refuses
-   a subject without a known type.
+   The commit-msg hook refuses a subject without a known type.
    Never git add -A, commit -a, --amend, --no-verify, push, rebase, reset,
    stash or clean. Exit 3 or an index.lock error: wait 30 to 60 s, retry.
    No AI or bot attribution. Leave nothing uncommitted:
@@ -514,8 +444,8 @@ One merger role per wave (opus, effort high, task `w<n>-merge`; one agent
 for a batch's merges, one for its suite and the move of main), started
 when every builder and the act chain have returned and every package to
 merge is reviewed and verified (section 5). It follows 07, Gate commands,
-steps 2 and 3. Research 0049 R1 gives the batch: K = 4 packages (5 in
-wave 1) per whole suite.
+steps 2 and 3. Research 0049 R1 gives the batch: K = 4 packages per
+whole suite.
 
 Before the first batch:
 
@@ -524,22 +454,18 @@ Before the first batch:
   of docs/plan/07-execution-plan.md (waves 1 to 24); a wave without that
   line is one batch in the `merge_order` of
   `python tools/plan_check.py wave <n>`. A package that is deferred just
-  leaves its batch. Carried packages form batch 0. Wave 1:
-  SEC-NO-DISCOVERY is a batch of one, first.
+  leaves its batch. Carried packages form batch 0.
 - The integration worktree `w<n>-int` is made by the merger with the
-  hand-run hook command of section 2, wired or not (branch
+  hand-run hook command of section 2 (branch
   `worktree-w<n>-int`, cut from main after the act chain's commits). An
   integration worktree left by an interrupted run is reused: its merges
   are kept and the batch continues where it stopped.
-- From wave 5 on (LOOP-WAVE-HOLD on main) the batch suite of step 4 and
-  every command of step 5 that moves main or merges main into `<INT>`
-  run under the loop's merge lock (ops/loop/control/merge.lock), each
-  wrapped in the command that package adds:
-  `python tools/loop_merge.py hold -- <command>` (07, Gate commands,
-  step 2: "under the merge lock"). A lane merge that lands between two
-  held commands makes the fast-forward of step 5 refuse, and step 5's
-  fallback handles it. Before wave 5 HALT stops the loop, so no lane
-  merge can move main and the hold command does not exist yet.
+- The batch suite of step 4 and every command of step 5 that moves main or
+  merges main into `<INT>` run under the loop's merge lock
+  (ops/loop/control/merge.lock), each wrapped in
+  `python tools/loop_merge.py hold -- <command>`. A lane merge that lands
+  between two held commands makes the fast-forward of step 5 refuse, and
+  step 5's fallback handles it.
 
 Per batch, packages in merge order:
 
@@ -568,16 +494,13 @@ Per batch, packages in merge order:
    (section 6). The suite runs after this commit, never before it: the
    Settled-list tests fail until the bullet is in CLAUDE.md.
 4. The whole suite and the node suite on `<INT>`, the suite as a
-   background command at low priority (wait plus hold can pass the
-   10-minute foreground ceiling):
+   background command (wait plus hold can pass the 10-minute foreground
+   ceiling):
 
-       cd "<INT>" && python ops/fleet_kit/fleet_suite_gate.py run --owner <OWNER> -- python -m pytest -q
+       cd "<INT>" && python ops/fleet_kit/fleet_suite_gate.py run --owner <OWNER> -- python tools/suite_run.py
        cd "<INT>" && npm test --prefix app
 
-   The suite command is the one the wave's `gate` text names: `python -m
-   pytest -q` up to wave 10, `python tools/suite_run.py` from wave 11 on
-   (TEST-GATE-CALLERS lands in wave 10). Exit
-   0 is not the verdict: the merger reads the tail (passed and failed
+   Exit 0 is not the verdict: the merger reads the tail (passed and failed
    counts). While it waits on the gate it reports who holds it:
    `python ops/fleet_kit/fleet_suite_gate.py status --brief`. The suite
    runs on `<INT>`, never in the main checkout: the gate's check for
@@ -640,11 +563,6 @@ it.
   (decision, alternatives, why). The fallback is always to defer the
   package, never to force.
 
-Wave 1 also measures research 0049's open escape rate: the merger counts
-the batches that needed a second suite. Above 10 percent of packages, the
-session lowers the batch to 3 (width 9) until TEST-SELECT is on main
-(07, Wave width); the count goes into the hand-off.
-
 ## 5. Reviews
 
 Both run per package, after its builder returns and before its merge.
@@ -693,14 +611,11 @@ batch (plus, in the first batch, the acts of the chain that are verified):
 
     python -c "import json,sys; ps={p['id']:p for p in json.load(open('docs/plan/packages.json',encoding='utf-8'))['packages']}; [print(i, '|', e['file'], '|', e['change']) for i in sys.argv[1:] for e in ps[i]['integrator_edits']]" <ID> <ID> ...
 
-- ROADMAP.md: the row flip. `- [ ] <ID>` becomes `- [x] <ID>` and
-  ` -- done <date> (session wave <n>; verified)` is appended to the row's
-  first line, the form the loop uses. Rows are never added here: they
-  were landed once, in wave 0. Once AUTO-03 is on main (wave 1) the flip
-  uses tools/roadmap.py as its usage text says: its `done` writes the new
-  file docs/roadmap/done/<ID>.md (one line ` -- done <date> (session wave
-  <n>; verified)`), which marks the row done and leaves ROADMAP.md alone
-  until /done folds it (LOOP-DONE-FOLD, wave 3). The done file is a new
+- The row flip. Rows are never added here: they
+  were landed once, in wave 0. The flip is `python tools/roadmap.py done`,
+  which writes the new file docs/roadmap/done/<ID>.md (one line
+  ` -- done <date> (session wave <n>; verified)`); it marks the row done
+  and leaves ROADMAP.md alone until /done folds it. The done file is a new
   path: `git add -N -- <path>` first, and it is named in the commit.
 - CLAUDE.md: each new Settled bullet, with its "Reverses if", from the
   package's integrator_edits and the builder's `settled:` line; nothing
@@ -736,7 +651,7 @@ checkout, after the last batch and the last act:
    `[leak-sweep] HALT` line (exit 2 is a finding).
 5. `python ops/fleet_kit/fleet_checklist.py stale` exits 0 and names no
    row of this wave.
-6. From wave 5 on: the folder hold file is removed (section 8), after the
+6. The folder hold file is removed (section 8), after the
    last suite of the wave has ended.
 7. The hand-off pointer. The close agent acts here as the wave's
    integrator (the integrator's work for the wave is done, so the file
@@ -755,7 +670,7 @@ checkout, after the last batch and the last act:
 
    adds one `DEFERRED:` line per newly deferred package, drops the
    `DEFERRED:` line of every carried package that merged in this wave,
-   keeps the others, adds wave 1's escape count, runs
+   keeps the others, runs
    `python -m pytest -q tests/test_ascii_lf.py tests/test_leak_sweep.py`
    and commits:
 
@@ -782,24 +697,11 @@ the first unmerged package.
 
 ## 8. Loop interplay
 
-HALT. `ops/loop/control/HALT` exists today and stays through the landing
-and waves 1 to 5. The scheduled task keeps firing; while HALT exists the
-tick only runs the reads allowed under HALT (the docs watch, decision
-0044; later the release checks of ruling Q-13, read only) and returns.
-A wave session never removes HALT, never installs, removes or starts
-the task, and never starts a tick. HALT may be removed only after these
-packages are on main with one whole green suite (07, HALT removal and
-the headless loop): AUTO-01,
-LOOP-HANDOFF-PREFIX, LOOP-PREFLIGHT-CMD, LOOP-FAILED-PARK, AUTO-02,
-AUTO-03, LOOP-ROWFILES-MERGE, LOOP-ROWFILES-WORK, LOOP-DONE-FOLD,
-AUTO-04, AUTO-06, LOOP-WAVE-HOLD, TEST-PLUGIN-PIN. The removal is package
-AUTO-21, the last act of wave 6: the six checks of its notes (F-078),
-each with its read-back, then the marker is deleted (an empty,
-replaceable marker; the method is stated first, FLEET item 9) and the
-next tick's `ops/loop/control/progress/loop.json` is read back. A red
-check leaves HALT in place; AUTO-21 then runs again as the first act of
-the next wave, and no loop-owned row is released until all six read
-green.
+HALT was removed on 2026-11-19 (AUTO-21); the loop runs beside every wave.
+`ops/loop/control/HALT` is the pause switch: while it exists the tick runs
+only the reads allowed under HALT (decisions 0025 and 0044) and returns. A
+wave session does not create it, does not install, remove or start the
+task, and does not start a tick.
 
 How the loop and a session never take the same row (docs/plan/06, six
 points):
@@ -815,13 +717,12 @@ points):
    away again and leaves the row. The record wins.
 3. Dispatch re-check. The tick re-reads the row from HEAD inside the tick
    lock immediately before a dispatch and skips it when BLOCKED appeared
-   (AUTO-06, wave 5).
-4. Folder hold. From wave 5 on the start agent writes
+   (AUTO-06).
+4. Folder hold. The start agent writes
    `ops/loop/control/wave_owned.json` (wave number, the folder prefixes
    of the wave's files and new_files, time) and the close agent removes
    it; the loop parks a finished item whose diff touches a held prefix as
-   `wave-hold` and merges it when the file is gone (LOOP-WAVE-HOLD, wave
-   4); a hold file older than 48 h is one checklist line and is not
+   `wave-hold` and merges it when the file is gone (LOOP-WAVE-HOLD); a hold file older than 48 h is one checklist line and is not
    obeyed, so a wave that stops early cannot hold the loop for ever. The
    file is gitignored control state, never committed. It is written
    before the first builder is dispatched and removed after the wave's
@@ -836,7 +737,7 @@ points):
    files, folded into ROADMAP.md only at /done (AUTO-03,
    LOOP-ROWFILES-MERGE).
 
-Rows the headless loop may take once HALT is gone:
+Rows the headless loop may take:
 
 - the 16 packages packages.json marks `owner: loop`, each when the rows
   in its `DEPENDS:` are flipped (07 lists them with the wave after which
@@ -857,13 +758,9 @@ Runs cap and inbox cost.
   and integrator are sub-agents of the interactive session and do not
   count against the cap. Nothing in this file starts `claude`; a headless
   run goes through the kit's spawn helper only (FLEET item 10).
-- The loop: 120 headless runs per rolling 24 h for this tree, spawning
-  stops at cap minus 3; `python tools/usage_ledger.py gate` prints the
-  count. Budget per docs/plan/06: at most 32 a day for watchers, inbox
-  and dives, at least 85 for plan rows; at 72 used the tick files no row
-  without `(priority)`. The cap is never reset by a session.
-- After wave 6 a lane suite may be ahead of a batch suite in the gate;
-  07's wave estimate already counts one more suite a batch.
+- The loop: the runs cap of `~/.fleet/lanes.json` per rolling 24 h;
+  spawning stops at the cap minus 3; `python tools/usage_ledger.py gate`
+  prints the count. The cap is never reset by a session.
 - Inbox (FLEET item 14): the start agent triages with the free
   `fleet_inbox.classify()`; acknowledgements are a ledger line, not a
   note; a wave sends no note, answers no answer and adds no responder; at
@@ -871,25 +768,20 @@ Runs cap and inbox cost.
   A kit defect seen in a wave (a gate traceback) is one line in the
   hand-off for the kit report package, not a note per event.
 
-## 9. Operator gates
+## 9. Parked packages
 
-docs/plan/09-operator-acts.md is the one batched operator ask: every
-entry with its default in force and what it blocks. No open wave waits
-for it. A session never asks in chat beyond pointing at that file once,
-and never performs an operator act itself (a password, an OAuth grant, a
-physical act, editing .claude/settings.json). Creating the remote, the
-first push and the public flip are agent steps (GP-09, GP-12) since the
-operator's go was recorded on 2026-11-18 (07, Operator go for publishing;
-adjudicator LE-01); without the hand-off lines they stay parked.
+Nothing here waits for the operator. docs/plan/09-operator-acts.md names
+the few things only the operator can do and records how every other ask was
+closed (operator order 2026-12-24, decision 0117). A session does not ask
+for a check, a choice or a paste: it does the work, takes the evidence
+from normal play, or carries on without it. Passwords and OAuth grants
+stay the operator's own acts.
 
-How an answered item releases parked packages (wave 99):
+How a parked package (wave 99) is released:
 
-1. The record. Only a session that holds the operator's own message
-   writes the answer into AL-NEXT-SESSION.txt, verbatim, with the date,
-   and reads it back. For publishing the lines have the fixed form of 07
-   (`OPERATOR GO Q-23 step 1 (<date>): "<words>"`, and `step 4` for the
-   public flip). A sentence in a plan document, an agent's report or a
-   note is not the record.
+1. The record. An answer the operator gives unasked is written into
+   AL-NEXT-SESSION.txt, verbatim, with the date, and read back. A sentence
+   in a plan document, an agent's report or a note is not that record.
 2. The check. At every session start the start agent prints the parked
    packages with their unblock conditions and evaluates each condition
    that is a command or a readable fact:
@@ -914,12 +806,6 @@ How an answered item releases parked packages (wave 99):
    text becomes `BLOCKED: session wave <n>`). A move that is not
    mechanical (a file or serial-group overlap in every near wave) is
    ruled by the adjudicator and proven by the same check.
-4. Order inside a release follows the plan (for Q-23: PUB-GO-DECISION
-   first, with GP-02 in one merge batch, so the CLAUDE.md lift and the
-   hook land in one integrator commit).
-5. Until an item is answered its default stays in force and its packages
-   stay parked; the hand-off keeps naming 09 as the ask.
-
 ## 10. Workflow script template
 
 One wave as one Workflow run, for a session whose operator has opted in
@@ -954,10 +840,9 @@ const ids = { type: 'array', items: str }
 
 const WAVE_SCHEMA = {
   type: 'object',
-  required: ['n', 'wired', 'packages', 'batches'],
+  required: ['n', 'packages', 'batches'],
   properties: {
     n: { type: 'integer' },
-    wired: { type: 'boolean' },
     packages: {
       type: 'array',
       items: {
@@ -1052,7 +937,7 @@ const wave = await agent(
   ' text or its own notes place last or alone after the last batch. batches: the id lists of the' +
   ' "- Batches:" line of the wave section in docs/plan/07-execution-plan.md, in order, with one' +
   ' batch of the carried ids in front; no such line: one batch in merge order, worktree packages' +
-  ' only. wired: the wiring command of section 2 prints "wired". Change no file.' + DATA,
+  ' only. Change no file.' + DATA,
   { label: 'read wave ' + W, phase: 'Read', schema: WAVE_SCHEMA, model: 'sonnet', effort: 'low' })
 if (!wave) return { wave: W, closed: false, error: 'the reader returned nothing' }
 
@@ -1069,11 +954,11 @@ log('wave ' + W + ': ' + builds.length + ' builders, ' + acts.length + ' acts, '
 // ---- Build, review, verify: one chain per package, no barrier ---------------
 const builderText = (p, extra) =>
   'Read ' + DOC + ' section 2, "Builder prompt template", and follow it exactly with ID = ' + p.id +
-  ', N = ' + p.wave + ', WIRED = ' + (wave.wired ? 'yes' : 'no') + '.' + (extra || '')
+  ', N = ' + p.wave + '.' + (extra || '')
 
 const build = p => agent(builderText(p), Object.assign(
   { label: 'build ' + p.id, phase: 'Build', schema: BUILD_SCHEMA, agentType: 'general-purpose' },
-  tier(p), wave.wired ? { isolation: 'worktree' } : {}))
+  tier(p), { isolation: 'worktree' }))
 
 const act = p => agent(
   builderText(p, ' This package is a main-checkout act: work in the main checkout on branch main,' +
@@ -1225,7 +1110,7 @@ phase('Close')
 const c = await agent(
   'Close wave ' + W + ' per ' + DOC + ' section 7 (task w' + W + '-close): the gates 1 to 6, then the' +
   ' hand-off pointer commit. Deferred packages, one DEFERRED: line each: ' + JSON.stringify(deferred) +
-  '. Whole suites per batch (wave 1 escape count): ' + JSON.stringify(batchLog) +
+  '. Whole suites per batch: ' + JSON.stringify(batchLog) +
   (stop ? '. The merge stopped early (' + stop + '): the wave stays open, keep the old pointer.' : '.') + DATA,
   { label: 'close wave ' + W, phase: 'Close', schema: CLOSE_SCHEMA, model: 'sonnet', effort: 'low' })
 
@@ -1262,35 +1147,6 @@ Notes on the template:
 - The script does not run /done and does not start the next wave: the
   main session reads one wave's result before it decides (a deferred
   package may ask for a second run of the same wave, section 3).
-
-## Open points
-
-- Closed 2026-11-18, settled by the probe (adjudicator LE-92, LE-99;
-  section 2, Probe): a sub-agent may edit, test and commit under a
-  hand-made sidecar worktree in the session's permission mode. Not yet
-  seen: several builders at once (wave 1 is the first such run); if a
-  builder is refused there, the fallback of section 2 is taken without
-  waiting.
-- The hand-off line `WAVE POINTER: ...` and the `DEFERRED:` lines are
-  defined here; PLAN-LANDING writes the first pointer (`wave 0 done, next
-  wave 1`) when it rewrites the hand-off (its accept line checks it since
-  the close-out of 2026-11-18).
-- Closed 2026-11-18: AUTO-26 in packages.json words the default as
-  section 2 does (the hand-run sidecar worktree; `.claude/worktrees/` as
-  the fallback only).
-- Closed 2026-11-18 (07, Rulings 2026-11-18 (close-out 2); LE-92, LE-99,
-  LE-100, LE-96): both questions had been ruled at the close-out and the
-  rulings were applied late. The `.claude/worktrees/` fallback of section
-  2 may be taken without waiting, as a recorded temporary deviation; the
-  builder's own stop at 2 x est_min plus a whole-run restart at 3 x is
-  accepted as the Workflow equivalent of the kill at 3x.
-- Closed 2026-11-18 (07, Rulings 2026-11-18 (close-out 2), R1): GP-09 runs
-  alone after wave 5's last batch and holds main until its read-back.
-- Closed 2026-11-18 (07, ruling R6): waves 4, 18, 19 and 22 keep 14, 14,
-  13 and 13 worktree packages as four merge batches, each with its own
-  whole suite; the planned width stays 12, the ceiling 16.
-- The integrator commits once per merge batch (07, Gate commands), not
-  once per wave: the batch suite needs the Settled bullets first.
 
 ## Verification record
 
