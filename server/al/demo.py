@@ -18,6 +18,9 @@ anything opens it.
 `pick_port()` returns the first free port of ports.DEMO_BLOCK, never the
 core port 8960.
 
+`ParentWatch()` tells the entry point when the process that started the demo
+core is gone, so a killed test or tool leaves no core holding a port.
+
 The entry point (`python -m server.al --demo <fixture dir>`) is
 SEC-DEMO-ENTRY's; this module never starts a server by itself.
 """
@@ -233,6 +236,57 @@ class DemoCore(Core):
     def web_data_enabled(self):
         """Web data is always off in a demo instance."""
         return False
+
+
+PARENT_GONE = "parent process gone"  # the last-exit.json detail
+
+_SYNCHRONIZE = 0x00100000
+_QUERY_LIMITED = 0x1000
+_ERROR_INVALID_PARAMETER = 87  # OpenProcess: no process has this pid
+_WAIT_OBJECT_0 = 0
+
+
+class ParentWatch:
+    """DEMO-CORE-ORPHAN: gone() turns True once the process that started this
+    demo core has ended. Only __main__ makes one, and only for --demo; a
+    normal core outlives its starter and never has this check.
+
+    On Windows a handle on the parent is held for the life of the core, so
+    its pid cannot come back as another process. A parent that ended before
+    the handle was taken shows as no such pid, or as a process created after
+    this one (a reused pid). A parent that cannot be opened for another
+    reason is not watched (watching False) and never counts as gone."""
+
+    def __init__(self, ppid=None, created=None):
+        self.ppid = os.getppid() if ppid is None else int(ppid)
+        self._gone = False
+        self._handle = self._wait = None
+        self.watching = True
+        if os.name == "nt":
+            self._open(created)
+
+    def _open(self, created):
+        from . import keepalive  # lazy: demo needs its process helpers only here
+        ctypes, wintypes, k = keepalive._kernel32()
+        k.WaitForSingleObject.restype = wintypes.DWORD
+        k.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        handle = k.OpenProcess(_SYNCHRONIZE | _QUERY_LIMITED, False, self.ppid)
+        if not handle:
+            self._gone = ctypes.get_last_error() == _ERROR_INVALID_PARAMETER
+            self.watching = self._gone
+            return
+        self._handle, self._wait = handle, k.WaitForSingleObject
+        if created is None:
+            created = keepalive.process_created(os.getpid())
+        self._gone = bool(created) and keepalive.process_created(self.ppid) > created
+
+    def gone(self):
+        if not self._gone:
+            if self._handle:
+                self._gone = self._wait(self._handle, 0) == _WAIT_OBJECT_0
+            elif os.name != "nt":
+                self._gone = os.getppid() != self.ppid
+        return self._gone
 
 
 def _port_free(port):

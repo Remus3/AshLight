@@ -10,7 +10,8 @@ Prints the dashboard URL with the per-start token in the fragment
 folder: demo.prepare points the runtime, sidecar and config at a scratch
 folder before logging starts, the port is the first free one of the demo
 block (or --port, 0 allowed), config/local.json is never read, and the core
-is a demo.DemoCore that can read only the folder's Client.txt.
+is a demo.DemoCore that can read only the folder's Client.txt. It exits by
+itself once the process that started it is gone (DEMO-CORE-ORPHAN).
 """
 
 import argparse
@@ -302,6 +303,7 @@ def main(argv=None):
         _say(f"AshLight: {refusal}")
         return 2
     inst = None
+    parent = None  # DEMO-CORE-ORPHAN: a demo core only, never a normal one
     if args.demo is not None:
         # SEC-DEMO-ENTRY: prepared before logging, so core.log lands in the
         # scratch folder; nothing is made when the folder is unusable
@@ -315,6 +317,7 @@ def main(argv=None):
         except demo.DemoError as exc:
             _say(f"AshLight demo: {exc}")
             return 2
+        parent = demo.ParentWatch()
     setup_logging(args.quiet)
     log = logging.getLogger("al")
     info = paths.install_info()  # decision 0059: the mode is the first log line
@@ -393,7 +396,8 @@ def main(argv=None):
     restart_file = paths.runtime_dir() / hotreload.RESTART_FILE
     clear_stop_request(restart_file)  # one left from an earlier reload
     restarting = False
-    t = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.5},
+    orphaned = False  # DEMO-CORE-ORPHAN: the demo core's parent is gone
+    t =threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.5},
                          name="al-http", daemon=True)
     t.start()
     heartbeat = paths.runtime_dir() / "core.alive"
@@ -412,6 +416,10 @@ def main(argv=None):
             if stop_requested(stop_file):
                 log.info("stop requested (%s); exiting cleanly", STOP_FILE)
                 exitrecord.write(paths.runtime_dir(), exitrecord.STOP, STOP_FILE)
+                break
+            if parent is not None and parent.gone():
+                log.info("%s; the demo core exits", demo.PARENT_GONE)
+                orphaned = True
                 break
             if stop_requested(restart_file):
                 # HOT-RELOAD: the supervisor saw a code change that passed
@@ -455,7 +463,8 @@ def main(argv=None):
     reason = exit_reason(bool(signalled), restarting)
     detail = {exitrecord.RELOAD: "code changed",
               exitrecord.SIGNAL: signalled[0] if signalled else None,
-              exitrecord.STOP: STOP_FILE if stop_requested(stop_file) else None}[reason]
+              exitrecord.STOP: demo.PARENT_GONE if orphaned
+              else STOP_FILE if stop_requested(stop_file) else None}[reason]
     oplog.record_stop(core, reason, detail)  # RUN-OPLOG: the stop reason line
     exitrecord.write(paths.runtime_dir(), reason, detail)
     return 0
