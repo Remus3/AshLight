@@ -41,8 +41,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
   compared` (CARD-LINE-LIMIT-COPY)
 - mark words (one list, `WORD_KIT` in the module; what each claims: design
   0001 amendment 2026-12-23): `Upgrade`, `Sidegrade`, `Downgrade`, `Not
-  for this build`, `Not yet`, `Can't tell`, `Keep`, `Vendor`, `Not
-  checked`, `Risky`, `No risky mods`
+  for this build`, `Not yet`, `Can't tell`, `Better numbers`, `Worse
+  numbers`, `Keep`, `Vendor`, `Not checked`, `Risky`, `No risky mods`
 - a verdict code this version does not know: `Not checked`, head `Not
   checked vs <slot>`, line `See the dashboard`, dashboard `Not checked:
   AshLight has no verdict for this item.`; an unknown error: `Can't check
@@ -55,6 +55,22 @@ a new or changed itemcheck template is edited here, not in design 0001.
   some are better.` / `Downgrade: no number or mod on it is better, and some
   are worse.`; notice `Replaces <item>, with nothing worse.`; Play's kept
   row `with no loss`
+- only a granted skill holds the answer back (still code `unsure`): head
+  `<Better numbers|Worse numbers> vs <slot>` (over 26 the word alone), no
+  points; dashboard `<word>: <change> Skills are not scored.`, then `Your
+  build uses <name>.` when the loaded build uses the skill lost or gained,
+  then the `Compared with` words. Line, over 26 the second form, and change:
+  - worn, skill lost: `You lose <old>` / `You lose its granted skill`; `you
+    lose <old> and get <new>.` (`you lose <old>.` with no new one)
+  - worn item grants none: `Adds <new>` / `Adds a granted skill`; `you get
+    <new>.`
+  - same skill: `<name> level <drops|rises>` / `Skill level drops` / `Skill
+    level rises`; `it grants level <n> <name>, yours level <n>.`; a plan's
+    `Plan's skill level is <n>`, `it grants level <n> <name>, the plan has
+    level <n>.`; a level not read `Granted skill differs`, `<name>: one
+    level was not read.`
+  - plan: `Plan's skill: <old>` / `Plan grants another skill`; `it grants
+    <new>, the planned one grants <old>.`, never "you lose"
 - can't tell, two items (`unsure`): head `Can't tell vs <slot>` (over 26:
   `Can't tell`); the line is the reason; dashboard `Can't tell: <reason>`:
   - `New mod not scored`: `this item has a mod that is not scored. It

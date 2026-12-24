@@ -465,6 +465,9 @@ Choices the rulings left open:
   better-in-everything comparison; a different, dropped, gained or
   unknown-level skill still keeps the item out of it (adjudicator ruling;
   reverses if a higher granted level proves worse in play or in PoB).
+- A granted skill that alone blocks a verdict reads "Better numbers" or
+  "Worse numbers" with the skill change named; the code stays unsure
+  (decision 0014 amendment 2026-12-24).
 - "Uses" a granted skill: an enabled gem of that name in an enabled group,
   item-granted groups included; a plan more than 5 levels ahead says
   nothing about now. A planned item whose text names no skill or sockets is

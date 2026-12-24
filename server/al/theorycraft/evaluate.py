@@ -486,8 +486,6 @@ def _fact_reason(way, new, old, used):
     facts are not known: a loss that was not read is never claimed."""
     if not (new.complete and old.complete):
         return None
-    if way in _skill_ways(new, old, used):
-        return "skill", {"skill_new": _skill_names(new), "skill_old": _skill_names(old)}
     # a filled socket's rune line is scored, an empty one is not: sockets
     # count when both the total and the empty ones differ the same way
     a, b = new.parsed.rune_sockets, old.parsed.rune_sockets
@@ -499,7 +497,26 @@ def _fact_reason(way, new, old, used):
     for reason, lines, need in (("unread_old", b - a, way >= 0), ("unread_new", a - b, way <= 0)):
         if lines and need:
             return reason, {"stat": min(lines)[1]}
+    # last, so a skill is named only when nothing else blocks
+    if way in _skill_ways(new, old, used):
+        return "skill", _skill_data(way, new, old, used)
     return None
+
+
+def _skill_data(way, new, old, used):
+    """reason_data of a blocking granted skill. "numbers" says what the
+    scored numbers are (a card word, never a verdict: decision 0014,
+    2026-12-24); the text module words the rest."""
+    data = {"skill_new": _skill_names(new), "skill_old": _skill_names(old)}
+    for side, granted in (("new", new.skill), ("old", old.skill)):
+        if granted:
+            data["name_" + side], data["level_" + side] = granted
+    if way:
+        data["numbers"] = "better" if way > 0 else "worse"
+    names = [s.skill[0] for s in (old, new) if s.skill]
+    if len({n.lower() for n in names}) == len(names):  # one skill is not lost or gained
+        data["uses"] = [n for n in names if n.lower() in (used or ())]
+    return data
 
 
 def _swap_note(verdict, new, old):

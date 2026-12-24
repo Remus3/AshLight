@@ -34,7 +34,7 @@ changed template is edited in both places together.
     (`PRESS_VERDICT`, also for an unscored press whose card has one):
     `The item was checked. Verdict: <word>.` (Upgrade, Sidegrade,
     Downgrade, Not for this build, Not yet, Keep, Vendor, Risky or No
-    risky mods; never item text; a card reading Can't tell or Not checked
+    risky mods; never item text; a card reading Can't tell, Better numbers, Worse numbers or Not checked
     keeps the row's own sentence, which points at the card)
   - build (pass): `A build was loaded from the copied text.`
   - build_failed (note; a copied share link that did not load):

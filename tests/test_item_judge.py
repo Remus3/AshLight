@@ -15,6 +15,7 @@ from judge_fixtures import (CHARACTER, CountingCalc, as_worn, build, check, glov
                             planned, ring, wand, weapon, worn)
 from server.al import playcards
 from server.al.state import eval_card_text
+from server.al.text.itemcheck import VERDICT_WORD
 from server.al.theorycraft import evaluate as ev
 from server.al.theorycraft import item as item_parser
 from server.al.text.buildlive import upgrade_notice_text
@@ -1194,7 +1195,7 @@ def test_a_lost_granted_skill_blocks_the_upgrade():
     r = full(staff(70), staff(40, BOLT), "Weapon 1")
     assert said(r) == ("unsure", "skill")
     assert text_of(r)["sentence"].startswith(
-        "Can't tell: it grants no skill, yours level 5 Example Bolt. ")
+        "Better numbers: you lose Example Bolt. Skills are not scored. ")
     assert said(full(staff(40, BOLT), staff(70), "Weapon 1")) == ("unsure", "skill")
     # a skill gained turns no upgrade round, one lost no downgrade
     assert said(full(staff(70, BOLT), staff(40), "Weapon 1")) == ("upgrade", None)
@@ -1254,6 +1255,78 @@ def test_the_level_of_one_granted_skill_is_one_more_number():
     # the level against the other numbers, and another skill
     assert full(w(5, crit % 20), w(6, crit % 10), "Weapon 1")["verdict"] == "unsure"
     assert full(w(6, crit % 20), wand(HEX, crit % 10), "Weapon 1")["verdict"] == "unsure"
+
+
+CHAOS = "Grants Skill: Level 9 Chaos Bolt"
+DRAIN = "Grants Skill: Level 9 Mana Drain"
+
+
+def life_wand(skill, life, *mods, extra=""):
+    return item("Wands", "Volatile Wand", skill, "Item Level: 20",
+                "\n".join(("+%d to maximum Life" % life,) + mods), *((extra,) if extra else ()))
+
+
+def test_a_skill_that_alone_blocks_reads_as_numbers():
+    for life, word, tail in ((70, "Better numbers", "better"), (10, "Worse numbers", "worse")):
+        r = full(life_wand(CHAOS, life), life_wand(DRAIN, 40), "Weapon 1")
+        assert said(r) == ("unsure", "skill") and r["reason_data"]["numbers"] == tail
+        assert r["reason_data"]["uses"] == []
+        assert buildlive.notice(r, {"text": "x", "slot": None}, None) is None
+        t = text_of(r)
+        assert (t["word"], t["tone"]) == (word, "note")
+        assert t["head"] == word + " vs Weapon 1" and t["line"] == "You lose Mana Drain"
+        assert t["sentence"] == (
+            word + ": you lose Mana Drain and get Chaos Bolt. Skills are not scored. "
+            "Compared with your worn Weapon 1 (Volatile Wand).")
+        item_card = playcards.item_view({"eval": dict(live.compact(r), at=1.0, text=t)})
+        assert (item_card["word"], item_card["glyph"]) == (word, "[ ]")
+        assert item_card["sentence"][0].startswith("You lose Mana Drain")
+
+
+@pytest.mark.parametrize("new,old,reason", [
+    (life_wand(CHAOS, 70, "Take 9 Fire Damage when you use a Skill"),
+     life_wand(DRAIN, 40), "unread_new"),
+    (life_wand(CHAOS, 70), life_wand(DRAIN, 40, extra="Sockets: S"), "sockets"),
+    (life_wand(CHAOS, 70), life_wand(DRAIN, 40).replace("Rare", "Unique"), "unique"),
+    (life_wand(CHAOS, 40), life_wand(DRAIN, 40), "skill"),  # about the same
+])
+def test_a_skill_beside_another_block_still_cannot_tell(new, old, reason):
+    r = full(new, old, "Weapon 1")
+    assert said(r) == ("unsure", reason) and "numbers" not in r["reason_data"]
+    assert text_of(r)["word"] == VERDICT_WORD["unsure"]
+
+
+def test_the_card_names_the_skill_the_build_uses():
+    b = dataclasses.replace(build(21), skills=(model.SkillGroup(
+        gems=(model.Gem(name="Mana Drain", skill_id="X"),)),))
+    r = as_worn(life_wand(CHAOS, 70), "Weapon 1", life_wand(DRAIN, 40), b, level=21)
+    assert " Skills are not scored. Your build uses Mana Drain. Compared" in text_of(r)["sentence"]
+
+
+def test_a_plan_comparison_never_says_you_lose():
+    b = build(21, Weapon_1=planned("Volatile Wand", DRAIN, "+40 to maximum Life"))
+    t = text_of(check(life_wand(CHAOS, 70), b, level=21))
+    assert (t["word"], t["line"]) == ("Better numbers", "Plan's skill: Mana Drain")
+    assert t["sentence"].startswith("Better numbers: it grants Chaos Bolt, the planned one "
+                                    "grants Mana Drain. Skills are not scored.")
+    assert "you lose" not in (t["line"] + t["sentence"]).lower()
+
+
+def test_the_calc_answers_a_skill_swap_as_before():
+    def calc(_build, swaps):
+        better = any("Chaos Bolt" in t for t in swaps.values())
+        return {"dps": 130.0 if better else 100.0, "ehp": 1000.0}
+    r = as_worn(life_wand(CHAOS, 70), "Weapon 1", life_wand(DRAIN, 40), build(21), level=21,
+                calc=calc)
+    assert said(r) == ("upgrade", None) and r["calc"]["source"] == "pob"
+    assert text_of(r)["word"] == "Upgrade"
+
+
+def test_a_level_blocked_item_stays_not_yet():
+    new = life_wand(CHAOS, 70).replace("Item Level: 20", "Requires: Level 60\n--------\n"
+                                       "Item Level: 60")
+    r = as_worn(new, "Weapon 1", life_wand(DRAIN, 40), build(21), level=21)
+    assert r["verdict"] == "later" and text_of(r)["word"] == "Not yet"
 
 
 def test_lost_rune_sockets_block_the_upgrade():

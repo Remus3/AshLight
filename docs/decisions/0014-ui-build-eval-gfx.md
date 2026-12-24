@@ -267,3 +267,29 @@ Next up).
 Reverses if: players miss the news in play, a press often removes it unread,
 three lines are too short for real names, or it gets in the way during
 fights.
+
+## Amendment 2026-12-24 (ITEM-JUDGE): Better numbers, Worse numbers
+
+Decision (adjudicator ruling, session 83). A granted skill that alone blocks
+a verdict reads Better numbers or Worse numbers with the skill change named;
+the code stays unsure, so no upgrade notice, no green, no slot rank and no
+"Not yet" wording change.
+
+- When: the points or the printed DPS say better or worse, the granted skill
+  blocks that answer (decision 0024) and nothing else does. An unscored mod,
+  sockets, a unique, mixed DPS or a defence conflict keeps "Can't tell" with
+  its own reason, and so does "about the same" with a skill difference.
+- The mark is `[ ]` and the tone note. The head and the overlay show no
+  points total; the dashboard rows stay. The Checks row keeps its own words,
+  as for "Can't tell".
+- Settled in the build: names stand without levels when the skills differ, so
+  the longest released names fit Play's two rows; the same skill at another
+  level gives both levels ("it grants level 4 X, yours level 5"), and against
+  a plan the overlay reads "Plan's skill level is N", since nothing drops.
+
+Alternatives: "Can't tell" for every skill change (most wand checks with no
+build said nothing); a firm Upgrade (loses a skill the player may cast).
+
+Reverses if: players equip on "Better numbers" and regret losing the skill,
+or read it as "Upgrade"; AshLight gains a permitted fact saying which skill
+the player casts; or the skill can be scored.
