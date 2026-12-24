@@ -421,8 +421,14 @@ Choices the rulings left open:
   compares them. Reverses if: an item or ascendancy grants minions the gem
   list misses, an ally line proves to affect you, or party players report
   misleading verdicts.
-- A defence trade stays "Can't tell"; the card names both sides ("Armour
-  up, ES down").
+- A defence trade stays "Can't tell" with both sides named ("Armour up, ES
+  down"), and no defence is ignored for the loaded build; the calc settles
+  it; dropping unused defences waits for a measurement against Path of
+  Building (adjudicator ruling 2026-12-24). It is the largest cause: 1,067
+  of 1,710 unsure in 3,240 unlike pairs for a spell build at levels 15, 21
+  and 30; counting energy shield alone would leave 1,282. Reverses if: that
+  measurement finds no contradiction, or players call the check useless
+  over trades and do not set up the calc.
 - A current Kindler stage is no plan ahead (decision 0096), but its gear
   and the calc wait until its end is at most 5 levels up. The card gives
   that as the reason with the calc on or off: setting it up would not help.

@@ -584,8 +584,8 @@ CALC_NOTICE_TEXT = {
 # stat weights for this same build earlier, so those scored the item
 CALC_CACHED_TEXT = {
     "off": ("Scored with the stat weights Path of Building measured for this "
-            "build earlier. DPS and EHP are not shown because the Path of "
-            "Building calc is off."),
+            "build earlier. To see DPS and EHP, press \"Set up the calc\" under "
+            "Settings, Checks in the AshLight window."),
     "failed": ("Scored with the stat weights Path of Building measured for this "
                "build earlier. DPS and EHP are not shown because Path of Building "
                "could not be reached. Try the check again."),

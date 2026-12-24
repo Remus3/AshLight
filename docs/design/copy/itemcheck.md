@@ -217,9 +217,9 @@ a new or changed itemcheck template is edited here, not in design 0001.
 - cached PoB weights (MATH-WEIGHTS, `CALC_CACHED_TEXT`): with the calc
   off or failing but weights Path of Building measured earlier for the
   same build, the dashboard adds `Scored with the stat weights Path of
-  Building measured for this build earlier. DPS and EHP are not shown
-  because the Path of Building calc is off.` (off) or `... because Path
-  of Building could not be reached. Try the check again.` (failed) or
+  Building measured for this build earlier. To see DPS and EHP, press "Set
+  up the calc" under Settings, Checks in the AshLight window.` (off) or
+  `... DPS and EHP are not shown because Path of Building could not be reached. Try the check again.` (failed) or
   `... because its numbers for this item don't add up. Try the check
   again.` (implausible); uncounted mods read `Not counted (Path of
   Building has not measured
