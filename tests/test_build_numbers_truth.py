@@ -325,6 +325,31 @@ def test_a_rerun_that_overtakes_a_new_press_shows_it_as_new(press):
     assert not any(k["keep_time"] is False for k in keeps[1:])
 
 
+def test_an_overtaken_press_never_drops_the_newer_ones_waiting_stages(press):
+    """The worker is busy; the next press comes between the first card of
+    one press and the queueing of its later stages."""
+    core, held, cards = press
+    last = core.last_eval
+    real, order = last._queue, []
+    newer = RARE_GLOVES.replace("Grim Clutch", "Newer Clutch")
+
+    def queue(job, stages, name):
+        order.append(job)
+        if len(order) == 1:
+            core.eval_press(newer)  # queues its own stages in here
+        return real(job, stages, name)
+
+    last._queue = queue
+    core.eval_press(RARE_GLOVES.replace("Grim Clutch", "Other Clutch"))
+    assert len(order) == 2 and order[0].gen < order[1].gen == last._gen
+    held.go.set()
+    assert last.wait(30)
+    card = core.state.snapshot()["eval"]
+    assert card["item"]["name"] == "Newer Clutch"
+    assert card["calc"] == {"source": "pob", "notice": None}
+    assert card["parts"] == cards[-1]["parts"] and last.last_result["calc"]["source"] == "pob"
+
+
 def test_a_level_up_keeps_the_cards_answer_in_the_checked_list(press):
     core, held, _cards = press
     held.go.set()
