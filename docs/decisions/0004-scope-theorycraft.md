@@ -156,13 +156,27 @@ One dated line per drift check that changed nothing or moved the pin;
     1_0 tree. The reference is a 0_5 tree with no such nodes, and PoB has no
     migration, so it loses +100 Spirit, +20 and 5% Life, 5% Mana, +10% to
     each elemental resistance, 30% increased defences, +5 to each attribute,
-    25% stun threshold and one charm slot. Any build saved by PoB v0.26.0 or
+    25% stun threshold, one charm slot and two list choices (30% flask Life
+    recovery, 12% cooldown recovery). Any build saved by PoB v0.26.0 or
     older loses them the same way.
   - SkillStatMap.lua now maps channel_end_duration_as_%_of_use_time, so
     Snipe's hit time is 1.33 times its attack time (FullDPS).
   - "Enemies you Mark have reduced Accuracy" is now a condition on the enemy
     (ModParser.lua), and a mark no longer sets Cursed (CalcPerform.lua):
     TotalEHP.
+- 2026-12-23 RULING (adjudicator) HOLD v0.26.0: v0.27.0 drops Config quest
+  rewards with no migration (confirmed by reading; not run); checkbox rewards
+  were never saved, so nothing can be carried over exactly. A later move
+  needs the missing-quest-node notice and a live-green trial. 0.11.0 ships on
+  v0.26.0. Conditions of the later move:
+  - in the same release or earlier, a notice when the active spec has none of
+    the 19 quest nodes; the ids are read from the pinned tree and guarded;
+  - Kindler states or composes the quest rewards;
+  - a live-green trial with every delta traced;
+  - a 1_0 reference build with quest nodes.
+  The 19 node ids: 7753, 7855, 9654, 14354, 17386, 22820, 30762, 34570,
+  44745, 46213, 48343, 49123, 49308, 52660, 55625, 57906, 61559, 61963,
+  64768.
 
 ## Reverses if
 
