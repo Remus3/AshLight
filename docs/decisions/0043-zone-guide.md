@@ -140,6 +140,39 @@ guide with a Checks note.
 - Reverses if: a later export or the player's log shows `P` area ids again
   (restore the acts from git), or a zone link or boss proves wrong in play.
 
+## Amendment 2026-12-24 (LAYOUT-CLIP-FIX): rewordings, sources and the tombs
+
+- Rewording exemption: an entry whose text or path fields are reworded to
+  agree with what another entry already says, with no new fact, keeps its
+  old `src` / `checked` pair and may still cite a research note. Each such
+  change is listed old to new in tests/test_provenance.py (`BOOK_*`,
+  `SHORT_REWORD`, `LAYOUT_REWORD`, `OBJECTIVE_REWORD`, `PATH_REWORD`); an
+  edit outside those lists is a changed entry and needs a snapshot, GGG
+  export, log or operator source as before.
+- Source pointers: `research:0025` is the search box and filter note and
+  holds no zone fact; the merge of the zone notes carried its number over.
+  The zone facts are in `research:0034`. Corrected here for the six entries
+  this row changes (The Red Vale, Valley of the Titans, Infested Barrens,
+  The Drowned City and the two tombs); the others are a row of their own.
+  `checked` stays 2026-11-17: nothing was read again.
+- The two tombs are main steps, because the Cemetery's goal is "Clear both
+  tombs". The Tomb of the Consort's `next` is Hunting Grounds: with the
+  Cemetery as `next` its step read done before the tomb was entered.
+- Known limit: the tracker reads one line of zones. Entering either tomb
+  marks the Cemetery's step done, and the Tomb of the Consort entered first
+  marks the Mausoleum's done. Two zones in either order need a tracker rule,
+  not data.
+- The Red Vale's `next` stays The Grim Tangle: with The Grelwood, already
+  entered, its step would read done before the player gets there.
+- Clearfell no longer calls Mud Burrow, its own next step, a "detour". It
+  does not say the cave is required: no source settles that.
+- Alternatives: re-source each reworded entry from the snapshot (rejected:
+  the snapshot does not hold bosses or goals, so the pointer would be
+  false); keep the tombs optional (rejected: a goal then asks for a zone the
+  guide calls optional).
+- Reverses if: a reworded line proves to add a fact, or the player's log
+  shows the act can be finished without a tomb.
+
 ## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
 
 The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.

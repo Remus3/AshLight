@@ -220,8 +220,30 @@ LAYOUT_REWORD = {
 }
 
 
+# The same row: "detour" told the player to pass by Clearfell's own next step.
+OBJECTIVE_REWORD = {
+    "Find the Grelwood exit and the Mud Burrow cave.":
+        "Find the Grelwood exit; the Mud Burrow cave is a short detour.",
+}
+# The two tombs were marked optional while the Cemetery's goal says "Clear
+# both tombs". The path fields now say what that goal already said:
+# {zone objective: the baseline's path fields}.
+PATH_REWORD = {
+    "Beat Draven, the Eternal Praetor, at the end.":
+        {"main": False, "next": "Tomb of the Consort"},
+    "Beat Asinia, the Praetor's Consort, at the end.":
+        {"main": False, "next": "Cemetery of the Eternals"},
+}
+
+
 def _un_narrow(entry):
+    """The entry before its rewordings (decision 0043 amendments 2026-11-19
+    and 2026-12-24: a rewording that adds no fact keeps the old pair)."""
     e = json.loads(json.dumps(entry))
+    if e.get("objective") in PATH_REWORD:
+        e.update(PATH_REWORD[e["objective"]])
+    if e.get("objective") in OBJECTIVE_REWORD:
+        e["objective"] = OBJECTIVE_REWORD[e["objective"]]
     for o in e.get("optional", []):
         if isinstance(o, dict) and str(o.get("text", "")).startswith(BOOK_NEW):
             o["text"] = BOOK_OLD + o["text"][len(BOOK_NEW):]
@@ -377,9 +399,9 @@ def test_new_or_changed_guide_entries_carry_their_own_src_and_checked(tmp_path):
     found = _new_or_changed(guide)
     narrowed = sorted(k for k, (_, how) in found.items() if how == "narrowed")
     # 8 book rewords (S5 f) plus the other CARD-LINE-LIMIT-COPY2 shorts left
-    # after ZONE-GUIDE-INTERLUDES-GONE removed the interlude acts, and the 2
-    # LAYOUT_REWORD zones that had no other reword
-    assert len(narrowed) == 49
+    # after ZONE-GUIDE-INTERLUDES-GONE removed the interlude acts, and the 4
+    # LAYOUT-CLIP-FIX zones that had no other reword (2 layouts, 2 tombs)
+    assert len(narrowed) == 51
     assert all(len(s) <= 26 < len(o) for s, o in SHORT_REWORD.items())
     for key, (entry, how) in found.items():
         if how == "narrowed":

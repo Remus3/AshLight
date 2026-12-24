@@ -271,10 +271,10 @@ def _guide(zone="Clearfell", area_id="G1_2", level=4, area_level=2, waypoint=Tru
 def test_guide_block_on_the_bundled_entry():
     zg = _guide()
     b = pc.guide_block({"zone_guide": zg})
-    assert b["title"] == "Find the Grelwood exit; the Mud Burrow"
+    assert b["title"] == "Find the Grelwood exit and the Mud"
     assert b["full"] == zg["objective"]
     assert [(r["kind"], r["text"]) for r in b["rows"]] == [
-        ("objective", "cave is a short detour."),
+        ("objective", "Burrow cave."),
         ("bonus", "+10% cold resistance - beat Beira at a ritual site"),
         ("bonus", "near the middle."),
         ("layout", "The Mud Burrow entrance tends to sit near the"),
@@ -288,7 +288,9 @@ def test_guide_block_on_the_bundled_entry():
 
 
 def test_guide_block_drops_the_lowest_priority_part_first():
-    zg = _guide(level=1, area_level=9)
+    # a goal long enough to want 9 rows, whatever the bundled one says
+    zg = dict(_guide(level=1, area_level=9),
+              objective="Find the Grelwood exit; the Mud Burrow cave is a short detour.")
     hints = [{"id": "boss", "word": "Cold res 30%",
               "text": "This zone's boss deals mostly cold damage. Your build has 30% cold "
                       "resistance (the cap is 75%)."},

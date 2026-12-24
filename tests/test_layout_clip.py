@@ -31,7 +31,7 @@ for _p in (ROOT / "tools", ROOT / "tests", ROOT):
 
 import play_states as ps  # noqa: E402
 import test_play_fit as pf  # noqa: E402
-from server.al import verdicts  # noqa: E402
+from server.al import verdicts, zoneguide  # noqa: E402
 
 GUIDE = ROOT / "server" / "al" / "data" / "zone_guide.json"
 SIZES = tuple(dict.fromkeys(((1024, 700), (1280, 875), (1500, 950), (1920, 1080)) + pf.COCKPIT))
@@ -121,9 +121,17 @@ PROBE = r"""async (a) => {
   while (card.children.length > 1) { card.lastElementChild.remove(); }
   await ALVerdicts.wire(document, () => Promise.resolve(a.verdicts));
   const pane = $("panel-settings");
+  // a live state push must not repaint over the fixture rows between two
+  // page presses: the page looks ALChecks.paint up at each push
+  const paintChecks = ALChecks.paint;
+  ALChecks.paint = () => {};
+  try {
   for (const [button] of ALRail.RAIL) {
     $(button).click();
-    if (button === "rail-checks") { ALChecks.paint(document, { diag: { summary: "All checks pass.", failed: 0, checks: a.checks } }); }
+    if (button === "rail-checks") {
+      paintChecks(document, { diag: { summary: "All checks pass.", failed: 0, checks: a.checks } });
+      ALApp.host.repaint(); // the push that may come at any time, made to come now
+    }
     await frames();
     const look = (what) => {
       const bars = [...pane.querySelectorAll(".al-pager")].filter(shown);
@@ -158,6 +166,7 @@ PROBE = r"""async (a) => {
       look("page " + (i + 2));
     }
   }
+  } finally { ALChecks.paint = paintChecks; }
   ALTabs.show(document, "play", false);
   return out;
 }"""
@@ -243,3 +252,77 @@ def test_layout_tips_name_the_way_their_own_goal_names():
     assert "waterways" not in zones[("G3", "Infested Barrens")]["layout"]
     assert "seals" in zones[("G2", "Valley of the Titans")]["layout"]
     assert "Grelwood" in zones[("G1", "The Red Vale")]["layout"]
+
+
+OPTIONAL_WORDS = re.compile(r"\boptional\b|\bside trip\b|\bor\b|\bstart here\b|\bback to\b", re.I)
+
+
+def _needed_but_optional(zones):
+    """[(act, zone, optional zone)]: a main step's goal that asks for a zone
+    marked "main": false, by its name or by a word of it ("both tombs")."""
+    out = []
+    for (act, z), e in zones.items():
+        if e.get("main") is False or not e.get("objective"):
+            continue
+        same = {n: o for (a, n), o in zones.items() if a == act and n != z}
+        for clause in re.split(r"[;:.]", e["objective"]):
+            for n, o in same.items():
+                if o.get("main") is not False:
+                    clause = clause.replace(n, "")
+            if OPTIONAL_WORDS.search(clause):
+                continue
+            said = {w.rstrip("s") for w in re.findall(r"[a-z]{4,}", clause.lower())}
+            out += [(act, z, n) for n, o in same.items() if o.get("main") is False
+                    and said & {w.rstrip("s") for w in re.findall(r"[a-z]{4,}", n.lower())}]
+    return out
+
+
+def test_no_goal_requires_a_zone_marked_optional():
+    zones = _zones()
+    assert _needed_but_optional(zones) == []
+    # the rule bites: by a word of the name, and by the whole name
+    tomb = dict(zones[("G1", "Tomb of the Consort")], main=False)
+    assert _needed_but_optional({**zones, ("G1", "Tomb of the Consort"): tomb}) == [
+        ("G1", "Cemetery of the Eternals", "Tomb of the Consort")]
+    vale = dict(zones[("G1", "The Red Vale")], main=False)
+    assert _needed_but_optional({**zones, ("G1", "The Red Vale"): vale}) == [
+        ("G1", "The Grelwood", "The Red Vale")]
+    # a zone marked optional never says it opens the way on
+    assert not [k for k, e in zones.items() if e.get("main") is False
+                and "opens the way on" in (e.get("layout") or "")]
+
+
+CEMETERY, MAUSOLEUM, TOMB, GROUNDS = ("Cemetery of the Eternals", "Mausoleum of the Praetor",
+                                      "Tomb of the Consort", "Hunting Grounds")
+
+
+def _tomb_steps(*entered):
+    doc = json.loads(GUIDE.read_text(encoding="ascii"))
+    steps = zoneguide.quest_view(doc, "G1", zoneguide.Visits({"G1": list(entered)}))["steps"]
+    return {s["zone"]: s["done"] for s in steps}
+
+
+def test_the_tombs_are_steps_that_open_with_the_cemetery():
+    at = _tomb_steps(CEMETERY)
+    assert (at[CEMETERY], at[MAUSOLEUM], at[TOMB]) == (False, False, False)
+    at = _tomb_steps(CEMETERY, MAUSOLEUM, TOMB)
+    assert (at[MAUSOLEUM], at[TOMB], at[GROUNDS]) == (True, False, False)
+    # a player already past them, with or without the visits on file
+    for past in ((CEMETERY, MAUSOLEUM, TOMB, GROUNDS), (CEMETERY, GROUNDS), (GROUNDS,)):
+        at = _tomb_steps(*past)
+        assert (at[CEMETERY], at[MAUSOLEUM], at[TOMB], at[GROUNDS]) == (True, True, True, False)
+
+
+def test_the_reworded_entries_cite_the_note_that_holds_their_facts():
+    """research:0025 is the search box and filter note; the zone facts are
+    in research 0034 (decision 0043 amendment 2026-12-24)."""
+    zones = _zones()
+    for key in (("G1", "The Red Vale"), ("G3", "The Drowned City"), ("G3", "Infested Barrens"),
+                ("G2", "Valley of the Titans"), ("G1", MAUSOLEUM), ("G1", TOMB)):
+        assert zones[key]["src"] == "research:0034", key
+
+
+def test_clearfell_does_not_call_its_next_step_a_detour():
+    e = _zones()[("G1", "Clearfell")]
+    assert e["next"] == "Mud Burrow" and "Mud Burrow" in e["objective"]
+    assert "detour" not in e["objective"]
