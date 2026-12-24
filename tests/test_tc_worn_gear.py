@@ -636,9 +636,14 @@ def test_giants_blood_does_not_allow_every_off_hand(tmp_path, off):
 # -- what an item is besides its numbers and modifiers (2026-12-24)
 
 def _all(text):
-    """Everything two items are compared by."""
+    """Everything two items are compared by. The printed numbers count as
+    numbers (_facts): "1,012 (augmented)" and "1012" are one."""
     p = item_parser.parse(text)
-    return dict(_facts(text), props=p.properties, runes=p.rune_sockets,
+    props = {k: v for k, v in p.properties.items()
+             if k.lower() not in ("armour", "evasion rating", "energy shield", "spirit",
+                                  "attacks per second") and not k.endswith(" Damage")
+             or any(u["text"].startswith(k + ":") for u in p.unread)}
+    return dict(_facts(text), base=p.base, props=props, runes=p.rune_sockets,
                 flags={k: v for k, v in p.flags.items() if v},
                 unread=[(u["kind"], u["text"]) for u in p.unread],
                 mods=[(m.text, m.section) for m in p.mods])
@@ -674,7 +679,49 @@ def test_a_filed_item_reads_back_whole(tmp_path, text):
     assert wg.Baseline(again, "Hero").complete(slot) is True
     assert wg.entry_of(wg.item_text(again.entry("Hero", slot))) == again.entry("Hero", slot)
     raw = (tmp_path / wg.FILE_NAME).read_text(encoding="ascii")
-    assert item_parser.parse(text).name not in raw
+    assert (item_parser.parse(text).name or "Item Level") not in raw
+
+
+def _magic(name, *sections, cls="Crossbows"):
+    return facts.item(cls, "Magic", [name], *sections)
+
+
+@pytest.mark.parametrize("names", [None, {"makeshift crossbow": "Makeshift Crossbow"}])
+def test_a_stored_magic_base_is_never_parsed_again(tmp_path, names):
+    text = _magic("Tested Makeshift Crossbow of Trial",
+                  "Physical Damage: 7-14\nAttacks per Second: 1.6", "Item Level: 20",
+                  "+9 to Strength\n+9 to Dexterity")
+    pressed = item_parser.parse(text)
+    assert pressed.base == "Makeshift Crossbow"
+    s = _store(tmp_path)
+    s.wear("Hero", text)
+    held = _store(tmp_path).item("Hero", "Weapon 1").text
+    back = item_parser.parse(held, names=names)
+    assert back.base == "Makeshift Crossbow" and back.unread == [] and len(back.mods) == 2
+    assert back.display_name == "Makeshift Crossbow"
+    assert wg.entry_of(held) == s.entry("Hero", "Weapon 1")
+    entry = dict(s.entry("Hero", "Weapon 1"), base=None)  # filed without a base
+    assert item_parser.BASE_LINE not in wg.item_text(entry)
+    assert item_parser.parse(wg.item_text(entry)).base is None
+
+
+def test_a_better_base_list_still_corrects_a_stored_magic_base(tmp_path):
+    s = _store(tmp_path)  # one modifier: the shape can't tell the prefix
+    s.wear("Hero", _magic("Tested Makeshift Crossbow of Trial", "Item Level: 20",
+                          "+9 to Strength"))
+    held = s.item("Hero", "Weapon 1").text
+    assert item_parser.parse(held).base == "Tested Makeshift Crossbow"
+    assert item_parser.parse(held, names={
+        "makeshift crossbow": "Makeshift Crossbow"}).base == "Makeshift Crossbow"
+
+
+def test_a_stored_white_base_keeps_its_first_word(tmp_path):
+    s = _store(tmp_path)
+    s.wear("Hero", facts.item("Gloves", "Normal", ["Exceptional Mitts"], "Armour: 9"))
+    first = s.entry("Hero", "Gloves")["base"]
+    doc = dict(s.entry("Hero", "Gloves"), base="Exceptional Mitts")  # filed with the list
+    assert first == "Mitts"
+    assert item_parser.parse(wg.item_text(doc)).base == "Exceptional Mitts"
 
 
 def test_complete_needs_every_field_of_a_worn_item(tmp_path):

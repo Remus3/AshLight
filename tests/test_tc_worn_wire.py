@@ -357,6 +357,28 @@ def _press(core, text):
     return card["verdict"], card["reason"], itemcheck.eval_card_text(card)["notes"]
 
 
+def _magic_bow(low, high, stats):
+    return ("Item Class: Crossbows\nRarity: Magic\nTested Makeshift Crossbow of Trial\n--------\n"
+            "Physical Damage: %d-%d\nAttacks per Second: 1.6\n--------\nItem Level: 20\n--------\n"
+            "+%d to Strength\n+%d to Dexterity\n" % (low, high, stats, stats))
+
+
+def test_a_better_copy_of_a_worn_magic_item_is_an_upgrade_without_web_data(tmp_path):
+    core = _core(tmp_path)
+    try:
+        assert not core.base_names.get()  # no base list: web data is off
+        core.eval_press(_magic_bow(20, 30, 5))
+        assert core.wear()["ok"] is True
+    finally:
+        core.close()
+    core = _core(tmp_path)
+    try:
+        assert _press(core, _magic_bow(22, 33, 5))[:2] == ("upgrade", None)
+        assert item_parser.BASE_LINE not in json.dumps(core.state.snapshot())
+    finally:
+        core.close()
+
+
 @pytest.mark.parametrize("old,new", [
     (WORN_BOW, BETTER_BOW), (gloves(40), gloves(40, printed="Armour: 90"))])
 def test_press_wear_and_press_again_gives_a_firm_answer(tmp_path, old, new):

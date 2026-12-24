@@ -48,6 +48,9 @@ STATUS_LINES = {
 TWO_NAME_RARITIES = ("RARE", "UNIQUE")
 MAGIC = "MAGIC"
 CANNOT_USE = "you cannot use this item"
+# under a stored item's one name line (worngear.item_text): that line is the
+# base alone. Path of Building skips it as a reminder text
+BASE_LINE = "(stored base type)"
 
 _NUM = r"[+-]?\d+(?:\.\d+)?"
 # MATH-ITEM: a roll range follows its rolled number ("+90(80-99)",
@@ -317,6 +320,9 @@ def _header(item, section):
         item.name, item.base = names
     elif names:
         item.base = names[0]
+        if rest and rest[0] == BASE_LINE:
+            rest.pop(0)
+            item.base_source = basetypes.STORED
     return rest
 
 
@@ -672,7 +678,11 @@ def _magic_base(item, names):
     if item.rarity != MAGIC or not item.base or item.name or item.flags.get("unidentified"):
         return
     line = item.base
-    base, source = basetypes.magic_base(line, item.mods, _names() if names is None else names)
+    names = _names() if names is None else names
+    if item.base_source == basetypes.STORED:  # nothing to strip; the list may know better
+        base, source = basetypes.from_names(line, names), basetypes.SNAPSHOT
+    else:
+        base, source = basetypes.magic_base(line, item.mods, names)
     if base and base != line:
         item.name, item.base, item.base_source = line, base, source
 
@@ -680,7 +690,7 @@ def _magic_base(item, names):
 def _quality_word(item, names):
     """A white or unidentified item's one name line can start with
     "Superior" (quality) or "Exceptional": no part of the base type."""
-    if item.name or not item.base or not (item.rarity == "NORMAL" or not item.identified):
+    if item.base_source or item.name or not item.base or not (item.rarity == "NORMAL" or not item.identified):
         return
     item.base, item.base_prefix = basetypes.strip_quality_word(
         item.base, _names() if names is None else names)

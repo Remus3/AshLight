@@ -46,8 +46,8 @@ from decimal import Decimal
 from pathlib import Path
 
 from .. import jsonfile, paths
+from . import basetypes, model
 from . import item as item_parser
-from . import model
 
 FILE_NAME = "worn_gear.json"
 SCHEMA = 1
@@ -309,7 +309,8 @@ def _parsed(item):
 
 def _base_of(parsed):
     base = _text(parsed.base)
-    if parsed.rarity == item_parser.MAGIC and not parsed.name:
+    if parsed.rarity == item_parser.MAGIC and not parsed.name \
+            and parsed.base_source != basetypes.STORED:
         # the parser kept the whole magic name line as the base: that line
         # is the item's name, so no base is stored (never the name)
         return None
@@ -353,6 +354,8 @@ def item_text(entry):
         if entry.get("rarity") in item_parser.TWO_NAME_RARITIES:
             lines.append(NAME_LINE)
         lines.append(entry["base"])
+        if entry.get("rarity") not in item_parser.TWO_NAME_RARITIES:
+            lines.append(item_parser.BASE_LINE)
     props = entry.get("props") or {}
     numbers = dict(entry.get("printed") or {})
     if any(k.lower().startswith("quality (") for k in props):

@@ -202,3 +202,8 @@ Why: an item can only be called no worse than another when both are known.
 
 Reverses if: a kept line is shown to identify an item or a player, or a
 kept line breaks the way back through the parser.
+
+The stored base of a magic or white item is final: the rebuilt text marks its
+one name line as the base alone, so no reader strips a word from it again
+("Makeshift Crossbow" read back as "Crossbow" while web data was off). Only the
+snapshot base list may still correct it.
