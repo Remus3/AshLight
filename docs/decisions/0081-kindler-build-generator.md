@@ -215,7 +215,8 @@ a time on the planner's daemon worker, cached in memory per result key);
 weapon slots, calc off and stats with no key or zero weight keep the
 authored order; the stage resolver reads only published area_id,
 area_level and level (zone, act, area level outside acts, level band,
-nearest planned level) and never claims a step done; POST
+nearest planned level; since 2026-12-24 a place only until the level is
+past the end of its stage, decision 0096) and never claims a step done; POST
 /api/kindler-generate op plan answers {state, plan, focus, current},
 current null while follow is off; support applies comes from
 KINDLER-SUPPORT-FIT: the bridge command support_fit reads, for each active

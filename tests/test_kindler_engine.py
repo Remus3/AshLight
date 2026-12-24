@@ -130,7 +130,8 @@ def test_the_scored_stage_is_the_one_the_plan_shows():
         ids = [s["id"] for s in t["stages"]]
         for level, area, want in ((21, None, "act2"), (30, None, "act2"), (31, None, "act2"),
                                   (16, None, "act2"), (15, None, "act1"),
-                                  (18, "G1_4", "act1"), (32, None, "act3")):
+                                  (15, "G1_4", "act1"), (18, "G1_4", "act2"),
+                                  (14, "G2_3", "act2"), (32, None, "act3")):
             here = {"area_id": area, "area_level": None, "level": level}
             got = kindler.stage_index(t, here)
             assert ids[got] == want, (t["id"], level, area)

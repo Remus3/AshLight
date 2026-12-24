@@ -16,6 +16,7 @@ from server.al import playview
 from server.al import state as state_mod
 from server.al.plug import buildsource as source_plug
 from server.al.plug import kindler as kindler_plug
+from server.al.plug import progression as prog_plug
 from server.al.plug import starter as plug
 from server.al.text import buildsource as words
 from server.al.theorycraft import (archetypes, buildsource, codec, evaluate, genstore,
@@ -423,6 +424,30 @@ def test_the_starter_plan_names_its_stage(tmp_path):
     v, src = _line(core), core.build_source.view()
     assert src["stage"] and v["row1"].endswith(", " + src["stage"])
     assert core.builds.build.current_from == src["current_from"]
+
+
+@pytest.mark.parametrize("level,area,want,since", [
+    (21, "G1_4", "Act 2", 16),   # back in Act 1: a place it has outgrown
+    (14, "G2_3", "Act 2", 1),    # ahead by place, as before
+    (14, "G1_4", "Act 1", 1), (21, "HideoutX", "Act 2", 16)])
+def test_every_view_names_the_same_stage(tmp_path, level, area, want, since):
+    """The build line, the build the item check reads and Next up agree."""
+    core = _core(tmp_path)
+    core.kindler.sources = core.kindler_plan.sources = bs.FixedSources(
+        bs.kindler_inputs(fx.template(stages=[
+            fx.stage(label="Act 1", trigger={"kind": "act", "act": 1}, level=15),
+            fx.stage(id="act2", label="Act 2", trigger={"kind": "act", "act": 2},
+                     level=31, passives=[104])])))
+    core.state.level, core.state.area_id = level, area
+    _click(core)
+    prog_plug.attach(core)
+    core.progression.tick()
+    b, v = core.builds.build, _line(core)
+    assert (b.stage_label, b.current_from) == (want, since)
+    assert v["row1"].endswith(", " + want) and v["state"] == "fits"
+    assert not evaluate.plan_ahead(b, level)
+    tab = core.build_source.kindler_tab()
+    assert core.progression._kindler(tab)["stage"] == ["Act 1", "Act 2"].index(want)
 
 
 def test_with_a_switch_row_two_carries_the_whole_name():

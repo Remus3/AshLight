@@ -154,6 +154,10 @@ Decision:
    ahead" (ruling 2). A Kindler stage's level is where the stage ends, so it
    is current when the character is inside the stage's own range or its place
    (zone, act, area level) picked the stage, and within 5 levels as before;
+   a place the character has outgrown (its level is past the end of the
+   stage that place picks) no longer picks when a later stage fits the
+   level: the level then does, so a level
+   21 character back in an Act 1 zone keeps the Act 2 stage;
    only a pinned stage above its range reads ahead. The line names a Kindler
    plan by its stage ("Kindler: Sorceress starter, Act 2"), never the end
    level. A current stage lends weights and lets the worn item judge, but no

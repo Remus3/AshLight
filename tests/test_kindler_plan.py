@@ -294,6 +294,20 @@ REAL_SHAPE = _plan_of([({"kind": "zone", "zone": "G1_1"}, 3),
     ({"area_id": None, "area_level": None, "level": 92}, ("s5", "level")),
     ({"area_id": "HideoutX", "area_level": None, "level": 20}, ("s2", "nearest_level")),
     ({"area_id": None, "area_level": None, "level": 99}, ("s5", "level")),
+    # a place the character has outgrown never pulls the plan back
+    ({"area_id": "G1_4", "area_level": 8, "level": 15}, ("s1", "act")),
+    ({"area_id": "G1_4", "area_level": 8, "level": 16}, ("s2", "nearest_level")),
+    ({"area_id": "G1_4", "area_level": 8, "level": 21}, ("s2", "nearest_level")),
+    ({"area_id": "G1_1", "area_level": 1, "level": 21}, ("s2", "nearest_level")),
+    ({"area_id": "G1_1", "area_level": 1, "level": 4}, ("s1", "act")),
+    ({"area_id": "MapHill", "area_level": 68, "level": 92}, ("s5", "level")),
+    # no later stage fits the level: the place keeps its stage
+    ({"area_id": "G1_4", "area_level": 8, "level": 97}, ("s1", "act")),
+    # going ahead by place, and a level nobody knows, stay as they were
+    ({"area_id": "G2_3", "area_level": 20, "level": 14}, ("s2", "act")),
+    ({"area_id": "G1_4", "area_level": 8, "level": None}, ("s1", "act")),
+    # a place without an act: the level alone
+    ({"area_id": "HideoutX", "area_level": 21, "level": 21}, ("s2", "nearest_level")),
 ])
 def test_current_stage_priority(here, want):
     got = kindlerplan.current_stage(REAL_SHAPE, here)

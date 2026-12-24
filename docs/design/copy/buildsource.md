@@ -79,8 +79,8 @@ here too, so one sheet holds the whole choice.
   `Stays on {name}, even when you play another. Undo on Run, Characters.`
   (PIN_TITLE), only when the login did not begin in the first zone (a new
   character: WHO and no pin); row 2 reads `{name}? Level up, or pin it.` (PIN_ROW).
-  The name is not counted in the 36 characters: with a 23-character name
-  the line fits row 2 at 1024 px.
+  The name is not counted in the 36 characters: at 1024 px an ordinary
+  23-character name fits; wider ones take the ellipsis.
 - `A new plan took your plan's tab.` (REPLACED): a new plan was generated on
   the Kindler tab this character used. Row 2, beside the starter or switch
   button, until the character's next choice; beside a build in use at most

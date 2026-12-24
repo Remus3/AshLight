@@ -36,6 +36,10 @@ act of the area id by acts.act_of, the same helper the snapshot's acts view
 uses): no new read, no log parse. Priority: a zone trigger on the area id,
 then an act trigger on the campaign act, then an area-level band, then a
 character-level band, then the first stage planned at or above the level.
+A place never pulls the plan back: once the character's level is past the
+end of the stage a place picks and a later stage fits that level, the place
+no longer counts, so a level 21 character in an Act 1 zone keeps the stage
+of level 21. A place may still pick a stage ahead.
 It answers which stage to highlight and why, never that a step was done.
 
 `Planner` keeps one PoB focus run at a time on its own daemon worker and
@@ -332,6 +336,10 @@ def current_stage(plan, here):
                 return {"stage": i, "id": st["id"], "by": by}
         return None
 
+    def outgrown(i):
+        return (lvl is not None and stages[i]["level"] < lvl
+                and any(st["level"] >= lvl for st in stages[i + 1:]))
+
     for by, ok, test in (
             (BY_ZONE, area is not None,
              lambda t: t["kind"] == "zone" and t["zone"] == area),
@@ -343,7 +351,7 @@ def current_stage(plan, here):
              lambda t: t["kind"] == "level" and t["min"] <= lvl <= t["max"])):
         if ok:
             hit = pick(by, test)
-            if hit is not None:
+            if hit is not None and (by == BY_LEVEL or not outgrown(hit["stage"])):
                 return hit
     if lvl is None:
         return None

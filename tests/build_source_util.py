@@ -13,9 +13,9 @@ PIN = "a" * 40
 NAME = "Hero"
 
 
-def kindler_inputs():
+def kindler_inputs(template=None):
     doc = fx.tree_doc()
-    table = archetypes.validate(fx.table_doc(fx.template()))
+    table = archetypes.validate(fx.table_doc(template or fx.template()))
     return {"view": archetypes.resolve(table, tree=archetypes.tree_graph(doc)),
             "table_sha": "t" * 64, "tree": treedata.parse(doc),
             "tree_version": "v" * 64, "pin": PIN}
