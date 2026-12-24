@@ -497,3 +497,101 @@ def test_an_unidentified_item_is_never_filed(tmp_path):
     assert w.wear("Tester", text) is None
     assert w.wear("Tester", text, slot="Gloves") is None
     assert w.worn("Tester") == before
+
+
+# -- the file may hold any JSON: nothing in it stops the core
+
+ODD = [None, True, 0, -1, 1.5, float("nan"), 10 ** 400, "", "x", "\ud800", "a\nb", [], [[]],
+       [None, 1, "x", {}], {}, {"x": 1}, {"text": 1}, [{"text": "+5 to Strength", "section": []}]]
+
+
+def _shapes(odd):
+    """The good document with every value, one at a time, replaced by `odd`."""
+    good = {"schema": 1, "characters": {"Tester": {"n": 1, "slots": {"Weapon 1": {
+        "class": "Bows", "rarity": "RARE", "base": "Short Bow", "n": 1,
+        "mods": [{"text": "+5 to Strength", "section": "explicit"}],
+        "printed": {"quality": 20, "armour": 1, "damage": [{"type": "fire", "min": 1, "max": 2}],
+                    "flask_recovery": {"life": 5, "mana": 5, "seconds": 3}}}}}}}
+
+    def paths(node, at=()):
+        yield at
+        items = (node.items() if isinstance(node, dict)
+                 else enumerate(node) if isinstance(node, list) else ())
+        for k, v in items:
+            yield from paths(v, at + (k,))
+
+    for path in paths(good):
+        doc = json.loads(json.dumps(good))
+        if not path:
+            yield path, odd
+            continue
+        node = doc
+        for k in path[:-1]:
+            node = node[k]
+        node[path[-1]] = odd
+        yield path, doc
+
+
+@pytest.mark.parametrize("odd", ODD, ids=range(len(ODD)))
+def test_no_shape_of_the_file_raises(tmp_path, monkeypatch, odd):
+    monkeypatch.setattr(jsonfile.os, "fsync", lambda fd: None)  # hundreds of saves
+    p = tmp_path / "worn_gear.json"
+    bad = []
+    for path, doc in _shapes(odd):
+        jsonfile.bak_path(p).unlink(missing_ok=True)
+        p.write_text(json.dumps(doc), encoding="utf-8")
+        try:
+            w = wg.WornGear(p)
+            for name in w.characters():
+                for slot in w.worn(name):
+                    item_parser.parse(w.item(name, slot).text)
+            w.wear("Other", _held("Rings"))  # the next save holds all of it
+        except Exception as e:  # noqa: BLE001 - the test names every shape
+            bad.append((path, type(e).__name__))
+    assert bad == []
+
+
+def _planned(*nodes):
+    spec = model.TreeSpec(nodes=(1, 2) + nodes)
+    return model.Build(raw_xml="", specs=(spec,), active_spec_index=0)
+
+
+GIANTS, INSTRUMENTS, ARCHERY, WILDS = 32349, 20701, 55208, 61942
+
+
+@pytest.mark.parametrize("main,off,node,both", [
+    ("Two Hand Maces", "Shields", GIANTS, True),
+    ("Two Hand Axes", "Foci", GIANTS, True),
+    ("Two Hand Swords", "One Hand Maces", GIANTS, True),
+    ("Two Hand Maces", "Quivers", GIANTS, False),
+    ("Crossbows", "Shields", GIANTS, False),
+    ("Quarterstaves", "Shields", GIANTS, False),
+    ("Staves", "Foci", INSTRUMENTS, True),
+    ("Staves", "Shields", INSTRUMENTS, False),
+    ("Quarterstaves", "Foci", INSTRUMENTS, False),
+    ("Bows", "Wands", ARCHERY, True),
+    ("Bows", "Quivers", ARCHERY, True),
+    ("Bows", "Shields", ARCHERY, False),
+    ("Talismans", "Sceptres", WILDS, True),
+    ("Talismans", "Foci", WILDS, False),
+    ("Two Hand Maces", "Shields", WILDS, False),
+])
+def test_a_passive_of_the_build_keeps_its_pair(tmp_path, main, off, node, both):
+    for i, order in enumerate((((main, "Weapon 1"), (off, "Weapon 2")),
+                               ((off, "Weapon 2"), (main, "Weapon 1")))):
+        w = wg.WornGear(tmp_path / f"{i}.json")
+        for cls, slot in order:
+            assert w.wear("Tester", _held(cls), slot=slot, build=_planned(node)) == slot
+        assert len(w.worn("Tester")) == (2 if both else 1)
+    if both and off != "Quivers":  # without the passive the first one clears
+        w = wg.WornGear(tmp_path / "plain.json")
+        w.wear("Tester", _held(off), slot="Weapon 2", build=_planned())
+        w.wear("Tester", _held(main), build=_planned())
+        assert list(w.worn("Tester")) == ["Weapon 1"]
+
+
+def test_a_unique_sceptre_never_goes_with_a_talisman(tmp_path):
+    w = wg.WornGear(tmp_path / "worn_gear.json")
+    w.wear("Tester", _held("Sceptres").replace("Rare", "Unique"), slot="Weapon 2")
+    w.wear("Tester", _held("Talismans"), build=_planned(WILDS))
+    assert list(w.worn("Tester")) == ["Weapon 1"]
