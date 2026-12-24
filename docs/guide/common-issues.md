@@ -63,23 +63,27 @@ the next log line.
 
 Another app holds the key. Pick a different item check key with Change a
 key under Settings, Keys. No restart is needed. The same goes for
-the overlay key. Remember to press Ctrl+C on the item in the game first: if
-the clipboard is empty, the card says "Copy the item first".
+the overlay key.
+
+AshLight does not copy for you. Hover the item in the game, press Ctrl+C, let
+go of Ctrl, then press the item check key. If the clipboard is empty, the card
+says "Copy the item first".
 
 ## The game does not list my loot filter
 
-AshLight sends the file to your downloads and never puts it in a game folder,
-so you move it yourself.
+AshLight sends the file to your downloads (a browser may ask you where to save
+it). It never puts the file in a game folder, so you move it yourself.
 
-1. In the game, use its own open-folder button for item filters. Move the
-   file into the folder that opens.
+1. In the game, use its own filter folder button. Move the file into the
+   folder that opens.
 2. No button? Open your Documents folder, then `My Games\Path of Exile 2`.
-   Windows can keep Documents inside OneDrive, so open it from File Explorer.
 3. Put the file straight into that folder: not in a subfolder, and not in
    `onlinefilters`.
 
-If you added AshLight's blocks to your own filter, the new file's name ends in
-`-ashlight`. Look for that name in the game.
+If you added AshLight's blocks to your own filter, the new file is named after
+yours with `-ashlight` added, such as `My filter-ashlight.filter`. A later copy
+may also have a number, such as `My filter-ashlight (1).filter`. Look for that
+name in the game.
 
 `ashlight.filter` is an add-on for your own filter. Add this line near the top
 of your filter: `Import "ashlight.filter" Optional`. Then pick your own filter

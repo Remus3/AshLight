@@ -124,7 +124,7 @@
   }
 
   function wire() {
-    setLine($("filter-where"), window.ALGameFolders.FILTER);
+    if (window.ALGameFolders) { setLine($("filter-where"), window.ALGameFolders.FILTER); }
     $("filter-download").addEventListener("click", downloadFilter);
     $("filter-merge-file").addEventListener("change", mergeFilter);
   }

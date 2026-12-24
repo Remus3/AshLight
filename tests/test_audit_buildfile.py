@@ -11,12 +11,14 @@ that path.
 
 LIVE-FILES-FIX (ruling s83 R1): players could not find the folders, so one
 file, web/gamefolders.js, holds them as words to show. It is exempt only
-while it stays plain text: the tests below allow it constants and nothing
-that fetches, saves, downloads or touches a page.
+while it stays plain text: the tests below compare it with one exact
+skeleton, so any other code in it fails.
 """
 
 import re
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCANNED = ("server", "web", "app", "tools", "scripts")
@@ -57,19 +59,75 @@ def test_the_guard_sees_a_planted_reference(tmp_path):
     assert not PATTERN.search("build plan for a planner")
 
 
+# web/gamefolders.js with comments cut and every run of joined strings read
+# as one "": the whole file must be this and nothing else.
+SKELETON = """(function (root, factory) { ""; var api = factory();
+if (typeof module === "" && module.exports) { module.exports = api; }
+else { root.ALGameFolders = api; }
+}(typeof self !== "" ? self : this, function () { "";
+return { FILTER: "", BUILD: "" }; }));"""
+# one pass, so a comment mark inside a string (or a quote inside a comment)
+# is never read as the real thing
+_TOKEN = re.compile(r'/\*.*?\*/|"(?:[^"\\\n]|\\[^\n])*"', re.S)
+
+
+def _skeleton(src):
+    bare = _TOKEN.sub(lambda m: '""' if m.group(0)[0] == '"' else " ", src)
+    bare = re.sub(r'""(?:\s*\+\s*"")+', '""', bare)
+    return " ".join(bare.split())
+
+
+def _display_source():
+    return (ROOT / DISPLAY_ONLY).read_text(encoding="ascii")
+
+
 def test_the_exempt_file_only_holds_words():
     assert REFUSE_ONLY == {DISPLAY_ONLY}
-    src = (ROOT / DISPLAY_ONLY).read_text(encoding="ascii")
-    code = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
-    assert PATTERN.search(code)  # the exemption is still needed
-    bare = re.sub(r'"[^"\n]*"', '""', code)  # the code around the words
-    for bad in ("fetch", "XMLHttpRequest", "require", "import", "process", "document",
-                "window", "navigator", "location", "Blob", "URL", "FileReader", "Picker",
-                "createElement", "download", "href", "click", "save", "write", "open",
-                "setTimeout", "eval"):
-        assert not re.search(bad, bare, re.I), bad
-    # the wrapper's own two calls: factory(), and the wrapper itself
-    assert set(re.findall(r"([\w.]+)\s*\(", bare)) == {"function", "if", "factory"}, bare
+    src = _display_source()
+    assert PATTERN.search(src)  # the exemption is still needed
+    assert _skeleton(src) == _skeleton(SKELETON)
+
+
+@pytest.mark.parametrize("extra", [
+    'root["fetch"]("/x");',
+    'root["fe" + "tch"]("/x");',
+    "navigator.sendBeacon`/x`;",
+    'self.name = "x";',
+    'var a = "/*"; fetch("/x"); var b = "*/";',
+    '"/*"; fetch("/x"); "*/";',
+    "// x",
+    "'x';",
+])
+@pytest.mark.parametrize("before", ["  return {", "  var api = factory();", "(function (root"])
+def test_any_added_code_breaks_the_exemption(before, extra):
+    src = _display_source()
+    assert src.count(before) == 1
+    assert _skeleton(src.replace(before, extra + "\n" + before)) != _skeleton(SKELETON)
+
+
+def test_a_computed_sentence_breaks_the_exemption():
+    src = _display_source()
+    for old, new in (('FILTER: "', 'FILTER: root["fetch"]("/x") + "'),
+                     ('website."', 'website." + root.name'),
+                     ('website."', 'website.", MORE: "x"')):
+        assert src.count(old) == 1
+        assert _skeleton(src.replace(old, new)) != _skeleton(SKELETON), new
+
+
+def test_the_guide_names_the_same_folders():
+    """docs/guide/common-issues.md repeats the two folders of the display
+    file; one moved without the other is a wrong instruction."""
+    src = _display_source().replace("\\\\", "\\")
+    want = {k: re.search(k + r":.*?(My Games\\Path of Exile 2(?:\\\w+)?)", src, re.S).group(1)
+            for k in ("FILTER", "BUILD")}
+    assert want["FILTER"] != want["BUILD"]
+    guide = (ROOT / "docs" / "guide" / "common-issues.md").read_text(encoding="ascii")
+    for key, title in (("FILTER", "## The game does not list my loot filter"),
+                       ("BUILD", "## How to use the .build file in the game")):
+        part = guide.split(title + "\n", 1)[1].split("\n## ", 1)[0]
+        assert re.findall(r"`(My Games[^`]*)`", part) == [want[key]], title
+    assert len(re.findall("My Games", guide)) == 2
+    assert "`onlinefilters`" in guide and "onlinefilters" in src
 
 
 def test_the_folder_words_only_reach_a_text_line():
@@ -83,6 +141,8 @@ def test_the_folder_words_only_reach_a_text_line():
                      p.read_text(encoding="utf-8", errors="replace").splitlines()
                      if "ALGameFolders" in ln]
     assert sorted(uses) == [
-        ("web/panels/build.js", 'setLine($("buildfile-where"), window.ALGameFolders.BUILD);'),
-        ("web/panels/filter.js", 'setLine($("filter-where"), window.ALGameFolders.FILTER);'),
+        ("web/panels/build.js", 'if (window.ALGameFolders) { '
+         'setLine($("buildfile-where"), window.ALGameFolders.BUILD); }'),
+        ("web/panels/filter.js", 'if (window.ALGameFolders) { '
+         'setLine($("filter-where"), window.ALGameFolders.FILTER); }'),
     ], uses

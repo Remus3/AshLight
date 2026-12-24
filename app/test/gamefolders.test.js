@@ -11,9 +11,8 @@ const G = web.load("gamefolders.js");
 const HTML = web.source("index.html", "ascii");
 
 test("the exact sentences", () => {
-  assert.equal(G.FILTER, "Its folder: the one the game's own open-folder button for item " +
-    "filters opens. No button? Open your Documents folder, then My Games\\Path of Exile 2. " +
-    "Not a subfolder, not onlinefilters.");
+  assert.equal(G.FILTER, "Move it via the game's filter folder button. No button? " +
+    "My Games\\Path of Exile 2 in your Documents folder. No subfolder or onlinefilters.");
   assert.equal(G.BUILD, "Move it yourself: open your Documents folder, then " +
     "My Games\\Path of Exile 2\\BuildPlanner. Or upload the file on Grinding Gear Games' website.");
 });
@@ -55,4 +54,19 @@ test("every answer after a save points at the folder on the page", () => {
   assert.doesNotMatch(shown, /game's (filter|planner) folder|browser's downloads/);
   assert.equal(web.load("filtermerge.js").savedText("a.filter"), "Sent a.filter to your downloads. " +
     "Your own filter is unchanged. Move the new file to the folder named below.");
+});
+
+test("without gamefolders.js the panels still attach every listener", () => {
+  for (const [file, ids] of [["filter.js", ["filter-download", "filter-merge-file"]],
+    ["build.js", ["build-paste", "link-offer", "link-yes", "link-no", "build-copy", "buildfile-save"]]]) {
+    const heard = [];
+    const $ = (id) => ({ addEventListener() { heard.push(id); } });
+    const reg = R.create({ warn: (t) => { throw new Error(t); } });
+    reg.host = { $, token: "t", setLine() { throw new Error("no words to set"); } };
+    const sandbox = { ALApp: reg, ALTc: {} };
+    sandbox.window = sandbox;
+    vm.runInNewContext(web.source(file), sandbox, { filename: file });
+    reg.start();
+    assert.deepEqual([...new Set(heard)], ids, file);
+  }
 });

@@ -109,7 +109,7 @@ only, never written into the planner folder) does not change.
   dialog opened on a game folder.
 - Alternatives: keep "the game's planner folder" (rejected: the player
   could not find it, verdict note 2026-12-05); a full path (rejected:
-  Windows can move Documents into OneDrive).
+  the Documents folder can be moved, ruling s83 R1).
 - Why: the refused tries failed at placing the file, not at a known
   fault in it. No file made by AshLight is yet proven to load in game.
 - Reverses if: GGG moves a folder or drops the website upload, or a
