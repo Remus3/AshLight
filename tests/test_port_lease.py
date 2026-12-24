@@ -88,19 +88,23 @@ def test_a_held_lease_is_skipped_and_release_frees_it():
         rel3()
 
 
-def test_a_port_that_fails_to_bind_is_skipped():
-    port, release = lease_port()
+def test_a_port_that_fails_to_bind_is_skipped(tmp_path):
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        sock.bind((ports.LOOPBACK, port))
+        sock.bind((ports.LOOPBACK, 0))
         sock.listen(1)
-        release()  # the lock is free now, but the port is bound
+        port = sock.getsockname()[1]
+        # never a port another run can lease: squatting one without its lock
+        # reds whichever test leased it a moment before
+        assert port not in lease_candidates()
         with pytest.raises(pytest.skip.Exception):
-            lease_port(candidates=[port], wait_s=0)
+            lease_port(candidates=[port], lock_dir=tmp_path, wait_s=0)
         assert port not in held_leases()
     finally:
         sock.close()
-        release()
+    again, release = lease_port(candidates=[port], lock_dir=tmp_path, wait_s=0)
+    release()
+    assert again == port  # the bound socket alone was the reason
 
 
 def test_all_taken_waits_until_the_deadline_then_skips():
