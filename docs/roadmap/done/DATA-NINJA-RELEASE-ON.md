@@ -1,0 +1,1 @@
+ -- done 2026-12-24 (closed, decision 0117: the message stays unsent; reopens on a written yes from poe.ninja)

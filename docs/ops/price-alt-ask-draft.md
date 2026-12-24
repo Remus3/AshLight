@@ -1,7 +1,8 @@
 # Price source permission request: poe2scout.com (draft, ready to send)
 
 Row: DATA-PRICE-ALT-ASK (research 0064 G7; decision 0072: silence is not
-consent). Status: draft, not sent. The operator sends it from the
+consent). Status: unsent draft; the row is closed and
+nobody is asked to send it (decision 0117). If the operator ever sends it, from the
 project's own contact and adds the sender name and reply address; nothing
 personal is in this file. Where to send: the contact route poe2scout lists
 on its site or its public repository (https://github.com/poe2scout/poe2scout,

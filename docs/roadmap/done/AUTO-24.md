@@ -1,0 +1,1 @@
+ -- done 2026-12-24 (closed, decision 0117 point 9: A-01 stays no; reopens on an operator read-list line)

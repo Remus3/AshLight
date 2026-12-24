@@ -1,0 +1,1 @@
+ -- done 2026-12-24 (closed, decision 0117 point 11: never run with a real screen reader; reopens on a reported defect)

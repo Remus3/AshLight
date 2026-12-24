@@ -234,15 +234,10 @@ Decision:
    says `character_doubt` and Play shows neither the view nor its button;
    the name line brings them back. A solo player with one known character
    and a pinned character are never in doubt.
-9. The overlay is unchanged. Its passive line is designed, not built
-   (below).
-
-Overlay line, for a later package: only for a Kindler plan in use, only on
-the player's own level-up, `Passive: <name>`, at most 26 characters, the
-name being the first due passive (a longer name is cut with "..."). A
-one-tree or banded pasted build gets none. It needs a place in the one card
-slot beside the town card and the gem unlock card (one level-up may bring
-both), so it waits for both.
+9. The overlay's part is the level-up card of decision 0014 (amendment
+   2026-12-24, LEVELUP-OVERLAY-LINE): only for a Kindler plan in use, never
+   for a pasted build. The model and its summary carry the passive step's
+   names apart for it (`take`: name, toward).
 
 On Play the notables line is small text, and unplanned passives are drawn
 at 45 percent of a planned one's radius. Below 0.04 px per export unit (a

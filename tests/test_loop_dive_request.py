@@ -1,7 +1,7 @@
 """AUTO-13 (DIVE-ON-DEMAND, F-171): a watcher source may request one
 research dive a day through ops/runtime/watch/dive_request.json; the tick
 step tools/loop_steps/dive_request.py dispatches it even with open rows,
-at most one a day, never at or over 60 percent of the runs cap, never with
+at most one a day, never at or over 85 percent of the runs cap, never with
 a URL the dive allow-list refuses, and as a deep-dive (DEEP_EXTRA: no free
 web tools). Hermetic: tmp roots, fake spawn and launch, no network."""
 
@@ -117,10 +117,10 @@ def test_request_with_a_refused_url_dispatches_nothing(tmp_path, bad):
     assert _dives(d) == []
 
 
-def test_request_waits_at_60_percent_of_the_cap(tmp_path):
+def test_request_waits_at_85_percent_of_the_cap(tmp_path):
     root, d, now = _world(tmp_path)
     cap = d.budget.cap
-    at = math.ceil(cap * 0.6)
+    at = math.ceil(cap * 0.85)
     assert at < cap - 3  # the tick itself would still spawn here
     _set_used(root, d, at, now)
     req = _request(root)
