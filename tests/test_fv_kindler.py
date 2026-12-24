@@ -12,6 +12,7 @@ template, decision 0081 point 5) and Use Kindler plan for Play (decision
 weapon base, gem variants) are proven by the named area test files.
 """
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -145,6 +146,12 @@ def test_generate_refuses_a_bad_request(demo):
     assert demo.call("POST", "/api/kindler-generate", {"id": "x"}, token=False)[0] in (401, 403)
 
 
+def _chosen_tabs(src):
+    """The Kindler tabs some character has in use, from source.json."""
+    chars = json.loads(src.read_text(encoding="utf-8"))["chars"]
+    return {c["tab"] for c in chars.values()}
+
+
 def test_use_kindler_plan_choice_is_kept_and_undone(demo):
     tid = new_tab(demo)
     try:
@@ -154,10 +161,11 @@ def test_use_kindler_plan_choice_is_kept_and_undone(demo):
         view = ok(demo, "POST", "/api/build-source", {"use": "kindler", "id": tid})
         assert view.get("saved") is True, view
         src = demo.scratch / "runtime" / "build" / "source.json"
-        assert tid in src.read_text(encoding="utf-8")
+        assert tid in _chosen_tabs(src)
         view = ok(demo, "POST", "/api/build-source", {"use": "pasted"})
         assert view.get("use") == "pasted" and view.get("saved") is True, view
-        assert tid not in src.read_text(encoding="utf-8")
+        # the choice is gone; "made" (decision 0096) still names the plan's character
+        assert tid not in _chosen_tabs(src)
     finally:
         ok(demo, "POST", "/api/gen-builds", {"op": "close", "id": tid})
 

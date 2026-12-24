@@ -174,9 +174,10 @@ def _press_all(core):
 def _code():
     from server.al.theorycraft import codec
     # one resistance short, so "look for next" has rows
+    head = 'targetVersion="0_1"/>'
+    assert EVAL_BUILD_XML.count(head) == 1, "the fixture's Build line changed"
     xml = EVAL_BUILD_XML.replace(
-        'ascendClassName="None"/>', 'ascendClassName="None">'
-        '<PlayerStat stat="ColdResist" value="20"/></Build>', 1)
+        head, head[:-2] + '><PlayerStat stat="ColdResist" value="20"/></Build>')
     return codec.encode(xml)
 
 
@@ -452,7 +453,7 @@ KINDS = {
                "Better numbers", "You lose Mana Drain"),
     "worse": (_skill_wand("Chaos Bolt", 10), "Weapon 1", _skill_wand("Mana Drain", 40),
               "Worse numbers", "You lose Mana Drain"),
-    "block": (_shield(70, 20), "Weapon 2", _shield(40, 30), "Can't tell", "Block 20, yours 30"),
+    "block": (_shield(70, 20), "Weapon 2", _shield(40, 30), "Can't tell", "Block 20%, yours 30%"),
     "charms": (_belt(70, 1), "Belt", _belt(40, 2), "Can't tell", "Charm slots 1, yours 2"),
     "upgrade": (jf.gloves(80), "Gloves", jf.gloves(20), "Upgrade", None),
     "downgrade": (jf.gloves(20), "Gloves", jf.gloves(80), "Downgrade", None),
