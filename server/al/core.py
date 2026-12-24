@@ -1361,9 +1361,9 @@ class Core:
         return webdata_text.sentence(self.rates.release_blocked())
 
     def web_blocked_reason(self):
-        """Why poe.ninja fetches are off now ("web data off",
-        "contact not set") or None."""
-        return webfetch.blocked_reason(self.web_data_enabled, self.effective_contact)
+        """Why poe.ninja fetches are off now ("web data off", "release
+        build", "contact not set") or None: the rates client's own gate."""
+        return self.rates.blocked_reason()
 
     def league_setting(self):
         """The "league" key of the local config as the player set it (the

@@ -409,3 +409,16 @@ def test_checks_says_once_that_this_copy_has_no_prices(tmp_path, monkeypatch):
         assert checks["prices"] == "Prices: not in this version."
         assert checks["trade_links"] == tradelinks.OFF_TEXT
         assert [k for k, d in checks.items() if "rices" in d] == ["prices"]
+
+
+@pytest.mark.server
+@pytest.mark.parametrize("release", [True, False])
+def test_the_web_data_answer_says_a_release_build_has_no_prices(srv, core, monkeypatch, release):
+    """Settings reads this answer: without the reason an installed copy
+    promised hourly prices and asked for a contact (web/prices.js)."""
+    monkeypatch.setattr(ninja.RatesClient, "release_blocked", lambda self: release)
+    core._write_config({"web_data": True, "contact": "test-contact"})
+    doc = json.loads(_req(srv, "GET", "/api/web-data")[1])
+    assert doc["blocked"] == (ninja.REASON_RELEASE if release else None)
+    core._write_config({"web_data": False})
+    assert json.loads(_req(srv, "GET", "/api/web-data")[1])["blocked"] == "web data off"
