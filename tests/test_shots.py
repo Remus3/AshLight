@@ -468,6 +468,7 @@ def test_a_stalled_capture_fails_by_name_and_leaves_no_process(tmp_path, fake_wo
     t0 = time.monotonic()
     rc, _, said = _render(tmp_path / "o", capture=stalled)
     assert rc == shots.FAILED and "still running after" in said[-1], said
+    assert "capture of play-dark-1440.png and 7 more" in said[-1]
     assert time.monotonic() - t0 < 15 and len(cmds) == 1
     assert FakeChild.last.stopped
     assert not (tmp_path / "o" / shots.MANIFEST).exists()
