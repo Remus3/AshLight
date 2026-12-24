@@ -12,23 +12,15 @@ against the worn item stays the card's.
 
 Value: {"slot", "verdict", "name"} or None (no worn compare, no plan item
 in that slot, or a result that is not ok). AshLight's own words only;
-nothing here reads the clipboard or sends anything anywhere.
+nothing here reads the clipboard or sends anything anywhere. The words:
+server/al/text/wornplan.py.
 """
+
+from ...text.wornplan import PLAN_NOTE, UNNAMED
 
 NAME = "worn"
 ORDER = 30  # after keep (20): an item part
 NAME_MAX = 40  # characters of an item name kept in the note
-
-PLAN_NOTE = {
-    "upgrade": "Against your build's plan: an upgrade over its {slot} ({name}).",
-    "downgrade": "Against your build's plan: a downgrade from its {slot} ({name}).",
-    "sidegrade": "Against your build's plan: about the same as its {slot} ({name}).",
-    # wave 83 ruling 0.3: the codes that report no trusted comparison
-    "unsure": "Against your build's plan: can't tell how it compares with its {slot} ({name}).",
-    "later": "Against your build's plan: not yet, you can't use this item.",
-    "unusable": "Against your build's plan: its main skill can't use this item.",
-}
-UNNAMED = "an unnamed item"
 
 
 def _text(value, cap=NAME_MAX):
