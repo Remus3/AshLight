@@ -199,6 +199,13 @@ guide with a Checks note.
 - Reverses if: the log shows a hub's goal met without a part, or a verified
   quest line marks the steps.
 
+Known limits (row TOWN-HUB-RETURN):
+
+- Saved zones keep only the first entry. After the Grelwood, the Red Vale,
+  the Grelwood and then town, the town card says "After The Red Vale: The
+  Grelwood" although the player went back there already.
+- With cleared history the Cemetery names the tombs even if both are done.
+
 ## Amendment 2026-12-04 (CLAUDE-MD-SLIM, decision 0110): settled text moved from CLAUDE.md
 
 The CLAUDE.md Settled entry below moved here verbatim when that section was cut to one short bullet per ruling (decision 0110). The text is unchanged; where it differs from an earlier section of this file, the later dated text wins.
