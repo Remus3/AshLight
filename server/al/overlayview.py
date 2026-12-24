@@ -382,20 +382,23 @@ class OverlayView:
 
     @staticmethod
     def _plan_passive(state, g):
-        """(name, toward) of the passive a Kindler plan in use by this card's
-        character puts this level's point in, else (None, None). The view of
+        """card_lines()' passive, toward and doubtful: the passive a Kindler
+        plan in use by this card's character puts this level's point in, else
+        {}. The view of
         the level before, of another character or of a pasted build (which
         has no order, decision 0097) says nothing."""
         view = (getattr(state, "_published", None) or {}).get("progression")
         if (not isinstance(view, dict) or view.get("source") != "kindler"
                 or view.get("in_use") is not True or view.get("level") != g["level"]
                 or view.get("character") != g["character"]):
-            return None, None
+            return {}
         take = view.get("take")
-        name, toward = ((take.get("name"), take.get("toward"))
-                        if isinstance(take, dict) else (None, None))
-        return (name if isinstance(name, str) else None,
-                toward if isinstance(toward, str) else None)
+        if not isinstance(take, dict) or not isinstance(take.get("name"), str):
+            return {}
+        toward = take.get("toward")
+        return {"passive": take["name"],
+                "toward": toward if isinstance(toward, str) else None,
+                "doubtful": take.get("doubtful") is not False}
 
     def _gem_card(self, state, now):
         g = self.gem
@@ -412,8 +415,8 @@ class OverlayView:
                 or (callable(doubt) and doubt())):
             return None
         if "gems" in g:
-            name, toward = self._plan_passive(state, g)
-            lines = level_card_lines(g["level"], name, toward, g["gems"])
+            lines = level_card_lines(g["level"], gems=g["gems"],
+                                     **self._plan_passive(state, g))
             if lines is None:
                 return None
         else:

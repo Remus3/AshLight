@@ -19,11 +19,16 @@ so no line does.
 - Passive and gems: `Level {level}` (HEAD), `Passive: {name}` (PASSIVE),
   then `Gem: {name}` (GEM) for one gem or `{n} plan gems` (GEMS) for more.
 - Passive alone: `Level {level}`, `Passive: {name}`, then `toward {name}`
-  (TOWARD, the notable or keystone it leads to) or an empty line.
+  (TOWARD, the notable or keystone it leads to) or an empty line. A name
+  over 26 characters wraps at a word over lines 2 and 3 and the `toward`
+  line goes: `Energy Shield and Mana` / `Regeneration`. When two lines are
+  too short as well, the second is cut at a word with "...".
 - Gems alone: the gem card's own lines, see [gemunlock.md](gemunlock.md).
 - Neither: no card.
-- A name too long for its prefix drops the prefix, then is clipped with
-  "...": `Accuracy and Attack Damage`.
+- A name too long for its prefix drops the prefix:
+  `Accuracy and Attack Damage`. Beside a gem, a name still too long is cut
+  at a word: `Energy Shield and Mana...`. When another passive of the tree
+  reads the same once cut, the line is `Passive: see Next up` (SEE).
 - One gem whose cut AshLight only infers reads `Check: {name}` (decision
   0094) and keeps that word when it is clipped.
 - Non-ASCII characters of a name are dropped.

@@ -81,10 +81,11 @@ def _feed(st, *lines, at):
         st.apply(ev)
 
 
-def _plan(st, level=21, name="Attribute", toward="Heavy Blows", **over):
+def _plan(st, level=21, name="Attribute", toward="Heavy Blows", doubtful=False, **over):
     """Publish the Progression summary as the core tick does."""
     view = {"key": "k%s" % level, "source": "kindler", "in_use": True, "level": level,
-            "character": WHO, "next": [], "take": {"name": name, "toward": toward}}
+            "character": WHO, "next": [],
+            "take": {"name": name, "toward": toward, "doubtful": doubtful}}
     view.update(over)
     st.publish("progression", view)
 
@@ -127,14 +128,49 @@ def test_the_lines_are_pinned(kwargs, lines):
     ("Dread Engineer", "Passive: Dread Engineer"),
     ("Projectile Damage", "Passive: Projectile Damage"),        # 26 with the prefix
     ("Accuracy and Attack Damage", "Accuracy and Attack Damage"),  # 26 without it
-    ("Cower Before the First Ones", "Cower Before the First ..."),
-    ("Gain Maximum Endurance Charges on Gaining Endurance Charge",
-     "Gain Maximum Endurance ..."),
     ("Fr\u00f6st Peak", "Passive: Frst Peak"),
 ])
-def test_a_long_name_drops_its_prefix_then_is_clipped(name, line2):
-    head, got, _third = words.card_lines(100, passive=name)
-    assert (head, got) == ("Level 100", line2)
+def test_a_name_that_fits_one_line_keeps_the_third(name, line2):
+    assert words.card_lines(100, passive=name, toward="Peak") == ("Level 100", line2,
+                                                                  "toward Peak")
+    assert words.card_lines(100, passive=name, gems=["Spark"]) == ("Level 100", line2,
+                                                                   "Gem: Spark")
+
+
+@pytest.mark.parametrize("name, two", [
+    ("Energy Shield and Mana Regeneration", ("Energy Shield and Mana", "Regeneration")),
+    ("Channelling Damage and Defences", ("Channelling Damage and", "Defences")),
+    ("Stun and Ailment Threshold from Energy Shield",
+     ("Stun and Ailment Threshold", "from Energy Shield")),
+    # longer than two lines: the second is cut at a word
+    ("Gain Maximum Endurance Charges on Gaining Endurance Charge",
+     ("Gain Maximum Endurance", "Charges on Gaining...")),
+])
+@pytest.mark.parametrize("doubtful", [False, True])
+def test_alone_a_long_name_wraps_and_the_aim_goes(name, two, doubtful):
+    """Nothing is cut that one more line can hold, so a name that would be
+    doubtful in one line is said whole."""
+    assert words.card_lines(21, passive=name, toward="Heavy Blows",
+                            doubtful=doubtful) == ("Level 21",) + two
+
+
+def test_beside_a_gem_a_long_name_is_cut_at_a_word_or_not_said():
+    name = "Energy Shield and Mana Regeneration"
+    assert words.card_lines(21, passive=name, gems=["Spark"]) == (
+        "Level 21", "Energy Shield and Mana...", "Gem: Spark")
+    assert words.card_lines(21, passive=name, gems=["Spark"], doubtful=True) == (
+        "Level 21", "Passive: see Next up", "Gem: Spark")
+    # a name that fits is never doubtful
+    assert words.card_lines(21, passive="Attribute", gems=["Spark"], doubtful=True)[1] == (
+        "Passive: Attribute")
+
+
+def test_a_cut_is_doubtful_when_another_passive_reads_the_same():
+    names = ["Channelling Damage and Speed", "Channelling Damage and Defences",
+             "Energy Shield and Mana Regeneration", "Attribute", "Attribute"]
+    assert words.doubtful(names[0], names) is True
+    assert words.doubtful(names[2], names + [names[2]]) is False    # the same name twice
+    assert words.doubtful("Attribute", names) is False
 
 
 def test_the_longest_real_names_fit_every_line():
@@ -157,7 +193,7 @@ def test_the_longest_real_names_fit_every_line():
 
 def test_the_copy_sheet_lists_every_template():
     sheet = " ".join((ROOT / "docs/design/copy/levelcard.md").read_text(encoding="utf-8").split())
-    for t in (words.HEAD, words.PASSIVE, words.TOWARD, words.GEM, words.GEMS):
+    for t in (words.HEAD, words.PASSIVE, words.TOWARD, words.GEM, words.GEMS, words.SEE):
         assert f"`{t}`" in sheet, t
 
 
@@ -204,6 +240,20 @@ def test_no_passive_part_without_this_characters_plan_at_this_level(over):
     _feed(st, _level(21), at=T0)
     _plan(st, **over)
     assert _card(st, T0 + 1) is None
+
+
+def test_a_doubtful_name_is_not_said_beside_a_gem():
+    long = "Channelling Damage and Defences"
+    for flag, line2 in ((True, "Passive: see Next up"), (False, "Channelling Damage and..."),
+                        (None, "Passive: see Next up")):       # not known: not claimed
+        st = _state(gems=["Frost Bomb"])
+        _feed(st, _level(21), at=T0)
+        _plan(st, name=long, doubtful=flag)
+        assert _lines(_card(st, T0 + 1)) == ("Level 21", line2, "Gem: Frost Bomb")
+    st = _state()
+    _feed(st, _level(21), at=T0)
+    _plan(st, name=long, doubtful=True)
+    assert _lines(_card(st, T0 + 1)) == ("Level 21", "Channelling Damage and", "Defences")
 
 
 def test_no_gem_part_without_level_data():

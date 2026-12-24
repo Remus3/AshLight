@@ -819,7 +819,7 @@ Generation rules:
    the number and keeps the slot name (CL-2; only a slot too long beside
    the verdict drops), the price line names the league only when it fits
    and turns "About <amount>" into "~<amount>", and a name on the level-up
-   card drops its prefix before it is clipped (`levelcard`).
+   card drops its prefix, then wraps or is cut at a word (`levelcard`).
 7. **Plurals are correct**: `1 death`, `2 deaths`, `1 level-up`.
 8. **Time words are relative on the overlay** (`3m`, `1h05m`) and local
    clock time on the dashboard (`14:05`).

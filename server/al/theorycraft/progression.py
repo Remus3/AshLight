@@ -63,6 +63,7 @@ import math
 import threading
 
 from .. import acts
+from ..text import levelcard
 from ..text import progression as words
 from ..text.gemunlock import LEVELS_FROM
 from . import archetypes
@@ -989,7 +990,8 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
         if source != "none" else [],
         "next": strip,
         # the names of the passive step, for the overlay's level-up card
-        "take": {"name": take[0], "toward": take[1]} if take else None,
+        "take": {"name": take[0], "toward": take[1], "doubtful": levelcard.doubtful(
+            take[0], (n.name or "" for n in tree.nodes.values()))} if take else None,
         "counts": {"have": sum(1 for s in main.values() if s == "h"),
                    "due": sum(1 for s in main.values() if s == "d"),
                    "later": sum(1 for s in main.values() if s == "l"),

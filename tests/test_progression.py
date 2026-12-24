@@ -763,11 +763,16 @@ def test_the_model_and_the_summary_carry_the_passive_steps_names(tree):
     for level, take in ((2, {"name": "Attribute", "toward": "Demo Peak"}),
                         (11, {"name": "Demo Tail", "toward": None}), (12, None), (None, None)):
         m = _line_model(ROUTE, level)
+        take = dict(take, doubtful=False) if take else None
         assert m["take"] == take and progression.summary(m)["take"] == take
     names = [("K" * 60, "s"), ("L" * 60, "n")]
     m = _line_model(names, 2)
-    assert m["take"] == {"name": "K" * 60, "toward": "L" * 60}
+    assert m["take"] == {"name": "K" * 60, "toward": "L" * 60, "doubtful": False}
     assert "toward" not in m["next"][0]["text"]
+    # two passives of the tree that read the same once cut to a card line
+    m = _line_model([("Channelling Damage and Speed", "s"),
+                     ("Channelling Damage and Defences", "s")], 2)
+    assert m["take"]["doubtful"] is True
     for pob in (_one_tree(tree, ROUTE, 5),
                 progression.build_model(build=pf.build(tree), tree=tree, level=30)):
         assert pob["source"] == "pob" and pob["take"] is None

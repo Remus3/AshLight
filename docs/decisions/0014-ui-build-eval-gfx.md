@@ -217,6 +217,23 @@ Decision (adjudicator ruling, session 83):
   expiry. An open trade card: it waits while the clock runs. A new game run,
   or parts.moment off: no card.
 
+Long names (coordinator decision, same day: the reversal condition "three
+lines are too short for real names" was met before the merge). It replaces
+"then is clipped" above for the passive:
+
+- No gem on the card and a name over 26 characters: the name wraps over
+  lines 2 and 3 and the `toward` line goes.
+- With a gem on the card the name is cut at a word. If another passive of
+  the tree reads the same once cut, the line is `Passive: see Next up`.
+- Measured on Path of Building's 0_4 tree: 208 of 691 small passive names
+  and 2 of 965 notables pass 26 characters; 203 of those 210 fit on two
+  lines, and no two different names read alike there. Cut at a word to one
+  line, 49 of the 210 read like another (10 pairs when cut at the letter).
+  In the four Kindler plans 13 of 276 passives pass 26 characters, 6 of them
+  in the spark sorceress plan; none of the 13 is doubtful.
+- Rejected: naming the stat instead. Only 39 of the 208 have a stat line
+  of 26 characters or less, and many give two stats, so one is half true.
+
 Settled in the build, where the ruling is silent:
 
 - One gem whose cut AshLight only infers reads `Check: <name>`, not
