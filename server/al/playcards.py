@@ -40,6 +40,7 @@ from . import mapstats
 from . import playview as pv
 from . import runs
 from . import zoneguide
+from .text import itemcheck as check_words
 from .text import setup as setup_words
 from .text.plural import plural as _plural
 
@@ -88,10 +89,10 @@ ADVICE_SHORT = {"clear": "Under-levelled: clear it fully for experience.",
                 "push": "Over-levelled: move on once your goal is done.",
                 "fit": "Your level fits: clear what is on your way."}
 
-# verdict word -> kit state of its glyph (plan 03 section 3.4: "[+] Upgrade",
-# "[-] Sidegrade", "[-] Downgrade", "[?] Risky", "[-] Not an item")
-WORD_KIT = {"Upgrade": "done", "Sidegrade": "idle", "Downgrade": "idle",
-            "Risky": "needs-operator", "No risky mods": "done", "Not checked": "idle"}
+# verdict word -> kit state of its glyph: the shared list
+WORD_KIT = check_words.WORD_KIT
+# the item check errors the levelling rule can answer (cardparts/keep.py)
+LEVEL_ERRORS = ("no build loaded", "plan ahead", "slot unknown")
 NO_PRICE = "No price for this check"
 NO_SENTENCE = "AshLight could not check this item."  # state EVAL_ERROR_TEXT default
 TRADE_LINK = "Trade search"
@@ -383,7 +384,11 @@ def town_block(snap):
         if obj:
             guide += _guide_rows(obj)
         nxt = _name(zg.get("next"))
-        if nxt:
+        after = _name(zg.get("after"))
+        if nxt and after:
+            # TOWN-CARD-FIX: entered, maybe not finished
+            guide.append(_row(f"After {after}: {nxt}.", kind="next", names=(after, nxt)))
+        elif nxt:
             guide.append(_row(f"Next: {nxt}.", kind="next", names=(nxt,)))
     if not guide and not hideout:
         note = _text(_dict(snap.get("zone_note")).get("text"))
@@ -614,7 +619,7 @@ def _compare_row(text, value=""):
 
 def _strip_word(sentence, word):
     """The reason first: "Upgrade: 12 points more ..." -> "12 points more ..."."""
-    for w in (word, "Downgrade", "Upgrade", "Sidegrade", "Not checked"):
+    for w in (word,) + check_words.MARK_WORDS:
         if w and sentence.startswith(w + ": "):
             rest = sentence[len(w) + 2:]
             return rest[:1].upper() + rest[1:]
@@ -665,11 +670,15 @@ def _item_compare(ev, t):
             if label:
                 rows.append(_compare_row(label, "risky"))
         return "Rewards and risky mods", "", rows
+    gems = check_words.gem_rows(ev)
+    if gems:
+        # wave 83 ruling 7: one row per gem of the build; a name is data
+        return check_words.GEM_ROWS_LABEL, "", [_compare_row(n, v) for n, v in gems]
     if ev.get("ok") is not True:
         return "", "", []
     i, comp = _best(ev)
-    if i is None:
-        return "", "", []
+    if i is None or _text(ev.get("verdict")) not in check_words.VERDICTS:
+        return "", "", []  # an unknown verdict claims no comparison
     comps = _dicts(ev.get("comparisons"))
     slot = _name(comp.get("slot")) or "its slot"
     name = _equipped(comp)
@@ -686,30 +695,40 @@ def _item_compare(ev, t):
     tc = tcomps[i] if i < len(tcomps) else {}
     for s in _dicts(tc.get("stats")):
         rows.append(_compare_row(s.get("text"), s.get("points")))
-    if ev.get("unidentified") and not rows:
-        rows.append(_compare_row("Mods hidden - identify it first"))
     return label, name if label.startswith("vs " + name) and name else "", rows
 
 
 def item_view(snap):
     """play.item: the card of the last press, or None before it."""
-    ev = _dict(snap.get("eval"))
+    ev = check_words.normal(snap.get("eval"))
     price = _dict(snap.get("price"))
     if not ev and not price:
         return None
     t = _dict(ev.get("text"))
     if ev:
         ws = bool(_dict(ev.get("waystone")))
-        word = _text(t.get("word")) or "Not checked"
+        word = _text(t.get("word")) or check_words.VERDICT_FALLBACK
+        answer = ""
         kind = "waystone" if ws else ("verdict" if ev.get("ok") is True else "error")
         if kind == "error":
-            word = _text(t.get("head")) or word
+            # the head, or the mark word alone when the head starts with it:
+            # the reason is the sentence (design 0001 amendment 2026-12-23)
+            head = _text(t.get("head"))
+            word = word if head.startswith(word) else head or word
+            notes = t.get("notes")
+            if (t.get("answers") is True and ev.get("error") in LEVEL_ERRORS
+                    and isinstance(notes, list) and notes and _text(notes[0])):
+                # the levelling rule answered: its reason, not "No build"
+                answer = _text(notes[0])
+            elif ev.get("error") == "no build loaded" and not _dict(ev.get("parts")).get("uncut"):
+                answer = check_words.NO_BUILD_PLAY
         # RUN-NO-DEAD-ENDS (research 0042 F20 d): an error card with no item
         # names none (the card hides an empty name), never "Unnamed item"
         name = _name(t.get("item")) or ("" if kind == "error" else "Unnamed item")
-        sentence = _text(t.get("sentence"))
-        if kind == "verdict":
+        sentence = answer or _text(t.get("sentence"))
+        if kind != "waystone":
             sentence = _strip_word(sentence, word)
+        if kind == "verdict":
             eq = _equipped(_best(ev)[1])
             if eq:
                 sentence = sentence.replace(f" ({eq})", "")

@@ -250,9 +250,9 @@ class ViewsMixin:
             row = next((r for r in self.zone_table.get(info["key"], ())
                         if r["id"] == self.area_id or r["name"] == self.zone), None)
             zone_level = row["level"] if row else None
-        visits = (self.visits.by_name.get(self.character or "")
-                  if self.visits.by_name else None)
+        name = "" if self._visits_doubt else self.character or ""
+        visits = self.visits.by_name.get(name) if self.visits.by_name else None
         return zoneguide_mod.view(self.zone_guide, self.area_graph, self.area_id,
                                   self.zone, self.in_hideout, self.level,
                                   self.area_level, visits, zone_level,
-                                  self.underlevel_gap)
+                                  self.underlevel_gap, not self._visits_doubt)

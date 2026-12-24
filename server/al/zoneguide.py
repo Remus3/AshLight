@@ -21,7 +21,9 @@ guidance, shown by itself on every zone change (zero clicks):
 - a clear-or-push lean from the player's level against the zone level
   (the log's area level, else the snapshot's), "clear" by the one
   under-level gap rule (the "underlevel_gap" setting, decision 0043
-  amendment 2026-11-19);
+  amendment 2026-11-19); a town or hideout gives none;
+- in a town, the next main-path zone from the zones the character entered
+  (town_next, TOWN-CARD-FIX); not known means no next zone;
 - a quest tracker per character (decision 0038 keying): the zones the
   character entered, from the `[SCENE]` lines already tailed. A main-path
   step counts as done once the character entered the zone after it; an
@@ -87,6 +89,8 @@ WAYPOINT_NEAR = "No waypoint here. Nearest: {zone}."
 MISSED_TEXT = "{act}: not entered yet: {names} ({n} of {m} bonus {zones})."
 AHEAD_TEXT = "{act} bonus zones entered: {n} of {m}. AshLight can't see pickups."
 ENDGAME_LABEL = "Endgame map"
+# shown instead of the quest tracker while the character is not known yet
+UNTRACKED_TEXT = "Quest progress shows after your next level-up."
 
 
 def _zone_word(n):
@@ -343,6 +347,17 @@ class VisitBook:
             return True
         return False
 
+    def claim(self, name):
+        """The unnamed visits are `name`'s. True when there were any."""
+        if not name or "" not in self.by_name:
+            return False
+        self.of(name).merge(self.by_name.pop(""))
+        self.version += 1
+        return True
+
+    def drop_unnamed(self):
+        self.by_name.pop("", None)
+
     def load_doc(self, doc):
         """Merge a saved file document in (live visits win nothing: union)."""
         chars = doc.get("characters") if isinstance(doc, dict) else None
@@ -472,6 +487,78 @@ def _steps(doc, key, visits):
     return out
 
 
+def _one_way_in(graph, key, zone, visits):
+    """True when the snapshot links `zone` to a zone of act `key` the
+    character entered and to no town: that zone is the way there."""
+    ids = [i for i in graph if (acts_mod.act_of(i) or {}).get("key") == key]
+    mine = {i for i in ids if graph[i]["name"] == zone}
+    near = {j for i in mine for j in graph[i]["links"] if j in graph}
+    near |= {i for i in ids if mine & set(graph[i]["links"])}
+    return (not any(graph[i]["town"] for i in near)
+            and any(visits.has(key, graph[i]["name"]) for i in near))
+
+
+def town_next(doc, graph, key, town, visits):
+    """TOWN-CARD-FIX: (after, next): the furthest main-path zone the
+    character entered in act `key` (None for the town itself) and the
+    main-path zone after it. The log shows a zone entered, never finished,
+    so the words say "After <zone>". (None, None) when not known: no
+    visits, an any-order act, a later act under way, nothing left, or a
+    main-path zone before it never entered (the path branches at a town, or
+    AshLight missed the visit) unless the snapshot shows an entered zone is
+    the way there."""
+    act = _act_table(doc, key) or {}
+    if visits is None or act.get("any_order") is True:
+        return None, None
+    if any(k[:1] == key[:1] and k[1:].isdigit() and int(k[1:]) > int(key[1:])
+           for k in visits.acts):
+        return None, None
+    zones = _zones(act)
+    path = [n for n, z in zones.items() if isinstance(z, dict)
+            and _clean(z.get("objective")) and z.get("main") is not False]
+    entered = [n == town or visits.has(key, n) for n in path]
+    if not any(entered):
+        return None, None
+    last = len(entered) - 1 - entered[::-1].index(True)
+    if last + 1 < len(path):
+        nxt = path[last + 1]
+    else:
+        nxt = _clean(zones[path[last]].get("next"))
+        if nxt is None or nxt in zones:
+            return None, None
+    known = all(entered[:last])
+    if known and path[0] == town:
+        # the act starts in its town: the zone before it is in another act
+        known = any(visits.has(k, n) for k in visits.acts
+                    for n, z in _zones(_act_table(doc, k)).items()
+                    if isinstance(z, dict) and z.get("next") == town)
+    if not known and not _one_way_in(graph, key, nxt, visits):
+        return None, None
+    return (None if path[last] == town else path[last]), nxt
+
+
+def _names_zone(text, zone):
+    """True when `text` uses a telling word (5 letters or more) of a zone
+    name: "The jungle exit" points at the Jungle Ruins."""
+    low = (text or "").lower()
+    return any(len(w) >= 5 and w in low for w in zone.lower().split())
+
+
+def _town_entry(entry, default, after, nxt):
+    """A town's guide entry with town_next's answer: authored words that
+    point at another next zone are left out."""
+    first = entry["next"]
+    entry = dict(entry, after=after)
+    if nxt == first:
+        return entry
+    entry["next"] = nxt
+    for part, empty in (("objective", default if nxt else None), ("layout", None),
+                        ("short", "")):
+        if first and _names_zone(entry[part], first):
+            entry[part] = empty
+    return entry
+
+
 def advice(level, zone_level, gap=underlevel_mod.DEFAULT_GAP):
     """{"mode": "clear"|"push"|"fit", "text"} or None. "clear" once the
     zone is at least `gap` levels above the player: the same threshold as
@@ -544,15 +631,20 @@ def _line(zone, entry, adv):
 
 
 def view(doc, graph, area_id, zone, in_hideout, level, area_level, visits,
-         zone_level=None, gap=underlevel_mod.DEFAULT_GAP):
+         zone_level=None, gap=underlevel_mod.DEFAULT_GAP, tracked=True):
     """The `zone_guide` part of the snapshot, or None outside a campaign
-    zone or map. `gap` is the "underlevel_gap" setting."""
+    zone or map. `gap` is the "underlevel_gap" setting. `tracked` False:
+    `visits` are only this login's (its character is not known yet), so
+    there is no quest tracker."""
     if in_hideout or not zone:
         return None
     doc = doc if isinstance(doc, dict) else {}
     graph = graph if isinstance(graph, dict) else {}
     zl = area_level if isinstance(area_level, int) and area_level > 0 else zone_level
-    adv = advice(level, zl, gap)
+    node_id, node = _graph_node(graph, area_id, zone.strip())
+    town = underlevel_mod.is_quiet(area_id, zone, in_hideout,
+                                   bool(node and node["town"]))
+    adv = None if town else advice(level, zl, gap)
     if acts_mod.is_endgame(area_id):
         e = doc.get("endgame") if isinstance(doc.get("endgame"), dict) else {}
         entry = {"objective": _clean(e.get("objective")), "layout": _clean(e.get("layout")),
@@ -575,22 +667,28 @@ def view(doc, graph, area_id, zone, in_hideout, level, area_level, visits,
     default = None if is_skip(z) else _clean((act or {}).get("default"))
     entry = {"objective": _clean(z.get("objective")) or default,
              "layout": _clean(z.get("layout")), "optional": _optional(z),
-             "next": _clean(z.get("next")),
+             "next": _clean(z.get("next")), "after": None,
              "short": _clean(z.get("short"), MAX_SHORT) or ""}
-    aid, node = _graph_node(graph, area_id, zone.strip())
+    if town:
+        entry = _town_entry(entry, default, *town_next(doc, graph, info["key"],
+                                                       zone.strip(), visits))
     waypoint = None
     if node is not None:
         if node["waypoint"] or node["town"]:
             waypoint = WAYPOINT_YES
         else:
-            near = nearest_waypoint(graph, aid)
+            near = nearest_waypoint(graph, node_id)
             waypoint = WAYPOINT_NEAR.format(zone=near) if near else None
-    if not (entry["objective"] or entry["layout"] or entry["optional"] or waypoint):
+    if not (entry["objective"] or entry["layout"] or entry["optional"] or waypoint
+            or (town and z)):
         return None
     return {"kind": "campaign", "zone": zone.strip(), "act": info["label"],
+            "town": town,
             "objective": entry["objective"], "optional": entry["optional"],
-            "layout": entry["layout"], "next": entry["next"], "waypoint": waypoint,
-            "advice": adv, "quest": quest_view(doc, info["key"], visits),
+            "layout": entry["layout"], "next": entry["next"], "after": entry["after"],
+            "waypoint": waypoint, "advice": adv,
+            "quest": quest_view(doc, info["key"], visits) if tracked else None,
+            "quest_note": None if tracked else UNTRACKED_TEXT,
             "line": _line(zone, entry, adv), "short": entry["short"],
             "boss": _boss(z), "source": SOURCE_TEXT}
 

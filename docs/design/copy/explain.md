@@ -33,7 +33,9 @@ changed template is edited in both places together.
   - item (pass): `The item was checked.`; with the card's verdict word
     (`PRESS_VERDICT`, also for an unscored press whose card has one):
     `The item was checked. Verdict: <word>.` (Upgrade, Sidegrade,
-    Downgrade, Risky, No risky mods, Keep or Vendor; never item text)
+    Downgrade, Not for this build, Not yet, Keep, Vendor, Risky or No
+    risky mods; never item text; a card reading Can't tell or Not checked
+    keeps the row's own sentence, which points at the card)
   - build (pass): `A build was loaded from the copied text.`
   - build_failed (note; a copied share link that did not load):
     `AshLight couldn't load a build from the copied share link. The Last
