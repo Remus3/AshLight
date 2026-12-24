@@ -725,6 +725,8 @@ def item_view(snap):
         # RUN-NO-DEAD-ENDS (research 0042 F20 d): an error card with no item
         # names none (the card hides an empty name), never "Unnamed item"
         name = _name(t.get("item")) or ("" if kind == "error" else "Unnamed item")
+        if check_words.gem_rows(ev) is not None:
+            name = ""  # the big word names the uncut gem
         sentence = answer or _text(t.get("sentence"))
         if kind != "waystone":
             sentence = _strip_word(sentence, word)

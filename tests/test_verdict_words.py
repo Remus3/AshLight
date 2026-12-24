@@ -10,6 +10,7 @@ import pytest
 
 from server.al import playcards as pc
 from server.al import playview as pv
+from server.al import state
 from server.al.text import explain, itemcheck as ic
 from server.al.text.common import CARD_LINE
 from server.al.theorycraft import buildlive, cardparts
@@ -469,6 +470,19 @@ def test_uncut_gem_on_play_names_each_gem():
     rows = pc.item_view({"eval": dict(c, at=1.0, text=ic.eval_card_text(c))})["compare"]["rows"]
     assert rows[3:] == [{"text": "D", "value": "can make"}, {"text": "+4 more", "value": ""}]
     assert ic.GEM_ROWS == pc.COMPARE_ROWS
+
+
+@pytest.mark.parametrize("loaded", [True, False])
+def test_the_dashboard_names_the_uncut_gem_the_overlay_and_play_do_not(loaded):
+    c = dict(gem(["Arc"]), build_loaded=loaded)
+    if not loaded:
+        c.update(error="no build loaded", parts={})
+    st = state.SessionState()
+    st.set_eval(c)
+    snap = st.snapshot()
+    assert snap["eval"]["text"]["item"] == "Uncut Skill Gem (Level 5)"
+    assert (snap["card"]["head"], snap["card"]["line2"]) == ("Level 5 skill gem", "")
+    assert snap["play"]["item"]["name"] == ""
 
 
 def test_a_malformed_uncut_value_reads_as_no_answer():
