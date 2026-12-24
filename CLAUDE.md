@@ -583,9 +583,11 @@ full text and win on any difference (decision 0110).
   code fails, or a feature needs the exact pasted string.
 - TC-BRIDGE: own stdio JSON bridge (bridge.lua via PoB's unmodified
   HeadlessWrapper, `ALB1 <json>`), core imports nothing from it; pinned
-  lua_sha256 checked before each start (decision 0022, amended). Reverses if:
-  PoB reshapes HeadlessWrapper every release or ships a headless API, the live
-  0.1 percent test fails unpatched, or the framing proves unreliable.
+  lua_sha256 checked before each start; a process Path of Building stopped
+  with its own error is replaced (decision 0022, amended to 2026-12-24).
+  Reverses if: PoB reshapes HeadlessWrapper every release or ships a headless
+  API, the live 0.1 percent test fails unpatched, the framing proves
+  unreliable, or PoB shows a message box that is no error.
 - TC-CALC-CONFINE: the calc child gets only SYSTEMROOT, WINDIR, TEMP, TMP,
   LUA_PATH, LUA_CPATH; starts suspended, resumes only in its job object (kill
   on close, one process, 1536 MB, UI mask 0xFF) at Low integrity; LUA_CPATH
@@ -762,11 +764,12 @@ full text and win on any difference (decision 0110).
 - WORN-GEAR: the last checked item can be filed as its slot's worn item (no
   new read), also from a card with nothing to compare against, never
   unidentified; mod lines, base, slot, printed numbers, item state, rune
-  sockets, other property lines and unread lines only, never a name or raw
-  text, bounded, cleared with run history; a filed weapon clears the hand it
-  can't share; compared before the plan (decision 0052, amended). Reverses if:
-  the operator rules item-derived files unwanted, or a stored line or number
-  leaks names or paths.
+  sockets, other property lines (a granted skill) and unread lines only, never
+  a name or raw text; a missing field is unknown, never "none"; bounded,
+  cleared with run history; a filed weapon clears the hand it can't share;
+  compared before the plan (decision 0052, amended). Reverses if: the operator
+  rules item-derived files unwanted, or a stored line or number leaks names or
+  paths.
 - ITEM-JUDGE: no firm item verdict against a known unscored offence, defence
   or harm line, a lost or gained skill the build may use, a lost or gained
   empty socket, charm slot or Runic Ward (an older worn entry says it is
