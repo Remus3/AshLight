@@ -643,7 +643,7 @@ def build_view(snap):
         state = "doubt" if _dict(snap.get("build")).get("loaded") is True else "none"
         kit, word = BUILD_WORDS[state]
         who = _name(snap.get("character"))
-        if who:
+        if who and _dict(snap.get("build_source")).get("new_login") is not True:
             # one click settles it when the last character is the one playing
             return {"state": state, "kit": kit, "glyph": _glyph(kit), "word": word,
                     "row1": "", "row2": source_words.PIN_ROW.format(name=who), "can_paste": False,
@@ -711,6 +711,9 @@ def build_view(snap):
                 "row2": clip(row2, CAP_BUILD_ROW), "can_paste": can_paste, "switch": switch}
     elif src.get("lost") is True and not kindler and state in ("none", "fits", "ahead"):
         row2 = source_words.REPLACED
+        if state != "none" and switch is not None:
+            named = True
+            row2 = source_words.REPLACED_USING.format(build=row1)
     elif state in ("fits", "ahead") and switch is not None:
         # row 1 holds the state word and the button, so the name of the
         # build in use has row 2 to itself (a name: never cut here)

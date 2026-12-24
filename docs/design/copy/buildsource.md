@@ -26,11 +26,11 @@ here too, so one sheet holds the whole choice.
   or `Pasted build: {class}, level {n}` (SRC_PASTED). A name is data: the
   ellipsis, never a cut.
 - Region B row 2 (at most 36 characters) otherwise:
-  `Or paste a PoB code on Build.` (PASTE_TOO) while no build is loaded and
+  `Or paste a code in Build and items.` (PASTE_TOO) while no build is loaded and
   the switch takes the paste button's place; for a Kindler plan with no
   switch, how it was scored (NOTE_ROW):
-  `Kindler plan, scored by PoB.`, `Scored by PoB, but time ran out.`,
-  `No current score: Generate on Build.` (an imported score, or an older AshLight's),
+  `In use, scored by Path of Building.`, `Scored by PoB, but time ran out.`,
+  `No score. Generate: Build and items.` (an imported score, or an older AshLight's),
   `Kindler plan, not scored: calc off.`,
   `Not scored: calc is not installed.`,
   `Not scored: PoB could not score it.`, `Kindler plan, not scored.`
@@ -45,9 +45,9 @@ here too, so one sheet holds the whole choice.
   switch to. The button: `Use a {cls} starter plan` (STARTER_USE; the
   class from the log). The Kindler tab it makes: `{cls} starter`
   (STARTER_LABEL). Row 2:
-  `Sets up a plan; or paste a PoB code.` before the click;
-  `Scoring builds, {s} s of about {budget} s.` while Path of Building
-  works, in steps of 5 s, then `Still scoring, over a minute now.`;
+  `Or paste a code in Build and items.` before the click;
+  `Making your plan: {s} s of {budget} s.` while Path of Building
+  works, in steps of 5 s, then `Still making it, over a minute now.`;
   `Making your starter plan.` for the moment it takes with the calc off;
   `The plan wasn't made. Try again.` when it ended with nothing (the
   button stays).
@@ -75,19 +75,21 @@ here too, so one sheet holds the whole choice.
   `Level up once so AshLight knows you.` (WHO), also while the log has
   read a zone but named no character yet. When the log knew a character
   before that login, the button is the pin (POST /api/character, decision
-  0038), `Yes, pin it` (PIN), with the tooltip
-  `Pins {name} until you unpin it on Run. A new character needs only a level-up.`
-  (PIN_TITLE), and row 2 reads `Playing {name}? If new, level up once.` (PIN_ROW).
-- `Your plan was replaced on Build.` (REPLACED): a new plan was generated on
+  0038), `Pin it` (PIN), with the tooltip
+  `Stays on {name}, even when you play another. Undo on Run, Characters.`
+  (PIN_TITLE), only when the login did not begin in the first zone (a new
+  character: WHO and no pin); row 2 reads `{name}? Level up, or pin it.` (PIN_ROW).
+- `A new plan took your plan's tab.` (REPLACED): a new plan was generated on
   the Kindler tab this character used. Row 2, beside the starter or switch
   button, until the character's next choice; beside a build in use at most
-  10 minutes. A missing tree or full tabs keep their own line.
+  10 minutes, where with a switch button it names the build too:
+  `Plan replaced. Using {build}.` (REPLACED_USING). A missing tree or full tabs keep their own line.
 - A Kindler plan is named by its stage, `Kindler: {tab}, {stage}`
   (`Kindler: Sorceress starter, Act 2`); a pasted build by its level. The
   stage reads `Plan is ahead` only when it is pinned above its own range.
 - Worn gear, once: a Kindler plan holds no gear. After an item check with
   nothing to compare with, row 2 reads
-  `Check your gear, pick I wear this.` (WEAR) until this character's first
+  `Check a worn item, pick I wear this.` (WEAR) until this character's first
   worn item is filed; then the scoring line is back.
 - Region B switch, one button in row 1: `Use Kindler plan` (USE_KINDLER)
   while the pasted build is in use and a Kindler tab has a result;

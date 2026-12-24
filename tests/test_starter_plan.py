@@ -175,7 +175,7 @@ def test_the_wait_shows_elapsed_time_and_the_budget(tmp_path):
         now[0] = 117.0
         _tick(core)
         line = _line(core)
-        assert line["row2"] == "Scoring builds, 15 s of about 60 s."
+        assert line["row2"] == "Making your plan: 15 s of 60 s."
         assert line["switch"] is None and line["can_paste"] is False
         now[0] = 170.0
         _tick(core)
@@ -328,14 +328,20 @@ def test_a_login_in_doubt_shows_no_plan_and_takes_no_click(tmp_path):
     assert core.gen_builds.view()["tabs"] == []
     line = _line(core)  # the real snapshot carries character_doubt
     assert line["switch"] == {
-        "label": "Yes, pin it", "use": "pin", "id": "Hero",
-        "title": "Pins Hero until you unpin it on Run. A new character needs only a level-up."}
-    assert line["row2"] == "Playing Hero? If new, level up once." and line["can_paste"] is False
+        "label": "Pin it", "use": "pin", "id": "Hero",
+        "title": "Stays on Hero, even when you play another. Undo on Run, Characters."}
+    assert line["row2"] == "Hero? Level up, or pin it." and line["can_paste"] is False
     core.state._plan_doubt = lambda: False
     assert _line(core)["switch"]["use"] == "starter"
     v = playview.build_view(dict(_kin(), character_doubt=True, character="A"))
     assert (v["state"], v["word"], v["row1"]) == ("doubt", "New login", "")
     assert v["switch"]["use"] == "pin" and v["can_paste"] is False
+    # a login that began in the first zone is a new character: no pin
+    v = playview.build_view(dict(_kin(new_login=True), character_doubt=True, character="A"))
+    assert v["switch"] is None and v["row2"] == words.WHO
+    core.state._login_first = True
+    _tick(core)
+    assert core.state.snapshot()["build_source"]["new_login"] is True
     # nobody known before the login: nothing to pin, the line alone
     v = playview.build_view({"character_doubt": True, "build": {"loaded": False}})
     assert v["switch"] is None and v["can_paste"] is True and v["row2"] == words.WHO
@@ -476,6 +482,7 @@ def test_every_new_line_fits_and_stands_on_the_copy_sheet():
         assert len(text) <= playview.CAP_BUILD_ROW, text
         assert text.isascii()
     for text in rows + [words.STARTER_WAIT, words.STARTER_USE, words.STARTER_LABEL, words.PIN_ROW,
+                        words.REPLACED_USING,
                         words.PIN_TITLE]:
         assert f"`{text}`" in sheet, text
     label = words.STARTER_LABEL.format(cls="Mercenary")
@@ -567,6 +574,10 @@ def test_the_replaced_line_leaves_a_build_in_use_after_a_while(tmp_path):
     _tick(core)
     assert core.state.snapshot()["build_source"]["lost"] is True
     assert _line(core)["row2"] == words.REPLACED
+    # beside a button the name of the build in use has no room in row 1
+    v = playview.build_view(_kin(use="pasted", tab=None, label="", lost=True,
+                                 offer={"id": "k2", "label": "x"}))
+    assert (v["row1"], v["row2"]) == ("", "Plan replaced. Using Sorceress, level 24.")
     now[0] += source_plug.LOST_SHOW_S
     _tick(core)
     assert core.state.snapshot()["build_source"]["lost"] is False
@@ -628,4 +639,4 @@ def test_a_plan_of_unknown_maker_waits_for_the_class(tmp_path):
 def test_an_old_score_shows_no_number_and_asks_for_a_new_generate():
     v = playview.build_view(_kin(pasted=False, note="outdated", stage="Act 2"))
     assert v["row1"] == "Kindler: Sorceress starter, Act 2"
-    assert v["row2"] == "No current score: Generate on Build."
+    assert v["row2"] == "No score. Generate: Build and items."

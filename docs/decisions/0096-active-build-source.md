@@ -128,8 +128,8 @@ Decision:
    Generate on the Kindler tab notes its character too, only once the run
    has a result (told by the run, not by the clock); made during a login
    in doubt its maker is unknown. A new plan on a tab ends every other
-   character's choice of it: that character reads "Your plan was replaced
-   on Build." and gets its button back ("lost" in source.json, until its
+   character's choice of it: that character reads "A new plan took your
+   plan's tab." and gets its button back ("lost" in source.json, until its
    next choice). A closed tab or Clear run history drops the choices and
    makers of its tabs, so a stored choice never hides the button. A run
    that ends after a relog is filed under the character that clicked. The
@@ -138,11 +138,12 @@ Decision:
 5. After a login that may be another character (`character_doubt`, decision
    0092 amendment of this date) region B reads "New login" or "No build",
    with no build name and no plan button. When the log knew a character
-   before that login, one button settles it at once: row 2 asks "Playing <name>?
-   If new, level up once." and "Yes, pin it" posts the pin (POST
+   before that login, one button settles it at once: row 2 reads "<name>? Level
+   up, or pin it." and "Pin it" posts the pin (POST
    /api/character, decision 0038; its tooltip says it holds until it is
    freed on Run). A name in the button ran out of the region at 1024 px.
-   With nobody known, row 2 is "Level up once so AshLight knows you." A click on
+   A
+   login that began in the first zone is a new character: no pin. With nobody known, row 2 is "Level up once so AshLight knows you." A click on
    any plan is refused meanwhile, or it would be filed under the last
    character's name.
 6. The name of the build in use has a row to itself beside a button: at
@@ -164,8 +165,8 @@ Decision:
    scoring only and is dropped from the build the item check compares with;
    any weapon was an upgrade over the bare club or bow of the warrior and
    ranger plans. With nothing worn on file a check answers with the
-   levelling rule (decision 0057), and row 2 then says "Check your gear,
-   pick I wear this." until this character's first worn item is filed;
+   levelling rule (decision 0057), and row 2 then says "Check a worn
+   item, pick I wear this." until this character's first worn item is filed;
    after that the worn item is compared, slot by slot.
 9. A generated plan of the wrong class or level names its own remedy, not
    the paste line. A new Kindler tab starts with the class being played.

@@ -40,7 +40,7 @@ USE_KINDLER = "Use Kindler plan"  # the switch while the pasted build is in use
 USE_PASTED = "Use pasted build"  # the switch while a Kindler plan is in use
 # row 2 while no pasted build is loaded and the switch takes the paste
 # button's place (design review F4: the paste route stays named)
-PASTE_TOO = "Or paste a PoB code on Build."
+PASTE_TOO = "Or paste a code in Build and items."
 # row 2 of a Kindler plan whose class or level does not fit (the paste
 # remedy is wrong for a generated plan)
 KINDLER_WRONG = "Pick a plan for your class."
@@ -49,9 +49,9 @@ KINDLER_OLD = "You are past this plan's level."
 # scored. The view's "note" picks the word; "calc_off" and "calc_missing"
 # are read from the calc as it is now, never from the old result.
 NOTE_ROW = {
-    "scored": "Kindler plan, scored by PoB.",
+    "scored": "In use, scored by Path of Building.",
     "partial": "Scored by PoB, but time ran out.",
-    "outdated": "No current score: Generate on Build.",
+    "outdated": "No score. Generate: Build and items.",
     "calc_off": "Kindler plan, not scored: calc off.",
     "calc_missing": "Not scored: calc is not installed.",
     "no_score": "Not scored: PoB could not score it.",
@@ -62,10 +62,10 @@ NOTE_ROW = {
 # character's class and puts it in use. The switch and row 2 of region B.
 STARTER_USE = "Use a {cls} starter plan"
 STARTER_LABEL = "{cls} starter"  # the Kindler tab's name
-STARTER_OFFER = "Sets up a plan; or paste a PoB code."
+STARTER_OFFER = "Or paste a code in Build and items."
 STARTER_MAKING = "Making your starter plan."  # the calc is off: a moment
-STARTER_WAIT = "Scoring builds, {s} s of about {budget} s."
-STARTER_LATE = "Still scoring, over a minute now."
+STARTER_WAIT = "Making your plan: {s} s of {budget} s."
+STARTER_LATE = "Still making it, over a minute now."
 STARTER_FAILED = "The plan wasn't made. Try again."
 STARTER_TREE = "Starter plan waits for tree data."
 STARTER_TREE_OFF = "Turn on web data for a starter plan."
@@ -73,15 +73,17 @@ STARTER_FULL = "Close a Kindler tab for a new plan."
 # row 2 while the log has not named the character being played
 WHO = "Level up once so AshLight knows you."
 # ... and, when the log knew somebody before that login, the pin beside it
-# (POST /api/character, decision 0038: it holds until it is freed on Run)
-PIN = "Yes, pin it"  # short: at 1024 px a name ran out of the region
-PIN_ROW = "Playing {name}? If new, level up once."
-PIN_TITLE = "Pins {name} until you unpin it on Run. A new character needs only a level-up."
+# (POST /api/character, decision 0038: it holds until the "This is my
+# character" toggle on Run, Characters frees it)
+PIN = "Pin it"  # short: at 1024 px a name ran out of the region
+PIN_ROW = "{name}? Level up, or pin it."
+PIN_TITLE = "Stays on {name}, even when you play another. Undo on Run, Characters."
 # row 2 when a new plan on the same Kindler tab ended the one in use
-REPLACED = "Your plan was replaced on Build."
+REPLACED = "A new plan took your plan's tab."
+REPLACED_USING = "Plan replaced. Using {build}."  # beside a build and a button
 # row 2 of a Kindler plan after an item check found nothing to compare
 # with, until this character's first worn item is filed
-WEAR = "Check your gear, pick I wear this."
+WEAR = "Check a worn item, pick I wear this."
 
 # FIX-FV-KINDLER-1: the player chose a Kindler plan, but it cannot be
 # composed yet. The view's "waiting" word names why; the plan applies by

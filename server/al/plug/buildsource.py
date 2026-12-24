@@ -38,6 +38,7 @@ The snapshot gets "build_source":
      "offer": {"id", "label"} | None, "pasted": bool,
      "waiting": "tree" | None, "note": str, "worn": bool,
      "stage": str, "current_from": int | None, "lost": bool,
+     "new_login": bool,
      "character": str | None}
 "offer" is the Kindler tab a one-click switch would pick while the pasted
 build is in use: only a plan made for this character (STARTER-PLAN, the
@@ -46,7 +47,8 @@ own plans first, then the shown tab, then the first one. "note" says how
 the plan in use was scored ("scored", "partial", "outdated", "calc_off", "no_score" or
 "" for an unscored one), "stage" and "current_from" are the plan stage in
 use and the lowest level it is current for, "lost" whether another plan
-took the place of this character's, "worn" whether a worn item is filed for the
+took the place of this character's, "new_login" whether the login in
+doubt began in the first zone, "worn" whether a worn item is filed for the
 character and "character" whose view this is. "pasted" says the character has a pasted build file.
 "waiting" (FIX-FV-KINDLER-1) is one word of text/buildsource.py WAITING
 while the character's Kindler choice is kept but cannot be composed yet:
@@ -267,7 +269,7 @@ class Picker:
         quick = (name, repr(self.store.get(name)), getattr(st, "level", None),
                  getattr(st, "area_id", None), getattr(st, "area_level", None),
                  id(builds.build), builds._file_key is not None,
-                 getattr(st, "char_class", None))
+                 getattr(st, "char_class", None), self._new_login())
         now = self.clock()
         if not force and quick == self._quick and now < self._next_full:
             return False
@@ -323,7 +325,13 @@ class Picker:
                 "current_from": getattr(builds.override, "current_from", None) if on else None,
                 "worn": self._worn(),
                 "lost": self._lost(),
+                "new_login": self._new_login(),
                 "character": self.character()}
+
+    def _new_login(self):
+        """True while the login in doubt began in the first zone: a new
+        character, so Play offers no pin of the last one."""
+        return bool(getattr(getattr(self.core, "state", None), "_login_first", False))
 
     def _lost(self):
         """True while Play should say that another plan took the place of

@@ -318,7 +318,7 @@ def test_the_play_build_line_names_the_source_and_one_switch():
     # no pasted build but a result: the one button is the switch
     v = playview.build_view(_snap(state="none", pasted=False, offer={"id": "k1", "label": ""}))
     assert v["switch"]["use"] == "kindler" and v["can_paste"] is False
-    assert v["row2"] == "Or paste a PoB code on Build."
+    assert v["row2"] == "Or paste a code in Build and items."
     assert len(playview.BUILD_SRC_KINDLER) <= playview.CAP_BUILD_ROW
 
 
