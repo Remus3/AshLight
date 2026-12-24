@@ -48,7 +48,7 @@ Links:
   touches network traffic.
 - It never modifies any game file and never writes into your game folders: a
   file it makes for the game (a `.build` guide, a loot filter add-on) goes to
-  your browser's downloads, and you move it yourself.
+  your downloads, and you move it yourself.
 - It never sends input to the game: no keys, no mouse, no chat, no macros, not
   even a synthesized copy shortcut. You play; AshLight only reads.
 - It reads `Client.txt` only after you say yes, and shows a visible
