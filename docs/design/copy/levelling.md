@@ -31,7 +31,9 @@ First note (also the Play sentence):
 - `Under <min> for level <lv>: <line>.`; added damage `Under <min> average for
   level <lv>: <line>.`
 - `Can't tell: no line reaches a levelling threshold for level <lv>.`
-- `Can't tell: it has <label>, so it may be worth keeping.`
+- `Can't tell: it has <label>, so it may be worth keeping.` (armour or a belt)
+- `Can't tell: it has <label>; compare it yourself.` (an item that can never
+  read Vendor: a ring, shield, amulet or focus)
 - `Can't tell: AshLight could not read one of its lines.`
 - `Can't tell: it lacks <label> <min>+, which this levelling rule needs at
   level <lv>.`

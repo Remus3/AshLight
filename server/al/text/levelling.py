@@ -75,6 +75,8 @@ def verdict_note(value):
     if why == "plain":
         return f"{word}: a white item has no added mods to judge."
     if why == "notable":
+        if value.get("can_vendor") is False:  # a ring, shield, amulet or focus
+            return f"{word}: it has {value['notable']}; compare it yourself."
         return f"{word}: it has {value['notable']}, so it may be worth keeping."
     if why == "unread":
         return f"{word}: AshLight could not read one of its lines."
