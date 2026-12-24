@@ -823,6 +823,15 @@ button.btn-32 { min-height: 2rem; padding: 0 var(--al-space-3); line-height: var
 .tool-page .small { font-size: var(--al-fs-meta); line-height: var(--al-lh-meta); margin: var(--al-space-1) 0 0; }
 /* LIVE-FILES-FIX: an answer takes the intro's place, so the card never grows */
 #filter-more:has(.card-act > [id$="-said"]:not(:empty)) > .filter-intro { display: none; }
+/* FILTER-MERGE-PAGE-FIT: a merge's answer also takes the place of the import
+   line's how-to (it belongs to the plain download, whose click brings it
+   back). A paged answer keeps its 4 lines (web/filtermerge.js PAGE_LINES), so
+   Prev and Next stay put. */
+#filter-more:has(#filter-merge-said:not(:empty)) .filter-how { display: none; }
+#filter-more > .card-act:has(+ .al-pager:not([hidden])) { align-items: flex-start;
+  min-height: calc(4 * var(--al-lh-meta)); }
+#filter-more > .al-pager { min-height: 1.5rem; margin-top: 0; }
+#filter-more > .al-pager[hidden] + .row-meta { margin-top: var(--al-space-1); }
 .tool-page .link { min-height: 1.5rem; padding: 0; font-size: var(--al-fs-meta); }
 .card-notes { margin: 0; padding-left: var(--al-space-4); overflow-wrap: anywhere; }
 .grid-card a.out { font-size: var(--al-fs-meta); line-height: var(--al-lh-meta); }

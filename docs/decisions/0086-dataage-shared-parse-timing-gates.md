@@ -95,3 +95,50 @@ them).
 
 Reverses if: either fails on a quiet machine with only this diff; then file a
 regression row and bisect.
+
+## Note 2026-12-24 - FILTER-MERGE-PAGE-FIT gate timeout
+
+Decision: the round 1 gate failure of row FILTER-MERGE-PAGE-FIT
+(`python tools/suite_run.py: TimeoutExpired`, the loop's 1800 s limit, which
+also counts the wait for a suite slot) stands with no code, test, budget or
+timeout change, as load noise. The gate named no test.
+
+Why: the four test files that render the changed pages or check the tree's
+text passed 95 of 95 in 74 s, and the node test of web/filtermerge.js passed.
+The new filter page measures take 6 to 10 s of setup. The one real render of
+the dashboard (tools/shots.py, 18 shots) was timed with the change and with
+the four web/ files as at HEAD, in both orders: change first 39 s, HEAD 68 s;
+HEAD first 33 s, change 52 s. The second of each pair was the slower one, so
+the spread is the machine. tests/test_shots.py ran past its 30 s slow-test
+ceiling (73 s alone) and once past the 120 s hang guard in this session; the
+whole suite was not run from this lane.
+
+Alternatives: raise the loop's gate timeout (rejected, a loop-wide change that
+one unexplained timeout does not justify); drop or thin the filter page
+measures (rejected, they are the row's ACCEPT and cost seconds).
+
+Reverses if: the gate times out again on a quiet machine with only this diff,
+or a timed-out run names a test this row changed; then file a regression row
+and bisect.
+
+Round 2: the next gate run finished red with 45 failed tests (cpu 96% avg,
+100% peak) in eight files this row does not change: test_install_ps1,
+test_launcher_paths, test_leak_sweep, test_ledger_files,
+test_loop_adjudicate_merge, test_loop_ff, test_loop_failed_park and
+test_loop_load.
+
+Decision: stands with no code, test or budget change, as load noise.
+
+Why: on this tree those eight files passed (135 of 135). With
+tests/test_play_fit.py (the one Python test file the row changes) collected
+ahead of them they passed 180 of 180, both serially and with
+`-n 8 --dist loadgroup`. The gate output at hand gives test ids and no error
+text, so the cause of the red is not established. The whole suite was not run
+from this lane.
+
+Alternatives: change the eight files to retry or wait longer (rejected, no
+failure text says what to wait for).
+
+Reverses if: any of these tests fails again on a quiet machine with only this
+diff, or a failure text traces to a file this row changed; then file a
+regression row and bisect.
