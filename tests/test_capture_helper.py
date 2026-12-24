@@ -20,6 +20,8 @@ and saves it as a PNG. These tests pin that it refuses everything else:
   repo's app/overlay/index.html is refused without connecting and writes no
   file; the overlay file URL needs --core and is accepted only after the
   demo marker of that core is read; a real overlay and Settings tab capture.
+- SHOTS-TEST-GUARD: a late first frame is waited for; a page file that did
+  not load is named at once, and loaded again once only for the socket error.
 - SHOTS-DASH-FIXED-CLOCK: a dashboard page's /api/state answer and "state"
   frames pass through shotFrame (node vm, no network); the real tab capture
   reports at least one replayed frame.
@@ -45,7 +47,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from browser_util import find_browser  # noqa: E402
-from capture_util import HELPER, NO_WINDOW, NODE, demo_core, run_helper  # noqa: E402,F401 (fixture)
+from capture_util import (  # noqa: E402,F401 (fixture)
+    HELPER,
+    NO_WINDOW,
+    NODE,
+    demo_core,
+    run_demo_core,
+    run_helper,
+)
 from ci_timing import ci_scale  # noqa: E402
 from tc_live_util import lease_port  # noqa: E402
 
@@ -225,7 +234,11 @@ CORE_URL = f"http://127.0.0.1:{OFFLINE_PORT}/#token={TOKEN}"
 
 
 @needs_node
-@pytest.mark.parametrize("extra", [["--tab=items"], ["--tab="], ["--tab=Play"],
+@pytest.mark.parametrize("extra", [["--also=play,360x800,x.png"], ["--deadline-ms=0"],
+                                   ["--tab=play", "--also=items,360x800,x.png"],
+                                   ["--tab=play", "--also=play,100x800,x.png"],
+                                   ["--tab=play", "--also=play,360x800,x.txt"],
+                                   ["--tab=items"], ["--tab="], ["--tab=Play"],
                                    ["--tab=play;x"], ["--tab"], ["--core="]])
 def test_tab_and_core_options_are_argument_checked(extra, preloads, tmp_path):
     out, profile = tmp_path / "shot.png", tmp_path / "profile"
@@ -434,27 +447,35 @@ def test_dashboard_state_frames_pass_through_the_shot_clock(tmp_path):
 
 
 @needs_node
-def test_the_first_frame_wait_widens_only_under_al_ci(tmp_path):
-    # REL-CI-RELEASE-FLAKES (decision 0080): locally one check after the
-    # settle wait (0 ms of polling). TEST-SHOTS-CI-FLAKE: under AL_CI=1 it
-    # is 45 s, 3x the 15 s that gave up on a release runner.
-    script = tmp_path / "frame_wait.mjs"
-    script.write_text('import { frameWaitMs } from "%s";\n'
-                      'process.stdout.write(JSON.stringify([frameWaitMs(), '
-                      'frameWaitMs(false), frameWaitMs(true)]) + "\\n");\n'
-                      % HELPER.resolve().as_uri(), encoding="ascii", newline="\n")
-    seen = {}
+def test_the_load_wait_the_watchdog_and_the_missing_file_rule(tmp_path):
+    # SHOTS-TEST-GUARD: the first frame is waited for inside the page load's
+    # own bound (3x under AL_CI, decision 0080); a deadline only shortens
+    # the watchdog; only a script or a stylesheet counts as a page file
+    script = tmp_path / "waits.mjs"
+    script.write_text(
+        'import { loadWaitMs, missingFile, watchdogMs } from "%s";\n'
+        'const at = (url, source = "network", level = "error") =>\n'
+        '  missingFile({ source, level, url, text: "net::ERR_X" });\n'
+        'const u = "http://127.0.0.1:8970";\n'
+        'process.stdout.write(JSON.stringify({\n'
+        '  load: [loadWaitMs(), loadWaitMs(false), loadWaitMs(true)],\n'
+        '  dog: [watchdogMs(0, false), watchdogMs(0, true), watchdogMs(5000, true),\n'
+        '    watchdogMs(999999, false)],\n'
+        '  files: [at(u + "/web/app.js"), at(u + "/web/app.css?v=1"), at(u + "/api/rates"),\n'
+        '    at(u + "/web/app.js", "other"), at(u + "/web/app.js", "network", "info"),\n'
+        '    missingFile(null)] }) + "\\n");\n'
+        % HELPER.resolve().as_uri(), encoding="ascii", newline="\n")
     for ci in ("", "1"):
-        env = dict(os.environ, AL_CI=ci)
         r = subprocess.run([NODE, str(script)], cwd=str(ROOT), capture_output=True,
-                           text=True, encoding="utf-8", errors="replace", env=env,
-                           timeout=ci_scale(60), creationflags=NO_WINDOW)
+                           text=True, encoding="utf-8", errors="replace",
+                           env=dict(os.environ, AL_CI=ci), timeout=ci_scale(60),
+                           creationflags=NO_WINDOW)
         assert r.returncode == 0, (r.stdout, r.stderr)
-        seen[ci] = json.loads(r.stdout.strip().splitlines()[-1])
-    assert seen[""] == [0, 0, 45000]
-    assert seen["1"] == [45000, 0, 45000]
-    text = HELPER.read_text(encoding="utf-8")
-    assert "const until = Date.now() + frameWaitMs();" in text
+        out = json.loads(r.stdout.strip().splitlines()[-1])
+        assert out["load"] == [45000 if ci else 15000, 15000, 45000]
+        assert out["dog"] == [60000, 180000, 5000, 60000]
+        assert out["files"] == ["/web/app.js: net::ERR_X", "/web/app.css: net::ERR_X",
+                                None, None, None, None]
 
 
 @needs_node
@@ -652,3 +673,71 @@ def test_writes_png_of_a_tab_and_of_the_overlay_page(demo_core, tmp_path):
         if name == "tab":
             # the dashboard's own feed was replayed on the shot clock
             assert doc["frames"] >= 1, doc
+
+
+def _shoot(browser, tmp_path, core, *extra, helper=HELPER):
+    port, token = core
+    out = tmp_path / "shot.png"
+    r, doc = run_helper([browser, str(tmp_path / "profile"),
+                         f"http://127.0.0.1:{port}/#token={token}", str(out),
+                         "--width=640", "--height=480", *extra], timeout=120, helper=helper)
+    return r, doc, out
+
+
+@pytest.mark.server
+@needs_node
+def test_a_first_frame_later_than_the_settle_wait_is_waited_for(tmp_path):
+    browser = find_browser()
+    if not browser:
+        pytest.skip("headless Chrome / Edge not found")
+    slow = {"delay": {"/api/state": 2, "/events": 2}}
+    with run_demo_core(tmp_path, slow) as core:
+        r, doc, out = _shoot(browser, tmp_path, core)
+    assert r.returncode == 0 and doc["frames"] >= 1, doc
+    assert out.is_file()
+
+
+@pytest.mark.server
+@needs_node
+@pytest.mark.parametrize("name, drops", [("app.js", 99), ("app.css", 99), ("app.js", 1)])
+def test_a_page_file_that_did_not_load_is_named_at_once(tmp_path, name, drops):
+    """ci run 51546181322: a page that lost one script never gets a frame,
+    and the helper waited its whole limit without saying why. A page that
+    lost its stylesheet was saved unstyled as a good shot. One drop: a
+    second load would work, but only the socket error earns one."""
+    browser = find_browser()
+    if not browser:
+        pytest.skip("headless Chrome / Edge not found")
+    with run_demo_core(tmp_path, {"drop": {name: drops}}) as core:
+        r, doc, out = _shoot(browser, tmp_path, core)
+    assert r.returncode == 3, doc
+    assert doc["error"].startswith(f"the page did not load /web/{name}: "), doc
+    assert not out.exists()
+
+
+@pytest.mark.server
+@needs_node
+@pytest.mark.parametrize("drops", [1, 2])
+def test_the_page_is_loaded_once_more_only_for_the_socket_error(tmp_path, drops):
+    """Windows cannot be made to run out of sockets here, so a copy of the
+    helper takes a 503 for that error."""
+    browser = find_browser()
+    if not browser:
+        pytest.skip("headless Chrome / Edge not found")
+    text = HELPER.read_text(encoding="ascii")
+    rule = 'NO_SOCKETS = "net::ERR_NO_BUFFER_SPACE"'
+    assert text.count(rule) == 1
+    copy = tmp_path / "root" / HELPER.relative_to(ROOT)
+    copy.parent.mkdir(parents=True)
+    copy.write_text(text.replace(rule, 'NO_SOCKETS = "status of 503"'), encoding="ascii",
+                    newline="\n")
+    al = tmp_path / "root" / "server" / "al"
+    al.mkdir(parents=True)
+    (al / "ports.py").write_bytes((ROOT / "server" / "al" / "ports.py").read_bytes())
+    with run_demo_core(tmp_path, {"drop": {"app.js": drops}}) as core:
+        r, doc, out = _shoot(browser, tmp_path, core, helper=copy)
+    if drops == 1:
+        assert r.returncode == 0 and doc["frames"] >= 1 and out.is_file(), doc
+    else:
+        assert r.returncode == 3 and "/web/app.js" in doc["error"], doc
+        assert not out.exists()

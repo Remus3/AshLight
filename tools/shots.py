@@ -12,9 +12,10 @@ process, no socket. Exit 0 = fresh, 1 = stale or no manifest.
 render starts its OWN demo core (`python -m server.al --demo <fixture>`,
 decision 0049) on the first free port of ports.DEMO_BLOCK
 (server.al.demo.pick_port; never the core port or the dev port), waits until
-the core has read the fixture's Client.txt, and saves each shot of SHOTS
-through the one capture helper app/test/cdp/capture.mjs (headless browser,
-software rendering, below-normal priority, no window). It then writes
+the core has read the fixture's Client.txt, and saves the shots of SHOTS, one
+browser and one page load per batch (batches), all within RENDER_S, through
+the one capture helper app/test/cdp/capture.mjs (headless browser, software
+rendering, below-normal priority, no window). It then writes
 <out>/manifest.json. Exit 0 = rendered, 2 = refused (nothing captured),
 3 = a start, wait or capture failed.
 
@@ -101,6 +102,12 @@ START_S = 60.0
 LOAD_S = 30.0
 STOP_S = 20.0
 CAPTURE_S = 90.0
+# SHOTS-TEST-GUARD: one deadline for a whole render, below pytest's 120 s
+# hang guard, so a stalled capture fails by name and stops its core and
+# browser. The core's start (at most START_S) and its log read (at most
+# LOAD_S) count too: each wait ends at its own limit or at this deadline.
+RENDER_S = 80.0
+KILL_GRACE_S = 5.0  # the helper ends itself first; then render kills its tree
 CI_FACTOR = 3  # decision 0080: a wait on a shared runner, under AL_CI=1 only
 REFUSED, FAILED = 2, 3
 
@@ -377,10 +384,23 @@ def overlay_url(root):
     return (Path(root) / OVERLAY_PAGE).resolve().as_uri()
 
 
-def capture_cmd(node, root, browser, profile, url, out_png, shot):
-    """The helper command for one shot. url is the demo core page; an
-    overlay shot opens the overlay file page and hands url to --core. The
-    browser flags are capture.mjs's own frozen headless set; nothing here
+def batches(shots=SHOTS):
+    """The shots by what one browser and one page load can take: a dashboard
+    scheme's tabs and sizes together, each overlay shot alone. A page load
+    opens about 75 one-request connections, and a runner short of loopback
+    sockets can lose one of them (decision 0080)."""
+    out = {}
+    for shot in shots:
+        key = (shot["scheme"], shot["file"] if shot["page"] == OVERLAY_PAGE else "")
+        out.setdefault(key, []).append(shot)
+    return list(out.values())
+
+
+def capture_cmd(node, root, browser, profile, url, out_png, shot, also=()):
+    """The helper command for one shot, and with also ((out_png, shot), ...)
+    for more shots of the same loaded dashboard page. url is the demo core
+    page; an overlay shot opens the overlay file page and hands url to
+    --core. The browser flags are capture.mjs's own frozen headless set; nothing here
     adds or changes one."""
     page = overlay_url(root) if shot["page"] == OVERLAY_PAGE else url
     cmd = [node, str(Path(root) / HELPER), browser, str(profile), page, str(out_png),
@@ -390,21 +410,41 @@ def capture_cmd(node, root, browser, profile, url, out_png, shot):
         cmd.append(f"--core={url}")
     else:
         cmd.append(f"--tab={shot['tab']}")
+        cmd += [f"--also={s['tab']},{s['width']}x{s['height']},{png}" for png, s in also]
     return cmd
 
 
-def run_capture(cmd, root):
+def kill_tree(proc):
+    """End a helper and the browser it started."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                       capture_output=True, timeout=10, creationflags=FLAGS)
+    proc.kill()
+
+
+def run_capture(cmd, root, left_s=None):
     """Run one helper command hidden, at below-normal priority: (rc, last
-    JSON line as a dict)."""
-    r = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=capture_s(),
-                       stdin=subprocess.DEVNULL, creationflags=FLAGS)
-    lines = [ln for ln in (r.stdout or "").splitlines() if ln.strip()]
+    JSON line as a dict). left_s shortens the helper's own watchdog, which
+    stops its browser; a helper that outlives it is killed with its tree."""
+    limit = capture_s()
+    if left_s is not None and left_s < limit:
+        cmd = [*cmd, f"--deadline-ms={max(1, int(left_s * 1000))}"]
+        limit = left_s + KILL_GRACE_S
+    p = subprocess.Popen(cmd, cwd=str(root), stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
+                         errors="replace", stdin=subprocess.DEVNULL, creationflags=FLAGS)
+    try:
+        text, _ = p.communicate(timeout=limit)
+    except subprocess.TimeoutExpired:
+        kill_tree(p)
+        p.communicate()
+        raise Failed(f"the capture helper was still running after {limit:.0f} s") from None
+    lines = [ln for ln in (text or "").splitlines() if ln.strip()]
     try:
         doc = json.loads(lines[-1]) if lines else {}
     except ValueError:
         doc = {"error": lines[-1][:200]}
-    return r.returncode, doc
+    return p.returncode, doc
 
 
 def set_theme(child, scheme):
@@ -425,7 +465,11 @@ def set_theme(child, scheme):
 
 def _replayed(doc):
     """True when a dashboard capture says its state frames went through the
-    shot clock (capture.mjs dashReplayScript: "frames" a positive int)."""
+    shot clock (capture.mjs dashReplayScript: "frames" a positive int). The
+    count is the loaded page's, not the shot's: for a later shot of one page
+    it proves that the page still shows state from the shot clock, not that
+    a new frame came. The core sends one only on a state change or at its
+    15 s heartbeat, so asking for a new one would make every shot wait."""
     n = doc.get("frames")
     return isinstance(n, int) and not isinstance(n, bool) and n > 0
 
@@ -455,10 +499,11 @@ def render(root=ROOT, fixture=None, out=None, *, start=DemoChild, capture=run_ca
         say(f"shots: failed: {exc}")
         return FAILED
     child = None
+    deadline = time.monotonic() + RENDER_S
     try:
         child = start(root, fixture, port)
         verify_own(child, port, fixture)
-        wait_loaded(child)
+        wait_loaded(child, min(LOAD_S, deadline - time.monotonic()))
         verify_own(child, port, fixture)
         temp = paths.sidecar_dir("Temp")
         temp.mkdir(parents=True, exist_ok=True)
@@ -466,21 +511,30 @@ def render(root=ROOT, fixture=None, out=None, *, start=DemoChild, capture=run_ca
         out.mkdir(parents=True, exist_ok=True)
         url = f"http://127.0.0.1:{port}/#token={child.token}"
         theme = None
-        for i, shot in enumerate(SHOTS):
+        for i, batch in enumerate(batches()):
             if not child.alive():
                 raise Refused("the demo core this run started has exited")
+            shot, also = batch[0], batch[1:]
+            names = shot["file"] + (f" and {len(also)} more" if also else "")
             if shot["page"] != OVERLAY_PAGE and shot["scheme"] != theme:
                 theme = set_theme(child, shot["scheme"])
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise Failed(f"no time left for {names}: over {RENDER_S:.0f} s")
             cmd = capture_cmd(node, root, browser, scratch / f"profile-{i}", url,
-                              out / shot["file"], shot)
-            rc, doc = capture(cmd, root)
+                              out / shot["file"], shot, [(out / s["file"], s) for s in also])
+            rc, doc = capture(cmd, root, left)
             if rc == REFUSED or "refused" in doc:
-                raise Refused(f"capture.mjs refused {shot['file']}: {doc.get('refused')}")
+                raise Refused(f"capture.mjs refused {names}: {doc.get('refused')}")
             if rc != 0 or not doc.get("ok"):
-                raise Failed(f"capture of {shot['file']} failed (exit {rc}): {doc}")
-            if shot["page"] != OVERLAY_PAGE and not _replayed(doc):
-                raise Failed(f"capture of {shot['file']} replayed no state frame on the "
-                             "shot clock")
+                raise Failed(f"capture of {names} failed (exit {rc}): {doc}")
+            done = doc.get("shots") if also else [doc]
+            if not isinstance(done, list) or len(done) != len(batch):
+                raise Failed(f"capture of {names} did not report every shot: {doc}")
+            for shot, one in zip(batch, done):
+                if shot["page"] != OVERLAY_PAGE and not _replayed(one):
+                    raise Failed(f"capture of {shot['file']} replayed no state frame on "
+                                 "the shot clock")
         text = manifest_text(manifest(root, fixture))
         tmp = out / (MANIFEST + ".tmp")
         tmp.write_bytes(text.encode("ascii"))
