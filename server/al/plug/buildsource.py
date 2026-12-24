@@ -37,13 +37,15 @@ The snapshot gets "build_source":
     {"use": "pasted" | "kindler", "tab": id | None, "label": str,
      "offer": {"id", "label"} | None, "pasted": bool,
      "waiting": "tree" | None, "note": str, "worn": bool,
+     "stage": str, "current_from": int | None,
      "character": str | None}
 "offer" is the Kindler tab a one-click switch would pick while the pasted
 build is in use: only a plan made for this character (STARTER-PLAN, the
 store's maker), or one of unknown maker whose template fits its class; its
 own plans first, then the shown tab, then the first one. "note" says how
 the plan in use was scored ("scored", "partial", "outdated", "calc_off", "no_score" or
-"" for an unscored one), "worn" whether a worn item is filed for the
+"" for an unscored one), "stage" and "current_from" are the plan stage in
+use and the lowest level it is current for, "worn" whether a worn item is filed for the
 character and "character" whose view this is. "pasted" says the character has a pasted build file.
 "waiting" (FIX-FV-KINDLER-1) is one word of text/buildsource.py WAITING
 while the character's Kindler choice is kept but cannot be composed yet:
@@ -53,7 +55,6 @@ default). Play then keeps the pasted build, "tab" names the chosen tab,
 lands.
 """
 
-import dataclasses
 import logging
 import threading
 import time
@@ -181,23 +182,22 @@ class Picker:
         if hit is None or tree is None:
             return None
         template, si, variant = hit
+        by = None
         if tab.get("follow", True):
             plan = kindlerplan.build_plan(template, tree=tree)
             cur = kindlerplan.current_stage(
                 plan, kindlerplan.here_of(getattr(self.core, "state", None)))
             if cur is not None:
-                si = cur["stage"]
+                si, by = cur["stage"], cur["by"]
         res = tab.get("result") or {}
         key = (tab["id"], template["id"], si, variant, inputs.get("tree_version"),
-               res.get("at"), self.character())
+               res.get("at"), self.character(),
+               buildsource.current_from(template["stages"], si, by))
         if key == self._applied and self._builds().override is not None:
             return key, None
         try:
             xml = kindler.compose_xml(template, si, variant, kindler.tree_ids(tree, template))
-            # STARTER-PLAN (wave 83 ruling 8): the weapon base in the XML is
-            # there for PoB's scoring only; a plan holds no gear, so it is
-            # never an item to compare with
-            return key, dataclasses.replace(model.parse(xml), gear={})
+            return key, buildsource.stage_build(model.parse(xml), template["stages"], si, by)
         except (kindler.TreeIdsMissing, model.BuildError, KeyError, IndexError):
             log.warning("Kindler plan stage not composed")
             return None
@@ -307,6 +307,8 @@ class Picker:
                                and builds._file_key[1] is not None),
                 "waiting": waiting,
                 "note": self._note(tab) if tab is not None else "",
+                "stage": getattr(builds.override, "stage_label", "") if on else "",
+                "current_from": getattr(builds.override, "current_from", None) if on else None,
                 "worn": self._worn(),
                 "character": self.character()}
 

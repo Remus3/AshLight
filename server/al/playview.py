@@ -663,6 +663,10 @@ def build_view(snap):
     else:
         plan, level = _int(build.get("level")), _int(snap.get("level"))
         ahead = plan is not None and level is not None and plan - level > PLAN_LEVELS
+        # a Kindler stage's level is where it ends: inside its own range, or
+        # picked by the player's place, it is the current one
+        since = _int(_mine(snap, "build_source").get("current_from"))
+        ahead = ahead and (since is None or level < since)
         state = "ahead" if ahead else "fits"
     kit, word = BUILD_WORDS[state]
     src = _mine(snap, "build_source")
@@ -681,6 +685,9 @@ def build_view(snap):
                 name = BUILD_KINDLER_NAME + name
         lvl = _int(build.get("level"))
         row1 = f"{name}, level {lvl}" if lvl is not None else name
+        stage = _name(src.get("stage")) if kindler else None
+        if stage:
+            row1 = f"{name}, {stage}"
     # ACTIVE-BUILD-PICK (decision 0096): one switch between the pasted
     # build and a Kindler plan, hidden when there is nothing to switch to
     switch = None

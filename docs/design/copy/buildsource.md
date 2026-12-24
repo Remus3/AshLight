@@ -78,6 +78,9 @@ here too, so one sheet holds the whole choice.
   0038), `This is {name}` (PIN), with the tooltip
   `Pins {name} until you unpin it on Run.` (PIN_TITLE), and row 2 reads
   `Or level up once. Unpin it on Run.` (PIN_ROW).
+- A Kindler plan is named by its stage, `Kindler: {tab}, {stage}`
+  (`Kindler: Sorceress starter, Act 2`); a pasted build by its level. The
+  stage reads `Plan is ahead` only when it is pinned above its own range.
 - Worn gear, once: a Kindler plan holds no gear. After an item check with
   nothing to compare with, row 2 reads
   `Check your gear, pick I wear this.` (WEAR) until this character's first

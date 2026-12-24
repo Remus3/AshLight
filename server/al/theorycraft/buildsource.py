@@ -24,11 +24,13 @@ this computer. Thread safe; standard library only; nothing is read from
 the game, nothing is sent.
 """
 
+import dataclasses
 import re
 import threading
 from pathlib import Path
 
 from .. import jsonfile, num
+from . import kindlerplan, model
 
 DIR_NAME = "build"
 FILE_NAME = "source.json"
@@ -38,6 +40,38 @@ MAX_MADE = 12
 MAX_NAME = 64
 MAX_BYTES = 16 * 1024
 _TAB = re.compile(r"^k[0-9]{1,6}$")
+
+
+@dataclasses.dataclass(frozen=True)
+class StageBuild(model.Build):
+    """A Kindler plan stage in use as the build. stage_label: the
+    template's name for it. current_from: the lowest character level the
+    stage is current for; its own level is where it ends."""
+
+    stage_label: str = ""
+    current_from: int = 1
+
+
+PLACES = (kindlerplan.BY_ZONE, kindlerplan.BY_ACT, kindlerplan.BY_AREA_LEVEL)
+
+
+def current_from(stages, index, by=None):
+    """The level a stage is current from: 1 when the player's place picked
+    it (`by`, kindlerplan.current_stage), else the one after the end of
+    the stage before it."""
+    if by in PLACES or index <= 0:
+        return 1
+    return stages[index - 1]["level"] + 1
+
+
+def stage_build(build, stages, index, by=None):
+    """`build` (a parsed Kindler stage) as a StageBuild with no gear: the
+    weapon base in its XML is there for PoB's scoring only, never an item
+    to compare with (STARTER-PLAN, wave 83 ruling 8)."""
+    fields = {f.name: getattr(build, f.name) for f in dataclasses.fields(model.Build)}
+    fields["gear"] = {}
+    return StageBuild(**fields, stage_label=stages[index].get("label") or "",
+                      current_from=current_from(stages, index, by))
 
 
 def default_path(runtime):

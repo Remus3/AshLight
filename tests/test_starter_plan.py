@@ -139,7 +139,7 @@ def test_one_click_makes_the_plan_and_puts_it_in_use(tmp_path):
     assert [(t["label"], t["class"]) for t in tabs] == [("Warrior starter", "Warrior")]
     assert core.build_source.store.get(NAME)["tab"] == tabs[0]["id"]
     line = _line(core)
-    assert line["row1"] == "Kindler: Warrior starter, level 6"
+    assert line["row1"] == "Kindler: Warrior starter, Early acts"
     assert line["row2"] == words.NOTE_ROW["scored"] and line["switch"] is None
     assert _view(core)["state"] == ""
     # it survives a restart like any chosen plan
@@ -376,6 +376,44 @@ def _kin(label="Sorceress starter", **kw):
     src.update(kw)
     return {"level": 21, "build": {"loaded": True, "class_name": "Sorceress", "level": 24},
             "sources": {"calc_on": True}, "build_source": src}
+
+
+def _ends(level, before):
+    """Stages of the fixture's first template: one ending at `before`, the
+    next at `level`."""
+    return [{"label": "Act 1", "level": before}, {"label": "Act 2", "level": level}]
+
+
+@pytest.mark.parametrize("by,since", [("zone", 1), ("act", 1), ("area_level", 1),
+                                      ("level", 16), ("nearest", 16), (None, 16)])
+def test_a_stage_is_current_from_its_own_start_or_the_players_place(by, since):
+    assert buildsource.current_from(_ends(31, 15), 1, by) == since
+    assert buildsource.current_from(_ends(31, 15), 0, by) == 1
+
+
+def test_a_stage_build_keeps_the_plan_and_drops_the_gear():
+    b = buildsource.stage_build(jf.build(31, Gloves=jf.planned("Example Gloves")),
+                                _ends(31, 15), 1)
+    assert (b.level, b.gear, b.stage_label, b.current_from) == (31, {}, "Act 2", 16)
+    assert isinstance(b, model.Build) and b.class_name == "Ranger"
+
+
+@pytest.mark.parametrize("level,since,state", [
+    (21, 1, "fits"), (2, 1, "fits"), (21, 16, "fits"), (15, 16, "ahead"), (27, 71, "fits"),
+    (21, None, "ahead")])
+def test_the_line_judges_a_stage_by_its_own_range(level, since, state):
+    snap = dict(_kin(stage="Act 2", current_from=since, pasted=False), level=level)
+    snap["build"]["level"] = 31
+    v = playview.build_view(snap)
+    assert (v["state"], v["row1"]) == (state, "Kindler: Sorceress starter, Act 2")
+
+
+def test_the_starter_plan_names_its_stage(tmp_path):
+    core = _core(tmp_path)
+    _click(core)
+    v, src = _line(core), core.build_source.view()
+    assert src["stage"] and v["row1"].endswith(", " + src["stage"])
+    assert core.builds.build.current_from == src["current_from"]
 
 
 def test_with_a_switch_row_two_carries_the_whole_name():
