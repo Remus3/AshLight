@@ -288,16 +288,18 @@ def test_live_followed_build_shows_pobs_numbers(warm_bridge, tmp_path):
 @LIVE_CALC
 @LIVE_REF
 @pytest.mark.slow
-@pytest.mark.parametrize("line", ["Quality: 0", "", "Quality: 27", "Quality: 0\nCorrupted",
-                                  "Quality: 0\nMirrored"])
-def test_live_an_identical_item_changes_nothing_in_any_slot(warm_bridge, line):
+@pytest.mark.parametrize("line,part", [
+    ("Quality: 0", 0), ("Quality: 0", 1), ("Quality: 0", 2), ("", None), ("Quality: 27", None),
+    ("Quality: 0\nCorrupted", None), ("Quality: 0\nMirrored", None)])
+def test_live_an_identical_item_changes_nothing_in_any_slot(warm_bridge, line, part):
     build = model.parse(quality(ref_xml(), line))
     calc = calcwire.make_calc(lambda: warm_bridge)
     base = delta.outputs(calc, build)
     moved = {}
-    # every slot at quality 0 (the reported case); the other rules on the two
-    # items whose numbers quality moves most
-    slots = build.gear if line == "Quality: 0" else ("Weapon 1", "Body Armour")
+    # every slot at quality 0 (the reported case), a third of them per case
+    # (TEST-SLOW-BUDGET); the other rules on the two items whose numbers
+    # quality moves most
+    slots = ("Weapon 1", "Body Armour") if part is None else sorted(build.gear)[part::3]
     assert len(build.gear) >= 14
     for slot in slots:
         worn = build.gear[slot]
@@ -321,10 +323,12 @@ def test_live_quality_rule_keeps_its_purpose(warm_bridge):
     stuck = low.replace("\nQuality: 0", "\nQuality: 0\nCorrupted", 1)
     over = low.replace("\nQuality: 0", "\nQuality: 27", 1)
 
-    def dps(build, text):
-        return delta.item_delta(calc, build, slot, text)["dps"]["pct"]
+    def dps(build, *texts):
+        base = delta.outputs(calc, build)
+        return [delta.item_delta(calc, build, slot, t, base=base)["dps"]["pct"] for t in texts]
 
-    assert dps(full, low) == 0
-    assert dps(full, stuck) < -1 < 1 < dps(full, over)
-    assert dps(none, over) == pytest.approx(dps(full, over), abs=0.01)
-    assert dps(none, stuck) < -1
+    same, marked_down, better = dps(full, low, stuck, over)
+    assert same == 0
+    assert marked_down < -1 < 1 < better
+    # the worn bow's own quality 0 is raised too, so the answers agree
+    assert dps(none, stuck, over) == pytest.approx([marked_down, better], abs=0.01)
