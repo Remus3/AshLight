@@ -46,7 +46,9 @@ the player's consent.
 ## Asks that were never numbered
 
 - A tree link with an ascendancy (TC-TREE-URL-ASC-CHECK): checked against
-  PoB's own decoder instead.
+  PoB's own decoder instead. PoB refuses version 7 links, so only the class
+  and ascendancy bytes are compared; Pathfinder and Abyssal Lich differ and
+  stay not confirmed (server/al/theorycraft/treeurl.py).
 - pob.codes terms (TC-URL-POBCODES): a session reads them once.
 - PoB GUI numbers (POB-GUI-REF-V0-26-0): a session reads them.
 - Two rc tags and a clean user (REL-UPDATE-E2E-RC): Windows Sandbox and local

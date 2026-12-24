@@ -18,6 +18,16 @@ read from the cached tree export (decision 0009) and never guessed:
   ascendancy in that class's `ascendancies` list (placeholders kept), the
   version 6 convention (adjudicator ruling 2026-11-24, recorded in the
   TC-TREE-URL commit). An unknown class or ascendancy gives no link.
+The two bytes were checked against Path of Building's source, not against a
+link made in game (TC-TREE-URL-ASC-CHECK, 2026-12-24). PoB's DecodeURL stops
+at version 6, so only its reading of the same two header bytes is compared.
+Every class and all but two ascendancies agree. The two kept as they are:
+- Pathfinder: 3 here, 2 in PoB, whose list drops the export's unnamed
+  Ranger2 entry. GGG's own list and id (Ranger3) say 3.
+- Abyssal Lich: 4 here and in PoB's EncodeURL, but PoB's decoder reads only
+  two bits and so finds no ascendancy.
+Whether GGG's page reads these two as meant is not confirmed. Reverses if
+GGG documents the byte or a real version 7 link shows another value.
 Node hashes are PoB2 spec node ids, which are export `skill` ids (treedata
 module docstring); class and ascendancy start nodes are left out (the
 example lists none), as are ids the export does not hold.
