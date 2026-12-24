@@ -955,6 +955,8 @@ class Bridge:
         self._write(line.encode("ascii"), timeout)
         msg = self._read(rid, timeout, deadline)
         if not msg.get("ok"):
+            if msg.get("stuck") is True:
+                self._stop(kill=True)  # PoB loads no build any more
             raise BridgeError(str(msg.get("error", "bridge error")))
         result = msg.get("result")
         return result if isinstance(result, dict) else {}

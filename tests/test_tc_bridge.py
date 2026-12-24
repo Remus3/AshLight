@@ -226,6 +226,22 @@ def test_a_failed_build_load_never_answers_for_the_build_before(tmp_path):
         b.close()
 
 
+@pytest.mark.parametrize("build,swaps", [
+    (_Xml("<refused/>"), {}), (_Xml("<PathOfBuilding2/>"), {"Belt": "crash"})])
+def test_a_process_stopped_by_pobs_own_error_is_replaced(tmp_path, build, swaps):
+    b, marker = _fake(tmp_path)
+    try:
+        calc = calcwire.make_calc(lambda: b)
+        assert calc(WORN, {})["ehp"] == 1000
+        with pytest.raises(bridge.BridgeError, match="PoB stopped"):
+            calc(build, swaps)
+        assert not b.running()
+        assert calc(WORN, {})["ehp"] == 1000 and _starts(marker) == 2
+        assert calc(WORN, {"Belt": "one"})["ehp"] == 1010
+    finally:
+        b.close()
+
+
 def test_a_failed_quality_raise_never_reaches_the_build_view(tmp_path):
     b, _ = _fake(tmp_path)
     try:
@@ -1323,6 +1339,20 @@ def test_live_minimal_build_returns_numeric_outputs(warm_bridge):
     assert isinstance(got.get("skills"), (list, dict))
     fits = calcwire.support_fit(live_bridge)
     assert all(isinstance(v, bool) for sups in fits.values() for v in sups.values())
+
+
+@LIVE_CALC
+@LIVE
+@pytest.mark.slow
+def test_live_a_refused_build_never_changes_the_next_answer(warm_bridge):
+    """PoB answers a build it refuses with an error message and loads no
+    other build in that process, so the bridge replaces the process."""
+    calc = calcwire.make_calc(lambda: warm_bridge)
+    build = _Xml((FIX / "minimal_build.xml").read_text(encoding="utf-8"))
+    before = calc(build, {})
+    with pytest.raises(bridge.BridgeError, match="Path of Building stopped"):
+        calc(_Xml("<broken/>"), {})
+    assert calc(build, {}) == before
 
 
 @LIVE_CALC

@@ -78,6 +78,7 @@ CALC_TESTS = {
     "tests/test_tc_bridge.py": {"test_live_minimal_build_returns_numeric_outputs",
                                 "test_live_reload_does_not_leak_state",
                                 "test_live_outputs_match_pob_gui_within_0_1_percent",
+                                "test_live_a_refused_build_never_changes_the_next_answer",
                                 "test_live_confined_calls_fail"},
     "tests/test_audit_pass7.py": {"test_live_flask_and_charm_outputs_reach_the_build_view"},
     "tests/test_tc_pob_drift_guard.py": {"test_live_launch_object_and_output_keys",
@@ -85,6 +86,7 @@ CALC_TESTS = {
                                          "test_live_calc_why_reads_pobs_breakdown"},
     "tests/test_math_skill_split.py": {"test_live_calc_outputs_for_build_view"},
     "tests/test_build_numbers_truth.py": {
+        "test_live_a_worn_item_equals_the_item_it_was_filed_from",
         "test_live_followed_build_shows_pobs_numbers",
         "test_live_an_identical_item_changes_nothing_in_any_slot",
         "test_live_quality_rule_keeps_its_purpose"},
