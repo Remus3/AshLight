@@ -80,7 +80,7 @@ class ReviewMixin:
 
     def process(self, rec):
         wt = Path(rec["worktree"])
-        if rec["state"] in ("committed", "wave-hold"):
+        if rec["state"] in ("committed", "wave-hold", "electron-hold"):
             # LOOP-WAVE-HOLD: a wave-held record only merges (merge re-checks
             # the hold and parks it again while the folder is still held)
             return self.merge(rec)
