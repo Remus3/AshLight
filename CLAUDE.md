@@ -642,9 +642,11 @@ full text and win on any difference (decision 0110).
 - UTIL-MULTICHAR: per-character keys from the player's own Client.txt; a
   switch only on the first level-up / death after a game start or relog by a
   name not seen joining or leaving, never mid-session; a configured character
-  never switches; names stay local (decision 0038, amended). Reverses if: a
-  login line names the character, party play misfiles splits, plain reconnects
-  misfile runs, or names must not be stored.
+  never switches; zones entered while a login's character is in doubt stay
+  unnamed until its level-up, death or pin; names stay local (decision 0038,
+  amended). Reverses if: a login line names the character, party play misfiles
+  splits, plain reconnects misfile runs or blank the guide often, or names
+  must not be stored.
 - RUN-CHARACTER-PIN: the 'This is my character' toggle pins the shown
   character via token-gated POST /api/character (only a seen name);
   tick_config re-reads it each pass (decision 0038 amendment 2026-12-04).
@@ -697,10 +699,12 @@ full text and win on any difference (decision 0110).
   needs its own cap or check, or the per-table notes misfire.
 - ZONE-GUIDE: one guide file in AshLight's own words, facts only from
   attributed snapshots, GGG exports, own log observations and operator-pasted
-  text, unsure facts left out; every campaign area has a goal or a skip
-  (decision 0043, amended). Reverses if: a licence objection, verified quest
-  log lines, the operator rules it unwanted or pastes skipped text (OA-37), or
-  a skipped area needs a guide.
+  text, unsure facts left out; every campaign area has a goal or a skip; a
+  town gives no level advice and names the next zone only from zones this
+  character entered, else none (decision 0043, amended). Reverses if: a
+  licence objection, verified quest log lines, the operator rules it unwanted
+  or pastes skipped text (OA-37), a skipped area needs a guide, or a town
+  names a branch too early or leaves players stuck.
 - BUILD-LIVE: one build per character, swapped by the tick and hot-reloaded;
   checked items in memory only, re-scored into upgrade notices; ggg_api is a
   no-request stub (decision 0045, amended). Reverses if: 0038 reverses, a
