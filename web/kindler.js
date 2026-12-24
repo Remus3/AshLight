@@ -127,6 +127,7 @@
     busy: "Another Kindler tab is generating. Press Generate again when it is done.",
     slow: "Still generating. The result shows here when it is done.",
     stale: "Your choices changed. Press Generate to update.",
+    unnamed: "This plan",
     older: "imported or older score. Press Generate for a new one.",
     partial: " Time ran out: not all scored."
   };
@@ -273,7 +274,8 @@
       return { text: WORDS.none, stale: false };
     }
     var best = doc && doc.best && doc.best.template === r.template ? doc.best : null;
-    var label = best && typeof best.label === "string" && best.label ? best.label : r.template;
+    // KINDLER-NAME-FALLBACK: a plan with no name here never shows its id
+    var label = best && typeof best.label === "string" && best.label ? best.label : WORDS.unnamed;
     var text;
     // KINDLER-TRUTH: a score from older scoring rules shows no numbers
     if (r.outdated === true) { return { text: label + ": " + WORDS.older, stale: false }; }

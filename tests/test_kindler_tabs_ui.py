@@ -332,6 +332,13 @@ async function main() {
     K.resultText({ result: { template: "bow_a", scored: false, outdated: true, dps: null, ehp: null, partial: false, stale: true } },
       { result: { best: { template: "bow_a", label: "Lightning bow" } } }).text
   ];
+  // KINDLER-NAME-FALLBACK: no read, another plan's read, a read with no label
+  const noName = [null, { result: { best: { template: "bow_b", label: "Other bow" } } },
+    { result: { best: { template: "bow_a", label: "" } } }];
+  out.unnamed = noName.map((read) => [
+    { scored: true, dps: 10, ehp: 20 }, { scored: false, dps: null, ehp: null },
+    { scored: false, outdated: true, dps: null, ehp: null }
+  ].map((r) => K.resultText({ result: Object.assign({ template: "bow_a" }, r) }, read).text));
 
   // 1. load: Pasted build first, the store's order, New last; Pasted shown
   let doc = makeDoc();
@@ -528,7 +535,16 @@ def test_pure_helpers(run):
     assert unscored == {"text": "Lightning bow: not scored (calc off). Turn the calc on in "
                         "Settings, Checks.", "stale": True}
     # decision 0081 point 5: no number without Path of Building's score
-    assert plain == "bow_a: not scored."
+    assert plain == "This plan: not scored."
+
+
+def test_a_result_without_a_name_reads_this_plan_never_the_id(run):
+    """KINDLER-NAME-FALLBACK: scored, unscored and older results alike."""
+    assert run["unnamed"] == [[
+        "This plan: 10 DPS, 20 EHP. Path of Building's score, to compare plans. Gear adds more.",
+        "This plan: not scored.",
+        "This plan: imported or older score. Press Generate for a new one.",
+    ]] * 3
 
 
 def test_load_puts_pasted_build_first_in_the_store_order(run):
