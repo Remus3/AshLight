@@ -214,7 +214,7 @@ def test_answers_keeps_the_eval_part_on_the_overlay(use_parts):
              "item": {"name": "Grim Clutch"}}
     assert overlay_card(ev, price, 101.0)["kind"] == "price"  # no part: price only
     card = overlay_card(dict(ev, parts={"keep": 1}), price, 101.0)
-    assert card["kind"] == "merged" and card["head"] == "Keep - No build loaded"
+    assert card["kind"] == "merged" and card["head"] == "Keep - no build"
     assert card["verdict"] == "upgrade"
     assert card["expires_at"] >= 100.0 + EVAL_CARD_S
 
@@ -307,7 +307,8 @@ def test_design_section_9_names_the_card_words():
     from server.al.playcards import WORD_KIT
     rule, listed = _s9_rule13()
     words = listed("Mark words:", "; a card part")
-    assert words == ["Upgrade", "Sidegrade", "Downgrade", "Not checked", "Risky",
+    assert words == ["Upgrade", "Sidegrade", "Downgrade", "Not for this build", "Not yet",
+                     "Can't tell", "Keep", "Vendor", "Not checked", "Risky",
                      "No risky mods"]
     assert set(words) == set(WORD_KIT)
     contract = " ".join(cardparts.__doc__.split())

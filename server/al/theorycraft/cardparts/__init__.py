@@ -22,15 +22,17 @@ A later feature adds ONE module to this package and edits nothing else
     "!"; when a part cannot answer, its note names the missing input.
     Notes are dashboard lines; they never reach the 3-line overlay card.
   - word: the word that pairs the verdict mark (design 0001 section 9:
-    Upgrade, Sidegrade, Downgrade, Not checked, Risky, No risky mods, or a
-    new word added to section 9 first).
+    Upgrade, Sidegrade, Downgrade, Not for this build, Not yet, Can't tell,
+    Keep, Vendor, Not checked, Risky, No risky mods, or a new word added to
+    section 9 first). The words, codes and tones live in text/itemcheck.py.
   - tone: the mark's tone, the overlay card's verdict edge; one of TONES.
     A tone is honoured only together with a new word (colour is never
     alone); a tone outside TONES, or a new tone under the old word, is
     put back.
   - head: the overlay head; it must start with the word and fit HEAD_MAX.
     When the word changed and the head does not start with it, the head
-    becomes "<word> - <head>", clipped to HEAD_MAX.
+    becomes "<word> - <head>" (an "<old word> - " start leaves), clipped
+    to HEAD_MAX.
   - answers: True when the card answers without a build, so the overlay
     keeps the item card even when no build is loaded.
   - calc: the dashboard calc sentence; a part may replace it with a
@@ -196,6 +198,9 @@ def _keep_contract(out, before):
         head = before.get("head")
     if new_word and isinstance(word, str) and isinstance(head, str) \
             and not head.startswith(word):
+        old = before.get("word")
+        if _ok_word(old) and head.startswith(old + " - "):
+            head = head[len(old) + 3:]  # "Can't tell - no build": the reason stays
         head = _clip(f"{word} - {head}" if head else word)
     if not _ok_word(out.get("calc")):
         if "calc" in before:

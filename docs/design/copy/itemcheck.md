@@ -24,8 +24,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
   counted stat (`+35 to maximum Life`; a flag mod `Gains: <mod>` /
   `Loses: <mod>`); dashboard `Upgrade: <n> points more than your <slot>
   (<name>).`, `Downgrade: <n> points less than ...`, `Sidegrade: about
-  the same as your <slot> (<name>), <+n> points.`; errors `No build
-  loaded`, `Not an item`, `Can't compare this` with the next step;
+  the same as your <slot> (<name>), <+n> points.`; errors `Not an
+  item`, `Can't compare this` with the next step, the rest below;
   a press that held no item (`Not an item`, `Copy the item first`)
   names no item: the item line is empty, never `Unnamed item`, the
   price card head is `Price check`, and the Play card's price row reads
@@ -37,11 +37,105 @@ a new or changed itemcheck template is edited here, not in design 0001.
   now`, one dashboard note naming the build and character; a share link
   not loaded reads `Build not loaded` (word `Not checked`), `See the
   dashboard`, with the reason as the dashboard note; the error line 3s
-  are `Paste a build first` (no build), `Ctrl+C first, then the key`
-  (not an item) and `Only gear is compared`; an unidentified item's
-  third line is `Mods hidden: identify it` (CARD-LINE-LIMIT-COPY)
-- A card whose verdict is not named reads `Not checked`; its head and
-  sentences start with the reason, not the word (TC-VERDICT-FALLBACK-WORD).
+  are `Ctrl+C first, then the key` (not an item) and `Only gear is
+  compared` (CARD-LINE-LIMIT-COPY)
+- mark words (one list, `WORD_KIT` in the module; what each claims: design
+  0001 amendment 2026-12-23): `Upgrade`, `Sidegrade`, `Downgrade`, `Not
+  for this build`, `Not yet`, `Can't tell`, `Keep`, `Vendor`, `Not
+  checked`, `Risky`, `No risky mods`
+- a verdict code this version does not know: `Not checked`, head `Not
+  checked vs <slot>`, line `See the dashboard`, dashboard `Not checked:
+  AshLight has no verdict for this item.`; an unknown error: `Can't check
+  this item`, `See the dashboard`, `AshLight could not check this item.`
+- can't tell, two items (`unsure`): head `Can't tell vs <slot>` (over 26:
+  `Can't tell`); the line is the reason; dashboard `Can't tell: <reason>`:
+  - `New mod not scored`: `this item has a mod that is not scored. It
+    could change the answer. Not scored: <mod>.` (last sentence only when
+    the mod is known; `#` reads `N`)
+  - `Old mod not scored`: `your <slot> has a mod that is not scored. It
+    could change the answer. Not scored: <mod>.`
+  - `Some mods not scored`: `both items have mods that are not scored.
+    They could change the answer.`
+  - `Unique effect not scored`: `a unique's effect is not scored, so the
+    numbers can't settle it.`
+  - `No base numbers`: `one of the items shows no base numbers to
+    compare.`
+  - `DPS <new>, yours <old>`: `DPS alone does not decide it: <new>, yours
+    <old>.`; no numbers `DPS does not settle
+    it`: `the printed DPS does not settle it.`
+  - `<Armour|Evasion|ES|Spirit> <new>, yours <old>`: `its mods and <armour|
+    evasion|energy shield|Spirit> disagree: <new>, yours <old>.`; over 26 `Base numbers disagree`; no numbers `the base
+    numbers and the mods point different ways.`
+  - `Off-hand counts too`: `this weapon needs both hands. Your off-hand
+    counts too.`
+  - any other reason `See the dashboard`: `AshLight can't compare these two
+    items.`
+  - every reason but the old mod one then names the other side: `Compared
+    with your <slot> (<name>).`
+- not yet (verdict `later`, or error `not yet` with nothing to compare):
+  - `Not yet - needs level <n>`, `You are level <c>`; `Not yet: needs
+    level <n>, you are level <c>.`, then `At level <n> it would be an
+    upgrade.` only when it would; no numbers `Not yet - level too low`, `It
+    needs a higher level`, `Not yet: it needs a higher level.`
+  - `Not yet - needs more Str`, `Strength too low`; `Not yet - needs more
+    Dex`, `Dexterity too low`; `Not yet - needs more Int`, `Intelligence
+    too low`; `Not yet: the item says your <attributes> is too low.`
+    (`are` for two or more)
+  - `Not yet - can't use it`, `The game says so`; `Not yet: the item text
+    says you can't use it.`
+  - any other reason `Not yet`, `You can't use it yet`; `Not yet: you can't
+    use this item yet.`
+- can't tell, one item (errors):
+  - `Can't tell - identify it`, `Mods hidden: identify it`; `Can't tell:
+    its mods are hidden. Identify the item, then check it again.` No
+    comparison, points or rows
+  - `Can't tell - no build`, `No build to compare`; `No build loaded yet.
+    Paste a Path of Building code under Build, or copy the code in Path of
+    Building and press the item key, then check the item again.` (Play: `No
+    build loaded yet. Paste a PoB code under Build and items.`)
+  - `Can't tell - plan ahead`, `Plan is level <n>, not used` (over 26 or
+    unknown `Plan too high, not used`); `Can't tell: your plan is level <p>
+    and you are level <c>. Its gear is not compared.` (unknown: `your plan
+    is far above your level.`)
+  - `Can't tell - no item`, `Nothing to compare with`; `Can't tell: AshLight
+    does not know what you wear there.`
+- not checked (error `not judged`): `Not checked - jewel`, `Jewels are not
+  judged`, `AshLight does not judge jewels.`; `Not checked - flask`, `Flasks
+  are not judged`, `AshLight does not judge flasks.`, with both numbers
+  `Recovers <new>, yours <old>` and `This one recovers <new>, yours
+  <old>.`; `Not checked - charm`, `Charms are not judged`,
+  `AshLight does not judge charms.`; any other kind `Not checked`, `This
+  kind is not judged`, `AshLight does not judge this kind of item.`
+- the other side by its source, dashboard only: `your worn <slot>`, `your
+  build's <slot>` (a planned item), `your <slot>` when it is not stated;
+  the overlay head stays `vs <slot>`
+- uncut gem (wave 83 ruling 7; word `Not checked`; notes: gemadvice sheet):
+  head `Level <n> <kind> gem` (level unknown: `Uncut <kind> gem`), no
+  item name on the overlay and Play (the head has it); the dashboard's
+  Last item card shows no head, so it keeps the name;
+  - `Can make: <gem>[, <gem>] [+<n>]` (no count beside a long name); `Your build plans a gem this can make.` /
+    `Your build plans <n> gems this can make.`
+  - `Check: <gem>, <gem>` (tier unknown or inferred); `Your build plans a
+    gem this might make. Check the cut in game.`
+  - nothing to name, by the answer's `none` word: `No plan gem at this
+    level`, `The gem list finds no <kind> gem of your build that needs this
+    cut.` (none); `Build already lists it`, `Your build already lists its
+    <kind> gems at this level.` (shown); `Check the cut in game`, `AshLight
+    can't tell if your build needs this cut. Check it in game.` (unsure, or
+    no word given)
+  - `No build to match it`; `Load a build to see which of its gems this
+    can make.`
+  - `Not matched to your build` (no gem list, or a build with no gems);
+    `AshLight has no gem list yet, or your build names no gems.`
+  - Play rows under `Gems your build plans`: `<gem>` with `can make` or
+    `check in game`, over 5 the last is `+<n> more`. No line says the player owns a gem
+- levelling notes (`LEVEL_NOTES`; cardparts/keep.py prints the last two
+  today, the rest once it gives those statuses): `No
+  levelling rule covers this item.`, `Judged on mods only; base defence is
+  not checked.`, `Unique: its effect is not judged.`, `Keep or vendor needs
+  the item identified first.`, `Keep or vendor needs your character level
+  from Client.txt.` On Play a levelling answer shows its first note as the
+  sentence
 - dashboard stat rows (Last item card, web/tc.js `statRowText`; CL-3):
   `<slot>: <mod text> (<points>)`, e.g. `Ring: +35 to maximum Life (+35
   points)` or `Ring: +Some stat 4 (not counted)` (`not counted` is the
@@ -66,13 +160,13 @@ a new or changed itemcheck template is edited here, not in design 0001.
   and EHP are not shown because Path of Building's numbers for this item
   don't add up. Try the check again.` (implausible); when PoB says the
   main skill cannot use the checked weapon type (MATH-WEAPON-TYPE,
-  decision 0032 amendment) the overlay head is `Downgrade - wrong
-  weapon`, the third line `Main skill can't use it` (both within 26
+  decision 0032 amendment) the overlay head is `Not for this
+  build`, the third line `Main skill can't use it` (both within 26
   characters, CARD-LINE-LIMIT-COPY2), the dashboard
-  adds `Your main skill can't use this weapon type, so this item is a
-  downgrade for this build. Path of Building counts no damage from
+  adds `Your main skill can't use this weapon type, so this item is not
+  for this build. Path of Building counts no damage from
   <skill> with it in <slot>.` (`that skill` without a name) and that
-  slot's sentence reads `Downgrade: your main skill can't use this weapon
+  slot's sentence reads `Not for this build: your main skill can't use this weapon
   type in <slot> (<name>).` (no name for an empty slot); otherwise the dashboard
   adds `Scored with your stat weights. To see DPS and EHP, press "Set up
   the calc" under Settings, Checks in the AshLight window.` (off;
