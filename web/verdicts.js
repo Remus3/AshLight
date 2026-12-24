@@ -145,11 +145,21 @@
     // moves here after every verdict click (V-1), so it is read out
     var said = make(doc, "p", "muted");
     said.id = "verdicts-said";
-    said.setAttribute("tabindex", "-1");
     mount.appendChild(intro);
     mount.appendChild(list);
     mount.appendChild(said);
     return { mount: mount, list: list, said: said };
+  }
+
+  /* The said line can take the focus only while it holds words: an empty
+     focusable line has no name for a screen reader (design 0001, a11y). */
+  function say(n, text) {
+    n.said.textContent = text;
+    if (text) {
+      n.said.setAttribute("tabindex", "-1");
+    } else {
+      n.said.removeAttribute("tabindex");
+    }
   }
 
   function button(doc, text, row, result) {
@@ -242,7 +252,7 @@
       }
       n.list.appendChild(li);
     });
-    if (m.allDone && !n.said.textContent) { n.said.textContent = ALL_DONE; }
+    if (m.allDone && !n.said.textContent) { say(n, ALL_DONE); }
   }
 
   /* While a click's post runs every verdict button waits (one at a time).
@@ -274,7 +284,7 @@
     var note = cleanNote(field ? field.value : "", m.maxNote);
     var missing = note !== null && (result === "refused" || result === "reason") && !note;
     if (note === null || missing) {
-      n.said.textContent = missing ? reasonNeeded(m.reasons) : NOTE_BAD;
+      say(n, missing ? reasonNeeded(m.reasons) : NOTE_BAD);
       if (field) { // W-4
         field.setAttribute("aria-invalid", "true");
         field.setAttribute("aria-describedby", "verdicts-said");
@@ -285,7 +295,7 @@
     if (field && field.getAttribute("aria-invalid") === "true") {
       field.setAttribute("aria-invalid", "false");
     }
-    n.said.textContent = "";
+    say(n, "");
     setBusy(true);
     var p;
     try { p = state.api("POST", PATH, body(id, result, note)); } catch (e) { p = Promise.reject(e); }
@@ -294,11 +304,11 @@
       if (res && res.verdicts) { state.data = res.verdicts; }
       if (state.notes[id]) { state.notes[id].value = ""; }
       paint();
-      n.said.textContent = SAVED[result];
+      say(n, SAVED[result]);
       sayFocus(clicked);
     }, function () {
       setBusy(false);
-      n.said.textContent = SAVE_FAILED;
+      say(n, SAVE_FAILED);
       sayFocus(clicked);
     });
   }
@@ -325,7 +335,7 @@
       return true;
     }, function () {
       mount.hidden = false;
-      state.nodes.said.textContent = LOAD_FAILED;
+      say(state.nodes, LOAD_FAILED);
       return false;
     });
   }
