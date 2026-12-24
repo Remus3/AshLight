@@ -819,9 +819,11 @@ test("applyNow: a switch whose relaunch fails rolls back and restarts", async (t
 /* AUDIT-61-SPAWN-ERROR (audit 2026-12-03 P3-1): a spawn that fails after
    it returns (EACCES / ENOENT come as an "error" event on the child) must
    not become an uncaughtException that crashguard counts toward a
-   relaunch loop; startCore's run.ps1 child and stopAll's stop.ps1 child
-   each log one line instead. */
-test("a failing run.ps1 or stop.ps1 spawn raises no uncaught error", async () => {
+   relaunch loop; startCore's run.ps1 child logs one line instead.
+   CLIENT-QUIT-STOP-SCRIPT: stopAll waits for its stop.ps1 -Detach run
+   (spawnSync), so its failure is in the result; a spawn that throws was
+   dropped without a line. */
+test("a spawn error and a thrown spawn of run.ps1 or stop.ps1 each leave one log line", async () => {
   const EventEmitter = require("node:events");
   const kids = [];
   const fake = () => {
@@ -834,15 +836,21 @@ test("a failing run.ps1 or stop.ps1 spawn raises no uncaught error", async () =>
   const lines = [];
   const log = (m) => { lines.push(m); };
   assert.equal(await Launcher.startCore("R", 8961, fake, ENV, { log: log }), 5);
-  assert.equal(Launcher.stopAll("R", fake, ENV, { fs: fs, log: log }), 5);
-  assert.equal(kids.length, 2);
-  for (const c of kids) {
-    const err = Object.assign(new Error("spawn EACCES"), { code: "EACCES" });
-    assert.doesNotThrow(() => c.emit("error", err));
-  }
-  assert.equal(lines.length, 2);
-  assert.ok(/run\.ps1/.test(lines[0]) && /EACCES/.test(lines[0]), lines[0]);
-  assert.ok(/stop\.ps1/.test(lines[1]) && /EACCES/.test(lines[1]), lines[1]);
+  assert.equal(kids.length, 1);
+  const err = Object.assign(new Error("spawn EACCES"), { code: "EACCES" });
+  assert.doesNotThrow(() => kids[0].emit("error", err));
+  assert.equal(await Launcher.startCore("R", 0, () => { throw err; }, ENV, { log: log }), 0);
+  assert.deepEqual(lines.splice(0), ["run.ps1 did not start (EACCES)", "run.ps1 did not start (EACCES)"]);
+  const stop = (spawnSync) => Launcher.stopAll("R", spawnSync, ENV, { fs: fs, log: log });
+  assert.equal(stop(() => ({ pid: 0, status: null, error: err })), 0);
+  assert.deepEqual(lines.splice(0), ["stop.ps1 did not start (EACCES)"]);
+  assert.equal(stop(() => { throw new Error("no code"); }), 0);
+  assert.deepEqual(lines.splice(0), ["stop.ps1 did not start (error)"]);
+  // -Detach ran but could not start the real stop.ps1
+  assert.equal(stop(() => ({ pid: 9, status: 1 })), 0);
+  assert.deepEqual(lines.splice(0), ["stop.ps1 did not start (EXIT_1)"]);
+  assert.equal(stop(() => ({ pid: 9, status: 0 })), 9);
+  assert.deepEqual(lines, [], "a start leaves no line");
 });
 
 test("a real spawn of a missing PowerShell raises no uncaught error", async () => {

@@ -592,7 +592,7 @@ function createClient(opts) {
      supervisor, this client and so its overlay). */
   function quit() {
     quitting = true;
-    Launcher.stopAll(opts.repo);
+    Launcher.stopAll(opts.repo, undefined, undefined, { log: (m) => log("client: " + m) });
     app.quit();
   }
 

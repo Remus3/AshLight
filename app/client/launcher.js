@@ -501,19 +501,23 @@ function startCore(home, port, spawn, env, opts) {
   }).catch(() => (handed ? 0 : spawnRun(h, port, run, env, o)));
 }
 
+/* One log line for a script that did not start: its name and the error
+   code, never a path. No log given: stderr. Never throws. */
+function sayNotStarted(script, err, log) {
+  const say = typeof log === "function" ? log
+    : (m) => { try { process.stderr.write("AshLight: " + m + "\n"); } catch (e) { /* none */ } };
+  const code = err && typeof err.code === "string" && /^[A-Z0-9_]{1,32}$/.test(err.code)
+    ? err.code : "error";
+  try { say(script + " did not start (" + code + ")"); } catch (e) { /* none */ }
+}
+
 /* AUDIT-61-SPAWN-ERROR (audit 2026-12-03 P3-1): a spawn that fails after
    it returns (EACCES, ENOENT) emits "error" on the child; with no listener
    that is an uncaughtException, which crashguard counts toward a relaunch
-   loop. One log line names the script and the error code, never a path. */
+   loop. */
 function onSpawnError(child, script, log) {
   if (!child || typeof child.on !== "function") { return; }
-  const say = typeof log === "function" ? log
-    : (m) => { try { process.stderr.write("AshLight: " + m + "\n"); } catch (e) { /* none */ } };
-  child.on("error", (err) => {
-    const code = err && typeof err.code === "string" && /^[A-Z0-9_]{1,32}$/.test(err.code)
-      ? err.code : "error";
-    try { say(script + " did not start (" + code + ")"); } catch (e) { /* none */ }
-  });
+  child.on("error", (err) => sayNotStarted(script, err, log));
 }
 
 /* scripts\run.ps1 -NoBrowser [-Port n] hidden, not detached (startCore),
@@ -531,6 +535,7 @@ function spawnRun(h, port, run, env, o) {
     if (child && typeof child.unref === "function") { child.unref(); }
     pid = (child && child.pid) || 0;
   } catch (e) {
+    sayNotStarted("run.ps1", e, o.log);
     pid = 0;
   }
   if (h.mode === "installed") { startConfirm(h, run, env, o.fs); }
@@ -561,23 +566,37 @@ function writeStopRequest(h, fsMod) {
    home's data dir (<home>\data in an installed copy, ops\runtime in a
    checkout; only when that folder exists): the core exits on it within a
    second and the keepalive supervisor on its next poll, with or without
-   stop.ps1. stop.ps1 then runs detached (outside that job), so it outlives
+   stop.ps1.
+   CLIENT-QUIT-STOP-SCRIPT: stop.ps1 was then spawned with detached true,
+   but Windows PowerShell started that way has no console and exits 0
+   without running a line (startCore's note says the same), so the Quit
+   left no run.log line and no error. Now stop.ps1 -Detach runs in a hidden
+   console and is waited for (spawnSync, at most STOP_START_MS): it only
+   starts the real stop.ps1 and exits. That second process is outside the
+   job (libuv's job lets a child's own children break away), so it outlives
    the client and does the forced stop and its run.log lines.
-   opts (tests): {fs, log}. Returns the stop.ps1 pid or 0. */
+   A spawn error, a thrown spawn and a non-zero -Detach exit each leave one
+   log line. opts: {log, fs (tests)}. Returns the pid of the -Detach run, or
+   0 when stop.ps1 did not start. */
+const STOP_START_MS = 10000;
+
 function stopAll(home, spawn, env, opts) {
-  const run = spawn || childProcess.spawn;
+  const run = spawn || childProcess.spawnSync;
   const f = (opts && opts.fs) || require("fs");
+  const log = opts && opts.log;
   const h = resolvedHome(home, env, f);
   const root = h.root;
   writeStopRequest(h, f);
   try {
-    const child = run(psExe(env), psArgs(path.join(root, "scripts", "stop.ps1")), {
-      cwd: root, env: Home.childEnv(env), detached: true, windowsHide: true, stdio: "ignore"
+    const r = run(psExe(env), psArgs(path.join(root, "scripts", "stop.ps1"), ["-Detach"]), {
+      cwd: root, env: Home.childEnv(env), detached: false, windowsHide: true, stdio: "ignore",
+      timeout: STOP_START_MS
     });
-    onSpawnError(child, "stop.ps1", opts && opts.log);
-    if (child && typeof child.unref === "function") { child.unref(); }
-    return (child && child.pid) || 0;
+    const failed = r && (r.error || (r.status ? { code: "EXIT_" + r.status } : null));
+    if (failed) { sayNotStarted("stop.ps1", failed, log); return 0; }
+    return (r && r.pid) || 0;
   } catch (e) {
+    sayNotStarted("stop.ps1", e, log);
     return 0;
   }
 }

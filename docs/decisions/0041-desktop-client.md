@@ -364,3 +364,26 @@ Reverses if:
 the overlay must run without the client, a release channel makes a
 signed .exe worth its build deps, or the companion renderer breaks the
 RAM budget in play.
+
+## Amendment 2026-12-24 (CLIENT-QUIT-STOP-SCRIPT)
+
+Decision: tray Quit runs `scripts\stop.ps1 -Detach` in a hidden console and
+waits for it (at most 10 s). That run only starts the real `stop.ps1` as its
+own process and exits; the second process outlives the client and writes the
+run.log lines. A spawn error, a thrown spawn and a non-zero exit each leave
+one client log line.
+
+Why: Quit spawned PowerShell with Node's `detached: true`. Windows PowerShell
+started that way has no console and exits 0 without running a line, so
+nothing was stopped by force and nothing was logged. Without `detached` the
+script is in libuv's kill-on-close job and ends with the client; a child of
+that child is outside the job.
+
+Alternatives: a detached `cmd.exe` in front (its PowerShell child would open
+a visible console); keeping the client open until `stop.ps1` is done (that
+script also ends the client, and can wait 15 s); WMI as in `al_detach.ps1`
+(works, but slower and not needed to leave the job).
+
+Reverses if: the wait makes Quit feel slow, libuv's job stops letting a
+child's own children break away, or Node gains a flag that leaves the job
+and keeps a hidden console.
