@@ -434,12 +434,13 @@ Choices the rulings left open:
   misleading verdicts.
 - A defence trade stays "Can't tell" with both sides named ("Armour up, ES
   down"), and no defence is ignored for the loaded build; the calc settles
-  it; dropping unused defences waits for a measurement against Path of
-  Building (adjudicator ruling 2026-12-24). It is the largest cause: 1,067
+  it (adjudicator ruling 2026-12-24). Dropping unused defences was measured
+  against Path of Building and stays out: the DEFENCE-UNUSED amendment
+  below. It is the largest cause: 1,067
   of 1,710 unsure in 3,240 unlike pairs for a spell build at levels 15, 21
-  and 30; counting energy shield alone would leave 1,282. Reverses if: that
-  measurement finds no contradiction, or players call the check useless
-  over trades and do not set up the calc.
+  and 30; counting energy shield alone would leave 1,282. Reverses if:
+  players call the check useless over trades and do not set up the calc, or
+  that amendment reverses.
 - A current Kindler stage is no plan ahead (decision 0096), but its gear
   and the calc wait until its end is at most 5 levels up. The card gives
   that as the reason with the calc on or off: setting it up would not help.
@@ -552,3 +553,71 @@ the R7 budgets are in the package's merge record.
 Reverses if: Path of Building changes NormaliseQuality, players compare
 items as they are and find raised numbers misleading, or the raise breaches
 R7.
+
+## Amendment 2026-12-24 (DEFENCE-UNUSED)
+
+Decision: with the calc off the item check does not ignore a defence the
+loaded build does not use. A trade between two defences stays "Can't tell".
+The rule contradicts Path of Building on all six builds measured, the real
+one included, and the row allowed none.
+
+The rule was tried in two readings: a defence is unused when Path of
+Building's total for the build is 0 ("total"), or when none of the build's
+four armour pieces prints it ("gear"). Its printed number was then read as 0
+on both items and the check answered as it does otherwise.
+
+Method: 96 constructed items, 24 in each of the helmet, body armour, gloves
+and boots slots: the strongest base of each of the six defence kinds, 40 or
+80 life, 0 or 80 percent increased defences, 20 percent quality. Path of
+Building v0.26.0 gave DPS and EHP with each item in its slot. Every ordered
+pair of a slot is one check, 2,208 a build. In 1,921 of them the check says
+"Can't tell" for the defences today. Contradicted: the rule says Upgrade
+where Path of Building says Downgrade, or the other way round.
+
+Counts, as settled by the rule / agree / one of the two says about the same
+/ contradicted:
+
+- Reference bow build (level 90, evasion and energy shield, no armour), both
+  readings ignore armour: 592 / 538 / 48 / 6.
+- With Iron Reflexes, "total" ignores evasion: 560 / 352 / 184 / 24.
+  "Gear" ignores armour: 592 / 381 / 211 / 0.
+- With Eldritch Battery, "total" ignores armour and energy shield: 1261 /
+  951 / 278 / 32. "Gear" ignores armour: 592 / 333 / 211 / 48.
+- With Chaos Inoculation, both ignore armour: 592 / 528 / 53 / 11.
+- With Ruinic Helm (energy shield from the helmet's armour), both ignore
+  armour: 592 / 496 / 82 / 14.
+- With Leather Bound Gauntlets (evasion from the gloves' armour), both
+  ignore armour: 592 / 438 / 124 / 30.
+
+On the same pairs the check as it is gives 287 firm verdicts a build and
+contradicts Path of Building on none.
+
+Why it fails: a build with no armour still gains from the first of it. On
+the reference build a helmet with 445 armour, 404 evasion and 40 life beats
+one with 408 evasion and 80 life by 2.4 percent EHP; without the armour the
+check calls it a downgrade. A total of 0 can also mean the defence became
+another one: with Iron Reflexes an evasion chest counts as armour.
+
+Limits, and a deviation from the row: one real build is stored (the 0028
+reference build), so the five conversion builds are that build with one line
+added to its amulet, as a unique or an anoint gives it, not builds players
+made. The reference build has passives of its own that turn helmet and body
+armour defences into others. The Kindler plans were left out: they hold no
+armour, so they do not say which defence they use. The items are constructed.
+With Chaos Inoculation some contradictions come from the life line, which is
+worth nothing there and still scores. This does not touch the ruling: the
+real build alone has contradictions.
+
+Evidence: `tests/fixtures/tc_defence/pob_swaps.json` (items and numbers, no
+build), `tests/tc_defence_evidence.py` (the rule, the counts, and the
+measurement again), one case a build in `tests/test_item_judge.py`. The rule
+is in no product code.
+
+Alternatives: adopt "gear" for builds without a conversion (6 contradictions
+on the real build, which is one); ignore a defence only when the difference
+is small (a new threshold with no evidence, and the 20 percent band already
+does that); wait for more real builds (one contradiction decides, more
+builds can't remove it).
+
+Reverses if: a Path of Building pin move leaves the same measurement with no
+contradiction, or a rule that also weighs the ignored defence passes it.
