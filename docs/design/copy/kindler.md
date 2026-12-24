@@ -58,13 +58,17 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
   result line while `Skip unique items` is `Yes`): ` <label> needs a
   unique item, so it was not scored.` or ` <label>, <label> need a unique
   item, so they were not scored.`
-- Scored: `<label>: <dps> DPS, <ehp> EHP. Scored by Path of Building.`
+- Scored: `<label>: <dps> DPS, <ehp> EHP. Path of Building's score, to
+  compare plans. Gear adds more.` A DPS above 0 and below 1 reads `under
+  1`, never `0`. The server's label states what was scored
+  and the gear the numbers assume (Server words, scored_label).
+- Imported, or scored by older rules (no numbers): `<label>: imported or
+  older score. Press Generate for a new one.`
 - Not scored: `<label>: <reason>.` with the reason `not scored (calc off).
   Turn the calc on in Settings, Checks` (calc off), `not scored. The
   passive tree data is still loading` (no tree), `not scored. Path of
   Building could not score these` (no score), else `not scored`.
-- Partial suffix: ` Time ran out, so this is the best of the builds
-  scored so far.`
+- Partial suffix: ` Time ran out: not all scored.`
 - Announcement (polite line, only while the Build tab shows): `<label>:
   result ready.`
 - Out of date: badge `Out of date`, with `Your choices changed. Press
@@ -92,9 +96,16 @@ change. Tests: tests/test_kindler_tabs_ui.py, tests/test_ux_review.py.
   by this skill)`; `No skills planned for this stage.`; `No gem changes at
   this stage.`; steps `Swap <gem> for <gem>`, `Drop <gem>`, `Pick up
   <gem>`; credit `Path of Building says which links a skill uses.`
-- Passives page: `<n> passive to take, in this order.` or `<n> passives to
-  take, in this order.`; ` <p> of <b> points planned so far.`; `No
-  passives added at this stage.`; head `Ascendancy`; `After your <first
+  A swap or pick step ends `, from Lv <n>` when the gem's level is known,
+  or `, planned for Lv <n>`. A plan with a sceptre has the row `Hold a
+  <base>. Its Spirit is for your minions.`, and from the stage that grants
+  it `Demon Magus may need Spirit too. Its cost is not counted.` A stage marked attributes_short
+  has the credit `These gems may need more attributes than this plan
+  gives.` before the other one.
+- Passives page: credit `Gem attribute needs are not checked. Attribute
+  passives can help.`; `<n> passive to take, in this order.` or `<n>
+  passives to take, in this order.`; ` <p> of <b> points planned so far.`;
+  `No passives added at this stage.`; head `Ascendancy`; `After your <first
   to eighth> Ascendancy trial:` or `After an Ascendancy trial:`; unknown
   node `Unnamed passive`.
 - Respec (endgame stage only, decision 0115 point 3): head `Respec from
@@ -129,7 +140,7 @@ server/al/theorycraft/kindler.py; pinned by tests/test_kindler_data.py
   melee `One Hand Mace`, `Two Hand Mace`, `One Hand Sword`, `Two Hand
   Sword`, `One Hand Axe`, `Two Hand Axe`, `Dagger`, `Claw`, `Spear`,
   `Flail`, `Warstaff`; ranged `Bow`, `Crossbow`; the bow toggle takes
-  `Bow` only.
+  `Bow` only. A minion template's base is a `Sceptre`.
 - Resolve note for a weapon base the snapshot does not name: `<template
   id>: weapon <base> is not a weapon base in the base_items snapshot; not
   composed`. It shows only in author and test output and never reaches a
@@ -137,6 +148,13 @@ server/al/theorycraft/kindler.py; pinned by tests/test_kindler_data.py
   the engine's result, the plan and the Generate route never carry them.
   tests/test_kindler_data.py (test_weapon_note_never_reaches_a_player)
   pins this.
+- Name on a scored result line (scored_label, KINDLER-TRUTH): the
+  class, the one skill scored, the stage, its level and the gear its
+  numbers assume: `<class> <skill> (<stage>, level <n>, <weapon base>
+  only)` for a template with a checked weapon base, else `(..., no gear)`.
+  When the table no longer has the stage or skill, and for an unscored
+  result, it is the plain template label. After a core
+  start the stored result is named the same way.
 - The validator check() (archetypes.py) writes its problems and notes
   inline. They are for tests and the template package only, because
   check() is never called at run time, so they are not player words and

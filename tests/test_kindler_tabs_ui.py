@@ -327,7 +327,10 @@ async function main() {
       needs_unique: [{ template: "w_a", label: "Axe warrior" }] } }).text,
     K.resultText({ result: { template: "bow_a", scored: true, dps: 10, ehp: 20, partial: false, stale: false } },
       { result: { best: { template: "bow_a", label: "Lightning bow" },
-        needs_unique: [{ template: "w_a", label: "Axe warrior" }, { template: "w_b", label: "Mace warrior" }] } }).text
+        needs_unique: [{ template: "w_a", label: "Axe warrior" }, { template: "w_b", label: "Mace warrior" }] } }).text,
+    // KINDLER-TRUTH: a score from older rules shows no numbers
+    K.resultText({ result: { template: "bow_a", scored: false, outdated: true, dps: null, ehp: null, partial: false, stale: true } },
+      { result: { best: { template: "bow_a", label: "Lightning bow" } } }).text
   ];
 
   // 1. load: Pasted build first, the store's order, New last; Pasted shown
@@ -490,15 +493,19 @@ def test_pure_helpers(run):
     assert run["cleanEmpty"] == ""
     assert run["step"] == ["pasted", "k1", "pasted", "k2", None]
     assert run["leagues"] == [["Standard"], ["Standard"], ["Dawn", "Standard"]]
-    none, nomatch, scored, unscored, plain, held, heldtwo = run["results"]
+    none, nomatch, scored, unscored, plain, held, heldtwo, older = run["results"]
+    assert older == ("Lightning bow: imported or older score. Press Generate for a new "
+                     "one.")
     assert held == ("No build fits these choices. Set one to Not sure and press Generate "
                     "again. Axe warrior needs a unique item, so it was not scored.")
-    assert heldtwo == ("Lightning bow: 10 DPS, 20 EHP. Scored by Path of Building. Axe warrior, "
+    assert heldtwo == ("Lightning bow: 10 DPS, 20 EHP. Path of Building's score, to compare "
+                       "plans. Gear adds more. Axe warrior, "
                        "Mace warrior need a unique item, so they were not scored.")
     assert "unique" not in nomatch and "unique" not in scored
     assert none == "No result yet. Pick what you want, then press Generate."
     assert nomatch.startswith("No build fits these choices.")
-    assert scored.startswith("Lightning bow: 12,346 DPS, 6,789 EHP. Scored by Path of Building.")
+    assert scored.startswith("Lightning bow: 12,346 DPS, 6,789 EHP. Path of Building's score, "
+                             "to compare plans. Gear adds more.")
     assert "Time ran out" in scored
     assert unscored == {"text": "Lightning bow: not scored (calc off). Turn the calc on in "
                         "Settings, Checks.", "stale": True}
@@ -576,7 +583,8 @@ def test_tabs_come_back_and_generate_is_one_click(run):
     g = run["generate"]
     assert g["state"] == "started" and g["gens"] == 1
     assert g["timers"] == [3000, 3000] and g["reads"] == 2
-    assert g["result"] == "Lightning bow: 1,000 DPS, 2,000 EHP. Scored by Path of Building."
+    assert g["result"] == ("Lightning bow: 1,000 DPS, 2,000 EHP. Path of Building's score, "
+                           "to compare plans. Gear adds more.")
     assert g["status"] == ""
     assert g["said"] == ["Kindler 1: result ready."]
     assert g["tabTitle"] == "Kindler 1" and g["headTitle"] == "Kindler 1"

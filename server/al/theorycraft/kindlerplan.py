@@ -53,6 +53,7 @@ the game, the clipboard or the screen, and nothing is fetched.
 import threading
 
 from .. import acts, hotreload
+from ..text import kindler as words
 from . import archetypes, basetypes, delta, kindler
 
 CACHE_MAX = 16
@@ -192,6 +193,9 @@ def focus_weights(calc, xml, base, keys):
 
 # --- the plan --------------------------------------------------------------------
 
+# KINDLER-TRUTH: Ascendancy passives that grant a skill which reserves
+# Spirit, in an amount neither the tree export nor Path of Building gives
+SPIRIT_UNKNOWN = {13174: "Demon Magus"}
 GEM_LEVEL_KEYS = ("gem_level", "gem_level_checked")  # KINDLER-GEM-LEVELS, when authored
 
 
@@ -250,7 +254,12 @@ def build_plan(template, weights=None, fit=None, tree=None, note=""):
     focus_weights() or None (authored focus), `fit(skill, supports)` the
     bridge's support applicability or None, `tree` a TreeData for node
     names or None, `note` the focus word when weights is None."""
-    stages, points = [], 0
+    stages, points, unknown = [], 0, ""
+    weapon = template.get("weapon") or {}
+    # KINDLER-TRUTH: a sceptre is part of the plan (its Spirit holds the
+    # minions); an attack weapon is only what the score assumes
+    sceptre = weapon["name"] if (weapon.get("checked") and weapon.get("item_class")
+                                 == words.SCEPTRE_CLASS) else ""
     for st in template["stages"]:
         skills = []
         for sk in st["skills"]:
@@ -263,10 +272,14 @@ def build_plan(template, weights=None, fit=None, tree=None, note=""):
         points = len(st["passives"]) if kind == archetypes.ENDGAME \
             else points + len(st["passives"])
         asc = st["ascendancy"]
+        for n in asc["nodes"] if asc else ():
+            unknown = SPIRIT_UNKNOWN.get(n, unknown)
         stages.append({
             "id": st["id"], "label": st["label"], "kind": kind,
             "trigger": dict(st["trigger"]),
-            "level": st["level"], "skills": skills,
+            "level": st["level"], "skills": skills, "spirit_weapon": sceptre,
+            "spirit_unknown": unknown,
+            "attributes_short": bool(st.get("attributes_short")),
             "gems": [dict(_gem(g), action=g["action"], trigger=dict(st["trigger"]),
                           **{"for": g["for"]}) for g in st["gems"]],
             "passives": [_node(tree, n) for n in st["passives"]],

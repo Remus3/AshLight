@@ -22,7 +22,9 @@ field can carry an expression. Schema 1:
                "stages": [<stage>, ...], "src", "checked" (YYYY-MM-DD)}
     stage:    {"id", "label", "kind" (optional: "levelling", the default,
                or "endgame"), "trigger", "level" (the character level the
-               stage plans for; its point budget), "bonus_points" (optional,
+               stage plans for; its point budget), "attributes_short" (optional,
+               true when its gems ask for more attributes than the route can
+               give: an estimate, KINDLER-TRUTH), "bonus_points" (optional,
                authored passive points beyond levels, e.g. from quests),
                "skills": [{"name", "sockets", "supports": [names]}],
                "gems": [{"name", "action": pick|swap|drop, "level"
@@ -130,13 +132,14 @@ DEFENCES = ("life", "es", "hybrid")
 ACTIONS = ("pick", "swap", "drop")
 # KINDLER-WEAPON-BASE: the toggles whose skills attack with a weapon, and
 # the base_items item classes that fit each one (repoe-fork class names,
-# server/al/text/kindler.py). Only attack weapon classes are indexed; a
-# caster weapon (wand, staff, sceptre) is no attack template's base.
+# server/al/text/kindler.py). A minion template takes a sceptre, whose
+# Spirit holds its minions; a wand or staff is no template's base.
 ATTACK_TOGGLES = ("melee", "bow")
 MELEE_CLASSES = words.MELEE_CLASSES
 RANGED_CLASSES = words.RANGED_CLASSES
-WEAPON_CLASSES = MELEE_CLASSES + RANGED_CLASSES
-TOGGLE_CLASSES = {"melee": MELEE_CLASSES, "bow": (words.BOW_CLASS,)}
+WEAPON_CLASSES = MELEE_CLASSES + RANGED_CLASSES + (words.SCEPTRE_CLASS,)
+TOGGLE_CLASSES = {"melee": MELEE_CLASSES, "bow": (words.BOW_CLASS,),
+                  "minion": (words.SCEPTRE_CLASS,)}
 TRIGGER_KINDS = ("level", "act", "zone", "area_level")
 LEVELLING, ENDGAME = "levelling", "endgame"
 STAGE_KINDS = (LEVELLING, ENDGAME)
@@ -151,7 +154,7 @@ _TEMPLATE_KEYS = {"id", "label", "class", "ascendancy", "toggles", "defence",
 _CONSTRAINT_KEYS = {"no_uniques"}
 _SLOT_KEYS = {"allows_unique"}
 _STAGE_KEYS = {"id", "label", "kind", "trigger", "level", "bonus_points", "skills",
-               "gems", "gem_levels", "passives", "ascendancy", "focus", "src", "checked"}
+               "attributes_short", "gems", "gem_levels", "passives", "ascendancy", "focus", "src", "checked"}
 _SKILL_KEYS = {"name", "sockets", "supports"}
 _GEM_KEYS = {"name", "action", "level", "for"}
 _ASC_KEYS = {"trial", "nodes"}
@@ -344,6 +347,9 @@ def _stage(st, where, seen):
     bonus = st.get("bonus_points", 0)
     if not _int(bonus, 0, MAX_BONUS_POINTS):
         raise ValueError(f"{where} bonus_points is not 0 to {MAX_BONUS_POINTS}")
+    short = st.get("attributes_short", False)
+    if not isinstance(short, bool):
+        raise ValueError(f"{where} attributes_short is not true or false")
     skills = st.get("skills", [])
     if not (isinstance(skills, list) and len(skills) <= MAX_SKILLS):
         raise ValueError(f"{where} skills is not a list")
@@ -370,6 +376,7 @@ def _stage(st, where, seen):
         seen.add(nid)
     return {"id": st["id"], "label": st["label"], "kind": kind, "trigger": trig,
             "level": st["level"], "bonus_points": bonus, "skills": skills,
+            "attributes_short": short,
             "gems": gems, "gem_levels": gem_levels, "passives": passives,
             "ascendancy": asc,
             "focus": _focus(st.get("focus", {}), where),
@@ -891,8 +898,8 @@ def _route(start, order, new, tree, where, label, problems):
 
 def _check_weapon(t, bases, problems):
     """An attack template names one weapon base; with the base_items index
-    it must be a released weapon base of a class that fits each attack
-    toggle, usable at the first stage's level."""
+    a named base must be a released one of a class that fits each toggle in
+    TOGGLE_CLASSES, usable at the first stage's level."""
     tid, name = t["id"], t.get("weapon")
     attack = [x for x in t["toggles"] if x in ATTACK_TOGGLES]
     if name is None:
@@ -905,7 +912,7 @@ def _check_weapon(t, bases, problems):
     if hit is None:
         problems.append(f"{tid}: weapon {name} is not a weapon base in base_items")
         return
-    for x in attack:
+    for x in (x for x in t["toggles"] if x in TOGGLE_CLASSES):
         if hit["item_class"] not in TOGGLE_CLASSES[x]:
             problems.append(f"{tid}: weapon {name} ({hit['item_class']}) does not "
                             f"fit toggle {x}")

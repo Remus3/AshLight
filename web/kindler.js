@@ -127,7 +127,8 @@
     busy: "Another Kindler tab is generating. Press Generate again when it is done.",
     slow: "Still generating. The result shows here when it is done.",
     stale: "Your choices changed. Press Generate to update.",
-    partial: " Time ran out, so this is the best of the builds scored so far."
+    older: "imported or older score. Press Generate for a new one.",
+    partial: " Time ran out: not all scored."
   };
 
   /* ACTIVE-BUILD-PICK (decision 0096): the build Play uses, per
@@ -180,6 +181,8 @@
     noPassives: "No passives added at this stage.",
     noFocus: "No item focus for this stage.",
     noApply: "not used by this skill",
+    attributes: "Gem attribute needs are not checked. Attribute passives can help.",
+    attributesShort: "These gems may need more attributes than this plan gives.",
     applyCredit: "Path of Building says which links a skill uses.",
     failed: "Can't read the plan right now. AshLight tries again when something changes."
   };
@@ -236,6 +239,9 @@
     return (r < 0 ? "-" : "") + String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }
 
+  /* A score above 0 never reads as 0. */
+  function dpsText(n) { return n > 0 && n < 1 ? "under 1" : num(n); }
+
   /* The card's result line: tab (a view tab) and read (the last
      /api/kindler-generate read answer for it, or null). {text, stale}. */
   /* KINDLER-NO-UNIQUES (decision 0115 point 6): the builds left out for a
@@ -264,9 +270,11 @@
     var best = doc && doc.best && doc.best.template === r.template ? doc.best : null;
     var label = best && typeof best.label === "string" && best.label ? best.label : r.template;
     var text;
+    // KINDLER-TRUTH: a score from older scoring rules shows no numbers
+    if (r.outdated === true) { return { text: label + ": " + WORDS.older, stale: false }; }
     if (r.scored && num(r.dps) !== null && num(r.ehp) !== null) {
-      text = label + ": " + num(r.dps) + " DPS, " + num(r.ehp) +
-        " EHP. Scored by Path of Building.";
+      text = label + ": " + dpsText(r.dps) + " DPS, " + num(r.ehp) +
+        " EHP. Path of Building's score, to compare plans. Gear adds more.";
     } else {
       var why = doc && Object.prototype.hasOwnProperty.call(NOTES, doc.note)
         ? NOTES[doc.note] : "not scored";
@@ -325,6 +333,8 @@
       return {
         id: str(st.id), label: str(st.label) || "Stage", trigger: obj(st.trigger) || {},
         level: int(st.level),
+        spiritWeapon: str(st.spirit_weapon), spiritUnknown: str(st.spirit_unknown),
+        attributesShort: st.attributes_short === true,
         skills: arr(st.skills).map(function (sk) {
           var g = gemOf(sk);
           g.supports = arr(sk && sk.supports).map(function (x) {
@@ -379,13 +389,35 @@
      else AshLight's planned level (decision 0081 point 16); the gem's
      button carries its authored gem level (KINDLER-GEM-LEVELS). */
   function gemStep(g) {
-    var lvl = g.level === null ? "" : (g.checked ? ", usable from level " : ", planned for level ") + g.level;
+    var lvl = g.level === null ? "" : (g.checked ? ", from Lv " : ", planned for Lv ") + g.level;
     var gem = gemItem(g.name, g.gemLevel);
     if (g.action === "swap" && g.forName) {
       return [{ text: "Swap " }, { item: g.forName }, { text: " for " }, gem, { text: lvl }];
     }
     if (g.action === "drop") { return [{ text: "Drop " }, gem]; }
     return [{ text: "Pick up " }, gem, { text: lvl }];
+  }
+
+  /* KINDLER-TRUTH: the sceptre a minion plan needs ("" for the others). */
+  function weaponLine(st) {
+    return st.spiritWeapon ? "Hold a " + st.spiritWeapon + ". Its Spirit is for your minions." : "";
+  }
+
+  /* KINDLER-TRUTH: a granted skill whose Spirit cost no source gives. */
+  function spiritLine(st) {
+    return st.spiritUnknown ? st.spiritUnknown + " may need Spirit too. Its cost is not counted." : "";
+  }
+
+  /* The muted line under a plan page. */
+  function creditText(page, st, focus) {
+    if (page === "items") { return FOCUS_WORDS[focus] || ""; }
+    if (page === "passives") { return PLAN_WORDS.attributes; }
+    if (page !== "skills") { return ""; }
+    var unused = st.skills.some(function (sk) {
+      return sk.supports.some(function (x) { return x.applies === false; });
+    });
+    return [st.attributesShort ? PLAN_WORDS.attributesShort : "",
+            unused ? PLAN_WORDS.applyCredit : ""].filter(Boolean).join(" ");
   }
 
   /* The three values the follow resolver reads from a snapshot, or null. */
@@ -1088,18 +1120,19 @@
   }
 
   /* A page body is a list of rows ({head}, {para}, {li, list, cls, rows});
-     parts() cuts it into card parts of at most PART_ROWS rows, so a page
+     parts() cuts it into card parts of at most PART_ROWS (or `room`) rows, so a page
      never grows or clips its card (design A); a heading never ends a part,
      and a list cut in two goes on numbered from where it stopped. */
   function head(text) { return { head: text, rows: 1 }; }
   function para(text, cls) { return { para: text, cls: cls || "row-body", rows: 1 }; }
 
-  function parts(rows) {
+  function parts(rows, room) {
+    var max = room || PART_ROWS;
     var out = [[]], used = 0;
     rows.forEach(function (r, i) {
       var last = out[out.length - 1];
       var need = r.rows + (r.head && rows[i + 1] ? rows[i + 1].rows : 0);
-      if (last.length && used + need > PART_ROWS) { out.push([]); used = 0; last = out[out.length - 1]; }
+      if (last.length && used + need > max) { out.push([]); used = 0; last = out[out.length - 1]; }
       last.push(r);
       used += r.rows;
     });
@@ -1152,6 +1185,10 @@
       }
       rows.push({ li: li, list: "ul", cls: "kindler-list", rows: sk.supports.length > 2 ? 2 : 1 });
     });
+    if (weaponLine(st)) { rows.push(para(weaponLine(st), "row-meta")); }
+    if (spiritLine(st)) { // two rows in the narrowest card
+      rows.push({ para: spiritLine(st), cls: "row-meta", rows: 2 });
+    }
     rows.push(head("Gem changes"));
     if (!st.gems.length) { rows.push(para(PLAN_WORDS.noGems, "row-meta muted")); }
     var sups = {};
@@ -1288,11 +1325,7 @@
       b.setAttribute("tabindex", p[0] === s.page ? "0" : "-1");
     });
     var credit = $("kindler-plan-credit");
-    var unused = st.skills.some(function (sk) {
-      return sk.supports.some(function (x) { return x.applies === false; });
-    });
-    var said = s.page === "items" ? FOCUS_WORDS[pv.focus] || ""
-      : s.page === "skills" && unused ? PLAN_WORDS.applyCredit : "";
+    var said = creditText(s.page, st, pv.focus);
     if (credit) { credit.hidden = !said; setText(credit, said); }
     var where = tab.id + "|" + i + "|" + s.page;
     if (s.partAt !== where) { s.partAt = where; s.part = 0; }
@@ -1302,7 +1335,9 @@
     s.bodyKey = key;
     while (body.firstChild) { body.removeChild(body.firstChild); }
     var cut = parts(s.page === "passives" ? bodyPassives(s, st)
-      : s.page === "items" ? bodyItems(s, st) : bodySkills(s, st));
+      : s.page === "items" ? bodyItems(s, st) : bodySkills(s, st),
+      // the attribute note under these pages takes one row
+      s.page === "passives" || (s.page === "skills" && st.attributesShort) ? PART_ROWS - 1 : PART_ROWS);
     s.parts = cut.length;
     s.part = Math.max(0, Math.min(s.part, cut.length - 1));
     paintRows(s, body, cut[s.part]);
@@ -1595,7 +1630,7 @@
     setField: function (f) { return setField(S, f); },
     generate: function () { return generate(S); },
     PLAN_PAGES: PLAN_PAGES, FOCUS_WORDS: FOCUS_WORDS, PLAN_WORDS: PLAN_WORDS,
-    planView: planView, triggerText: triggerText, gemStep: gemStep, ordinal: ordinal,
+    planView: planView, triggerText: triggerText, gemStep: gemStep, weaponLine: weaponLine, spiritLine: spiritLine, dpsText: dpsText, creditText: creditText, ordinal: ordinal,
     hereOf: hereOf,
     follow: function (snap) { if (S) { followPlay(S, snap); } },
     useSource: function (snap) { if (S) { useSource(S, snap); } },

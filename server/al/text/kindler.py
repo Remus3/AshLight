@@ -6,7 +6,8 @@ template loader (server/al/theorycraft/archetypes.py) and the engine
 (server/al/theorycraft/kindler.py) watch, the weapon kinds an attack
 template's base may be (the item class names of the repoe-fork base_items
 snapshot, word for word, so a base matches its snapshot entry), and the
-note resolve() gives for a weapon base the snapshot does not name. The
+note resolve() gives for a weapon base the snapshot does not name, and the
+stage and gear a scored result's name states (scored_label, KINDLER-TRUTH). The other
 card and plan words stay in web/kindler.js. Both modules import these
 names. Templates: docs/design/copy/kindler.md (Server words);
 tests/test_kindler_data.py (test_server_words_are_pinned_exactly) pins
@@ -32,6 +33,8 @@ MELEE_CLASSES = ("One Hand Mace", "Two Hand Mace", "One Hand Sword",
                  "Claw", "Spear", "Flail", "Warstaff")
 RANGED_CLASSES = ("Bow", "Crossbow")
 BOW_CLASS = "Bow"
+# A minion template's base: a sceptre, whose Spirit holds its minions
+SCEPTRE_CLASS = "Sceptre"
 
 
 def weapon_unknown(where, name):
@@ -41,3 +44,11 @@ def weapon_unknown(where, name):
     answer."""
     return (f"{where}: weapon {name} is not a weapon base in the "
             f"base_items snapshot; not composed")
+
+
+def scored_label(cls, skill, stage, level, weapon):
+    """The name on a scored result line: the class and the one skill
+    scored, then the stage, its level and the gear Path of Building's
+    numbers assume (a plain weapon base, or None)."""
+    gear = f"{weapon} only" if weapon else "no gear"
+    return f"{cls} {skill} ({stage}, level {level}, {gear})"

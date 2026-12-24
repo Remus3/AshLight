@@ -377,6 +377,33 @@ def test_every_stage_adds_passives_within_budget(table):
             assert total <= archetypes.point_budget(st["level"], st["bonus_points"])
 
 
+def test_no_attribute_point_delays_a_notable_that_does_not_need_it(table, tree):
+    """KINDLER-TRUTH: the plan names what each point is for, so inside a
+    levelling stage an Attribute node with a notable still to come is the
+    step right before a node it links to, never a detour."""
+    raw = json.loads(Path(treedata.default_path()).read_bytes())["nodes"]
+    for t in table["templates"]:
+        for st in _levelling(t):
+            ids = st["passives"]
+            last = max((i for i, n in enumerate(ids) if raw[str(n)].get("isNotable")),
+                       default=-1)
+            for i, n in enumerate(ids[:max(last, 0)]):
+                if raw[str(n)]["name"] == "Attribute":
+                    assert ids[i + 1] in tree.adj[n], (t["id"], st["id"], n)
+
+
+def test_every_levelling_attribute_point_leads_to_a_later_node(table, tree):
+    """KINDLER-TRUTH: an Attribute node is a path step: a node taken after
+    it links to it. One that leads nowhere would be a point with no use the
+    plan can name (attribute needs are not checked)."""
+    raw = json.loads(Path(treedata.default_path()).read_bytes())["nodes"]
+    for t in table["templates"]:
+        ids = [n for st in _levelling(t) for n in st["passives"]]
+        ends = [n for i, n in enumerate(ids) if raw[str(n)]["name"] == "Attribute"
+                and not set(ids[i + 1:]) & set(tree.adj[n])]
+        assert ends == [], t["id"]
+
+
 def test_no_bonus_points_are_claimed(table):
     """Quest passive points are left out (no permitted source names them)."""
     for t in table["templates"]:
@@ -477,7 +504,7 @@ def test_gem_names_are_released_gems_in_base_items(table):
 def test_attack_templates_name_one_weapon_base(table):
     for t in table["templates"]:
         attack = set(t["toggles"]) & set(archetypes.ATTACK_TOGGLES)
-        if attack:
+        if attack or "minion" in t["toggles"]:  # a sceptre: its Spirit holds the minions
             assert t["weapon"], t["id"]
         else:
             assert t["weapon"] is None, t["id"]
@@ -494,7 +521,7 @@ def test_weapon_bases_are_released_bases_that_fit_in_base_items(table):
             continue
         entry = released.get(t["weapon"])
         assert entry is not None, f"{t['id']}: {t['weapon']}"
-        for x in set(t["toggles"]) & set(archetypes.ATTACK_TOGGLES):
+        for x in set(t["toggles"]) & set(archetypes.TOGGLE_CLASSES):
             assert entry["item_class"] in archetypes.TOGGLE_CLASSES[x], t["id"]
         assert entry["requirements"]["level"] <= t["stages"][0]["level"], t["id"]
     bases = archetypes.load_bases(_cache("base_items.json"))

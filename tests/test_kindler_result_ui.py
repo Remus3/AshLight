@@ -290,6 +290,13 @@ async function main() {
   fire($(doc, "kindler-stage-prev"), "click");
   fire($(doc, "kindler-stage-prev"), "click");
   out.prev = stageView(doc);
+  // KINDLER-TRUTH: the sceptre row and the attribute line where the gems are named
+  const witch = K.planView({ plan: Object.assign({}, FX.plan, { stages: FX.plan.stages.map((st) =>
+    Object.assign({}, st, { spirit_weapon: "Bone Sceptre", spirit_unknown: "Demon Magus", attributes_short: true })) }), focus: "calc_off", current: null });
+  out.witch = { weapon: witch.stages[0].spiritWeapon, short: witch.stages[0].attributesShort,
+    said: K.creditText("skills", witch.stages[1], "calc_off"), line: K.weaponLine(witch.stages[0]),
+    none: K.weaponLine({ spiritWeapon: "" }) + K.spiritLine({ spiritUnknown: "" }),
+    unknown: K.spiritLine(witch.stages[0]), dps: [0, 0.36, 0.99, 1, 1234.5].map(K.dpsText) };
 
   // 4. the guidance moves: the plan is read again and the stage follows by itself
   core.here = FX.here2;
@@ -306,6 +313,8 @@ async function main() {
   out.passives = { prevented: !!kev.prevented, focus: doc.activeElement && doc.activeElement.getAttribute("id"),
     body: bodyView(doc), creditHidden: $(doc, "kindler-plan-credit").hidden };
   K.stage(1);
+  out.ascFirst = bodyView(doc).heads;
+  K.part(1);
   out.asc = bodyView(doc);
   K.planPage("skills");
 
@@ -399,7 +408,8 @@ async function main() {
     fire(pn, "click");
   }
   out.parts = { seen: seen, focus: doc.activeElement === pn, cut: K.parts([{ head: "A", rows: 1 },
-    { para: "x", rows: 9 }, { head: "B", rows: 1 }, { li: 1, rows: 1 }]).map((p) => p.length) };
+    { para: "x", rows: 9 }, { head: "B", rows: 1 }, { li: 1, rows: 1 }]).map((p) => p.length),
+    room: K.parts([{ para: "x", rows: 9 }, { li: 1, rows: 1 }], 9).length };
   // 12. the endgame stage shows the respec advice from the levelling spec
   const nd = (id, name) => ({ id: id, name: name });
   const eg = { template: "eg", label: "Eg", stages: [{ id: "end", label: "Endgame", kind: "endgame",
@@ -467,9 +477,9 @@ def test_plan_view_checks_every_field_and_drops_weights(run, fx):
     # KINDLER-GEM-LEVELS: the authored gem level rides on the gem's part
     assert levelled == [{"text": "Pick up "}, {"item": "Arc", "level": 7}, {"text": ""}]
     assert p["gemLevels"] == [[9, [1, None], None]]
-    assert pick == [{"text": "Pick up "}, {"item": "Spark"}, {"text": ", usable from level 3"}]
+    assert pick == [{"text": "Pick up "}, {"item": "Spark"}, {"text": ", from Lv 3"}]
     assert swap == [{"text": "Swap "}, {"item": "Spark"}, {"text": " for "}, {"item": "Arc"},
-                    {"text": ", planned for level 8"}]
+                    {"text": ", planned for Lv 8"}]
     assert drop == [{"text": "Drop "}, {"item": "Arc"}]
     assert bare == [{"text": "Pick up "}, {"item": "Arc"}, {"text": ""}]
     assert p["ordinals"] == ["first", "second", "", "", ""]
@@ -550,7 +560,7 @@ def test_item_focus_and_passive_pages(run, fx):
     assert it["creditHidden"] is False
     ps = run["passives"]
     assert ps["prevented"] is True and ps["focus"] == "kindler-page-passives"
-    assert ps["creditHidden"] is True
+    assert ps["creditHidden"] is False  # attribute needs are not checked
     st = fx["plan"]["stages"][at]
     assert ps["body"]["text"].startswith("%d passives to take, in this order. %d of %d points planned so far."
                                          % (len(st["passives"]), st["points"], st["budget"]))
@@ -558,7 +568,9 @@ def test_item_focus_and_passive_pages(run, fx):
     nxt = fx["plan"]["stages"][at + 1]
     nth = ["first", "second", "third", "fourth"][nxt["ascendancy"]["trial"] - 1]
     assert "After your %s Ascendancy trial:" % nth in run["asc"]["text"]
-    assert run["asc"]["heads"] == ["Ascendancy"]
+    # the heading, its trial line and its passives share the second part
+    assert run["ascFirst"] == [] and run["asc"]["heads"] == ["Ascendancy"]
+    assert run["asc"]["lists"] == [len(nxt["ascendancy"]["nodes"])]
     # no score digits anywhere: names and plan counts only, never DPS / EHP
     assert "DPS" not in run["asc"]["text"] and "EHP" not in it["body"]["text"]
 
@@ -624,3 +636,14 @@ def test_a_long_stage_pages_in_card_parts(run):
     assert run["parts"]["focus"] is True
     # the cut keeps a heading with the row after it
     assert run["parts"]["cut"] == [2, 2]
+    assert run["parts"]["room"] == 2  # one row kept for the note under the page
+
+
+def test_the_skills_page_names_the_sceptre_and_the_attribute_gap(run):
+    w = run["witch"]
+    assert w["weapon"] == "Bone Sceptre" and w["short"] is True
+    assert w["line"] == "Hold a Bone Sceptre. Its Spirit is for your minions."
+    assert w["none"] == ""
+    assert w["unknown"] == "Demon Magus may need Spirit too. Its cost is not counted."
+    assert w["dps"] == ["0", "under 1", "under 1", "1", "1,235"]
+    assert w["said"].startswith("These gems may need more attributes than this plan gives.")

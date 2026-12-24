@@ -585,6 +585,11 @@ def test_server_words_are_pinned_exactly():
     assert words.weapon_unknown("t1", "Glass Mallet") == (
         "t1: weapon Glass Mallet is not a weapon base in the base_items snapshot; "
         "not composed")
+    # KINDLER-TRUTH: the stage and gear of a scored result's numbers
+    assert words.scored_label("Warrior", "Slam", "Act 1", 15, "Wooden Club") == (
+        "Warrior Slam (Act 1, level 15, Wooden Club only)")
+    assert words.scored_label("Witch", "Spark", "Act 2", 31, None) == (
+        "Witch Spark (Act 2, level 31, no gear)")
     assert ar.MELEE_CLASSES is words.MELEE_CLASSES
     assert ar.TOGGLE_CLASSES["bow"] == (words.BOW_CLASS,)
     sheet = (ROOT / "docs" / "design" / "copy" / "kindler.md").read_text(encoding="ascii")

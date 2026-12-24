@@ -16,16 +16,20 @@ one tab of the Kindler store (theorycraft.genstore). The engine:
    (most first), then template id. Each template gives one variant per
    skill of its scored stage (variant i = skill i is the main skill), in
    authored order. At most MAX_CANDIDATES in all.
-2. The scored stage is the level band's: the last stage whose plan level
-   is at or under the band's top (the first stage when none is); with no
-   known character level the band is BAND_ALL and the last stage is scored
-   (the template's endgame stage when it has one, decision 0115).
+2. The scored stage is the one the plan page and Play show
+   (kindlerplan.current_stage: the player's place, else the first stage
+   that ends at or above the level); with neither known the last stage (the template's endgame stage when it has one, decision 0115).
 3. Composes each candidate as PoB XML (compose_xml): the class and the
    ascendancy by the cached GGG tree export's own class index and
    ascendancy id (never guessed; no export means nothing is composed), the
    stage's plan level, the passive prefix and ascendancy nodes of every
-   stage up to it, the stage's skills with their supports by gem name, gem
-   level FULL_GEM_LEVEL (PoB clamps to the gem's own range) and quality 0.
+   stage up to it on PoB's tree TREE_VERSION, the stage's skills with their
+   supports by gem name at quality 0, and a Config set. KINDLER-TRUTH
+   (decision 0081 amendment 2026-12-23): each gem has the gem level the
+   stage authors (gem_levels), else the highest one a character of the
+   stage's level can use (gem_level_at); the Config holds PoB's own
+   elemental resistance penalty of the stage's act and ticks only the
+   quest rewards of areas up to the stage's level (config_inputs).
    The one item composed is the template's authored weapon base
    (KINDLER-WEAPON-BASE), a plain normal item in WEAPON_SLOT, and only when
    the cached base_items snapshot names it as a weapon base (checked by
@@ -45,7 +49,7 @@ one tab of the Kindler store (theorycraft.genstore). The engine:
    of decision 0024); ties by template id ascending, then variant index
    ascending. No random source; the clock decides only the budget cut.
 6. Keys the result by sha256 of (class, toggle values, archetypes.json
-   sha256, PoB pin, tree export version, level band). A final result is
+   sha256, PoB pin, tree export version, scored stages). A final result is
    kept in memory per key (CACHE_MAX keys), so a repeat Generate on the
    same inputs answers the same bytes without a calc.
 
@@ -73,7 +77,32 @@ from . import archetypes, delta, genstore, pobtext, treedata
 MAX_CANDIDATES = genstore.MAX_CANDIDATES  # decision 0081 point 3
 BUDGET_S = 60.0
 CACHE_MAX = 16
-FULL_GEM_LEVEL = 20
+# KINDLER-TRUTH (decision 0081 amendment 2026-12-23). Every value here is
+# checked against the pinned PoB checkout by tests/test_kindler_truth.py.
+# The tree the authored routes (archetypes.json) and the cached export are
+# on. PoB loads its oldest tree, 0_1, for a Spec without a treeVersion.
+TREE_VERSION = "1_0"
+# The character level a skill gem of level 1, 2, ... 20 needs: PoB's
+# levelRequirement (src/Data/Skills), one progression for the plan's gems.
+GEM_LEVEL_NEEDS = (0, 3, 6, 10, 14, 18, 22, 26, 31, 36,
+                   41, 46, 52, 58, 64, 66, 72, 78, 84, 90)
+# The first area level of acts 1 to 6 and of the endgame (snapshot:
+# world_areas), and PoB's "Elemental Resistance penalty" for each.
+ACT_STARTS = (1, 16, 33, 46, 54, 61, 65)
+ACT_PENALTIES = (0, -10, -20, -30, -40, -50, -60)
+# PoB's quest reward check boxes, on by default: (Config name, area level).
+# Its reward lists with a choice default to nothing and are left alone.
+QUEST_REWARDS = (
+    ("questAct 1ClearfellBeira", 2),
+    ("questAct 1FreythornKing In The Mists", 11),
+    ("questAct 1Ogham ManorCandlemass", 15),
+    ("questAct 2Spires of DesharSisters of Garukhan Shrine", 30),
+    ("questAct 3Azak BogIgnagduk", 36),
+    ("questAct 3Jiquani's MachinariumBlackjaw", 37),
+    ("questAct 4Eye of HinekoraSilent Hall", 51),
+    ("questInterlude 2Khari CrossingMolten Shrine", 61),
+    ("questInterlude 3Kriar VillageLythara", 61),
+)
 BAND_SIZE = 10
 BAND_ALL = "all"
 DEFENCE = {"life": "life", "energy_shield": "es", "hybrid": "hybrid"}
@@ -194,14 +223,11 @@ def level_band(level):
     return f"{lo}-{lo + BAND_SIZE - 1}"
 
 
-def band_top(band):
-    return None if band == BAND_ALL else int(band.split("-")[1])
-
-
-def result_key(cls, toggles, table_sha, pin, tree_version, band):
-    """sha256 of the six inputs (decision 0081 point 12), canonical JSON."""
+def result_key(cls, toggles, table_sha, pin, tree_version, place):
+    """sha256 of the six inputs (decision 0081 point 12; `place` is spot(),
+    the scored stages), canonical JSON."""
     doc = [cls or "", {k: toggles.get(k, genstore.UNSURE) for k in genstore.TOGGLE_KEYS},
-           table_sha or "", pin or "", tree_version or "", band]
+           table_sha or "", pin or "", tree_version or "", place]
     raw = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(raw.encode("ascii")).hexdigest()
 
@@ -266,26 +292,26 @@ def _with_held(doc, templates, cls, toggles):
     return doc
 
 
-def stage_index(template, band):
-    """The scored stage: the last one whose plan level is at or under the
-    band's top, else the first; the last stage for BAND_ALL."""
-    top = band_top(band)
-    stages = template["stages"]
-    if top is None:
-        return len(stages) - 1
-    pick = 0
-    for i, st in enumerate(stages):
-        if st["level"] <= top:
-            pick = i
-    return pick
+def stage_index(template, here):
+    """The scored stage: the one the plan page and Play show for `here`
+    (kindlerplan.current_stage: the place first, else the first stage that
+    ends at or above the level); the last stage when nothing is known."""
+    from . import kindlerplan  # it imports this module
+    cur = kindlerplan.current_stage(template, here)
+    return cur["stage"] if cur is not None else len(template["stages"]) - 1
 
 
-def candidates(templates, cls, toggles, band, limit=MAX_CANDIDATES):
+def spot(templates, here):
+    """The scored stage of every template, the place part of result_key."""
+    return ",".join(f"{t['id']}:{stage_index(t, here)}" for t in templates)
+
+
+def candidates(templates, cls, toggles, here, limit=MAX_CANDIDATES):
     """[{"template", "variant", "stage", "skill"}] in candidate order, at
     most `limit`. Variant i scores skill i of the stage as the main skill."""
     out = []
     for _n, t in ordered_templates(templates, cls, toggles):
-        si = stage_index(t, band)
+        si = stage_index(t, here)
         skills = t["stages"][si]["skills"]
         for vi, sk in enumerate(skills or [None]):
             if len(out) >= limit:
@@ -319,11 +345,46 @@ def tree_ids(tree, template):
     return idx, asc_id
 
 
-def _gem(name, skill_id=None):
-    """One Gem line by name; with a checked skill id (KINDLER-GEM-VARIANT)
-    PoB loads that exact variant (its own skillId attribute)."""
+def gem_level_at(level):
+    """The highest skill gem level a character of `level` can use
+    (GEM_LEVEL_NEEDS), at least 1."""
+    return max(1, sum(1 for need in GEM_LEVEL_NEEDS if need <= level))
+
+
+def stage_act(stage):
+    """1 to 6 for the campaign acts, 7 for the endgame: the act of an act
+    stage's trigger, else the act whose areas hold the stage's level."""
+    trig = stage["trigger"]
+    if trig["kind"] == "act":
+        return min(trig["act"], len(ACT_STARTS))
+    return max(1, sum(1 for start in ACT_STARTS if start <= stage["level"]))
+
+
+def config_inputs(stage):
+    """[(PoB Config name, value)] of a stage: the resistance penalty of its
+    act, and each check-box quest reward on or off. A reward counts from
+    the stage whose level reaches its area's; a one-zone stage has none."""
+    top = 0 if stage["trigger"]["kind"] == "zone" else stage["level"]
+    return [("resistancePenalty", ACT_PENALTIES[stage_act(stage) - 1])] + [
+        (name, area_level <= top) for name, area_level in QUEST_REWARDS]
+
+
+def _config(stage):
+    lines = ['\t<Config activeConfigSet="1">', '\t\t<ConfigSet id="1" title="Default">']
+    for name, value in config_inputs(stage):
+        kind, text = ("boolean", str(value).lower()) if isinstance(value, bool) \
+            else ("number", str(value))
+        lines.append(f'\t\t\t<Input name={quoteattr(name)} {kind}="{text}"/>')
+    return lines + ["\t\t</ConfigSet>", "\t</Config>"]
+
+
+def _gem(gem, level, skill_id=None):
+    """One Gem line by name at `gem`'s authored gem level, else `level`;
+    with a checked skill id (KINDLER-GEM-VARIANT) PoB loads that exact
+    variant (its own skillId attribute)."""
     sid = f" skillId={quoteattr(skill_id)}" if skill_id else ""
-    return (f'\t\t\t\t<Gem nameSpec={quoteattr(name)}{sid} level="{FULL_GEM_LEVEL}" '
+    return (f'\t\t\t\t<Gem nameSpec={quoteattr(gem["name"])}{sid} '
+            f'level="{gem.get("gem_level") or level}" '
             f'quality="0" enabled="true" count="1"/>')
 
 
@@ -350,7 +411,7 @@ def compose_xml(template, stage, variant, ids):
     """PoB XML of one candidate: `stage` is the stage index, `variant` the
     main skill index, `ids` tree_ids(). Passives and ascendancy nodes of
     every stage up to `stage`, in authored order; the template's checked
-    weapon base in WEAPON_SLOT. An endgame stage (KINDLER-ENDGAME-STAGE,
+    weapon base in WEAPON_SLOT; the stage's Config (config_inputs). An endgame stage (KINDLER-ENDGAME-STAGE,
     decision 0115 point 1) is a whole own tree: only its own passives and
     ascendancy nodes."""
     class_idx, asc_id = ids
@@ -370,14 +431,14 @@ def compose_xml(template, stage, variant, ids):
         full = "true" if i == variant else "false"
         lines.append(f'\t\t\t<Skill enabled="true" includeInFullDPS="{full}" '
                      'mainActiveSkill="1" mainActiveSkillCalcs="1" label="">')
-        lines.append(_gem(sk["gem"]["name"], sk["gem"].get("skill_id")))
-        lines.extend(_gem(s["name"]) for s in sk["supports"])
+        lines.append(_gem(sk["gem"], gem_level_at(st["level"]), sk["gem"].get("skill_id")))
+        lines.extend(_gem(s, 1) for s in sk["supports"])  # a support has one level
         lines.append("\t\t\t</Skill>")
     lines += ["\t\t</SkillSet>", "\t</Skills>", '\t<Tree activeSpec="1">',
-              f'\t\t<Spec classInternalId="{class_idx}" '
+              f'\t\t<Spec treeVersion="{TREE_VERSION}" classInternalId="{class_idx}" '
               f'ascendancyInternalId={quoteattr(asc_id)} secondaryAscendClassId="0" '
               f'masteryEffects="" nodes="{",".join(str(n) for n in nodes)}"/>',
-              "\t</Tree>"] + _items(template) + ["</PathOfBuilding2>", ""]
+              "\t</Tree>"] + _items(template) + _config(st) + ["</PathOfBuilding2>", ""]
     return "\n".join(lines)
 
 
@@ -419,24 +480,40 @@ def rank(scored):
     return out
 
 
+def scored_label(template, stage_id, variant):
+    """words.scored_label of a scored row: the skill `variant` of the stage,
+    the checked weapon base alone or no gear. The template's plain label
+    when the stage or skill left the table."""
+    st = next((x for x in template["stages"] if x["id"] == stage_id), None)
+    if st is None or not 0 <= variant < len(st["skills"]):
+        return template["label"]
+    weapon = template.get("weapon")
+    checked = isinstance(weapon, dict) and weapon.get("checked")
+    return words.scored_label(template["class"], st["skills"][variant]["gem"]["name"],
+                              st["label"], st["level"],
+                              weapon["name"] if checked else None)
+
+
 def _entry(cand, numbers=None):
     t = cand["template"]
     row = {"template": t["id"], "label": t["label"], "variant": cand["variant"],
            "skill": cand["skill"], "stage": t["stages"][cand["stage"]]["id"]}
     if numbers is not None:
+        row["label"] = scored_label(t, row["stage"], row["variant"])
         row.update(dps=_num(numbers["dps"]), ehp=_num(numbers["ehp"]))
     return row
 
 
-def unscored(templates, cls, toggles, key, band, word):
+def unscored(templates, cls, toggles, key, here, word):
     """The calc-off result: the top template by toggle match, then id; no
     number (decision 0081 points 5 and 12)."""
+    band = level_band(here.get("level"))
     order = ordered_templates(templates, cls, toggles)
     if not order:
         return {"key": key, "band": band, "scored": False, "partial": False,
                 "candidates": [], "best": None, "note": NO_MATCH}
     t = order[0][1]
-    si = stage_index(t, band)
+    si = stage_index(t, here)
     skills = t["stages"][si]["skills"]
     row = _entry({"template": t, "variant": 0, "stage": si,
                   "skill": skills[0]["gem"]["name"] if skills else None})
@@ -445,28 +522,28 @@ def unscored(templates, cls, toggles, key, band, word):
 
 
 def generate(inputs, tab, level, calc, clock=time.monotonic, budget_s=BUDGET_S,
-             limit=MAX_CANDIDATES):
+             limit=MAX_CANDIDATES, here=None):
     """The result document of one Generate for `tab` (a genstore tab) at
-    character `level`. `calc` is the calc callable or None (calc off)."""
+    character `level`; `here` (kindlerplan.here_of) adds the place. `calc` is the calc callable or None (calc off)."""
     cls = tab.get("class") or ""
     toggles = dict(genstore.default_toggles(), **(tab.get("toggles") or {}))
-    band = level_band(level)
-    key = result_key(cls, toggles, inputs["table_sha"], inputs["pin"],
-                     inputs["tree_version"], band)
+    here = here if here is not None else {"level": level}
     templates = inputs["view"]["templates"]
-    return _with_held(_generate(templates, cls, toggles, key, band, inputs, calc,
+    key = result_key(cls, toggles, inputs["table_sha"], inputs["pin"],
+                     inputs["tree_version"], spot(templates, here))
+    return _with_held(_generate(templates, cls, toggles, key, here, inputs, calc,
                                 clock, budget_s, limit), templates, cls, toggles)
 
 
-def _generate(templates, cls, toggles, key, band, inputs, calc, clock, budget_s, limit):
+def _generate(templates, cls, toggles, key, here, inputs, calc, clock, budget_s, limit):
     if calc is None:
-        return unscored(templates, cls, toggles, key, band, CALC_OFF)
+        return unscored(templates, cls, toggles, key, here, CALC_OFF)
     tree = inputs["tree"]
     if tree is None:
-        return unscored(templates, cls, toggles, key, band, NO_TREE)
-    cands = candidates(templates, cls, toggles, band, limit)
+        return unscored(templates, cls, toggles, key, here, NO_TREE)
+    cands = candidates(templates, cls, toggles, here, limit)
     if not cands:
-        return unscored(templates, cls, toggles, key, band, NO_MATCH)
+        return unscored(templates, cls, toggles, key, here, NO_MATCH)
     deadline = clock() + budget_s
     scored, partial, failed = [], False, 0
     for cand in cands:
@@ -482,11 +559,11 @@ def _generate(templates, cls, toggles, key, band, inputs, calc, clock, budget_s,
             continue
         scored.append(dict(_entry(cand, numbers)))
     if not scored:
-        doc = unscored(templates, cls, toggles, key, band, NO_SCORE)
+        doc = unscored(templates, cls, toggles, key, here, NO_SCORE)
         doc["partial"] = partial
         return doc
     ranked = rank(scored)
-    return {"key": key, "band": band, "scored": True, "partial": partial,
+    return {"key": key, "band": level_band(here.get("level")), "scored": True, "partial": partial,
             "candidates": ranked, "best": ranked[0], "failed": failed,
             "note": "partial" if partial else ""}
 
@@ -507,7 +584,8 @@ def summary(doc, at):
     out = {"template": best["template"], "at": int(at),
            "dps": best.get("dps") if scored else None,
            "ehp": best.get("ehp") if scored else None,
-           "partial": bool(doc.get("partial")), "scored": scored, "key": doc["key"]}
+           "partial": bool(doc.get("partial")), "scored": scored, "key": doc["key"],
+           "rules": genstore.SCORE_RULES}
     # decision 0096: the best row's stage and variant, so a restart can
     # restore the plan from the summary (from_summary) with no Generate
     if isinstance(best.get("stage"), str):
@@ -531,7 +609,11 @@ def from_summary(summ, templates):
     stage = summ.get("stage")
     if not any(st["id"] == stage for st in t["stages"]):
         stage = t["stages"][-1]["id"] if t["stages"] else None
-    row = {"template": t["id"], "label": t["label"], "variant": summ.get("variant") or 0,
+    summ = genstore.shown_result(summ)  # older scoring rules: no scored name
+    variant = summ.get("variant") or 0
+    label = (scored_label(t, summ.get("stage"), variant) if summ.get("scored")
+             else t["label"])
+    row = {"template": t["id"], "label": label, "variant": variant,
            "skill": None, "stage": stage}
     return {"key": summ.get("key") or "", "band": None, "scored": bool(summ.get("scored")),
             "partial": bool(summ.get("partial")), "candidates": [row], "best": row,
@@ -542,14 +624,16 @@ def from_summary(summ, templates):
 
 class Engine:
     """One Generate at a time on its own daemon worker. `calc()` returns
-    the calc callable or None; `level()` the character level or None;
+    the calc callable or None; `level()` the character level or None,
+    `here()` the player's place and level (kindlerplan.here_of);
     `store` is the GenStore whose tab gets the summary."""
 
     def __init__(self, sources, calc, level, store, clock=time.monotonic,
-                 wall=time.time, budget_s=BUDGET_S):
+                 wall=time.time, budget_s=BUDGET_S, here=None):
         self.sources = sources
         self._calc = calc
         self._level = level
+        self._here = here or (lambda: {"level": self._level()})
         self.store = store
         self._clock = clock
         self._wall = wall
@@ -565,7 +649,8 @@ class Engine:
         inputs = self.sources.inputs()
         toggles = dict(genstore.default_toggles(), **(tab.get("toggles") or {}))
         key = result_key(tab.get("class") or "", toggles, inputs["table_sha"],
-                         inputs["pin"], inputs["tree_version"], level_band(self._level()))
+                         inputs["pin"], inputs["tree_version"],
+                         spot(inputs["view"]["templates"], self._here()))
         return inputs, key
 
     def last(self, tab_id):
@@ -632,7 +717,7 @@ class Engine:
             except Exception:  # noqa: BLE001 - a broken provider reads as off
                 calc = None
             doc = generate(inputs, tab, self._level(), calc, clock=self._clock,
-                           budget_s=self.budget_s)
+                           budget_s=self.budget_s, here=self._here())
             with self._lock:
                 self._last[tab_id] = doc
                 if doc["scored"] and not doc["partial"]:
