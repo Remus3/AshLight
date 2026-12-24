@@ -8,7 +8,9 @@
 --
 -- Protocol: one JSON request per stdin line, {"id": n, "cmd": ...}; one
 -- reply per request on stdout as  ALB1 {"id": n, "ok": true, "result": {}}
--- or  ALB1 {"id": n, "ok": false, "error": "..."}. Anything PoB prints is
+-- or  ALB1 {"id": n, "ok": false, "error": "..."}, with "stuck": true when
+-- PoB stopped on an error of its own (the client then ends this process).
+-- Anything PoB prints is
 -- sent to stderr (or, if it bypasses print, carries no ALB1 prefix and the
 -- client ignores it). One ready frame with id 0 is sent after start.
 --
@@ -206,8 +208,8 @@ end
 
 -- ------------------------------------------------------------- frames --
 
-local function send(id, ok, payload)
-  local frame = { id = id, ok = ok }
+local function send(id, ok, payload, stuck)
+  local frame = { id = id, ok = ok, stuck = stuck }
   if ok then frame.result = payload or {} else frame.error = tostring(payload) end
   out_handle:write(PREFIX, encode(frame), "\n")
   out_handle:flush()
@@ -371,6 +373,14 @@ end
 -- ------------------------------------------------------------ commands --
 
 local handlers = {}
+
+-- PoB shows an error of its own (a build it refuses, a Lua error in its
+-- frame) as a message box and then loads no other build: whatever it answers
+-- after that belongs to an older state.
+local function pob_stopped()
+  local m = pob_main()
+  return m ~= nil and m.promptMsg ~= nil
+end
 local GC_CEILING_KB = 384 * 1024 -- MATH-PERF: Lua heap size that forces a full GC
 
 handlers["ping"] = function()
@@ -724,7 +734,13 @@ while true do
         send(req.id, false, "unknown command: " .. tostring(req.cmd))
       else
         local hok, result = pcall(handler, req)
-        if hok then send(req.id, true, result) else send(req.id, false, result) end
+        if pob_stopped() then
+          send(req.id, false, "Path of Building stopped with an error", true)
+        elseif hok then
+          send(req.id, true, result)
+        else
+          send(req.id, false, result)
+        end
       end
     end
   end

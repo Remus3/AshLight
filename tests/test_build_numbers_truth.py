@@ -268,6 +268,88 @@ def test_a_level_up_to_another_tree_starts_the_press_again(press, told):
     assert card["at"] == stamp  # one press, one card time
 
 
+NEXT_ITEM = RARE_GLOVES.replace("Item Class: Gloves", "Item Class: Boots")
+
+
+@pytest.mark.parametrize("cause", ["calc off", "build", "listener"])
+def test_a_newer_press_is_never_replaced_by_the_item_before_it(press, cause):
+    """The player presses the next item while the one before is started again."""
+    core, held, cards = press
+    last, clock = core.last_eval, []
+    real, once = last.rescore, threading.Event()
+
+    def rescore(*a, **kw):
+        view = real(*a, **kw)
+        if not once.is_set():
+            once.set()
+            clock.append(core.eval_press(NEXT_ITEM))
+        return view
+
+    last.rescore = rescore
+    if cause == "calc off":
+        core.tc_calc = None
+    else:
+        listeners = list(core.builds._listeners)
+        if cause == "build":  # the press itself meets the new build
+            core.builds._listeners.clear()
+        core.state.apply(lvl("Sable", 80))
+        assert core.builds.sync() == "spec" and listeners
+    held.go.set()
+    assert last.wait(30) and once.is_set()
+    assert last._input[0] == NEXT_ITEM
+    first = next(i for i, c in enumerate(cards) if c["item"]["item_class"] == "Boots")
+    assert {c["item"]["item_class"] for c in cards[first:]} == {"Boots"}
+
+
+def test_a_rerun_that_overtakes_a_new_press_shows_it_as_new(press):
+    """The next item is scored again before its first card is out: the card
+    that does come out has the press time, so the overlay shows it."""
+    core, held, _cards = press
+    held.go.set()
+    last = core.last_eval
+    assert last.wait(30)
+    keeps, real_eval = [], core.state.set_eval
+    core.state.set_eval = lambda card, **kw: (keeps.append(kw), real_eval(card, **kw))[1]
+    real, once = last.older_worn, []
+
+    def older_worn(*a, **kw):  # inside the first card, before it is published
+        if not once:
+            once.append(1)
+            last.rerun()
+        return real(*a, **kw)
+
+    last.older_worn = older_worn
+    core.eval_press(NEXT_ITEM)
+    assert last.wait(30)
+    assert [k["keep_time"] for k in keeps][0] is False
+    assert not any(k["keep_time"] is False for k in keeps[1:])
+
+
+def test_an_overtaken_press_never_drops_the_newer_ones_waiting_stages(press):
+    """The worker is busy; the next press comes between the first card of
+    one press and the queueing of its later stages."""
+    core, held, cards = press
+    last = core.last_eval
+    real, order = last._queue, []
+    newer = RARE_GLOVES.replace("Grim Clutch", "Newer Clutch")
+
+    def queue(job, stages, name):
+        order.append(job)
+        if len(order) == 1:
+            core.eval_press(newer)  # queues its own stages in here
+        return real(job, stages, name)
+
+    last._queue = queue
+    core.eval_press(RARE_GLOVES.replace("Grim Clutch", "Other Clutch"))
+    assert len(order) == 2 and order[0].gen < order[1].gen == last._gen
+    held.go.set()
+    assert last.wait(30)
+    card = core.state.snapshot()["eval"]
+    assert card["item"]["name"] == "Newer Clutch"
+    assert card["calc"] == {"source": "pob", "notice": None}
+    assert card["parts"] == cards[-1]["parts"] and last.last_result["calc"]["source"] == "pob"
+
+
 def test_a_level_up_keeps_the_cards_answer_in_the_checked_list(press):
     core, held, _cards = press
     held.go.set()

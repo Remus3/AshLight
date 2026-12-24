@@ -392,3 +392,13 @@ test-only probe proves each call fails (listed in CALC_TESTS of
 tests/test_marks.py) and the drift guard fails if PoB starts using a
 dropped entry point. Reverses if: PoB's headless path needs a dropped
 entry point, or a pin moves its start out of the HeadlessWrapper load.
+
+Amendment 2026-12-24 (BUILD-NUMBERS-TRUTH): Path of Building answers a build
+it refuses, or a Lua error of its own, with a message box, and loads no other
+build in that process. bridge.lua reports this state with every reply
+("stuck": true) and bridge.py ends the process, so the next call starts a
+clean one. Measured on v0.26.0 before the fix: one refused build made the
+reference build read 21,435 EHP instead of 31,661 until the process ended.
+Alternative: closing the message box and going on; rejected, because the
+half-loaded state stays. Reverses if: PoB shows a message box that is no
+error during a load or a calculation.
