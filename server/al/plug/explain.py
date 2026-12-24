@@ -96,17 +96,28 @@ _last = {"press": None, "calc": None}
 _unsubscribe = None
 
 
+def _older(rec, held):
+    """CHECKS-PRESS-OVERLAP: True when `rec` is a press that started
+    before the `held` one and only ended after it. By the core's press
+    number, not the time: a clock set back must not hide new presses."""
+    a, b = rec.get("seq"), (held or {}).get("seq")
+    return a is not None and b is not None and a < b
+
+
 def _on_emit(rec):
     kind = rec.get("kind")
     if kind not in _last:
         return
     ms = rec.get("ms")
     with _lock:
+        if kind == "press" and _older(rec, _last[kind]):
+            return
         _last[kind] = {"t": rec.get("t"), "outcome": rec.get("outcome"),
                        "ms": ms if isinstance(ms, (int, float)) and not isinstance(ms, bool)
                        else None}
         if kind == "press":
             _last[kind]["at"] = rec.get("at")  # the press time its card carries
+            _last[kind]["seq"] = rec.get("seq")
 
 
 def subscribe():
