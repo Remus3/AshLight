@@ -86,10 +86,11 @@ a new or changed itemcheck template is edited here, not in design 0001.
   - `Both hands would change`: `it can't be held with what your other hand
     holds now.` (either hand)
   - `Granted skill differs`: `it grants <level n skill|no skill>, yours
-    <level n skill|no skill>.`; no names `the granted skills differ and are
+    <level n skill|none>.`, a planned item `the planned one grants <...>`;
+    no names `the granted skills differ and are
     not scored.` A swap the loaded build does not mind keeps its answer and
     adds `It grants <new>, yours <old>. Your build does not use <skill>.`
-  - `Sockets <n>, yours <n>`: `rune sockets: <new>, yours <old>. Empty ones
+  - `Sockets <n>, yours <n>`: `the rune socket count is <new>, yours <old>. Empty ones
     are not scored.`; no numbers `Rune sockets differ`, `the rune sockets
     differ, and empty ones are not scored.` Neither is said of a worn item
     saved before these facts were kept

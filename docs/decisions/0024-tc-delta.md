@@ -461,6 +461,10 @@ Choices the rulings left open:
   Building measured is taken for a plain damage line only: not for Spirit,
   regeneration, movement speed or a resistance, nor for a line with a
   condition the build does not tick.
+- The same granted skill at known levels is one more number in the
+  better-in-everything comparison; a different, dropped, gained or
+  unknown-level skill still keeps the item out of it (adjudicator ruling;
+  reverses if a higher granted level proves worse in play or in PoB).
 - "Uses" a granted skill: an enabled gem of that name in an enabled group,
   item-granted groups included; a plan more than 5 levels ahead says
   nothing about now. A planned item whose text names no skill or sockets is

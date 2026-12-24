@@ -237,11 +237,9 @@ _ANY_BASE = ("helmet", "glove", "boot", "belt", "ring", "quiver")
 
 def comparable(new, old):
     """True when two items differ in nothing but what they print: one base,
-    or one class of _ANY_BASE; the same granted skill at the same level;
-    and for two bases, charm slots on both or on neither."""
+    or one class of _ANY_BASE; and for two bases, charm slots on both or on
+    neither. The caller compares a granted skill."""
     a, b = ({k.lower(): v for k, v in p.properties.items()} for p in (new, old))
-    if a.get("grants skill") != b.get("grants skill"):
-        return False
     if same_base(new, old):
         return True
     return (_class(new) == _class(old) and _class(new) in _ANY_BASE

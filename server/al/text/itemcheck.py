@@ -162,7 +162,7 @@ REASON_TEXT = {
 }
 REASON_UNKNOWN_TEXT = "AshLight can't compare these two items."
 SKILL_TEXT = "it grants {new}, {other} {old}."
-SOCKETS_TEXT = "rune sockets: {new}, {other} {old}. Empty ones are not scored."
+SOCKETS_TEXT = "the rune socket count is {new}, {other} {old}. Empty ones are not scored."
 DPS_TEXT = "DPS alone does not decide it: {new}, {other} {old}."
 TRADE_TEXT = "one defence is higher and another lower. {name}: {new}, {other} {old}."
 DEFENCE_TEXT = "the mods alone do not decide it. {name}: {new}, {other} {old}."
@@ -268,8 +268,7 @@ def _unsure_text(reason, data, comp, slot):
         if new is not None and old is not None:
             text = DPS_TEXT.format(new=_num_text(new), old=_num_text(old), other=other)
     if reason == "skill" and (data.get("skill_new") or data.get("skill_old")):
-        new, old = (_text(data.get(k), "no skill") for k in ("skill_new", "skill_old"))
-        text = SKILL_TEXT.format(new=new, old=old, other=other)
+        text = _skills_text(data, other)
     if reason == "sockets":
         new, old = _number(data.get("sockets_new")), _number(data.get("sockets_old"))
         line = _pair_line("Sockets {new}, %s {old}" % other, new, old, line)
@@ -566,15 +565,20 @@ def _compare_sentence(comp):
 IDLE_ROW_TEXT = "not counted for your skills"  # no gem of the build can use it
 
 
+def _skills_text(data, other):
+    """What the two items grant, as a sentence with a small first letter."""
+    return SKILL_TEXT.format(
+        new=_text(data.get("skill_new"), "no skill"), old=_text(data.get("skill_old"), "none"),
+        other="the planned one grants" if other == "plan" else other)
+
+
 def _swap_text(data, other):
     """The sentence of a verdict that a swap of granted skills did not
     stop: the build does not use the one at stake."""
-    new, old, unused = (_text(data.get(k), "") for k in ("skill_new", "skill_old",
-                                                         "skill_unused"))
-    if not (new and old and unused):
+    if not all(data.get(k) for k in ("skill_new", "skill_old", "skill_unused")):
         return ""
-    return (" " + SKILL_TEXT[0].upper() + SKILL_TEXT[1:]).format(
-        new=new, old=old, other=other) + f" Your build does not use {unused}."
+    text = _skills_text(data, other)
+    return f" {text[0].upper()}{text[1:]} Your build does not use {data['skill_unused']}."
 
 
 def _stat_rows(comp):

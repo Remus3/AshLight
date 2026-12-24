@@ -247,7 +247,9 @@ def test_a_granted_skill_must_be_the_same_on_both():
                                                "+9 to maximum Life")))
     bolt = side("Level 5 Example Bolt")
     assert ev._ways(bolt, bolt, "Weapon 1") == ev._ways(side(""), side(""), "Weapon 1") == (1, -1)
-    assert ev._ways(bolt, side("Level 4 Example Bolt"), "Weapon 1") == ()
+    assert ev._ways(bolt, side("Level 4 Example Bolt"), "Weapon 1") == (1,)
+    for other in ("Level 5 Example Hex", "Example Bolt"):
+        assert ev._ways(bolt, side(other), "Weapon 1") == ()
     assert ev._ways(bolt, side(""), "Weapon 1") == ()
 
 
@@ -971,7 +973,7 @@ def test_the_upgrade_list_waits_for_the_card_and_agrees_with_it(tmp_path):
         assert st.eval["verdict"] == "downgrade" and lists[-1]["items"] == []
         assert all(not v["items"] for v in lists)
         # an answer scored with another build is never used again
-        last.builds.build = build(21, Gloves=planned("Example Gloves", "+5 to maximum Life"))
+        last.builds.build = build(21, Gloves=planned("Example Gloves", "+6 to maximum Life"))
         last.pob_weights = None  # the stat weights then answer
         assert len(last.rescore(fresh=False)["items"]) == 1
     finally:
@@ -1241,13 +1243,26 @@ def test_a_planned_item_that_names_no_skill_is_not_said_to_have_none(tmp_path):
     assert said(check(new, b, level=21)) == ("unsure", "skill")
 
 
+def test_the_level_of_one_granted_skill_is_one_more_number():
+    def w(level, *mods):
+        return wand("Grants Skill: Level %d Example Bolt" % level, *mods)
+    crit = "%d%% more Example Thing"
+    assert said(full(w(6, crit % 20), w(5, crit % 10), "Weapon 1")) == ("upgrade", None)
+    assert said(full(w(5, crit % 10), w(6, crit % 20), "Weapon 1")) == ("downgrade", None)
+    assert said(full(w(6), w(5), "Weapon 1")) == ("upgrade", None)
+    assert said(full(w(5), w(6), "Weapon 1")) == ("downgrade", None)
+    # the level against the other numbers, and another skill
+    assert full(w(5, crit % 20), w(6, crit % 10), "Weapon 1")["verdict"] == "unsure"
+    assert full(w(6, crit % 20), wand(HEX, crit % 10), "Weapon 1")["verdict"] == "unsure"
+
+
 def test_lost_rune_sockets_block_the_upgrade():
     two = "\n--------\nSockets: S S"
     r = full(one_glove(70), one_glove(40, extra=two), "Gloves")
     assert said(r) == ("unsure", "sockets")
     out = text_of(r)
     assert out["line"] == "Sockets 0, yours 2"
-    assert "rune sockets: 0, yours 2. Empty ones are not scored." in out["sentence"]
+    assert "the rune socket count is 0, yours 2. Empty ones are not scored." in out["sentence"]
     assert said(full(one_glove(70, extra=two), one_glove(40), "Gloves")) == (
         "upgrade", None)
     # a filled socket is scored by its rune line

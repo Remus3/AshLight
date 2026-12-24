@@ -122,7 +122,7 @@ UNSURE = [
     ("skill", {}, "Granted skill differs",
      "Can't tell: the granted skills differ and are not scored."),
     ("sockets", {"sockets_new": 0, "sockets_old": 2}, "Sockets 0, yours 2",
-     "Can't tell: rune sockets: 0, yours 2. Empty ones are not scored."),
+     "Can't tell: the rune socket count is 0, yours 2. Empty ones are not scored."),
     ("sockets", {}, "Rune sockets differ",
      "Can't tell: the rune sockets differ, and empty ones are not scored."),
     ("from the future", {}, "See the dashboard",
@@ -164,6 +164,17 @@ LATER = [
     ("from the future", {}, "Not yet", "You can't use it yet",
      "Not yet: you can't use this item yet."),
 ]
+
+
+def test_granted_skills_read_well_from_both_sides():
+    def says(data, source="worn"):
+        c = card("unsure", "skill", data)
+        c["source"] = c["comparisons"][0]["source"] = source
+        return ic.eval_card_text(c)["sentence"]
+    assert says({"skill_new": "level 5 X", "skill_old": None}).startswith(
+        "Can't tell: it grants level 5 X, yours none.")
+    assert says({"skill_new": None, "skill_old": "level 5 X"}, "plan").startswith(
+        "Can't tell: it grants no skill, the planned one grants level 5 X.")
 
 
 @pytest.mark.parametrize("reason,data,head,line,sentence", LATER)

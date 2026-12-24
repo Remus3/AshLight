@@ -424,16 +424,29 @@ def _unread_facts(parsed):
             if u.get("kind") not in ("line", "requirement", "recovery")}
 
 
+def _skill_diff(new, old):
+    """The levels between the one skill both items grant (0 for none on
+    both), None when it is another skill or a level is not known."""
+    a, b = new.skill, old.skill
+    if a == b:
+        return 0
+    if not a or not b or a[0].lower() != b[0].lower() or None in (a[1], b[1]):
+        return None
+    return a[1] - b[1]
+
+
 def _fact_diffs(new, old):
-    """The same for what an item states beside its lines: rune sockets, and
-    that it can still be changed. None when a fact is unknown, or one side
-    grants a skill or has a property line the other does not."""
+    """The same for what an item states beside its lines: rune sockets, the
+    level of a skill both grant, and that it can still be changed. None when
+    a fact is unknown, or one side grants a skill or has a property line the
+    other does not."""
     if not (new.complete and old.complete):
         return None
     a, b = new.parsed, old.parsed
-    if new.skill != old.skill or _unread_facts(a) != _unread_facts(b):
+    level = _skill_diff(new, old)
+    if level is None or _unread_facts(a) != _unread_facts(b):
         return None
-    return [a.rune_sockets - b.rune_sockets,
+    return [level, a.rune_sockets - b.rune_sockets,
             printed_mod.fixed(b) - printed_mod.fixed(a)]
 
 
@@ -455,9 +468,10 @@ def _skill_ways(new, old, used):
     if a is None or b is None:
         return (1, 0) if a is None else (-1, 0)
     if a[0].lower() == b[0].lower():
-        if a[1] is None or b[1] is None:
+        level = _skill_diff(new, old)
+        if level is None:
             return (1, 0, -1)
-        return (1, 0) if a[1] < b[1] else (-1, 0)
+        return (1, 0) if level < 0 else (-1, 0) if level else ()
     if used is None:
         return (1, 0, -1)
     lost, gained = b[0].lower() in used, a[0].lower() in used
@@ -553,6 +567,7 @@ def _in_everything(raw, new, old, known, gate, slot):
     damage = gate.dps is not None and not gate.same_weapon
     judged = (_PRINTED_DPS in known or not gate.dps) and any(
         _over(a.get(k, 0), b.get(k, 0)) for k in set(a) | set(b))
+    judged = judged or bool(_skill_diff(new, old))
     for low in set(new.lines) | set(old.lines):
         key = (new.lines.get(low) or old.lines.get(low))[0]
         if _judged(key, known, gate, new, old) or not _over(
