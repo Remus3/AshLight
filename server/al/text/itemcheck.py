@@ -18,7 +18,7 @@ import math
 import re
 
 from ..theorycraft import cardparts
-from .buildlive import build_alert_text, other_word, printed_dps
+from .buildlive import build_alert_text, other_word, printed_line, rolls_line, DEFENCES
 from .common import CARD_LINE, _dict, _dicts, _key, _num_text, _points, _signed, _signed_points, _text
 from .price import EMPTY_CLIPBOARD, EMPTY_CLIPBOARD_TEXT, NOT_AN_ITEM_TEXT, no_item
 from .waystone import waystone_text
@@ -138,6 +138,7 @@ REASON_LINE = {
     "dps_mixed": "DPS does not settle it",
     "defence_conflict": "Base numbers disagree",
     "two_handed": "Off-hand counts too",
+    "hands_clash": "Your weapon must change",
 }
 REASON_UNKNOWN_LINE = "See the dashboard"
 # the first sentence fits the 2 rows of the Play card
@@ -150,6 +151,7 @@ REASON_TEXT = {
     "dps_mixed": "the printed DPS does not settle it.",
     "defence_conflict": "the base numbers and the mods point different ways.",
     "two_handed": "only one of the two weapons needs both hands. The off-hand counts too.",
+    "hands_clash": "it does not go with the weapon you wear, so both hands would change.",
 }
 REASON_UNKNOWN_TEXT = "AshLight can't compare these two items."
 DPS_TEXT = "DPS alone does not decide it: {new}, {other} {old}."
@@ -161,8 +163,6 @@ QUALITY_TEXT = " Quality differs: {new}%, {other} {old}%."
 UNREAD_TEXT = " Not scored: {stat}."
 COMPARED_TEXT = " Compared with {yours} ({name})."
 # defence code: (short for the overlay, name in a sentence)
-DEFENCES = {"armour": ("Armour", "Armour"), "evasion": ("Evasion", "Evasion"),
-            "es": ("ES", "Energy shield"), "spirit": ("Spirit", "Spirit")}
 # attribute reason: (attribute, head, overlay line)
 NEED_ATTR = {
     "need_str": ("str", "Not yet - needs more Str", "Strength too low"),
@@ -487,6 +487,10 @@ def _weapon_type_calc(best):
             f"in {slot}.")
 
 
+ROLLS_TEXT = {"better": "some of it is better and nothing on it is worse.",
+              "worse": "some of it is worse and nothing on it is better."}
+
+
 def _compare_sentence(comp):
     code = _key(comp.get("verdict"))
     verdict = VERDICT_WORD.get(code, VERDICT_FALLBACK)
@@ -507,10 +511,13 @@ def _compare_sentence(comp):
     if comp.get("empty"):
         return f"{verdict}: your build has nothing in {slot} ({_signed_points(delta)})."
     name, yours = _equipped_name(comp), _your(comp, slot)
-    dps = printed_dps(data, comp.get("source"))
-    if dps:
-        return (f"{verdict}: printed {dps}. Its other mods do not change that."
+    fact = printed_line(data, comp.get("source"))
+    if fact:
+        return (f"{verdict}: printed {fact}. Its other mods do not change that."
                 + _quality_text(data, other_word(comp.get("source"))) + COMPARED_TEXT.format(yours=yours, name=name))
+    if rolls_line(data):
+        return (f"{verdict}: {ROLLS_TEXT[data['every']]}"
+                + COMPARED_TEXT.format(yours=yours, name=name))
     if comp.get("verdict") == "upgrade":
         return f"{verdict}: {_points(delta)} more than {yours} ({name})."
     if comp.get("verdict") == "downgrade":
@@ -533,6 +540,8 @@ CALC_NOTICE_TEXT = {
     # words name the Checks row's button (diag.CALC_BUTTON), never a file
     "off": ("Scored with your stat weights. To see DPS and EHP, press \"Set up "
             "the calc\" under Settings, Checks in the AshLight window."),
+    "plan_ahead": ("Scored with your stat weights. DPS and EHP are not shown because "
+                   "your build is planned for a much higher level."),
     "failed": ("Scored with your stat weights. DPS and EHP are not shown because "
                "Path of Building could not be reached. Try the check again."),
     # MATH-DPS-SANITY (decision 0032): PoB answered numbers that make no
@@ -737,15 +746,16 @@ def _eval_lines(card):
         out["calc"] = _calc_text(card, best, len(comps))[0]
         out["head"], out["line"], out["sentence"] = _reason_text(card, code, best, slot)
         return out
-    dps = printed_dps(card.get("reason_data"), best.get("source"))
-    out["head"] = (f"{verdict} vs {slot}" if dps else
+    data = card.get("reason_data")
+    fact = printed_line(data, best.get("source")) or rolls_line(data)
+    out["head"] = (f"{verdict} vs {slot}" if fact else
                    _delta_head(verdict, card.get("score_delta"), slot, best.get("empty")))
     counted = [stat_delta_text(s.get("key"), s.get("delta"))
                for s in _dicts(best.get("stats")) if s.get("weighted")]
     out["line"] = counted[0] if counted else "No counted stat changes"
     out["calc"], calc_line = _calc_text(card, best, len(comps))
-    if calc_line or dps:
-        out["line"] = calc_line or dps
+    if calc_line or fact:
+        out["line"] = calc_line or fact
     out["sentence"] = _compare_sentence(best) if best else f"{verdict}."
     return out
 

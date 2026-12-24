@@ -17,6 +17,7 @@ import collections
 import hashlib
 
 from . import charjson
+from . import evaluate
 from . import treedata
 
 LEVEL_GAP = 5  # the log level this far past the build's level -> stale
@@ -143,10 +144,11 @@ def notice(result, entry, build):
     return {"name": item.get("name"), "base": item.get("base"),
             "slot": r.get("slot"), "empty": bool(best.get("empty")),
             "replaces": (eq.get("name") or eq.get("base")) if eq else None,
-            "score_delta": r.get("score_delta"),
+            # None when a printed number or better rolls settled it: the
+            # points can then lean the other way
+            "score_delta": r.get("score_delta") if evaluate.by_points(r) else None,
             "against": best.get("source"),
-            # two weapons compared by their printed DPS: no points to show
-            "dps_new": data.get("dps_new"), "dps_old": data.get("dps_old"),
+            **{k: data.get(k) for k in evaluate.SETTLED},
             "source": calc.get("source", "weights"),
             "dps_pct": _pct(best, "dps"), "ehp_pct": _pct(best, "ehp"),
             "new": entry.get("was") != "upgrade",

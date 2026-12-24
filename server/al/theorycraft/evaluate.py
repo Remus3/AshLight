@@ -28,6 +28,7 @@ amendment 2026-12-24), first match wins:
 import copy
 import math
 import re
+from itertools import zip_longest
 
 from . import augment as augment_mod
 from . import delta as delta_mod
@@ -153,6 +154,17 @@ def _weights_of(weights):
     return doc["weights"], side
 
 
+_TWO_RESISTANCES = re.compile(r"\+#% to (Fire|Cold|Lightning|Chaos) and "
+                              r"(Fire|Cold|Lightning|Chaos) Resistances?", re.I)
+
+
+def _split(key):
+    """The stat keys one line's key stands for: "+#% to Fire and Chaos
+    Resistances" gives its number to both."""
+    m = _TWO_RESISTANCES.fullmatch(key)
+    return ["+#%% to %s Resistance" % e.capitalize() for e in m.groups()] if m else [key]
+
+
 def stats_of(parsed):
     """{stat key: summed value} over an item's mods (a flag mod counts 1)."""
     out = {}
@@ -161,8 +173,9 @@ def stats_of(parsed):
         if not key:
             continue
         value = 1 if value is None else value
-        prev = next((k for k in out if k.lower() == key.lower()), key)
-        out[prev] = out.get(prev, 0) + value
+        for one in _split(key):
+            prev = next((k for k in out if k.lower() == one.lower()), one)
+            out[prev] = out.get(prev, 0) + value
     return out
 
 
@@ -283,13 +296,97 @@ def _unscored(new, old, known, gate):
     return up, down
 
 
-def _settle(raw, new, old, known, gate):
+# a line that reads better with a higher number but is not, beside _UNCLEAR
+_BACKWARDS = re.compile(r"\b(reduced|less|penalty|used|on you|duration|reflect\w*|evade)\b|-\s?\d", re.I)
+
+
+def _all_lines(side):
+    """{key: (text, [every number, summed by position])} of all lines of an
+    item, scored or not."""
+    out = {}
+    texts = [m.text for m in side.parsed.mods] + [
+        u.get("text") for u in side.parsed.unread if u.get("kind") == "line"]
+    for text in texts:
+        key = weights_mod.stat_key(text)[0]
+        if not key:
+            continue
+        nums = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)]
+        _t, had = out.get(key.lower(), ("", []))
+        out[key.lower()] = ((_t + "\n" + text).strip(),
+                            [a + b for a, b in zip_longest(nums, had, fillvalue=0)])
+    return out
+
+
+def _ways(new, old, slot):
+    """The directions nothing on the two items speaks against, as a subset
+    of (1, -1): 1 when the checked item is equal or better in every printed
+    number and on every line, -1 when it is equal or worse; () when they
+    or one of their lines can't be compared."""
+    if new.unique or old.unique or not printed_mod.comparable(new.parsed, old.parsed):
+        return ()
+    a, b = printed_mod.numbers(new.parsed, slot), printed_mod.numbers(old.parsed, slot)
+    if a is None or b is None:
+        return ()
+    diffs = [a.get(k, 0) - b.get(k, 0) for k in set(a) | set(b)]
+    la, lb = _all_lines(new), _all_lines(old)
+    for key in set(la) | set(lb):
+        (ta, va), (tb, vb) = la.get(key, ("", [])), lb.get(key, ("", []))
+        if key in la and key in lb and va == vb:
+            continue
+        text = ta + "\n" + tb
+        if not (va or vb) or _UNCLEAR.search(text) or _BACKWARDS.search(text):
+            return ()
+        diffs += [x - y for x, y in zip_longest(va, vb, fillvalue=0)]
+    return tuple(w for w in (1, -1) if all(d * w >= 0 for d in diffs))
+
+
+def _over(new, old):
+    """True when two values differ by more than the sidegrade percent."""
+    return abs(new - old) > abs(old) * weights_mod.DEFAULT_SIDEGRADE["pct"] / 100.0
+
+
+def _in_everything(raw, new, old, known, gate, slot):
+    """The answer when one of two comparable items is equal or better in
+    everything, else None. Nothing visible speaks for the other copy, so
+    neither the DPS band nor an unscored line can turn it round."""
+    ways = _ways(new, old, slot)
+    if not ways or raw == {(1,): DOWNGRADE, (-1,): UPGRADE}.get(ways):
+        return None
+    if len(ways) == 2:
+        return SIDEGRADE, None, {}
+    v = UPGRADE if ways == (1,) else DOWNGRADE
+    if gate.dps and not gate.same_weapon and _PRINTED_DPS in known:
+        if raw == v or _over(*gate.dps):
+            return v, None, gate.data()
+    elif raw == v:
+        return v, None, {}
+    a, b = (printed_mod.numbers(s.parsed, slot) for s in (new, old))
+    judged = not gate.dps and any(_over(a.get(k, 0), b.get(k, 0)) for k in set(a) | set(b))
+    damage = gate.dps is not None and not gate.same_weapon
+    for low in set(new.lines) | set(old.lines):
+        key = (new.lines.get(low) or old.lines.get(low))[0]
+        if low in known or not _counts(key) or gate.held(key) or not _over(
+                *(s.lines.get(low, (key, 0))[1] for s in (new, old))):
+            continue
+        if _PRINTED_DPS not in known and profile_mod.is_offence(key):
+            damage = True  # a minion build: damage lines settle nothing
+        else:
+            judged = True
+    if judged:
+        return v, None, gate.against(0) or {"every": "better" if v == UPGRADE else "worse"}
+    return None if damage and _PRINTED_DPS not in known else (SIDEGRADE, None, {})
+
+
+def _settle(raw, new, old, known, gate, slot, delta):
     """Rulings 3 and 12: (verdict, reason, reason_data) with the calc off,
-    from the points verdict `raw`."""
+    from the points verdict `raw` and the points difference `delta`."""
     if new.unique or old.unique:
         return UNSURE, "unique", {}
     if gate.refuse:
         return UNSURE, gate.refuse, {}
+    sure = _in_everything(raw, new, old, known, gate, slot)
+    if sure:
+        return sure
     data = gate.data()
     if gate.mixed:
         return UNSURE, "dps_mixed", data
@@ -300,9 +397,12 @@ def _settle(raw, new, old, known, gate):
             return UNSURE, "dps_mixed", data
         v = UPGRADE if way > 0 else DOWNGRADE
     moved = gate.against({UPGRADE: 1, DOWNGRADE: -1}.get(v, 0))
-    if moved:
-        return UNSURE, "defence_conflict", dict(data, **moved)
     up, down = _unscored(new, old, known, gate)
+    if moved:
+        way = printed_mod.tie_way(new.parsed, old.parsed, slot, gate) if v == SIDEGRADE else 0
+        if way and delta * way >= 0 and not (down if way > 0 else up):
+            return (UPGRADE if way > 0 else DOWNGRADE), None, moved
+        return UNSURE, "defence_conflict", dict(data, **moved)
     rows = {UPGRADE: down, DOWNGRADE: up}.get(v, up + down)
     if rows:
         on_new, on_old = any(r[1] for r in rows), any(r[2] for r in rows)
@@ -359,7 +459,7 @@ def _compare(slot, new, old_item, table, known, band):
     delta = round(points(new.stats) - old_score, 4)
     c = _comp(slot, old_item, old_score, delta, _rows(new.stats, old.stats, table, gate))
     c["verdict"], c["reason"], c["reason_data"] = _settle(
-        band(delta, old_score), new, old, known, gate)
+        band(delta, old_score), new, old, known, gate, slot, delta)
     return c
 
 
@@ -504,6 +604,17 @@ def _best_pob(comps):
     return max(comps, key=lambda c: (not c.get("weapon_unusable"), c["score_delta"]))
 
 
+# reason_data keys of a trusted verdict the points did not settle
+SETTLED = ("dps_new", "dps_old", "defence", "def_new", "def_old", "every")
+
+
+def by_points(result):
+    """True when the points settled a result's answer, so its score_delta
+    can stand beside the word."""
+    data = result.get("reason_data") or {}
+    return not result.get("reason") and not any(k in data for k in SETTLED)
+
+
 def _headline(out, best):
     out.update(slot=best["slot"], verdict=best["verdict"], reason=best["reason"],
                reason_data=dict(best["reason_data"]), score_delta=best["score_delta"])
@@ -604,6 +715,11 @@ def _marks(out, ref, new, known, side, block, rows=None):
     "later" everywhere."""
     for c in out["comparisons"]:
         c["source"] = ref.source(c["slot"])
+        if c["source"] == SOURCE_PLAN and not c.get("weapon_unusable") \
+                and ref.baseline is not None and ref.baseline.hands_clash(c["slot"], new.parsed):
+            # the plan's other hand is not the player's: using this item
+            # means changing the weapon too
+            c.update(verdict=UNSURE, reason="hands_clash", reason_data={})
     out["plan"] = None
     best = next(c for c in out["comparisons"] if c["slot"] == out["slot"])
     plan = ref.plan(out["slot"])
@@ -633,6 +749,7 @@ def _marks(out, ref, new, known, side, block, rows=None):
 
 
 STAGE_WEIGHTS, STAGE_POB, STAGE_MODS = "weights", "pob", "mods"
+NOTICE_PLAN_AHEAD = "plan_ahead"  # the calc is on, the build too far above to measure
 STAGE_AUGMENT = "augment"  # TC-AUGMENT-WHATIF (decision 0093)
 STAGES = (STAGE_WEIGHTS, STAGE_POB, STAGE_MODS)  # the stages of every calc press
 
@@ -710,10 +827,13 @@ def stages(item_text, build, weights=None, slot=None, calc=None, blend=None,
     last stage always equals evaluate(). Closing the generator early makes
     no further calc call. Same arguments as evaluate()."""
     ref = _Ref(build, baseline, level)
+    notice = delta_mod.NOTICE_OFF if calc is None else None
     if ref.ahead:
-        calc = cache = None  # nothing is measured against a plan ahead
+        # nothing is measured against a plan ahead, and the card says so
+        notice = delta_mod.NOTICE_OFF if calc is None else NOTICE_PLAN_AHEAD
+        calc = cache = None
     final, (base, parsed, new, slots, known, side, block) = _evaluate(
-        item_text, build, weights, slot, calc, ref)
+        item_text, build, weights, slot, notice, ref)
     if final is not None:
         yield STAGE_WEIGHTS, _finish(final, parsed)
         return
@@ -812,7 +932,7 @@ def _failed(base, err, build, slots, new, cache, blend, ref):
     return _weights_result(out, build, slots, new, cache, blend, ref)
 
 
-def _evaluate(item_text, build, weights, slot, calc, ref):
+def _evaluate(item_text, build, weights, slot, notice, ref):
     """(final, (base, parsed, new, slots, known, side, block)). `final` is
     the whole result when nothing is compared; else None and `base` is the
     hand-weight result the stages start from, before _marks(). `ref`: the
@@ -835,7 +955,7 @@ def _evaluate(item_text, build, weights, slot, calc, ref):
                     "mods": [m.to_dict() for m in parsed.mods]},
            "warnings": list(parsed.warnings),
            "calc": {"source": delta_mod.SOURCE_WEIGHTS,
-                    "notice": delta_mod.NOTICE_OFF if calc is None else None},
+                    "notice": notice},
            "mod_weights": {"source": "hand", "weights": dict(stat_weights)}}
 
     def stop(error, reason=None, data=None):
