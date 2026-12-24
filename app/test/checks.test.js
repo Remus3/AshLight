@@ -296,8 +296,35 @@ test("checks W-1: a Copy click that builds the preview moves the focus to the sa
   await tickle();
   assert.equal(doc.ids["checks-said"].textContent, ck.BUILD_FAILED);
   assert.equal(doc.activeElement, doc.ids["checks-copy"]);
-  // the said line can take the focus
-  assert.match(web.source("index.html"), /<p id="checks-said" class="muted" tabindex="-1"><\/p>/);
+  // the page ships the line empty, so not focusable
+  assert.match(web.source("index.html"), /<p id="checks-said" class="muted"><\/p>/);
+});
+
+/* A11Y-EMPTY-STATUS-LINES: an empty focusable line has no name for a
+   screen reader, so the line is focusable only while it holds words. */
+test("checks: the said line is focusable only while it holds words", async () => {
+  const doc = fakeDoc();
+  const said = doc.ids["checks-said"];
+  let atFocus = null;
+  said.focus = () => { atFocus = said.getAttribute("tabindex"); };
+  let copied = null;
+  const nav = { clipboard: { writeText: () => new Promise((r) => { copied = r; }) } };
+  ck.wire(doc, () => ({ diag: DIAG }), nav, null, reportApi(REPORT, []));
+  assert.equal(said.textContent, "");
+  assert.equal(said.getAttribute("tabindex"), null, "empty at load");
+  doc.ids["checks-copy"].listeners.click();
+  assert.equal(said.textContent, ck.BUILDING);
+  assert.equal(said.getAttribute("tabindex"), "-1");
+  await tickle();
+  assert.equal(said.textContent, ck.READY_AGAIN);
+  assert.equal(atFocus, "-1", "focusable when the focus moves there");
+  doc.ids["checks-copy"].listeners.click();
+  assert.equal(said.textContent, "", "cleared while the copy runs");
+  assert.equal(said.getAttribute("tabindex"), null);
+  copied();
+  await tickle();
+  assert.equal(said.textContent, ck.COPIED);
+  assert.equal(said.getAttribute("tabindex"), "-1");
 });
 
 test("checks V-6: the preview is 6 rows, full width, inside the Checks section", () => {
@@ -591,8 +618,8 @@ test("calc row: one persistent, empty polite live region, kept across rebuilds",
   assert.ok(region);
   assert.equal(region.id, "checks-calc-status");
   assert.equal(region.attrs["aria-live"], "polite");
-  assert.equal(region.attrs.tabindex, "-1");
   assert.equal(region.textContent, "", "empty until a click");
+  assert.equal(region.getAttribute("tabindex"), null, "empty: not focusable");
   const button = calcButtonNode(doc);
   // a new snapshot rebuilds the list: the same two nodes come back
   ck.paint(doc, withCalc("off", "new words"));
@@ -616,6 +643,7 @@ test("calc button: a click runs the client's one action, then pending, then ok o
   // pending: the region speaks, the focused button stays in place, aria-disabled
   assert.equal(calcStatus(doc), region);
   assert.equal(region.textContent, ck.CALC_PENDING);
+  assert.equal(region.getAttribute("tabindex"), "-1", "focusable while it holds words");
   assert.equal(calcButton(doc), button);
   assert.equal(button.getAttribute("aria-disabled"), "true");
   assert.equal(doc.activeElement, button, "focus stays on the button");
@@ -633,6 +661,7 @@ test("calc button: a click runs the client's one action, then pending, then ok o
   // the core's row moves on: the line clears and the row speaks for itself
   ck.paint(doc, withCalc("pass"));
   assert.equal(calcSaid(doc), "");
+  assert.equal(region.getAttribute("tabindex"), null, "cleared: not focusable again");
   assert.equal(calcButton(doc), null);
 
   // a failed setup says so and offers the button again, focus kept on it

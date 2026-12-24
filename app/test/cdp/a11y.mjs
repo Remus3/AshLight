@@ -21,6 +21,8 @@
 //   {"cmd": "forced", "theme", "size": [w, h]}
 //   {"cmd": "reflow", "theme", "tabs": [ids], "size": [w, h]}
 //   {"cmd": "spacing", "sizes": [[w, h], ...]}
+//   {"cmd": "checks", "theme", "size": [w, h]}   once per load: every page of
+//                        Settings, Checks, its status lines empty, then filled
 //   {"cmd": "plant"}     a clipped ring, an unnamed button, a 3:1 text pair
 //   {"cmd": "quit"}
 // Node's global WebSocket (Node 22+) is the only client; no npm package.
@@ -564,6 +566,86 @@ function plant() {
   return true;
 }
 
+// A11Y-EMPTY-STATUS-LINES: the Checks section of Settings, every page of it
+// (the section's own pages and the pages of its rows). The desktop client's
+// calc action is a stand-in that only answers, so the calc row carries its
+// status line; nothing is set up.
+function checksStart(theme) {
+  const doc = document;
+  doc.documentElement.setAttribute("data-theme", theme);
+  window.alClient = { setupCalc: () => Promise.resolve({ ok: true }) };
+  doc.getElementById("tab-settings").click();
+  window.ALRail.show(doc, "rail-overlay");
+  window.ALRail.show(doc, "rail-checks");
+  window.ALChecks.paint(doc, window.ALApp.host.getSnap());
+  return true;
+}
+// Both lines filled by their own buttons. Copy report has no preview yet, so
+// it builds one and copies nothing (the clipboard is never written here).
+function checksFill() {
+  const doc = document;
+  if (doc.getElementById("checks-preview").value) { throw new Error("a preview was already made"); }
+  doc.getElementById("checks-copy").click();
+  doc.getElementById("checks-calc-setup").click();
+  return true;
+}
+function checksFilled() {
+  const said = (id) => (document.getElementById(id) || { textContent: "" }).textContent;
+  return said("checks-said") === window.ALChecks.READY_AGAIN &&
+    said("checks-calc-status") === window.ALChecks.CALC_OK;
+}
+// Press Prev until the first page, or Next once; false at the end.
+function checksTurn(args) {
+  const bar = args.rows ? document.getElementById("checks-pager") :
+    document.querySelector("#checks > .rail-pager");
+  const b = bar && !bar.hidden ? bar.querySelectorAll("button")[args.next ? 1 : 0] : null;
+  if (!b || b.getAttribute("aria-disabled") === "true") { return false; }
+  b.click();
+  return true;
+}
+function checksLines() {
+  const lines = {};
+  for (const id of ["checks-said", "checks-calc-status"]) {
+    const el = document.getElementById(id);
+    lines[id] = el ? { shown: el.getClientRects().length > 0 &&
+      getComputedStyle(el).visibility !== "hidden",
+      text: el.textContent, tabindex: el.getAttribute("tabindex") } : null;
+  }
+  return lines;
+}
+async function checksPages() {
+  const pages = [];
+  const first = async (rows) => {
+    for (let i = 0; i < 20 && await call(checksTurn, { rows, next: false }); i++) { await frames(); }
+  };
+  const read = async () => { await frames();
+    pages.push({ ax: await axTree(), lines: await call(checksLines) }); };
+  await first(false);
+  await first(true);
+  await read();
+  for (let i = 0; i < 20 && await call(checksTurn, { rows: true, next: true }); i++) { await read(); }
+  for (let i = 0; i < 20 && await call(checksTurn, { rows: false, next: true }); i++) { await read(); }
+  return pages;
+}
+async function checks(cmd) {
+  await resize(cmd.size[0], cmd.size[1]);
+  let rows = false; // the core's checks reach the page with a state push
+  for (let i = 0; i < (CI ? 300 : 100) && !rows; i++) {
+    rows = await evaluate("!!(window.ALApp.host.getSnap() || {}).diag");
+    if (!rows) { await sleep(50); }
+  }
+  if (!rows) { throw new Error("no checks in the page's state"); }
+  await call(checksStart, cmd.theme);
+  const empty = await checksPages();
+  await call(checksFill);
+  let filled = false;
+  for (let i = 0; i < (CI ? 300 : 100) && !filled; i++) {
+    await sleep(50);
+    filled = await call(checksFilled);
+  }
+  return { theme: cmd.theme, empty, ready: filled, filled: await checksPages() };
+}
+
 // -- commands -----------------------------------------------------------------
 
 async function audit(cmd) {
@@ -628,6 +710,7 @@ async function run(cmd) {
     }
     return { before, sizes };
   }
+  if (cmd.cmd === "checks") { return checks(cmd); }
   if (cmd.cmd === "plant") { return { planted: await call(plant) }; }
   return { error: `unknown command ${cmd.cmd}` };
 }

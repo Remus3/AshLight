@@ -446,3 +446,23 @@ kit changes item 16c to forbid ungated file-named runs.
 - TC-LOAD-BUDGET-QUIET: quiet values not measured; the estimates of 0024 R7
   stand, budgets unchanged.
 - Why, evidence and reverses-if: decision 0117.
+
+## Amendment 2026-12-24 (A11Y-EMPTY-STATUS-LINES, B2 tick test is timing)
+
+- Decision: tests/test_budget_tick.py's B2 test (the wall-clock tick budget)
+  carries the `timing` mark, so it runs in phase 2, never beside the phase 1
+  workers. B3 (stat and open counts) stays unmarked. No budget or assert
+  moves.
+- Why: a loop gate red on B2 alone in phase 1 (CPU 58 percent average, 99
+  peak) against a lane diff of web/, app/test/ and one browser test, none of
+  which the tick reads (a test core watches no web root). On the same tree
+  the test alone read 0.294 ms net on the worst case (limit 2 ms) and 0.120
+  ms net on the campaign (limit 0.3 ms). Item 2 already puts a timing or
+  budget test apart. The gate output held no measured value, so load is the
+  inferred cause; the same diff adds a little browser work to phase 1
+  (tests/test_a11y_render.py, 9 s for the whole file alone).
+- Alternatives: change nothing and rerun (rejected: an unmarked test gets no
+  second look, so the same load reds it again); widen the budget (rejected:
+  no budget moves for load noise).
+- Reverses if: B2 reds in phase 2 too (then a regression row and a bisect),
+  or the split is withdrawn.
