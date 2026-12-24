@@ -5,7 +5,9 @@ here). Every side effect goes through self.d (Deps). Stdlib only.
 LOOP-WAVE-HOLD (F-033, AUTO-06): a merge whose diff touches a folder a
 session's wave holds (ops/loop/control/wave_owned.json) parks as wave-hold
 and merges once the file is gone; a hold file older than 48 h is one
-checklist row and is not obeyed. A wave's merge agent takes the loop's merge
+checklist row and is not obeyed. ELECTRON-BUMP-SMOKE: a merge that moves the
+Electron pin parks as electron-hold until the pinned binary passed the overlay
+smoke (tools/loop_electron.py). A wave's merge agent takes the loop's merge
 lock with
 
     python tools/loop_merge.py hold [--root DIR] [--wait-s N] -- <command>
@@ -62,6 +64,7 @@ from loop_base import (
     MERGE_LOCK_REL, RED_TTL_S, RESOLVABLE, ROADMAP_REL, WAVE_HOLD_MAX_S, WAVE_HOLD_NOTICE_ID,
     WAVE_OWNED_REL, ascii_text, atomic_write, epoch_of, iso, read_json,
 )
+import loop_electron
 import roadmap
 from loop_gatefail import keep_ids
 from loop_review import SALVAGE_LINE
@@ -245,7 +248,10 @@ class MergeMixin:
     def merge(self, rec):
         """Plan 098: every merge into main holds MERGE_LOCK_REL, whoever calls
         it (review worker, the tick's salvage path); a busy lock defers the
-        merge and the item stays committed for the next worker."""
+        merge and the item stays committed for the next worker.
+        ELECTRON-BUMP-SMOKE: an unproven pin bump parks before the lock."""
+        if loop_electron.held(self, rec):
+            return None
         try:
             with self.d.lock(self.root / MERGE_LOCK_REL):
                 if self.wave_held(rec):
@@ -661,11 +667,12 @@ def _adjudicate_merge(t, iid, ruling, gate_dir):
 
 # LOOP-ADJUDICATE-DISPATCH: the parked states a ruling or a session may move
 # (the kept commit waits on a decision, no worker owns the record)
-REQUEUE_STATES = ("adjudicate", "failed", "merge-refused", "merge-conflict", "gave-up")
+REQUEUE_STATES = ("adjudicate", "failed", "merge-refused", "merge-conflict", "gave-up",
+                  "electron-hold")
 REQUEUE_STATE = "merge-conflict"  # the resolve path: merge onto main, gates, verifier
 _RUN_KEYS = ("verdict", "verify_errors", "error", "worker_pid", "review_launch",
              "gate_foreign", "gate_unknown", "gate_unchanged", "park_test", "red_tree",
-             "pid", "rc", "finished")
+             "pid", "rc", "finished", "electron_hold", "electron_smoke")
 
 
 def _parked(t, iid, states):

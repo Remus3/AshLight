@@ -121,11 +121,11 @@ NO_CHANGE_OPEN = "no-change, row still open"
 # its checklist row carries no estimate. wave-hold-stale is the one checklist
 # row of a hold file older than WAVE_HOLD_MAX_S (WAVE_HOLD_NOTICE_ID).
 ATTENTION_STATES = ("merge-conflict", "merge-refused", "failed-dirty", "lane-dirty",
-                    "gave-up", "failed", "wave-hold", "wave-hold-stale")
+                    "gave-up", "failed", "wave-hold", "wave-hold-stale", "electron-hold")
 # an item in these states holds its unmerged work in rec["worktree"]; a
 # wave-hold record is relaunched by Tick.finished every tick and merges once
 # the hold file is gone
-HOLD_STATES = ("ran", "committed", "wave-hold")
+HOLD_STATES = ("ran", "committed", "wave-hold", "electron-hold")
 IN_FLIGHT = ("dispatched",) + HOLD_STATES
 # plan 058: a conflicting lane commit is kept under this ref in the main
 # checkout (a re-claimed lane worktree can never orphan it) until it merges

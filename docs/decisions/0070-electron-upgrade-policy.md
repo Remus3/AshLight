@@ -103,3 +103,40 @@ is one line with its fix, and the loop retries by itself.
 - A bad upstream release passes the waiting period and the gates.
 - Electron changes its release schedule (majors, support window).
 - The operator rules bumps must be manual.
+
+## Note 2026-12-24 (ELECTRON-BUMP-SMOKE): item 5 enforced at the merge
+
+45.8.2 landed without the binary ever being fetched or started here; the
+release stage was the first to miss it. Item 5 is now enforced at the merge.
+
+This is a note, not an amendment: no rule above changes, so the Settled
+bullet for this decision stays true as written. It says how the loop
+carries item 5 out. Alternative: a dated amendment plus a Settled edit
+(a lane does not edit CLAUDE.md). Reverses if: an integrator adds the
+hold to the Settled bullet, or item 5 itself changes.
+
+- tools/loop_electron.py: a loop merge whose commit moves the pin (version,
+  zip or exe values of config/electron_pin.json, or the electron entry of
+  app/package.json) first fetches the pinned zip and runs
+  tests/test_overlay_smoke.py live on the unpacked binary, in a throwaway
+  worktree of the commit, while the core says game_idle.
+- No cached zip, no idle answer, a skipped or a red smoke: the item parks as
+  electron-hold and is asked again each tick; a red smoke runs again at most
+  once a local day. `python tools/loop_merge.py requeue <ID>` sends the work
+  back.
+- Alternatives: a line in ops/loop/gates.txt (a busy game would read as a red
+  gate and spend fix rounds on it); the daily smoke (it runs after the merge
+  and on main's installed binary).
+- Not covered: a bump a session commits by hand, outside the loop's merge.
+- Reverses if: the hold keeps a sound bump out for over a week, the smoke
+  disturbs play, or bumps move to a runner that proves the binary itself.
+
+Gate red left standing: the first whole-suite run of this work also failed
+tests/test_client_quit_stop.py::test_demo_quit_leaves_the_stop_script_lines
+(CPU 100% peak). The test passed on main, and passes on this tree run by
+itself. Nothing in this change is imported or started by it (it runs
+app/client/launcher.js, scripts/stop.ps1 and a demo core; this change is
+tools/loop_*.py, a test and this file), so it is read as load noise and no
+limit moves. Alternative: widen its waits (no evidence which wait ran out).
+Reverses if: it fails again on a quiet machine or run by itself (then a
+regression row for that test).
