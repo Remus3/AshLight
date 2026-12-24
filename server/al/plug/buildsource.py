@@ -236,7 +236,7 @@ class Picker:
     def _note(self, tab):
         """How the plan in use was scored, one word of the result."""
         res = tab.get("result") or {}
-        if res.get("outdated"):  # scored by an older AshLight's rules
+        if res.get("outdated"):  # an imported score, or an older AshLight's
             return "outdated"
         if res.get("scored"):
             return "partial" if res.get("partial") else "scored"

@@ -51,7 +51,7 @@ KINDLER_OLD = "You are past this plan's level."
 NOTE_ROW = {
     "scored": "Kindler plan, scored by PoB.",
     "partial": "Scored by PoB, but time ran out.",
-    "outdated": "Old score. Press Generate on Build.",
+    "outdated": "No current score: Generate on Build.",
     "calc_off": "Kindler plan, not scored: calc off.",
     "calc_missing": "Not scored: calc is not installed.",
     "no_score": "Not scored: PoB could not score it.",

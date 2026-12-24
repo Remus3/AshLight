@@ -532,4 +532,4 @@ def test_a_generate_that_made_nothing_keeps_the_older_plans_maker(tmp_path):
 def test_an_old_score_shows_no_number_and_asks_for_a_new_generate():
     v = playview.build_view(_kin(pasted=False, note="outdated", stage="Act 2"))
     assert v["row1"] == "Kindler: Sorceress starter, Act 2"
-    assert v["row2"] == "Old score. Press Generate on Build."
+    assert v["row2"] == "No current score: Generate on Build."
