@@ -179,6 +179,7 @@ def _median(values):
     return values[len(values) // 2]
 
 
+@pytest.mark.timing  # wall clock: never beside the parallel phase (0060)
 def test_full_tick_under_2_ms_worst_and_0_3_ms_campaign(tmp_path, monkeypatch):
     """The tick's own work, net of its stat calls: B3 bounds their number
     deterministically, while one call's latency is the disk stack's (10 to

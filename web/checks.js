@@ -263,9 +263,21 @@
     return out;
   }
 
+  /* A status line's words. It can take the focus only while it holds some:
+     an empty focusable line has no name for a screen reader (row
+     A11Y-EMPTY-STATUS-LINES; web/verdicts.js does the same). */
+  function say(line, text) {
+    line.textContent = text;
+    if (text) {
+      line.setAttribute("tabindex", "-1");
+    } else {
+      line.removeAttribute("tabindex");
+    }
+  }
+
   /* The calc row's two nodes, made once per page and moved into each
      rebuilt list: one polite live region (id checks-calc-status, empty
-     until a click; tabindex -1 so focus can land on it) and the button.
+     until a click; focus can land on it while it holds words) and the button.
      A setup's state changes update them in place (syncCalc), never by a
      rebuild, so the button keeps focus while the setup runs. */
   function calcNodes(doc) {
@@ -276,7 +288,6 @@
     status.className = "check-detail";
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
-    status.setAttribute("tabindex", "-1");
     var b = doc.createElement("button");
     b.type = "button";
     b.id = "checks-calc-setup";
@@ -296,7 +307,7 @@
     var cm = calcModel(n.row, true, state.calc);
     var pending = state.calc === "pending";
     var hadFocus = n.doc.activeElement === n.button;
-    if (n.status.textContent !== cm.said) { n.status.textContent = cm.said; }
+    if (n.status.textContent !== cm.said) { say(n.status, cm.said); }
     n.button.hidden = !(cm.button || pending);
     n.button.setAttribute("aria-disabled", pending ? "true" : "false");
     if (hadFocus && n.button.hidden && typeof n.status.focus === "function") {
@@ -576,13 +587,13 @@
      shows (READY by default). Resolves to true when it shows. */
   function buildReport(doc, api, said, ready) {
     if (typeof api !== "function") {
-      said.textContent = BUILD_FAILED;
+      say(said, BUILD_FAILED);
       return Promise.resolve(false);
     }
     var gen = ++report.gen;
     var asked = report.checksGen;
     var tails = tailsOn();
-    said.textContent = BUILDING;
+    say(said, BUILDING);
     var p;
     try {
       p = api("GET", tails ? REPORT_PATH + TAILS_QUERY : REPORT_PATH);
@@ -593,11 +604,11 @@
       showPreview(doc, text);
       report.builtGen = text ? asked : -1;
       report.builtTails = tails;
-      said.textContent = text ? (ready || READY) : BUILD_FAILED;
+      say(said, text ? (ready || READY) : BUILD_FAILED);
       return !!text;
     }, function () {
       if (gen !== report.gen) { return false; }
-      said.textContent = BUILD_FAILED;
+      say(said, BUILD_FAILED);
       return false;
     });
   }
@@ -668,15 +679,15 @@
           rebuild(READY_TAILS);
           return;
         }
-        said.textContent = "";
-        var fail = function () { said.textContent = COPY_FAILED; };
+        say(said, "");
+        var fail = function () { say(said, COPY_FAILED); };
         var p = null;
         if (nav && nav.clipboard && nav.clipboard.writeText) {
           // synchronous inside the click: the previewed text, byte for byte
           try { p = nav.clipboard.writeText(text); } catch (e) { p = null; }
         }
         if (p && typeof p.then === "function") {
-          p.then(function () { said.textContent = COPIED; }, fail);
+          p.then(function () { say(said, COPIED); }, fail);
         } else {
           fail();
         }

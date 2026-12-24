@@ -11,6 +11,8 @@ fixture), each pinned to a temp Client.txt on a leased test port (never
 - the accessibility tree: no unnamed focusable node, headings start at one
   and never skip a level, banner / main / contentinfo once each and no
   landmark outside that set but the labelled regions (1.3.1, 4.1.2);
+- the same tree on every page of Settings, Checks, with its two status
+  lines empty, then filled: each is focusable only while it holds words;
 - a real Tab walk (synthetic Tab keys to this page only) on each tab: the
   cycle comes round, reaches every control, stays out of hidden panels, and
   every stop shows a 3 px ring whose box no ancestor clips (2.1.1, 2.4.7,
@@ -84,6 +86,7 @@ PLAY_SCOPES = ("header", "panel-play")
 # (plan 03 section 9, 3.2.1); Play's own four are the verdict, the trade
 # status, the notice and the bar's reading word
 PAGE_LINE = "tab-news"
+STATUS_LINES = ("checks-said", "checks-calc-status")
 PLANTS = {"ring": "button#plant-ring", "name": "button#plant-unnamed",
           "contrast": "p#plant-pair"}
 
@@ -221,6 +224,30 @@ def audit_failures(audit):
     return fails
 
 
+def checks_failures(checks):
+    """Settings, every page of Checks: the tree of each page, and each status
+    line focusable only while it holds words (A11Y-EMPTY-STATUS-LINES)."""
+    out = [] if checks["ready"] else ["the status lines were never filled"]
+    for phase in ("empty", "filled"):
+        pages = checks[phase]
+        if len(pages) < 2:
+            out.append(f"{phase}: {len(pages)} page(s) of Checks read (want 2 or more)")
+        for i, page in enumerate(pages, 1):
+            out += [f"{phase} page {i}: {c} {el}: {d}" for c, el, d in ax_failures(page["ax"])]
+        for line in STATUS_LINES:
+            shown = [p["lines"][line] for p in pages
+                     if p["lines"][line] and p["lines"][line]["shown"]]
+            if not shown:
+                out.append(f"{phase}: #{line} is on no page")
+            for s in shown:
+                if bool(s["text"]) != (phase == "filled"):
+                    out.append(f"{phase}: #{line} holds {s['text']!r}")
+                if s["tabindex"] != ("-1" if s["text"] else None):
+                    out.append(f"{phase}: #{line} has tabindex {s['tabindex']!r} "
+                               f"with the text {s['text']!r}")
+    return out
+
+
 def forced_failures(forced):
     tabs = forced["tabs"]
     sel = [t for t in tabs if t["selected"]]
@@ -328,7 +355,7 @@ def run_sweep(root, browser, node):
     t0 = time.monotonic()
     drv = Driver(node, browser, root / "chrome")
     sweep = {"live": {}, "audits": {}, "forced": {}, "reflow": {}, "plant": None,
-             "spacing": None, "seconds": 0.0}
+             "checks": None, "spacing": None, "seconds": 0.0}
     try:
         with ps.open_state(STATE, root / STATE) as st:
             sweep["live"][STATE] = drv.call({"cmd": "load", "url": st.url})["live"]
@@ -342,6 +369,11 @@ def run_sweep(root, browser, node):
             drv.call({"cmd": "plant"})
             sweep["plant"] = drv.call({"cmd": "audit", "theme": "dark", "tabs": ["play"],
                                        "size": list(AUDIT_SIZE)})
+            # last on this page: it presses buttons in Settings. The recipe
+            # makes no self-check, so the rows of Checks come from this one
+            st.core.tick_diag(force=True)
+            sweep["checks"] = drv.call({"cmd": "checks", "theme": "dark",
+                                        "size": list(AUDIT_SIZE)})
         with ps.open_state(LONG, root / LONG) as st:
             sweep["live"][LONG] = drv.call({"cmd": "load", "url": st.url})["live"]
             sweep["spacing"] = drv.call({"cmd": "spacing",
@@ -501,6 +533,22 @@ def test_target_contrast_and_live_verdicts():
     assert [f[1] for f in live_failures(_page(live=loud))] == ["p#a"]
 
 
+def test_checks_page_verdicts():
+    def pages(text, tabindex):
+        line = {"shown": True, "text": text, "tabindex": tabindex}
+        off = dict(line, shown=False)
+        return [{"ax": _page()["ax"], "lines": {"checks-said": off, "checks-calc-status": line}},
+                {"ax": _page()["ax"], "lines": {"checks-said": line, "checks-calc-status": off}}]
+    good = {"ready": True, "empty": pages("", None), "filled": pages("Done.", "-1")}
+    assert checks_failures(good) == []
+    assert len(checks_failures(dict(good, empty=pages("", "-1")))) == 2
+    assert len(checks_failures(dict(good, filled=pages("Done.", None)))) == 2
+    assert len(checks_failures(dict(good, filled=pages("", None)))) == 2
+    assert checks_failures(dict(good, ready=False))
+    one = checks_failures(dict(good, empty=good["empty"][:1]))
+    assert len(one) == 2 and "#checks-said is on no page" in one[1]
+
+
 def test_forced_reflow_and_spacing_verdicts():
     tab = {"forced": True, "style": "solid", "width": 3, "weight": 400}
     good = {"theme": "dark", "tabs": [dict(tab, id="tab-play", selected=True, color="rgb(0, 0, 255)"),
@@ -540,6 +588,11 @@ def test_the_rendered_page_holds_every_commitment(sweep):
     for theme in THEMES:
         fails += audit_failures(sweep["audits"][theme])
     assert not fails, _report(fails)
+
+
+def test_every_checks_page_holds_with_its_status_lines_empty_and_filled(sweep):
+    fails = checks_failures(sweep["checks"])
+    assert not fails, "\n".join(fails[:40])
 
 
 def test_forced_colours_keep_the_selected_tab_cue(sweep):

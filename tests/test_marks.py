@@ -115,6 +115,8 @@ TIMING_TESTS = {
     "tests/test_tc_press_staged.py": {"test_first_card_and_reply_within_budget_with_a_slow_calc"},
     "tests/test_metrics.py": {"test_100000_updates_under_50_ms"},
     "tests/test_budget_log.py": {"test_sampler_cost_under_budget"},
+    # B2, the wall-clock tick budget (decision 0060 amendment 2026-12-24)
+    "tests/test_budget_tick.py": {"test_full_tick_under_2_ms_worst_and_0_3_ms_campaign"},
     # TEST-DASH-PERF-TIMING-MARK: the B14 task-time and heap budget
     "tests/test_dash_perf.py": {"test_dashboard_elements_task_time_and_heap"},
     "tests/test_fullstack.py": {"test_fullstack_calc_on_leg"},
