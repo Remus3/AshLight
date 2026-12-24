@@ -49,10 +49,12 @@ _TAB = re.compile(r"^k[0-9]{1,6}$")
 class StageBuild(model.Build):
     """A Kindler plan stage in use as the build. stage_label: the
     template's name for it. current_from: the lowest character level the
-    stage is current for; its own level is where it ends."""
+    stage is current for; its own level is where it ends. last_stage: no
+    stage follows it, so no level is past it (KINDLER-LEVEL-CAP)."""
 
     stage_label: str = ""
     current_from: int = 1
+    last_stage: bool = False
 
 
 PLACES = (kindlerplan.BY_ZONE, kindlerplan.BY_ACT, kindlerplan.BY_AREA_LEVEL)
@@ -74,7 +76,8 @@ def stage_build(build, stages, index, by=None):
     fields = {f.name: getattr(build, f.name) for f in dataclasses.fields(model.Build)}
     fields["gear"] = {}
     return StageBuild(**fields, stage_label=stages[index].get("label") or "",
-                      current_from=current_from(stages, index, by))
+                      current_from=current_from(stages, index, by),
+                      last_stage=index == len(stages) - 1)
 
 
 def default_path(runtime):

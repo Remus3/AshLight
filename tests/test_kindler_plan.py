@@ -301,8 +301,10 @@ REAL_SHAPE = _plan_of([({"kind": "zone", "zone": "G1_1"}, 3),
     ({"area_id": "G1_1", "area_level": 1, "level": 21}, ("s2", "nearest_level")),
     ({"area_id": "G1_1", "area_level": 1, "level": 4}, ("s1", "act")),
     ({"area_id": "MapHill", "area_level": 68, "level": 92}, ("s5", "level")),
-    # no later stage fits the level: the place keeps its stage
-    ({"area_id": "G1_4", "area_level": 8, "level": 97}, ("s1", "act")),
+    # KINDLER-LEVEL-CAP: past the last stage's end the last stage stays
+    ({"area_id": "G1_4", "area_level": 8, "level": 97}, ("s5", "level")),
+    ({"area_id": "G1_1", "area_level": 1, "level": 101}, ("s5", "nearest_level")),
+    ({"area_id": "MapHill", "area_level": 68, "level": 101}, ("s5", "nearest_level")),
     # going ahead by place, and a level nobody knows, stay as they were
     ({"area_id": "G2_3", "area_level": 20, "level": 14}, ("s2", "act")),
     ({"area_id": "G1_4", "area_level": 8, "level": None}, ("s1", "act")),
@@ -322,6 +324,13 @@ def test_current_stage_unknown_and_past_the_last():
     tail = _plan_of([({"kind": "act", "act": 1}, 15)])
     got = kindlerplan.current_stage(tail, {"area_id": None, "area_level": None, "level": 40})
     assert got == {"stage": 0, "id": "s0", "by": "nearest_level"}
+
+
+@pytest.mark.parametrize("area,alvl", [("G1_4", 8), ("G1_1", 1), ("MapX", 70), (None, None)])
+def test_every_shipped_plan_keeps_its_last_stage_past_its_end(area, alvl):
+    for t in archetypes.load()["templates"]:
+        got = kindlerplan.current_stage(t, {"area_id": area, "area_level": alvl, "level": 95})
+        assert got["stage"] == len(t["stages"]) - 1, t["id"]
 
 
 def test_here_reads_only_the_three_published_fields():
@@ -636,8 +645,11 @@ def test_current_stage_reaches_the_endgame_band():
     plan = kindlerplan.build_plan(_template(_endgame_inputs()))
     got = kindlerplan.current_stage(plan, {"area_id": "MapX", "area_level": 85, "level": 88})
     assert got == {"stage": 3, "id": "endgame", "by": "area_level"}
-    got = kindlerplan.current_stage(plan, {"area_id": "MapX", "area_level": 70, "level": 70})
+    # the fixture's maps stage ends at 20 and its endgame at 30
+    got = kindlerplan.current_stage(plan, {"area_id": "MapX", "area_level": 70, "level": 20})
     assert got["id"] == "maps"
+    got = kindlerplan.current_stage(plan, {"area_id": "MapX", "area_level": 70, "level": 70})
+    assert got["id"] == "endgame"  # KINDLER-LEVEL-CAP: past the plan's end
 
 
 def test_progression_keeps_the_levelling_order_apart_from_the_endgame_spec():

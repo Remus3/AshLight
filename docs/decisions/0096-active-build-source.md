@@ -155,9 +155,11 @@ Decision:
    is current when the character is inside the stage's own range or its place
    (zone, act, area level) picked the stage, and within 5 levels as before;
    a place the character has outgrown (its level is past the end of the
-   stage that place picks) no longer picks when a later stage fits the
-   level: the level then does, so a level
-   21 character back in an Act 1 zone keeps the Act 2 stage;
+   stage that place picks) no longer picks when a later stage follows it:
+   the level then does, so a level
+   21 character back in an Act 1 zone keeps the Act 2 stage. Past the last
+   stage's end the last stage stays the current one and never reads "Old
+   build" (KINDLER-LEVEL-CAP; an earlier stage held by hand still can);
    only a pinned stage above its range reads ahead. The line names a Kindler
    plan by its stage ("Kindler: Sorceress starter, Act 2"), never the end
    level. A current stage lends weights and lets the worn item judge, but no
