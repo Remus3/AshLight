@@ -102,7 +102,7 @@ class SessionState(CardsMixin, TradesMixin, CharsMixin, IdleMixin, ViewsMixin):
         self._applying = False
         self._version = 0
         # The calc and price book status (core tick_sources); no request.
-        self.sources = {"calc_on": False, "calc_running": False,
+        self.sources = {"calc_on": False, "calc_running": False, "calc_refused": False,
                         "rates_checked_at": None, "book_checked_at": None}
         # REL-UPDATE-WIRE (decision 0065): the release check view the core
         # publishes (updates.UpdateClient.view); None until its first tick.

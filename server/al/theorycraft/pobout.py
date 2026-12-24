@@ -6,7 +6,8 @@ in PoB's calc outputs (CalcDefence / CalcPerform; research 0031 section
 thread, so GET /api/build never waits on the external process. `get()`
 returns the table when it is ready, else None (the calc-only rows stay
 hidden); `on_ready` lets the core bump the build view so the dashboard
-reads it again with no click. With the calc off nothing runs and get()
+reads it again with no click, also when the first read of a build failed
+(the view then says why). With the calc off nothing runs and get()
 is always None. Values are PoB's own; nothing is recomputed (decision
 0004).
 """
@@ -16,7 +17,7 @@ import threading
 import time
 
 from .. import num
-from . import pobweights
+from . import pobweights, refused
 
 log = logging.getLogger("al.theorycraft")
 RETRY_S = 60.0
@@ -51,7 +52,7 @@ class OutputsCache:
         self._bid = None
         self._table = None
         self._pending = None
-        self._failed = {}  # build id -> clock time of the failure (capped)
+        self._failed = {}  # build id -> (clock time, refused.why) (capped)
         self._wanted = None  # (build, id) asked for while a fetch ran
 
     def _raw(self):
@@ -83,7 +84,7 @@ class OutputsCache:
                 self._wanted = None  # the running fetch is the newest ask
                 return None
             failed = self._failed.get(bid)
-            if failed is not None and self._clock() - failed < RETRY_S:
+            if failed is not None and self._clock() - failed[0] < RETRY_S:
                 return None
             if self._pending is not None:
                 # AUDIT-61-POBOUT-PENDING: another build's fetch runs; keep
@@ -127,7 +128,7 @@ class OutputsCache:
             if self._bid == bid:
                 return None, None
             failed = self._failed.get(bid)
-            if failed is not None and self._clock() - failed < RETRY_S:
+            if failed is not None and self._clock() - failed[0] < RETRY_S:
                 return None, None
             self._pending = bid
             return build, bid
@@ -138,17 +139,24 @@ class OutputsCache:
         except Exception:  # noqa: BLE001 - external process: any failure
             if self._raw() is None:
                 return  # turned off meanwhile: no failure to wait out
+            why = refused.why(build)
             with self._lock:
-                again = self._failed.pop(bid, None) is not None
-                self._failed[bid] = self._clock()
+                last = self._failed.pop(bid, None)
+                self._failed[bid] = (self._clock(), why)
                 while len(self._failed) > FAILED_MAX:  # oldest first
                     self._failed.pop(next(iter(self._failed)))
-            if not again:  # once per build, not on every retry
+            if last is None or last[1] != why:
+                # once per build and reason, not on every retry: a repaint
+                # reads this again, and get() waits RETRY_S, so it cannot loop
                 log.warning("PoB outputs for the build view failed", exc_info=True)
+                self._tell()
             return
         with self._lock:
             self._failed.pop(bid, None)
             self._bid, self._table = bid, table
+        self._tell()
+
+    def _tell(self):
         if callable(self.on_ready):
             try:
                 self.on_ready()

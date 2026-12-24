@@ -68,6 +68,7 @@ from .theorycraft import live as tc_live
 from .theorycraft import pobconfig  # TC-ROT-GATES (decision 0100)
 from .theorycraft import pobtext
 from .theorycraft import press as tc_press
+from .theorycraft import refused
 from .theorycraft import shareurl
 from .theorycraft import store as build_store
 from .theorycraft import treedata
@@ -2199,6 +2200,8 @@ class Core:
             calc_running = False
         changed = self.state.set_sources(
             calc_on=calc_on, calc_running=calc_running,
+            # Path of Building does not load this build (decision 0022)
+            calc_refused=calc_on and refused.why(self.builds.build) is not None,
             rates_checked_at=rates_at if isinstance(rates_at, (int, float)) else None,
             book_checked_at=book_at)
         # REL-UPDATE-WIRE: the release check rides this tick (the built-in

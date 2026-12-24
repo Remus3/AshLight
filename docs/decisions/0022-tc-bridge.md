@@ -415,8 +415,9 @@ Building again until the core restarts or another Path of Building is set up.
 For any other reason: by that build's hash, asked again after 10 minutes. Until
 then every asker (the build view at most once a minute, each item check, the
 plan, rotation, support and worn-gear reads) gets the refusal with no process.
-The player reads the reason on the item card and the Build cards
-(docs/design/copy/refused.md). Alternative: a version check of our own at paste
+The player reads the reason on the item card, the Build cards and the DPS / EHP
+breakdown (docs/design/copy/refused.md), and Play's build line says that checks
+use the stat weights. The Build cards repaint once per reason. Alternative: a version check of our own at paste
 time; rejected, because it would repeat PoB's version list, and the pasted code
 must stay usable with the calc off. Reverses if: PoB completes a load without
 setting build.abortSave to false, or loads builds of other versions.

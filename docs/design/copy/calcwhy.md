@@ -41,7 +41,8 @@ main hand` or `, off hand` for one weapon's attack pass.
 - No labelled lines (NONE): `Path of Building gives no Base, Increased and
   reduced, or More and less lines for this figure.`
 - Bridge error (FAILED): `Path of Building can't answer right now. Try
-  again in a moment.`
+  again in a moment.` A build Path of Building refuses gets its reason
+  instead ([refused.md](refused.md), `WHY`).
 - Cut to the caps (PARTIAL): `Only part of the breakdown fits here.`
 - A bad stat in the request (BAD_STAT, the route's 400 error, never shown
   by the page): `Ask for stat=dps or stat=ehp.`
