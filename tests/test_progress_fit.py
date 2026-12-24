@@ -405,13 +405,17 @@ def test_every_size_and_kind_was_measured(measures):
             assert m["button"], key
 
 
-def test_a_one_tree_build_fits_every_size(tmp_path):
+@pytest.fixture(scope="module")
+def one_tree_measures(tmp_path_factory):
     browser = find_browser()
     if not browser:
         pytest.skip("headless Chrome / Edge not found")
-    got = measure(browser, tmp_path, model=one_tree_model())
-    fails = failures(got)
-    assert not fails, "\n".join(fails[:40]) + "\n\n" + "\n".join(figures(got))
+    return measure(browser, tmp_path_factory.mktemp("one_tree_fit"), model=one_tree_model())
+
+
+def test_a_one_tree_build_fits_every_size(one_tree_measures):
+    fails = failures(one_tree_measures)
+    assert not fails, "\n".join(fails[:40]) + "\n\n" + "\n".join(figures(one_tree_measures))
 
 
 def test_the_progression_view_fits_every_size(measures):
