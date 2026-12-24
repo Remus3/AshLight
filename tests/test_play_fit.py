@@ -2304,6 +2304,273 @@ def test_the_compact_pager_fits_a_long_item_name(pager_measures):
     assert not fails, "\n".join(fails[:40])
 
 
+# -- FILTER-MERGE-PAGE-FIT: the loot filter page, idle and after an answer ------
+#
+# The Search strings card's Loot filter page shows the merge's answer (the
+# saved line plus the core's report on the picked file, up to about 1000
+# characters). At 1024x700 it pushed the "Download ashlight.filter" link out of
+# the card, under the Last item card. This part opens the page on a static copy
+# of the assembled page with the real web/filtermerge.js and
+# web/panels/filter.js on a fake fetch (no core, no network, no port), then
+# walks: idle, a merge per report, a refused merge and the plain download. In
+# every one, on every report page, the card keeps the G4 slack, clips nothing,
+# and the link is the topmost element at its own corners. Flow sizes scroll the
+# page, so there only sideways overflow counts.
+
+FILTER_OUT = "al-filter-out"
+FILTER_SIZES = COCKPIT + FLOW
+FILTER_NAME = "My Filter-ashlight.filter"
+FILTER_LONG_NAME = "NeverSink Wanderingblademaster " * 3
+FILTER_LONG_NAME = FILTER_LONG_NAME[:80] + "-ashlight.filter"  # lootfilter's cap
+
+
+def filter_reports():
+    """{scenario: (file name, report)}: the core's own words, short to longest."""
+    from server.al.text import filtercheck as fc
+    none = {"bases": 0, "classes": 0, "grammar": 0}
+    both, neither = {"bases": True, "classes": True}, {"bases": False, "classes": False}
+    name = "Wanderingblademaster Advanced Sacrificial Garb of Many Words"  # MAX_NAME 60
+    assert len(name) == 60
+    entries = [[10000 + i, name] for i in range(12)]
+    lines = [10000 + i for i in range(12)]
+    few = {"bases": [[12, "Old Ring"]], "classes": [], "grammar": [6]}
+    worst = fc.said({"bases": entries, "classes": entries, "grammar": lines},
+                    {"bases": 1200, "classes": 1200, "grammar": 1200}, both)
+    assert len(worst) <= 1500  # web/filtermerge.js MAX_SAID: longer is not shown
+    # growing answers cross the last length that shows with no pager
+    grow = {f"{n} words": (FILTER_NAME, " ".join(["unread"] * n)) for n in range(10, 50, 4)}
+    return {**grow, "clean": (FILTER_NAME, fc.said({}, none, both)),
+            "not cached": (FILTER_NAME, fc.said({}, none, neither)),
+            "few": (FILTER_NAME, fc.said(few, {"bases": 1, "classes": 0, "grammar": 1}, both)),
+            "capitals": (("MMO WARLOCK STRICT " * 5)[:80] + "-ashlight.filter",
+                         fc.said({}, none, both)),
+            "worst": (FILTER_LONG_NAME, worst)}
+
+
+_FILTER_JS = r"""
+(function () {
+  var doc = document, out = [], REPORTS = __REPORTS__;
+  var $ = function (id) { return doc.getElementById(id); };
+  var send = function (o) {
+    o.vw = innerWidth; o.vh = innerHeight;
+    parent.document.getElementById(__OUT__).textContent += JSON.stringify(o) + "\n";
+  };
+  var answer = null;
+  window.fetch = function () { return Promise.resolve(answer); };
+  HTMLAnchorElement.prototype.click = function () {};  // no real download
+  URL.createObjectURL = function () { return "#"; };
+  var merged = function (name, said) {
+    return { ok: true, status: 200, blob: function () { return Promise.resolve("B"); },
+      headers: { get: function (k) {
+        return k === "Content-Disposition" ? 'attachment; filename="' + name + '"'
+          : JSON.stringify({ said: said }); } } };
+  };
+  var settle = function () {
+    var p = Promise.resolve();
+    for (var i = 0; i < 30; i++) { p = p.then(function () {}); }
+    return p;
+  };
+  var measure = function (at) {
+    var card = $("searchbox"), page = $("filter-more"), link = $("filter-download");
+    var cs = getComputedStyle(card), cr = card.getBoundingClientRect(), last = cr.top;
+    var inner = cr.bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
+    Array.prototype.forEach.call(page.children, function (k) {
+      if (k.getClientRects().length) { last = Math.max(last, k.getBoundingClientRect().bottom); }
+    });
+    var r = link.getBoundingClientRect(), de = doc.documentElement;
+    var hit = [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2],
+      [r.right - 2, r.bottom - 2]].every(function (p) {
+      return doc.elementFromPoint(p[0], p[1]) === link; });
+    var small = Array.prototype.filter.call(page.querySelectorAll("button"), function (b) {
+      var q = b.getBoundingClientRect(); return q.width > 0 && (q.width < 23.9 || q.height < 23.9);
+    }).map(function (b) { return b.textContent; });
+    var bar = page.querySelector(".al-pager");
+    out.push({ at: at, slack: Math.floor(inner) - Math.ceil(last), hit: hit, small: small,
+      clip: card.scrollHeight - card.clientHeight, over: de.scrollHeight - de.clientHeight,
+      wide: de.scrollWidth - de.clientWidth, said: $("filter-merge-said").textContent,
+      plain: $("filter-said").textContent, paged: !!(bar && bar.getClientRects().length),
+      bar: bar ? Array.prototype.map.call(bar.children, function (c) {
+        return c.getAttribute("aria-label") || c.textContent; }) : [] });
+  };
+  var walk = function (at) {
+    for (var i = 0; i < 40; i++) {
+      measure(at + " " + (i + 1));
+      var next = Array.prototype.filter.call(doc.querySelectorAll("#filter-more .al-pager-btn"),
+        function (b) { return b.textContent === "Next"; })[0];
+      if (!next || !next.getClientRects().length || next.getAttribute("aria-disabled")) { return; }
+      next.click();
+    }
+  };
+  window.addEventListener("load", function () {
+    var pick = $("filter-merge-file");
+    var merge = function (a, at) {
+      return function () {
+        answer = a;
+        Object.defineProperty(pick, "files", { configurable: true, value: [
+          { name: "x.filter", size: 4, arrayBuffer: function () { return Promise.resolve("B"); } }] });
+        pick.dispatchEvent(new Event("change"));
+        return settle().then(function () { walk(at); });
+      };
+    };
+    var chain = Promise.resolve().then(function () {
+      Array.prototype.forEach.call(doc.querySelectorAll("[role=tabpanel]"), function (p) {
+        p.hidden = p.id !== "panel-build"; });
+      Array.prototype.forEach.call($("searchbox").querySelectorAll(".card-page"), function (p) {
+        p.hidden = p.id !== "filter-more"; });
+      $("searchbox").querySelector("[data-card-sub]").textContent = "Loot filter add-on";
+      $("searchbox").querySelector("[data-card-back]").hidden = false;
+      window.__panel.wire();
+      walk("idle");
+    });
+    Object.keys(REPORTS).forEach(function (k) {
+      chain = chain.then(merge(merged(REPORTS[k][0], REPORTS[k][1]), k));
+    });
+    chain.then(merge({ ok: false, status: 500, json: function () { return Promise.reject(1); } },
+                     "refused"))
+      .then(function () {
+        answer = { ok: true, text: function () { return Promise.resolve("\nShow\n"); } };
+        $("filter-download").click();
+        return settle();
+      }).then(function () { walk("download"); send({ views: out }); })
+      .catch(function (e) { send({ error: String(e && e.stack || e) }); });
+  });
+}());
+"""
+
+
+def filter_page(sizes=FILTER_SIZES):
+    """The outer page: one srcdoc iframe per size, the assembled page without
+    its scripts, plus the two filter scripts and the walk."""
+    html = srcpaths.index_html(encoding="utf-8")
+    links = []
+    for href in re.findall(r'<link rel="stylesheet" href="([^"]+)">', html):
+        if href == "/tokens.css":
+            links.append(ROOT / "ops" / "fleet_kit" / "tokens.css")
+        elif href.startswith("/web/"):
+            links.append(srcpaths.path(href[len("/web/"):]))
+    body = html[html.index("<body>") + len("<body>"):html.index("</body>")]
+    body = htmlscan.cut(body, comments=False, repl="", eat_space=True)
+    head = "".join(f'<link rel="stylesheet" href="{_file_url(p)}">\n' for p in links)
+    host = ("window.ALApp = { register: function (p) { window.__panel = p; }, host: { token: 't',\n"
+            "  $: function (id) { return document.getElementById(id); },\n"
+            "  sizeClass: function () { return window.ALSearch.sizeClass(document); },\n"
+            "  setLine: function (n, t) { n.textContent = t;\n"
+            "    if (t) { n.setAttribute('title', t); } else { n.removeAttribute('title'); } } } };")
+    scripts = "".join(f'<script src="{_file_url(srcpaths.path(n))}"></script>\n'
+                      for n in ("search.js", "gamefolders.js", "filtermerge.js", "panels/filter.js"))
+    js = (_FILTER_JS.replace("__OUT__", json.dumps(FILTER_OUT))
+          .replace("__REPORTS__", json.dumps(filter_reports())))
+    inner = ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+             f"<title>filter page</title>\n{head}</head>\n<body>\n{body}\n"
+             f"<script>{host}</script>\n{scripts}<script>{js}</script>\n</body>\n</html>\n")
+    frames = "".join(f'<iframe width="{w}" height="{h}" style="border: 0; display: block" '
+                     f'srcdoc="{htmllib.escape(inner, quote=True)}"></iframe>\n'
+                     for w, h in sizes)
+    return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+            f"<title>filter sizes</title>\n</head>\n<body style=\"margin: 0\">\n"
+            f"<pre id=\"{FILTER_OUT}\"></pre>\n{frames}</body>\n</html>\n")
+
+
+def measure_filter(browser, folder, sizes=FILTER_SIZES):
+    """{"<w>x<h>": measures} for every frame."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    page = folder / "filter.html"
+    page.write_text(filter_page(sizes), encoding="utf-8")
+    cmd = [browser, "--headless=new", "--disable-gpu", "--in-process-gpu", "--no-first-run",
+           "--no-default-browser-check", "--disable-extensions", "--hide-scrollbars",
+           "--force-device-scale-factor=1", f"--user-data-dir={folder / 'profile'}",
+           "--window-size=2000,6000", "--dump-dom", page.as_uri()]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", timeout=ci_scale(120))
+    m = re.search(r'<pre id="' + FILTER_OUT + r'">(.*?)</pre>', r.stdout, re.S)
+    assert m and m.group(1).strip(), f"no filter page measures; stderr: {r.stderr[-1500:]}"
+    rows = [json.loads(ln) for ln in htmllib.unescape(m.group(1)).splitlines() if ln]
+    return {size_key(row["vw"], row["vh"]): row for row in rows}
+
+
+def filter_failures(measures):
+    """Every view of the filter page that is short, clipped or hides its link."""
+    fails = []
+    for key, m in sorted(measures.items()):
+        if "error" in m:
+            fails.append(f"{key}: {m['error'][:300]}")
+            continue
+        cls, s = size_class(*parse_key(key))
+        for v in m["views"]:
+            where = f"{key} {v['at']}"
+            if v["wide"] > 0:
+                fails.append(f"{where}: horizontal scroll {v['wide']} px")
+            if v["small"]:
+                fails.append(f"{where}: under {TARGET_MIN} px: {v['small']}")
+            if cls == "flow":
+                continue
+            need = SLACK_MIN.get(s, 3)
+            if v["slack"] < need:
+                fails.append(f"{where}: card slack {v['slack']} px (min {need})")
+            if v["clip"] > 1 or v["over"] > 0:
+                fails.append(f"{where}: card clips {v['clip']} px, page {v['over']} px over")
+            if not v["hit"]:
+                fails.append(f"{where}: the download link is covered or out of view")
+    return fails
+
+
+def test_filter_failures_catch_a_covered_link():
+    ok = {"at": "idle 1", "slack": 3, "hit": True, "small": [], "clip": 0, "over": 0, "wide": 0}
+    assert filter_failures({"1024x700": {"views": [ok]}}) == []
+    for patch, want in (({"slack": 1}, "card slack"), ({"hit": False}, "covered"),
+                        ({"clip": 9}, "clips"), ({"wide": 4}, "horizontal"),
+                        ({"small": ["Next"]}, "under 24")):
+        fails = filter_failures({"1024x700": {"views": [dict(ok, **patch)]}})
+        assert len(fails) == 1 and want in fails[0], (patch, fails)
+    # a flow size scrolls the page
+    tall = dict(ok, slack=-90, hit=False, over=400)
+    assert filter_failures({"320x640": {"views": [tall]}}) == []
+    assert filter_failures({"1024x700": {"error": "boom"}}) == ["1024x700: boom"]
+
+
+@pytest.fixture(scope="module")
+def filter_measures(tmp_path_factory):
+    browser = find_browser()
+    if not browser:
+        pytest.skip("headless Chrome / Edge not found")
+    return measure_filter(browser, tmp_path_factory.mktemp("filter_fit"))
+
+
+def test_the_filter_page_shows_every_word_of_each_answer(filter_measures):
+    """Every size was measured in every scenario, and the pages of a report
+    joined together are the whole answer: paging drops no word."""
+    assert set(filter_measures) == {size_key(w, h) for w, h in FILTER_SIZES}
+    squash = lambda t: re.sub(r"\s+", "", t)  # noqa: E731
+    for key, m in filter_measures.items():
+        assert "error" not in m, (key, m)
+        said = {}
+        for v in m["views"]:
+            said.setdefault(v["at"].rsplit(" ", 1)[0], []).append(v)
+        reports = filter_reports()
+        assert list(said) == ["idle", *reports, "refused", "download"], key
+        assert said["idle"][0]["said"] == "" and said["download"][0]["plain"], key
+        for name, (fname, report) in reports.items():
+            whole = squash("".join(v["said"] for v in said[name]))
+            assert whole.startswith(squash("Sent " + fname)), (key, name)
+            assert whole.endswith(squash(report)), (key, name)
+            assert all(v["paged"] == (len(said[name]) > 1) for v in said[name]), (key, name)
+        worst = said["worst"]
+        assert [v["bar"] for v in worst] == [
+            [f"Page {i + 1} of {len(worst)}", "Previous page of the filter answer",
+             "Next page of the filter answer"] for i in range(len(worst))], key
+        # the usual answer needs no press
+        assert len(said["clean"]) == 1, key
+
+
+def test_the_filter_page_fits_idle_and_after_a_merge(filter_measures):
+    fails = filter_failures(filter_measures)
+    slack = "\n".join(f"- {k}: " + ", ".join(f"{v['at']} {v['slack']}" for v in m["views"])
+                      for k, m in filter_measures.items() if "views" in m)
+    assert not fails, "\n".join(fails[:40]) + "\n\n" + slack
+
+
 # UX-SETTINGS-STATUS-WRAP (review docs/reviews/ux/2026-11-28.md P2-4; design
 # 0001 section 9 rule 6): a dashboard sentence outside Play wraps, never
 # truncates, so no -status / -said element outside #panel-play carries the

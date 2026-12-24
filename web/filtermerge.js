@@ -65,6 +65,47 @@
       "new file to the folder named below.";
   }
 
+  /* FILTER-MERGE-PAGE-FIT: the answer in pages the filter page has room for
+     (tests/test_play_fit.py measures them), so a long report never pushes
+     the download link out of the card. One page while the whole answer fits
+     `whole` lines, else pages of PAGE_LINES lines above the pager row. cols
+     is a line's width in average characters; capitals, m and w count 1.5.
+     Pages break between words; joined by a space they are the answer. */
+  var SHAPE = { full: { cols: 52, whole: 7 }, compact: { cols: 40, whole: 6 } };
+  var PAGE_LINES = 4;
+
+  function cost(word) { return word.length + (word.match(/[A-Zmw]/g) || []).length / 2; }
+
+  function split(words, cols, lines) {
+    var out = [], cur = [], line = 1, used = 0;
+    words.forEach(function (w) {
+      var c = cost(w);
+      if (used && used + 1 + c <= cols) {
+        used += 1 + c;
+      } else {
+        // a word wider than a line breaks inside itself (overflow-wrap)
+        var rows = Math.max(1, Math.ceil(c / cols));
+        line += used ? rows : rows - 1;
+        if (line > lines && cur.length) {
+          out.push(cur.join(" "));
+          cur = [];
+          line = rows;
+        }
+        used = c - (rows - 1) * cols;
+      }
+      cur.push(w);
+    });
+    if (cur.length) { out.push(cur.join(" ")); }
+    return out;
+  }
+
+  function pages(text, sizeClass) {
+    var shape = SHAPE[sizeClass === "compact" ? "compact" : "full"];
+    var words = String(text || "").split(" ").filter(Boolean);
+    var one = split(words, shape.cols, shape.whole);
+    return one.length < 2 ? one : split(words, shape.cols, PAGE_LINES);
+  }
+
   /* One merge for the picked file. env: {fetch, token, save(blob, name),
      tell(text)}. Returns a promise; never throws. */
   function run(file, env) {
@@ -100,6 +141,6 @@
   }
 
   return { run: run, fileName: fileName, refusedText: refusedText, savedText: savedText,
-           checkText: checkText, CHECK_HEADER: CHECK_HEADER,
+           checkText: checkText, pages: pages, CHECK_HEADER: CHECK_HEADER,
            MAX_BYTES: MAX_BYTES, TOO_BIG: TOO_BIG, FAILED: FAILED, OFFLINE: OFFLINE };
 }));
