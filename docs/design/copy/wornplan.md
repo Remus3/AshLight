@@ -24,7 +24,7 @@ An item worn since before AshLight kept everything about it
 (`server/al/theorycraft/cardparts/wornolder.py`):
 
 - `For firmer answers, check each item you wear again and press "I wear this".` (`OLDER_NOTE`; one dashboard note, on the first such card ever)
-- `Both items are compared at the quality they have now.` (`AS_FILED_NOTE`; ends the Path of Building sentence in place of the quality note)
+- `Neither item's quality is raised for this comparison.` (`AS_FILED_NOTE`; ends the Path of Building sentence in place of the quality note)
 
 `{name}` is the planned item's name, else its base, cut at 40 characters,
 else `an unnamed item`.
