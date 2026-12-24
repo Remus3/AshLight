@@ -69,7 +69,11 @@ class PobWeightCache:
     def mod_weights(self, calc, build, slot, carrier, keys, blend=None):
         """delta.mod_weights for `keys`, probing only the ones not cached for
         this build / slot / carrier / blend. Raises delta.CalcError."""
-        k = self._key(build, slot, carrier, blend)
+        # a press can swap in more than the carrier (what an older worn item
+        # never recorded comes from the pressed one): the key is what goes in
+        swapped = getattr(calc, "swapped", None)
+        text, as_is = swapped(slot, carrier) if callable(swapped) else (carrier, False)
+        k = self._key(build, slot, text + "\nas is" if as_is else text, blend)
         with self._lock:
             entry = dict(self._data.get(k) or {})
         missing, seen = [], set()

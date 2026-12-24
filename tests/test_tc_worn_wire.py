@@ -452,6 +452,53 @@ def test_the_calc_raises_no_quality_against_an_older_worn_item(tmp_path):
         core.close()
 
 
+def test_weights_against_an_older_worn_item_do_not_depend_on_the_item_before(tmp_path):
+    """What the older entry lacks is filled in from the pressed item, so the
+    weights measured on it belong to that item alone."""
+    core = _core(tmp_path)
+    core.builds.load_code(codec.encode(EVAL_BUILD_XML))
+    try:
+        core.eval_press(gloves(40))
+        assert core.wear()["ok"] is True
+    finally:
+        core.close()
+    path = _worn_file(tmp_path)
+    _forget(tmp_path)
+    doc = json.loads(path.read_text(encoding="ascii"))
+    for char in doc["characters"].values():
+        for entry in char["slots"].values():
+            entry.pop("printed", None)
+    jsonfile.write_json(path, doc)
+    core = _core(tmp_path)
+    core.builds.load_code(codec.encode(EVAL_BUILD_XML))
+
+    def calc(build, swaps):
+        text = "".join(swaps.values())
+        q = item_parser.parse(text).quality or 0
+        return {"dps": 100.0, "ehp": 1000.0 + 10 * len(text.strip().split("\n")) * (1 + q)}
+
+    calc.as_is = calc
+    core.tc_calc = calc
+
+    def weights(*presses):
+        core.last_eval.pob_weights.clear()
+        for text in presses:
+            core.eval_press(text)
+            assert core.last_eval.wait(WAIT_S)
+        return core.last_eval.last_result["mod_weights"], core.last_eval.last_result["score"]
+
+    plain = gloves(50, printed="Armour: 60")
+    good = gloves(60, printed="Quality: +20% (augmented)\nArmour: 70")
+    try:
+        alone = weights(plain)
+        assert alone[0] and weights(good, plain) == alone
+        before = core.last_eval.pob_weights.probes
+        core.eval_press(plain)  # the same item again still reuses them
+        assert core.last_eval.wait(WAIT_S) and core.last_eval.pob_weights.probes == before
+    finally:
+        core.close()
+
+
 def test_the_card_carries_the_idle_mark():
     card = live.compact({"comparisons": [{"stats": [
         {"key": "+# to Level of all Minion Skills", "delta": 1, "idle": True},
