@@ -9,7 +9,7 @@ same object. Pure functions and constants; stdlib only.
 from ..theorycraft import cardparts
 from .buildlive import build_alert_text
 from .common import CARD_LINE, _dict, _dicts, _key, _num_text, _points, _signed, _signed_points, _text
-from .price import EMPTY_CLIPBOARD, EMPTY_CLIPBOARD_TEXT, no_item
+from .price import EMPTY_CLIPBOARD, EMPTY_CLIPBOARD_TEXT, NOT_AN_ITEM_TEXT, no_item
 from .waystone import waystone_text
 
 
@@ -31,9 +31,7 @@ EVAL_ERROR_TEXT = {
                         "No build loaded yet. Paste a Path of Building code under Build, "
                         "or copy the code in Path of Building and press the item key, "
                         "then check the item again."),
-    "not an item": ("Not an item", "Copy an item in game first",
-                    "The clipboard did not hold an item. Hover an item in game, press "
-                    "Ctrl+C, then press the hotkey."),
+    "not an item": NOT_AN_ITEM_TEXT,
     "no gear slot for this item class": ("Can't compare this", "Only gear is compared",
                                          "Only gear is compared, and this item has no "
                                          "gear slot."),

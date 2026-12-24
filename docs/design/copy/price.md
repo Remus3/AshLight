@@ -62,8 +62,13 @@ a new or changed price template is edited here, not in design 0001.
   the poe.ninja credit is carried by the dashboard sentence, which
   names it; CARD-LINE-LIMIT-COPY2, CARD-HINT-TWIN CL2-2), `Price
   from <h> h ago` / `Rough price, <h> h ago` (aged) or `From
-  poe.ninja`; the empty clipboard reads `Copy the item first`, `Hover
-  it, press Ctrl+C` (CARD-LINE-LIMIT-COPY)
+  poe.ninja`; the empty clipboard reads `Copy the item first`,
+  `Ctrl+C first, then the key`; dashboard `Hover an item, press Ctrl+C,
+  let go of Ctrl, then press the item key. The clipboard was empty.
+  AshLight does not copy for you.`; a clipboard with no item (`Not an
+  item`, the same line) says `The clipboard did not hold an item.` as
+  its second sentence (LIVE-SEARCHSTR-FIX: the steps lead, so region I's
+  two rows show the whole order)
 - upgrade search (TC-UPGRADE, `web/prices.js upgradeView`): dashboard
   only, `Your build wears <base> in <slot>, so this finds rare items of
   that base.` (empty slot: `Your build has nothing in <slot>, so this

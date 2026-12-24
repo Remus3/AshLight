@@ -29,16 +29,25 @@ STUCK_FIX = ("Choose Restart overlay in AshLight's tray menu. If it stays stuck,
 
 # -- last item check
 LABEL_PRESS = "Last item check"
-PRESS_DETAIL = "Pressed {age}. {text}"
+PRESS_DETAIL = "Pressed at {clock} ({age}). {text}"
 PRESS_WORDS = {
     "item": ("pass", "The item was checked."),
     "build": ("pass", "A build was loaded from the copied text."),
     "unscored": ("note", "AshLight couldn't score what was copied. The item "
                  "card says why."),
-    "empty": ("note", "The clipboard was empty, so nothing was checked. Copy "
-              "the item first, then press the key."),
+    "not_item": ("note", "The clipboard did not hold an item. Hover an item, press "
+                 "Ctrl+C, let go of Ctrl, then press the item check key. AshLight "
+                 "does not copy for you."),
+    "empty": ("note", "The clipboard was empty. Hover an item, press Ctrl+C, let "
+              "go of Ctrl, then press the item check key. AshLight does not copy "
+              "for you."),
     "error": ("fail", "The item check stopped with an error."),
 }
+# LIVE-SEARCHSTR-FIX: the card's verdict word; a word outside this list is
+# never shown (no item text in Checks)
+PRESS_VERDICT = "The item was checked. Verdict: {word}."
+PRESS_VERDICTS = ("Upgrade", "Sidegrade", "Downgrade", "Risky", "No risky mods",
+                  "Keep", "Vendor")
 PRESS_FIX = ("Press the key again. If it keeps failing, copy this report and "
              "add it to a new issue on the AshLight issues page.")
 AGE_UNDER_5 = "under 5 min ago"

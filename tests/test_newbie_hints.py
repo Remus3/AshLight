@@ -75,7 +75,11 @@ def test_first_town_shows_the_item_check_hint_once():
     assert snap["hint"]["text"] == hints.town_text(None)
     assert hints.NO_KEY in snap["hint"]["text"] and "Alt+" not in snap["hint"]["text"]
     # RUN-SETTINGS-WORDS: the words name the Settings Keys section
-    assert "Settings, Keys" in hints.NO_KEY and "Tools" not in hints.NO_KEY
+    assert snap["hint"]["text"].endswith("The key is under Settings, Keys.")
+    # LIVE-SEARCHSTR-FIX: the order fits the notice whole (15 words)
+    from server.al import playview
+    assert " ".join(playview.fit_rows(snap["hint"]["text"], max_words=15)) == (
+        "Hover an item, press Ctrl+C, let go of Ctrl, then press the item check key.")
     r.feed(gen("G1_2", 1200, 3), gen("G1_town", 1300, 15))
     assert [x["text"] for x in r.hint_rows()].count(hints.town_text(None)) == 1
 
@@ -97,7 +101,7 @@ def test_town_hint_carries_the_bound_item_key(tmp_path):
     r = Run(tmp_path / hints.FILE_NAME)
     snap = r.feed(lvl(1010, 2), gen("G1_town", 1100, 15))
     assert snap["hint"]["id"] == "town"
-    assert "Then press Ctrl+Shift+F9." in snap["hint"]["text"]
+    assert "press Ctrl+C, let go of Ctrl, then press Ctrl+Shift+F9." in snap["hint"]["text"]
     assert snap["hint"]["text"] == hints.town_text("Ctrl+Shift+F9")
 
 

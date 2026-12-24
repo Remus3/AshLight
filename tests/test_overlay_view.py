@@ -436,7 +436,7 @@ def _game_start(st, at):
 def test_hint_shows_in_the_empty_slot_with_the_bound_key():
     st, _ = _hint_state()
     card = st.snapshot()["card"]
-    assert card == {"kind": "hint", "head": "Alt+Shift+E: check an item",
+    assert card == {"kind": "hint", "head": "Ctrl+C, then Alt+Shift+E",
                     "line2": "", "line3": "", "verdict": "hint", "expires_at": None}
     assert overlayview.HINT_TEXT.format(key=KEY) == card["head"]
     # no expiry while due: still there an hour later
@@ -453,7 +453,7 @@ def test_hint_needs_a_known_key():
         assert st.snapshot()["card"] is None, view
     # the bound key is shown (here a fallback key), not the wanted one
     st, _ = _hint_state("Ctrl+Shift+F9")
-    assert st.snapshot()["card"]["head"] == "Check: Ctrl+Shift+F9"
+    assert st.snapshot()["card"]["head"] == "Ctrl+C, then Ctrl+Shift+F9"
 
 
 def test_any_card_hides_the_hint():
@@ -625,10 +625,16 @@ def test_hint_fits_26_with_a_19_character_key():
     assert len(key) == 19 and hotkeys.safe_accelerator(key) == key
     st, _ = _hint_state(key)
     head = st.snapshot()["card"]["head"]
-    assert head == "Check: Ctrl+Shift+PageDown"
-    assert len(head) == overlayview.HINT_FIT and head.isascii()
-    # an 11-character key keeps the full wording at exactly 26
-    assert overlayview._hint_head("Alt+Shift+E") == "Alt+Shift+E: check an item"
+    assert head == "Copy, Ctrl+Shift+PageDown"
+    assert len(head) <= overlayview.HINT_FIT and head.isascii()
+    # LIVE-SEARCHSTR-FIX: the copy comes first; each form at its edges
+    assert overlayview._hint_head("Alt+Shift+E") == "Ctrl+C, then Alt+Shift+E"
+    assert overlayview._hint_head("K" * 13) == "Ctrl+C, then " + "K" * 13
+    assert overlayview._hint_head("K" * 14) == "Ctrl+C, " + "K" * 14
+    assert overlayview._hint_head("K" * 18) == "Ctrl+C, " + "K" * 18
+    assert overlayview._hint_head("K" * 19) == "Copy, " + "K" * 19
+    assert overlayview._hint_head("K" * 20) == "Copy, " + "K" * 20
+    assert overlayview._hint_head("K" * 21) is None
     # a longer key shows no hint (never a cut key) and counts no session
     st, _ = _hint_state("Ctrl+Alt+Shift+Backspace")
     assert st.snapshot()["card"] is None

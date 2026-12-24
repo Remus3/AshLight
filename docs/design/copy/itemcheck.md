@@ -37,7 +37,7 @@ a new or changed itemcheck template is edited here, not in design 0001.
   now`, one dashboard note naming the build and character; a share link
   not loaded reads `Build not loaded` (word `Not checked`), `See the
   dashboard`, with the reason as the dashboard note; the error line 3s
-  are `Paste a build first` (no build), `Copy an item in game first`
+  are `Paste a build first` (no build), `Ctrl+C first, then the key`
   (not an item) and `Only gear is compared`; an unidentified item's
   third line is `Mods hidden: identify it` (CARD-LINE-LIMIT-COPY)
 - A card whose verdict is not named reads `Not checked`; its head and

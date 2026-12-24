@@ -393,6 +393,7 @@ def test_press_outcome_and_ms_are_counted(core, monkeypatch):
     got = []
     metrics.subscribe(got.append)
     core.eval_press("  ")
+    core.eval_press("zzq words from a web page")
     core.eval_press("Item Class: Gloves\nRarity: Rare\nZzq Grip\nSuede Bracers\n")
     real = core.last_eval.run
 
@@ -407,15 +408,16 @@ def test_press_outcome_and_ms_are_counted(core, monkeypatch):
                                                               ok=True))
     core.eval_press("Item Class: Gloves\nRarity: Rare\nZzq Grip\nSuede Bracers\n")
     assert metrics.counter("press|empty") == 1
+    assert metrics.counter("press|not_item") == 1
     assert metrics.counter("press|unscored") == 1
     assert metrics.counter("press|error") == 1
     assert metrics.counter("press|item") == 1
     ring = metrics.REGISTRY.ring("press_ms")
-    assert len(ring) == 4 and all(ms >= 0 for ms in ring)
-    assert [r["outcome"] for r in got] == ["empty", "unscored", "error", "item"]
+    assert len(ring) == 5 and all(ms >= 0 for ms in ring)
+    assert [r["outcome"] for r in got] == ["empty", "not_item", "unscored", "error", "item"]
     for rec in got:  # outcome and ms only: never the item text
         assert set(rec) == {"kind", "t", "outcome", "ms"}
         assert "zzq" not in json.dumps(rec).lower()
     doc, raw = get_debug(core)
-    assert doc["counters"]["press|empty"] == 1 and doc["timings"]["press_ms"]["n"] == 4
+    assert doc["counters"]["press|empty"] == 1 and doc["timings"]["press_ms"]["n"] == 5
     assert b"zzq" not in raw.lower()

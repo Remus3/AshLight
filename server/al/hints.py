@@ -49,8 +49,9 @@ HINTS = collections.OrderedDict([
     ("start", "New character: this page follows your game by itself. Your "
               "zone, level, deaths and act times update as you play. The "
               "badge at the top shows when AshLight reads Client.txt."),
-    ("town", "To check an item, copy it in the game with Ctrl+C. Then press "
-             "{key}. AshLight reads the clipboard once for each press."),
+    ("town", "Hover an item, press Ctrl+C, let go of Ctrl, then press {key}. "
+             "AshLight does not copy for you: it reads the clipboard once "
+             "for each press."),
     ("campaign_death", "Campaign deaths cost no experience. The Deaths card "
                        "shows where each one happened."),
     ("first_map", "Your first map. Unlike the campaign, deaths in endgame "
@@ -61,13 +62,15 @@ HINTS = collections.OrderedDict([
 RESET_TEXT = "New-character tips will show again."
 # The town hint's words while no item check key is bound (no client, or
 # the client could not register one): no key is named.
-NO_KEY = "the item check key from Settings, Keys"
+NO_KEY = "the item check key"
+NO_KEY_PLACE = " The key is under Settings, Keys."
 
 
 def town_text(key):
     """The town hint with the bound item check key, or NO_KEY's words."""
     key = hotkeys.safe_accelerator(key) if key else None
-    return HINTS["town"].replace("{key}", key or NO_KEY)
+    text = HINTS["town"].replace("{key}", key or NO_KEY)
+    return text if key else text + NO_KEY_PLACE
 
 
 def char_key(name):

@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const gate = require("../shared/render_gate.js");
 
-const HEAD = "Alt+Shift+E: check an item";
+const HEAD = "Ctrl+C, then Alt+Shift+E";
 const TRADE = { id: 1, from: "Kalandra", item: "Rusted Sword", where: "Stash tab 1",
                 at: 1000 };
 
@@ -82,11 +82,11 @@ test("parts.hint off hides it; parts.item does not", () => {
 
 test("the hint line fits the 26-character card clip", () => {
   // the core sends the short form for a 19-character key (overlayview _hint_head)
-  const key19 = gate.hudModel(snap({ card: hint({ head: "Check: Ctrl+Shift+PageDown" }) }),
+  const key19 = gate.hudModel(snap({ card: hint({ head: "Copy, Ctrl+Shift+PageDown" }) }),
                               1005, "live");
-  assert.equal(key19.evalHead.length, 26);
-  assert.equal(key19.evalHead, "Check: Ctrl+Shift+PageDown");
-  const long = gate.hudModel(snap({ card: hint({ head: "Ctrl+Alt+Shift+Backspace: check an item" }) }),
+  assert.equal(key19.evalHead.length, 25);
+  assert.equal(key19.evalHead, "Copy, Ctrl+Shift+PageDown");
+  const long = gate.hudModel(snap({ card: hint({ head: "Ctrl+C, then Ctrl+Alt+Shift+Backspace" }) }),
                              1005, "live");
   assert.equal(long.evalHead.length, 26);
   assert.ok(long.evalHead.endsWith("..."));

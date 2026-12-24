@@ -42,10 +42,10 @@ CARD_HOLDERS: the first holder with a card wins.
   time ends, on a press or on a new game run. Its twin is the row the
   state lists in the recent events.
 - hint (OVL-KEY-HINT): the empty slot teaches the item-check key: one
-  line, '<key>: check an item', the bound key of the hotkeys view
+  line, 'Ctrl+C, then <key>', the bound key of the hotkeys view
   (OVL-KEYS-CORE; no key known = no hint). CARD-LINE-LIMIT-COPY2: over
-  HINT_FIT (CARD_LINE, 26) characters it reads 'Check: <key>'; a key too long for
-  that (over 19 characters) shows no hint, never a cut key. It has no expiry while due:
+  HINT_FIT (CARD_LINE, 26) characters it reads 'Ctrl+C, <key>',
+  then 'Copy, <key>'; a key too long for that (over 20 characters) shows no hint, never a cut key. It has no expiry while due:
   due while no press was ever recorded on this install and fewer than
   HINT_SESSIONS game sessions (log_opened events seen while a key was
   known, so the hint could show) were seen. After that
@@ -104,8 +104,9 @@ MAX_BYTES = 16 * 1024  # read cap of the store file (a bigger file reads as empt
 STORE_KEYS = ("key_hint",)
 
 # OVL-KEY-HINT: the key hint line and when it retires for good
-HINT_TEXT = "{key}: check an item"
-HINT_SHORT = "Check: {key}"
+HINT_TEXT = "Ctrl+C, then {key}"  # LIVE-SEARCHSTR-FIX: the player copies first
+HINT_SHORT = "Ctrl+C, {key}"
+HINT_SHORTEST = "Copy, {key}"
 HINT_FIT = CARD_LINE  # 26 since CARD-LINE-LIMIT-FLIP (design 0001 section 9 rule 6)
 HINT_SESSIONS = 3  # game sessions (log_opened) after which the hint retires
 
@@ -212,11 +213,11 @@ def _gap_line(state, split):
 
 
 def _hint_head(key):
-    """The hint line for a known key: HINT_TEXT, else HINT_SHORT, within
-    HINT_FIT; None with no key or a key too long for either."""
+    """The hint line for a known key: HINT_TEXT, else HINT_SHORT, else
+    HINT_SHORTEST, within HINT_FIT; None with no key or one too long for all."""
     if key is None:
         return None
-    for form in (HINT_TEXT, HINT_SHORT):
+    for form in (HINT_TEXT, HINT_SHORT, HINT_SHORTEST):
         line = form.format(key=key)
         if len(line) <= HINT_FIT:
             return line

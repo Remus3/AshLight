@@ -90,10 +90,10 @@ in design 0001.
   tests/test_play_view.py): first level-up `New
   character: this page follows your game by itself. Your zone, level,
   deaths and act times update as you play. The badge at the top shows
-  when AshLight reads Client.txt.`; first town or hideout `To check an
-  item, copy it in the game with Ctrl+C. Then press <key>. AshLight
-  reads the clipboard once for each press.` (no bound key: `the item
-  check key from Settings, Keys`); first campaign death `Campaign deaths
+  when AshLight reads Client.txt.`; first town or hideout `Hover an
+  item, press Ctrl+C, let go of Ctrl, then press <key>. AshLight does not copy for you: it reads the clipboard once for each
+  press.` (no bound key: `the item
+  check key`, and a last sentence `The key is under Settings, Keys.`); first campaign death `Campaign deaths
   cost no experience. The Deaths card shows where each one happened.`
   (PLAY-FIT-B-WORDS: 13 words, so state b keeps its 150-word maximum);
   first map `Your first map. Unlike the campaign, deaths in endgame maps

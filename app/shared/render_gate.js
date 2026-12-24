@@ -284,7 +284,7 @@
      (overlay.css data-verdict="hint"), with no expiry while the core
      sends it. Holder order: press card, trade, moment, hint: an open
      trade card always outranks it, so it never shows over one. The core
-     already fits the line (overlayview _hint_head, "Check: <key>" past 26);
+     already fits the line (overlayview _hint_head, "Ctrl+C, <key>" past 26);
      the clip is the card line limit (CARD-LINE-LIMIT-FLIP). */
   function hintText(c) {
     return { head: fmt.clip(c.head, 26), line2: "", line3: "", verdict: "hint" };

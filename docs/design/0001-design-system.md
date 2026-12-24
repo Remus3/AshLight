@@ -635,7 +635,7 @@ Red (`status-bad`) is reserved for failures and deaths. Do not use red for
 | Price check from the same press (web data on) | price line replaces the item name in that card; price-only card when no build is loaded (decision 0016) | the price row of region I and the Prices card (Build and items), listings with "about N <primary>" |
 | Empty clipboard on the press (OVL-COPY-FIRST) | status card "Copy the item first" | the same words in region I |
 | Item check from the same press | none on the overlay | Upgrade search under the item check (TC-UPGRADE) |
-| No card due, item key never pressed (OVL-KEY-HINT) | key hint line `<key>: check an item` in the empty slot, for the first 3 game sessions | the item-check help text |
+| No card due, item key never pressed (OVL-KEY-HINT) | key hint line `Ctrl+C, then <key>` in the empty slot, for the first 3 game sessions | the item-check help text |
 | Entering a map or a guided boss zone (PLAY-ROT-VIEW) | none on the overlay (decision 0100 item 7; OVL-ROT-LINE waits for a ruling) | the Rotation holder takes region I by itself (heading `Rotation`, at most 3 rows of 52 characters); an item check under 20 s old holds it, a new check, a town, hideout or plain zone, a later Next up move or its `Item check` button gives the region back |
 
 Progressive disclosure (source 9; TD-17): the overlay holds the 2-line
@@ -786,8 +786,8 @@ Generation rules:
    236 px text budget at 14 px - the limit drops, never the font size);
    the zone-guide line on HUD line 2 is the guide entry's `short`, at
    most 34 chars, shown as authored or not at all; the key hint is
-   `<key>: check an item`, or `Check: <key>` past 26 chars, and no hint
-   for a key over 19 chars. On the Play tab every row is one line,
+   `Ctrl+C, then <key>`, or `Ctrl+C, <key>`, then `Copy, <key>` past
+   26 chars, and no hint for a key over 20 chars. On the Play tab every row is one line,
    composed by the core under a character cap that fits the narrowest
    column even with the WCAG 1.4.12 spacing (`server/al/playview.py`,
    `server/al/playcards.py`): context title 38, context and notice rows
@@ -920,7 +920,8 @@ Generation rules:
   loaded, Can't check this item, Waystone unidentified, Copy the item
   first). A merged card starts with its item check head. A zone or act
   card, the gem unlock card and the key hint start with their subject
-  (the zone's short, `<act> done`, `Gem usable at level <n>`, the key).
+  (the zone's short, `<act> done`, `Gem usable at level <n>`, the copy that
+  comes before the key).
 - Every card that leaves the overlay by itself has a dashboard twin that
   stays: the item check card and the price card (and the merged card) stay
   in the item check (region I on Play; `#eval-result`, `#price-result` on

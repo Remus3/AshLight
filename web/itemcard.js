@@ -69,7 +69,7 @@
   var EMPTY_WORD = "Nothing checked yet";
   var EMPTY_GLYPH = "[ ]";
   var EMPTY_ROWS = 3;
-  var STAYS = "The check stays here.";
+  var STAYS = "Checks stay here.";
   var LINK_HINT = " (opens in your browser)";
   // kit state of play.item -> the word's tone (design 0001 section 6:
   // glyph and word carry the verdict, the colour is never alone)
@@ -109,11 +109,14 @@
     return CARD_TIMES.indexOf(s) >= 0 ? s : DEFAULT_CARD_S;
   }
 
-  /* The 3 rows of the empty card: 2 teach the press, 1 says the check
-     stays here (F-151; PLAY-FIT-G5-TOTALS cut the overlay card's time from
+  /* The 3 rows of the empty card: 2 teach the press in its order (hover,
+     copy, let go of Ctrl, key; short, for the 150 words of design 0001 G5,
+     and every bindable key fits uncut), 1 says the check stays here
+     (F-151; PLAY-FIT-G5-TOTALS cut the overlay card's time from
      this card: Settings names it). */
   function emptyRows(snap) {
-    var teach = "Press " + COPY_KEY + " on an item, then " + (itemKey(snap) || NO_KEY) + ".";
+    var key = (itemKey(snap) || NO_KEY) + ".";
+    var teach = "Hover, " + COPY_KEY + ", let go of Ctrl, then press " + key;
     return wrapRows(teach, ROW_CHARS, 2).concat([STAYS]);
   }
 

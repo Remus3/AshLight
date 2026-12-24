@@ -66,9 +66,9 @@ How these promises are checked: [SECURITY.md](SECURITY.md) and
 - Live: zone, zone timer, level, deaths and session time from the log, plus
   trade requests and whispers; the overlay shows your zone, timer, level and
   deaths in a small corner box.
-- Item check: hover an item, press Ctrl+C, then the item check hotkey
-  (Alt+Shift+E) for a verdict against your build, with an upgrade search and
-  a trade-site link you open yourself.
+- Item check: hover an item, press Ctrl+C, let go of Ctrl, then press the
+  item check hotkey (Alt+Shift+E) for a verdict against your build, with an
+  upgrade search and a trade-site link you open yourself.
 - Build: paste a Path of Building code or share link to see key stats, gear,
   skills and the passive tree, or save a `.build` guide file the game can load.
 - Run: act times and zone levels, maps run, a death recap, run history with
