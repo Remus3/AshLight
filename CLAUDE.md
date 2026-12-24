@@ -551,6 +551,11 @@ full text and win on any difference (decision 0110).
   in their own browser (decision 0017). Reverses if: GGG documents or permits
   trade endpoints in writing, the operator rules otherwise, or the ?q= form
   proves unstable.
+- TRADE-LINKS-OPT-IN: trade links are opt-in: one local "Show trade links"
+  setting, off by default, also for updating players; off, no snapshot or
+  response holds a trade-site URL; poe.ninja prices and log trade cards stay;
+  it never changes web data (decision 0017 amendment 2026-12-24). Reverses if:
+  players report missing links, or the operator starts trading.
 - Trade stat ids: only from the cached repoe-fork trade_stats field, else the
   pinned PoB TradeSiteStats.lua read as text (repoe-fork wins), used only for
   the ?q= link; a missing id means no filter (decision 0037 and amendment).
@@ -1041,6 +1046,16 @@ full text and win on any difference (decision 0110).
   /api/build-source; a new paste wins (decision 0096). Reverses if: players
   want both side by side, a no-items build misleads the item check, a restored
   summary differs, or the operator rules otherwise.
+- STARTER-PLAN: with no build, one click on Play makes and uses a Kindler plan
+  for the class the log names; Play never offers a plan with a recorded maker
+  to another character, and a new plan on a tab ends the others' choice of it;
+  a Kindler stage is current inside its own range or where the player's place
+  picks it, until the character outgrows it and a later stage fits, and the
+  item check's calc waits until its end is within 5 levels; nothing is
+  generated without the click (decision 0096 amendment 2026-12-24, amends
+  0045, 0081). Reverses if: a place-picked stage misleads an under-levelled
+  character, most starter-plan checks end in "Can't tell", or players pin the
+  wrong character.
 - PROGRESSION-NEXTUP-ORDER: a one-spec pasted build gets no node order;
   AshLight never orders nodes itself; its notables are listed A to Z, "in no
   order", never as steps (decision 0097, amended). Reverses if: PoB exports an
@@ -1083,7 +1098,8 @@ full text and win on any difference (decision 0110).
   for it, or 0103's window is withdrawn.
 - UTIL-UNIQUE-REROLL-LINK: a unique press adds a second offline trade link
   with the pressed rolls as minimums, ids only from the 0037 index, never
-  guessed; URL only (decision 0107, amends 0017, 0037). Reverses if: GGG
+  guessed; URL only, and only while trade links are on (decision 0107,
+  amended, amends 0017, 0037). Reverses if: GGG
   documents trade endpoints or bars ?q=, the wording misleads, or the search
   over-filters.
 - W49-LOOP-COSTS: review-slot rows run sonnet unless HARD:, orders keep
