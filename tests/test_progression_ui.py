@@ -341,6 +341,109 @@ def test_region_i_offers_the_view_before_any_level_up():
                    "focus4": "pg-offer", "offer5": False}
 
 
+LEVELUP_JS = OFFER_JS.split("let snap = null;")[0].replace(
+    "focus() {", "replaceChildren() { this.children = []; }, focus() {", 1) + r"""
+let data = "";
+process.stdin.on("data", (c) => { data += c; });
+process.stdin.on("end", () => {
+  const cases = JSON.parse(data), out = [];
+  const panel = body.appendChild(mk("section")); panel.id = "panel-build";
+  cases.forEach(([prev, m]) => {
+    let snap = null;
+    P.reset(); P.wire(doc, { api: () => new Promise(() => {}), getSnap: () => snap });
+    const push = (s) => { snap = s; P.paint(doc, s); };
+    push({ now: 1, progression: prev });
+    push({ now: 2, progression: m });      // the level-up
+    P.setOpen(doc, true, false);
+    const t = (id) => { const n = doc.getElementById(id); return n && !n.hidden ? n.textContent : ""; };
+    out.push({ mode: region.getAttribute("data-pg"),
+      steps: doc.getElementById("pg-mini-next").children.map((c) => c.textContent),
+      cut: doc.getElementById("pg-mini-next").children.some((c) => /one-line/.test(c.className)),
+      about: t("pg-mini-about"), label: t("pg-mini-label"), legend: t("pg-mini-legend"),
+      cardAbout: t("pg-notables"), cardLabel: t("pg-tree-label"), cardLegend: t("pg-legend") });
+  });
+  process.stdout.write(JSON.stringify(out));
+});
+"""
+
+
+def _one_tree_model(t, level):
+    b = pf.model.parse(pf.build_xml(t, pf.path_from_start(t, 30)))
+    return progression.build_model(build=b, tree=t, level=level)
+
+
+def test_a_level_up_shows_what_the_point_is_for():
+    """LEVELUP-POINT (decisions 0092, 0097 amended): on a level-up Play
+    names the plan's passive, wrapped and never cut; a one-tree build shows
+    its notables apart from the steps, with a legend that names no dashed
+    or thin node; the picture has a label in both."""
+    t = pf.tree()
+
+    def kin(level):
+        return progression.build_model(tree=t, level=level, kindler={
+            "plan": pf.plan(t), "stage": 1, "label": "Demo"})
+    cases = [[progression.summary(f(lv)) for lv in (20, 21)]
+             for f in (kin, lambda lv: _one_tree_model(t, lv))]
+    plan, one = run(LEVELUP_JS, cases)
+    assert plan["mode"] == one["mode"] == "on" and not plan["cut"] and not one["cut"]
+    assert plan["steps"][0].startswith("Take next: ") and plan["steps"][0].endswith(".")
+    assert plan["about"] == plan["cardAbout"] == ""
+    assert plan["label"] == plan["cardLabel"] == "Passive tree: 20 of 60 planned by level 21."
+    assert plan["legend"] == "Filled: planned. Dashed: next. Thin: later."
+    assert one["steps"] == ["Your build has one tree, with no order by level."]
+    assert one["about"].startswith("Your build's notables, in no order: ")
+    assert one["cardAbout"] == one["about"]
+    assert one["label"] == one["cardLabel"] == (
+        "Passive tree: 30 planned. Points by level 21: 20, plus books.")
+    assert one["legend"] == "Filled: planned."
+    assert one["cardLegend"] == "Filled: planned. Dot: not in the plan. Grey lines: context."
+
+
+OPEN_JS = LEVELUP_JS.split("let data =")[0] + r"""
+const panel = body.appendChild(mk("section")); panel.id = "panel-build";
+const pasted = body.appendChild(mk("button")); pasted.id = "kindler-pasted";
+let clicks = 0;
+pasted.click = () => { clicks += 1; panel.removeAttribute("data-sub"); };
+P.reset(); P.wire(doc, { api: () => new Promise(() => {}), getSnap: () => null });
+P.setOpen(doc, true, false);
+const first = clicks;                     // Pasted build is picked: no click
+P.setOpen(doc, false, false);
+panel.setAttribute("data-sub", "kindler");
+P.setOpen(doc, true, false);
+const m = (rows, c) => ({ n: rows, counts: c });
+process.stdout.write(JSON.stringify({ first: first, clicks: clicks,
+  sub: panel.getAttribute("data-sub"), view: panel.getAttribute("data-view"),
+  flat: [P.flat(m([], { due: 0, later: 0, asc_due: 0 })), P.flat(m([], { due: 0, later: 0, asc_due: 2 })),
+         P.flat(m([], { due: 1, later: 0 })), P.flat(null)],
+  tight: P.tight({ n: [[1, 0, 0, "s", "h"], [2, 1000, 400, "s", "h"], [3, 9000, 0, "s", "o"]] }),
+  none: P.tight({ n: [] }) === undefined,
+  steps: [P.playSteps({ next: [{ text: "a".repeat(100) }, { text: "b".repeat(52) }] }).length,
+          P.playSteps({ next: [{ text: "a".repeat(45) }, { text: "b".repeat(45) }, { text: "c" }] }).length,
+          P.playSteps({ notables: "n".repeat(130), next: [{ text: "a".repeat(52) }] }).length] }));
+"""
+
+
+def test_progression_opens_over_a_picked_kindler_tab():
+    """The card is hidden while a Kindler tab is picked, so its button
+    steps back to Pasted build first; a plan with only an ascendancy due
+    still gets the full legend; Play frames an undated plan on itself."""
+    got = run(OPEN_JS, {})
+    assert got["first"] == 0 and got["clicks"] == 1
+    assert got["sub"] is None and got["view"] == "progress"
+    assert got["flat"] == [True, False, False, False]
+    assert got["tight"] == [-250, -250, 1500, 900] and got["none"] is True
+    assert got["steps"] == [1, 3, 1]
+
+
+def test_the_overlay_gets_no_passive_line_yet():
+    """Ruling 6 (wave 83): the overlay line waits for the town card and
+    gem unlock work, and never exists for a one-tree build."""
+    for p in [*(ROOT / "app" / "overlay").rglob("*.js"), ROOT / "server/al/overlayview.py",
+              ROOT / "server/al/text/overlaycard.py"]:
+        src = p.read_text(encoding="utf-8")
+        assert "notables" not in src and "Passive:" not in src, p.name
+
+
 GEM_LEVEL_JS = r"""
 const P = require("./web/panels/progression.js");
 let data = "";

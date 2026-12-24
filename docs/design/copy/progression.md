@@ -20,17 +20,41 @@ test_the_copy_sheet_lists_every_template).
 
 ## Next-up strip (server; at most 3 steps of 52 characters)
 
-- `Take next: {names}` and `Take next (+{n}): {names}`; a name next to
-  itself is said once with its count, `Attribute (2)`.
+- A Kindler plan, in the plan's own order from the passive this level's
+  point is planned for (at most 2 names, 116 characters, wrapped on the
+  page): `Take next: {names}, toward {toward}.`, the aim being the plan's
+  next notable or keystone; `Take next: {names}, then toward {toward}.`
+  when that passive is itself a notable or keystone; `Take next: {names}.`
+  with none after it. A name next to itself is said once with its count,
+  `Attribute (2)`. An Attribute passive stays `Attribute`: which one is
+  never said, because no template states it.
 - `Next tree: {n} more {passives}` (passive / passives).
 - `{kind} ready: {name}` and `{kind} at level {level}: {name}`, kind `Gem`
   or `Support`.
 - `After ascendancy trial {trial}: {names}` and `After ascendancy trial {trial} (+{n}): {names}`.
-- `Here: {text}` (the guide's own book line of this zone).
 - Empty: `Nothing new is due at this level.`
 - Empty, a pasted build with one tree (decision 0097: one tree holds no
   order by level, so AshLight orders nothing):
   `Your build has one tree, with no order by level.`
+
+The zone's bonus is never a step: Right now on Play says it, and the Points
+list names the act's zones with a book.
+
+## Notables of a one-tree build (server; beside the picture, not a step)
+
+A to Z, 3 names, main tree only. No word may suggest an order or a choice
+(no "next", "first", "take any"), and none may say what is taken.
+
+- `Your build's notables, in no order: {names} and {n} more.`
+- `Your build's notables, in no order: {names}.` (3 or fewer)
+- `Your build's one notable: {names}.`
+
+## Tree picture label (server; over the picture)
+
+- `Passive tree: {have} of {total} planned by level {level}.` (a Kindler plan)
+- `Passive tree: {total} planned. Points by level {level}: {budget}, plus books.`
+  (a pasted tree that plans more than the level's points)
+- `Passive tree: {total} planned.`
 
 ## Ascendancy box (server; PROGRESSION-ASC-EMPTY)
 
@@ -69,8 +93,10 @@ Shown in place of the ascendancy drawing when there is nothing to draw
 
 ## Play, region I (page)
 
-- Head: `Next up`, then `Level {n}` or `Level unknown`. The steps are 20 px rows. The region's screen-reader heading reads `Next up` while the view shows, else `Item check`.
-- Legend: `Filled: planned. Dashed: next. Thin: later.`
+- Head: `Next up`, then `Level {n}` or `Level unknown`. The steps wrap: the
+  passive line is never cut, the others hold at most 52 characters. The region's screen-reader heading reads `Next up` while the view shows, else `Item check`.
+- Legend: `Filled: planned. Dashed: next. Thin: later.`; with nothing due
+  or later (a one-tree build) `Filled: planned.`
 - Button: `Item check` (shows the item card again; with no check made yet
   that is the empty card that teaches the item key).
 - Item card button: `Next up`, accessible name and title `Next up and
@@ -110,6 +136,8 @@ Shown in place of the ascendancy drawing when there is nothing to draw
   takes its own click, and `Undo my changes` clears them all.
 - Legend: `Filled: planned by this level. Dashed ring: take next. Thin
   ring: later. Dot: not in the plan. Grey lines: context. Outer ring: new
-  since the last change.` (14 px, muted)
-- More rows (skills, then points, when the column is full): `+{n} more`.
+  since the last change.` (14 px, muted); with nothing due or later
+  `Filled: planned. Dot: not in the plan. Grey lines: context.`, and the
+  hover line's state then reads `planned`.
+- More rows (skills, then points, then steps, when the column is full): `+{n} more`.
 - Tree labels: `Passive tree`, `Ascendancy tree`.

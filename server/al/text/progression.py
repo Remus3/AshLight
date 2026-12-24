@@ -21,19 +21,33 @@ NO_TREE = ("Passive tree data isn't on this computer yet. Turn on web data in "
 NO_IDS = "This build's passives don't match the saved tree data. Paste the build again."
 
 # the next-up strip (at most 3 steps, in this order of kinds)
-TAKE_NEXT = "Take next: {names}"
-TAKE_NEXT_MORE = "Take next (+{n}): {names}"
+# a Kindler plan's own order, from the passive this level's point is planned
+# for; the aim is the plan's next notable or keystone. When that passive is
+# itself one, the aim is a new one ("then toward"). An Attribute passive
+# stays "Attribute": no word says which one, no template states it.
+TAKE_NEXT = "Take next: {names}."
+TAKE_NEXT_TOWARD = "Take next: {names}, toward {toward}."
+TAKE_NEXT_THEN = "Take next: {names}, then toward {toward}."
 NEXT_BAND = "Next tree: {n} more {passives}"
 GEM_NOW = "{kind} ready: {name}"
 GEM_LATER = "{kind} at level {level}: {name}"
 ASC_TRIAL = "After ascendancy trial {trial}: {names}"
 ASC_TRIAL_MORE = "After ascendancy trial {trial} (+{n}): {names}"
-BOOK_HERE = "Here: {text}"
 GEM_WORD = "Gem"
 SUPPORT_WORD = "Support"
 NOTHING_NEXT = "Nothing new is due at this level."
 # a pasted build with one tree holds no order by level (decision 0097)
 ONE_TREE = "Your build has one tree, with no order by level."
+# ... so its notables are listed by name, A to Z, never as steps
+NOTABLES = "Your build's notables, in no order: {names}."
+NOTABLES_MORE = "Your build's notables, in no order: {names} and {n} more."
+NOTABLE_ONE = "Your build's one notable: {names}."
+
+# the label over the tree picture: what the plan holds, and the points a
+# level gives when a pasted tree holds more than those
+TREE_LEVEL = "Passive tree: {have} of {total} planned by level {level}."
+TREE_ALL = "Passive tree: {total} planned."
+TREE_ALL_POINTS = "Passive tree: {total} planned. Points by level {level}: {budget}, plus books."
 
 # the ascendancy box when there is nothing to draw (PROGRESSION-ASC-EMPTY)
 ASC_NONE = "No ascendancy in this build yet."
@@ -69,6 +83,43 @@ NEED_LEVEL = "level {level}"
 def plural(n, one, many):
     """`one` for 1, else `many` (ASCII words, design 0001 P7)."""
     return one if n == 1 else many
+
+
+def passive_line(names, toward, limit, chars, then=False):
+    """The Kindler passive step: `names` in plan order (repeats next to each
+    other counted), at most `limit` of them and fewer while the line would
+    pass `chars`, then the aim `toward` (None: no aim)."""
+    template = (TAKE_NEXT if not toward else TAKE_NEXT_THEN if then else TAKE_NEXT_TOWARD)
+    for count in range(limit, 0, -1):
+        text = names_line(names, count, template, template, toward=toward)
+        if len(text) <= chars:
+            break
+    return text
+
+
+def notables_line(names, limit):
+    """A one-tree build's notables, A to Z, the first `limit` named and the
+    rest counted; "" with none."""
+    names = sorted(set(names), key=lambda n: (n.lower(), n))
+    if not names:
+        return ""
+    if len(names) == 1:
+        return NOTABLE_ONE.format(names=names[0])
+    shown, rest = ", ".join(names[:limit]), len(names) - limit
+    return NOTABLES_MORE.format(names=shown, n=rest) if rest > 0 else \
+        NOTABLES.format(names=shown)
+
+
+def tree_label(source, planned, total, level, budget):
+    """The words over the tree picture; "" with nothing planned. `planned`
+    counts a Kindler plan's passives up to `level`, `total` all of them."""
+    if not total:
+        return ""
+    if source == "kindler" and level is not None:
+        return TREE_LEVEL.format(have=planned, total=total, level=level)
+    if budget is not None and total > budget:
+        return TREE_ALL_POINTS.format(total=total, level=level, budget=budget)
+    return TREE_ALL.format(total=total)
 
 
 def names_line(names, limit, more_template, template, **extra):

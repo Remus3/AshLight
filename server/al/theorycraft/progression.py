@@ -22,10 +22,11 @@ Sources, only the permitted ones, never a guess (decision 0092 point 2):
   points' entries, counted, never claimed taken;
 - the snapshot's published level, area id and zone only (no log read).
 
-States of a node: "h" planned by the current level (a PoB spec's nodes,
-or a Kindler plan's first point_budget(level) passives), "d" due next (the
-next DUE_MAX planned passives, or the next spec's new nodes), "l" planned
-later, "o" not in the plan. Nothing here says a passive was taken.
+States of a node: "h" planned (a PoB spec's nodes, or a Kindler plan's
+passives before the current level's own point), "d" due next (LEVELUP-POINT:
+DUE_MAX planned passives from the one this level's point is planned for,
+or the next spec's new nodes), "l" planned later, "o" not in the plan.
+Nothing here says a passive was taken.
 Kinds: s small, n notable, k keystone, j jewel socket, c class start, a
 ascendancy start, t Attribute node (export isGenericAttribute).
 
@@ -38,7 +39,9 @@ in export units and read from the export only.
 A pasted build with one tree holds no order by level, so its nodes all
 read "h" and the strip's empty line says so (words.ONE_TREE, decision
 0097); AshLight never orders them itself (no distance from the class
-start). With nothing to draw in the ascendancy box, "asc_note" holds the
+start). "notables" names its notables A to Z beside the drawing, never as
+a step, and "tree_label" says what the picture holds, with the level's
+points when the tree plans more than those. With nothing to draw in the ascendancy box, "asc_note" holds the
 one line the page shows there instead (PROGRESSION-ASC-EMPTY).
 
 TC-SPEC-FOLLOW hook: pick_specs() reads the chosen spec through one
@@ -77,6 +80,9 @@ FULL_STATS = 1         # stat lines a full-view name carries
 DUE_MAX = 3
 NEXT_MAX = 3
 STEP_CHARS = 52       # one strip step (the region I row budget; design review PG-11)
+NAMED_MAX = 2          # passive names on the Kindler line
+PASSIVE_CHARS = 116    # that line (the page wraps it); one real name always fits
+NOTABLES_SHOWN = 3     # names on a one-tree build's notables line
 MAX_SKILLS = 8
 MAX_SUPPORTS = 6
 PAD = 600              # export units around the framed nodes
@@ -91,7 +97,7 @@ ASC_FRAME_PAD = 120    # export units between the ascendancy nodes and their fra
 BOOK_PREFIX = "A book of "
 
 # the built-in next-up kinds and their order on the strip
-ORDER_PASSIVE, ORDER_GEM, ORDER_ASC, ORDER_BOOK = 10, 20, 30, 40
+ORDER_PASSIVE, ORDER_GEM, ORDER_ASC = 10, 20, 30
 HOOK_ORDER = 100
 HOOK_KIND_MAX = 16
 HOOK_TEXT_MAX = 120
@@ -514,17 +520,22 @@ def _stage_bonus(stage):
 
 def _kindler_states(plan, stage_i, level):
     """(main states, asc states, due ids in plan order, asc trial or None,
-    due asc ids)."""
+    due asc ids, passives planned up to `level`).
+
+    LEVELUP-POINT: level N has point_budget(N) points, so the last of them
+    is the one the level-up to N brings; its passive is due, not done."""
     stages = plan.get("stages") or []
     order = _kindler_order(plan)
     main = {nid: "l" for nid in order}
-    due_ids = []
+    due_ids, planned = [], 0
     if level is not None and stages:
         st = stages[stage_i] if stage_i is not None else stages[0]
         budget = archetypes.point_budget(level, _stage_bonus(st))
-        for nid in order[:budget]:
+        planned = min(budget, len(order))
+        first = max(0, budget - 1)
+        for nid in order[:first]:
             main[nid] = "h"
-        due_ids = order[budget:budget + DUE_MAX]
+        due_ids = order[first:first + DUE_MAX] if budget else []  # level 1 has no point
         for nid in due_ids:
             main[nid] = "d"
     asc, trial, asc_due = {}, None, []
@@ -544,7 +555,39 @@ def _kindler_states(plan, stage_i, level):
                 asc_due.append(nid)
         if state == "d":
             trial = _int(a.get("trial"))
-    return main, asc, due_ids, trial, asc_due
+    return main, asc, due_ids, trial, asc_due, planned
+
+
+def _is_aim(node):
+    return node is not None and (node.notable or node.keystone)
+
+
+def _passive_step(tree, plan, due_ids):
+    """The Kindler passive line in the plan's own order: the due passives
+    up to the plan's next notable or keystone, which is the aim. When the
+    first due passive is itself one, it stands alone and the aim is the one
+    after it. None with no names to say."""
+    nodes = tree.nodes if tree is not None else {}
+    order = _kindler_order(plan)
+    if not due_ids:
+        return None
+    at = order.index(due_ids[0])
+    aim = next((n for n in order[at + 1:] if _is_aim(nodes.get(n))), None)
+    then = _is_aim(nodes.get(due_ids[0]))
+    take = due_ids[:1] if then else due_ids[:due_ids.index(aim)] if aim in due_ids else due_ids
+    names, toward = _due_names(tree, take), _due_names(tree, [aim])
+    if not names:
+        return None
+    return words.passive_line(names, toward[0] if toward else None, NAMED_MAX, PASSIVE_CHARS,
+                              then=then)
+
+
+def _notables(tree, main):
+    """The names of a one-tree build's notables (main tree only)."""
+    nodes = tree.nodes if tree is not None else {}
+    return words.notables_line([_clip(nodes[i].name, NAME_CHARS) for i in main
+                                if i in nodes and nodes[i].notable and nodes[i].name],
+                               NOTABLES_SHOWN)
 
 
 def _is_support(gem):
@@ -688,27 +731,24 @@ def _gem_step_kindler(plan, stage_i, level):
 
 # --- point lines and books -----------------------------------------------------------
 
-def books(guide, area_id, zone):
-    """(act label or None, [zone names with a book], the book text of this
-    zone or None) from the guide's 'A book of ...' bonus entries."""
+def books(guide, area_id):
+    """(act label or None, [zone names with a book]) from the guide's 'A
+    book of ...' bonus entries. The entry itself is Play's Right now line,
+    never repeated on the strip."""
     act = acts.act_of(area_id)
     if act is None or not isinstance(guide, dict):
-        return None, [], None
+        return None, []
     table = ((guide.get("acts") or {}).get(act["key"]) or {}).get("zones") or {}
-    found, here = [], None
+    found = []
     for name, z in table.items() if isinstance(table, dict) else ():
         for opt in (z.get("optional") or []) if isinstance(z, dict) else ():
             text = opt.get("text") if isinstance(opt, dict) else None
-            if isinstance(text, str) and text.startswith(BOOK_PREFIX):
-                if name not in found:
-                    found.append(name)
-                if name == zone and here is None:
-                    here = text
-    return act["label"], found, here
+            if isinstance(text, str) and text.startswith(BOOK_PREFIX) and name not in found:
+                found.append(name)
+    return act["label"], found
 
 
-def _points(source, main, asc, level, build, spec, trial, guide_books):
-    have = sum(1 for s in main.values() if s == "h")
+def _points(source, have, asc, level, build, spec, guide_books):
     lines = []
     if source == "pob" or level is None:
         lines.append(words.PASSIVES_NO_LEVEL.format(have=have))
@@ -741,7 +781,7 @@ def _points(source, main, asc, level, build, spec, trial, guide_books):
                                for k in (1, 2, 3))
             line = words.WEAPON_SETS_3 if three else words.WEAPON_SETS
             lines.append(line.format(one=one, two=two, three=three))
-    label, found, _here = guide_books
+    label, found = guide_books
     if label is None:
         lines.append(words.BOOKS_UNKNOWN)
     elif found:
@@ -802,7 +842,7 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
     note = ""
     source, line, spec, plan, stage_i = "none", words.SOURCE_NONE, None, None, None
     main, asc, due_ids, trial, asc_due, asc_name, start = {}, {}, [], None, [], None, None
-    skills, gem_step, next_band = [], None, 0
+    skills, gem_step, next_band, planned, notables = [], None, 0, 0, ""
     empty = words.NOTHING_NEXT
     if build is not None and build.specs:
         source = "pob"
@@ -821,6 +861,8 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
         if tree_ok and spec.nodes and not tree.id_match(spec.nodes)["ok"]:
             note = words.NO_IDS
             main, asc, due_ids, next_band = {}, {}, [], 0
+        if len(build.specs) == 1:
+            notables = _notables(tree, main)
         skills = pob_skills(build, gems, level)
         gem_step = _gem_step_pob(skills, level)
         start = _class_start(tree, build.class_name)
@@ -831,14 +873,17 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
         if stage_i is not None and not 0 <= stage_i < len(plan.get("stages") or []):
             stage_i = None
         line = words.SOURCE_KINDLER.format(label=_clip(kindler.get("label") or "Kindler", 32))
-        main, asc, due_ids, trial, asc_due = _kindler_states(plan, stage_i, level)
+        main, asc, due_ids, trial, asc_due, planned = _kindler_states(plan, stage_i, level)
         asc_name = plan.get("ascendancy")
         skills = kindler_skills(plan, stage_i, level)
         gem_step = _gem_step_kindler(plan, stage_i, level)
         start = _class_start(tree, plan.get("class"))
     if not tree_ok and source != "none":
         note = words.NO_TREE
-    guide_books = books(guide, area_id, zone)
+    if source == "pob":
+        # the class start sits in PoB's node list but costs no point
+        planned = sum(1 for n, s in main.items() if s == "h" and n != start)
+    guide_books = books(guide, area_id)
     tview = tree_view(tree, main, start) if tree_ok else None
     if tview is not None and isinstance(start, int):
         tview["start"] = start  # TREE-PATH-TO-NODE: the route's fallback source
@@ -855,11 +900,10 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
                      | set(n for n, s in asc.items() if s == "d"))
     new = [n for n in all_due if n not in prev_due] if isinstance(prev, dict) else []
     steps = []
-    if source == "kindler" and due_ids:
-        names = _due_names(tree, due_ids)
-        if names:
-            steps.append((ORDER_PASSIVE, {"kind": "passive", "text": words.names_line(
-                names, 2, words.TAKE_NEXT_MORE, words.TAKE_NEXT)}))
+    if source == "kindler":
+        line_text = _passive_step(tree, plan, due_ids)
+        if line_text:
+            steps.append((ORDER_PASSIVE, {"kind": "passive", "text": line_text}))
     elif source == "pob" and next_band:
         steps.append((ORDER_PASSIVE, {"kind": "passive", "text": words.NEXT_BAND.format(
             n=next_band, passives=words.plural(next_band, "passive", "passives"))}))
@@ -870,20 +914,24 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
         if names:
             steps.append((ORDER_ASC, {"kind": "ascendancy", "text": words.names_line(
                 names, 2, words.ASC_TRIAL_MORE, words.ASC_TRIAL, trial=trial)}))
-    if guide_books[2]:
-        steps.append((ORDER_BOOK, {"kind": "book", "text": words.BOOK_HERE.format(
-            text=_clip(guide_books[2], 90))}))
     act = acts.act_of(area_id)
     steps.extend(_hook_steps({"level": level, "area_id": area_id, "zone": zone,
                               "act": act["key"] if act else None, "source": source,
                               "build": build, "plan": plan, "stage": stage_i}))
     steps.sort(key=lambda s: s[0])
-    strip = [dict(s, text=step_text(s["text"])) for _o, s in steps][:NEXT_MAX]
+    # the Kindler line fits PASSIVE_CHARS by itself and wraps on the page
+    strip = [s if o == ORDER_PASSIVE and source == "kindler" else
+             dict(s, text=step_text(s["text"])) for o, s in steps][:NEXT_MAX]
+    total = len(main) if source == "kindler" else planned
+    budget = archetypes.point_budget(level) if level is not None else None
     model = {
         "schema": SCHEMA, "source": source, "source_line": line, "level": level,
         "note": note, "tree": tview, "asc": aview, "asc_note": asc_note, "new": new,
         "due": all_due, "skills": _lines(tag_kinds(skills, kinds)), "empty": empty,
-        "points": _points(source, main, asc, level, build, spec, trial, guide_books)
+        "notables": notables,
+        "tree_label": words.tree_label(source, planned, total, level, budget)
+        if tview is not None and source != "none" else "",
+        "points": _points(source, planned, asc, level, build, spec, guide_books)
         if source != "none" else [],
         "next": strip,
         "counts": {"have": sum(1 for s in main.values() if s == "h"),
@@ -951,6 +999,7 @@ def summary(model):
     return {"key": model["key"], "source": model["source"],
             "source_line": model["source_line"], "level": model["level"],
             "note": model["note"], "next": [dict(s) for s in model["next"]],
-            "empty": model["empty"],
+            "empty": model["empty"], "notables": model["notables"],
+            "tree_label": model["tree_label"],
             "counts": dict(model["counts"]), "new": len(model["new"]),
             "tree": model["tree"] is not None}

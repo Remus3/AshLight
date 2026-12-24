@@ -9,8 +9,9 @@
    places, with the same parts:
 
    - Play, region I (the item check region), as a compact "Next up" view:
-     the strip (at most 3 steps, 20 px rows) over a mini-tree framed on the
-     nodes due next. The first paint shows the item card (its empty state
+     the strip (at most 3 steps, as many as fit, wrapped, never cut), a one-tree build's
+     notables (named A to Z, not a step), the words that label the picture
+     and a mini-tree framed on the nodes due next. The first paint shows the item card (its empty state
      teaches the item key). The region swaps to the progression by itself,
      with no click, when the published progression moves on (a level-up
      between two known levels, or a change of build or tree) and no newer
@@ -74,6 +75,8 @@
   var HOLD_S = 20;      // an item check this fresh holds the level-up swap
   var MAX_FAILS = 2;    // failed model reads per key before it waits for a new key
   var STEPS = 3;
+  var TIGHT_PAD = 250;  // export units around a plan framed alone on Play
+  var STRIP_CHARS = 140; // Play: steps and notables together, so the tree keeps its room
   var MINI_W = 480, MINI_H = 170, FULL_W = 560, FULL_H = 420, ASC_W = 300, ASC_H = 128;
   var FULL_PATH = PATH + "?view=tree";  // TREE-INTERACTIVE: the whole main tree
   var DRAG_PX = 4;      // a press that moves less is a click
@@ -86,6 +89,7 @@
     level: "Level ",
     levelUnknown: "Level unknown",
     legend: "Filled: planned. Dashed: next. Thin: later.",
+    legendAll: "Filled: planned.",
     itemCheck: "Item check",
     offer: "Next up",
     offerLabel: "Next up and passive tree",
@@ -105,6 +109,8 @@
     planReset: "Undo my changes",
     fullLegend: "Filled: planned by this level. Dashed ring: take next. Thin ring: later. " +
       "Dot: not in the plan. Grey lines: context. Outer ring: new since the last change.",
+    fullLegendAll: "Filled: planned. Dot: not in the plan. Grey lines: context.",
+    planned: "planned",
     treeLabel: "Passive tree",
     ascLabel: "Ascendancy tree",
     noTree: "No tree to draw yet.",
@@ -138,7 +144,7 @@
     return { doc: null, ctx: null, key: null, model: null, loading: null, fails: {},
              mode: null, lastEval: null, evalAt: null, lastLevel: null, lastLine: null,
              pending: false, resync: false, stepped: null, open: false,
-             drawn: {}, boxes: {}, args: {}, filled: null,
+             drawn: {}, boxes: {}, args: {}, filled: null, steps: STEPS,
              full: null, fullLoading: null, fullFails: {}, vbox: null, over: {}, overN: 0,
              ptrs: {}, drag: null, engaged: false };
   }
@@ -187,6 +193,25 @@
   }
   function hasContent(sum) {
     return !!(sum && (sum.tree || (Array.isArray(sum.next) && sum.next.length)));
+  }
+  /* a plan with nothing due or later (a one-tree build) draws no dashed or
+     thin node, and its passives are not "by this level" */
+  function flat(sum) {
+    var c = sum && sum.counts;
+    return !!(c && !c.due && !c.later && !c.asc_due);
+  }
+  function nodeLabel(T, view, i, over) {
+    var text = T.label(view, i, over), m = S.model;
+    return flat(m) ? text.replace("(" + T.STATE_WORDS.h + ")", "(" + WORDS.planned + ")") : text;
+  }
+  /* Play frames a plan with nothing due on the planned passives alone, so
+     the small picture spends its room on them; undefined with none */
+  function tight(view) {
+    var rows = ((view && view.n) || []).filter(function (r) { return r[4] === "h"; });
+    if (!rows.length) { return undefined; }
+    var xs = rows.map(function (r) { return r[1]; }), ys = rows.map(function (r) { return r[2]; });
+    var x = Math.min.apply(null, xs) - TIGHT_PAD, y = Math.min.apply(null, ys) - TIGHT_PAD;
+    return [x, y, Math.max.apply(null, xs) + TIGHT_PAD - x, Math.max.apply(null, ys) + TIGHT_PAD - y];
   }
   function known(v) { return v !== null && v !== undefined; }
 
@@ -284,9 +309,17 @@
     var list = el(doc, "ul", "pg-mini-next");
     list.id = "pg-mini-next";
     box.appendChild(list);
+    var about = el(doc, "p", "row-title pg-wrap pg-mini-about");
+    about.id = "pg-mini-about";
+    box.appendChild(about);
+    var label = el(doc, "p", "row-meta pg-wrap pg-mini-label");
+    label.id = "pg-mini-label";
+    box.appendChild(label);
     box.appendChild(svg(doc, "pg-mini-tree", "pg-svg pg-mini-tree", WORDS.treeLabel));
     var foot = el(doc, "p", "pg-mini-foot");
-    foot.appendChild(el(doc, "span", "row-meta one-line muted pg-mini-legend", WORDS.legend));
+    var legend = el(doc, "span", "row-meta one-line muted pg-mini-legend", WORDS.legend);
+    legend.id = "pg-mini-legend";
+    foot.appendChild(legend);
     var back = el(doc, "button", "secondary btn-24 pg-mini-back", WORDS.itemCheck);
     back.type = "button";
     back.id = "pg-mini-item";
@@ -314,8 +347,30 @@
       setText(li, st.text);
       li.setAttribute("title", st.text);
       li.setAttribute("data-kind", st.kind || "");
-      li.className = cls + (st.kind === "none" ? " muted" : "");
+      /* the honest empty words are the quietest line, not the loudest */
+      li.className = st.kind === "none" ? "row-meta pg-wrap pg-step muted" : cls;
     });
+  }
+
+  /* the steps Play has room for: the first always, then each that keeps
+     the strip and the notables line within STRIP_CHARS; the full card
+     shows them all */
+  function playSteps(sum) {
+    var room = STRIP_CHARS - (sum.notables || "").length, out = [];
+    (sum.next || []).some(function (s) {
+      room -= s.text.length;
+      if (out.length && room < 0) { return true; }
+      out.push(s);
+      return false;
+    });
+    return out;
+  }
+
+  /* one server-composed line, away while it has nothing to say */
+  function line(doc, id, text) {
+    var n = doc.getElementById(id);
+    setText(n, text || "");
+    show(n, !!text);
   }
 
   function size(node, w, h) {
@@ -347,7 +402,7 @@
     if (S.drawn[node.id] === sig) { return S.boxes[node.id]; }
     S.drawn[node.id] = sig;
     S.boxes[node.id] = T.render(doc, node, view, { mode: mode, width: wh[0], height: wh[1],
-                                                  fresh: newIds });
+      box: mode === "mini" && flat(S.model) ? tight(view) : undefined, fresh: newIds });
     return S.boxes[node.id];
   }
 
@@ -391,8 +446,11 @@
     paintOffer(doc, region, !on && hasContent(sum));
     if (!on || !box) { return; }
     setText(doc.getElementById("pg-mini-sub"), levelWord(sum.level));
-    fillSteps(doc, doc.getElementById("pg-mini-next"), sum.next || [], sum.empty, STEPS,
-      "row-title one-line pg-step");
+    fillSteps(doc, doc.getElementById("pg-mini-next"), playSteps(sum), sum.empty, STEPS,
+      "row-title pg-wrap pg-step");
+    line(doc, "pg-mini-about", sum.notables);
+    line(doc, "pg-mini-label", sum.tree_label);
+    setText(doc.getElementById("pg-mini-legend"), flat(sum) ? WORDS.legendAll : WORDS.legend);
     show(doc.getElementById("pg-mini-item"), true);
     var t = doc.getElementById("pg-mini-tree");
     /* the last model's tree stays drawn while a new key loads (PG-2) */
@@ -438,6 +496,12 @@
     card.appendChild(note);
     var body = el(doc, "div", "pg-body");
     var c1 = el(doc, "div", "pg-col pg-col-tree");
+    var label = el(doc, "p", "row-meta pg-wrap");
+    label.id = "pg-tree-label";
+    c1.appendChild(label);
+    var about = el(doc, "p", "row-meta pg-wrap");
+    about.id = "pg-notables";
+    c1.appendChild(about);
     var big = svg(doc, "pg-tree", "pg-svg pg-tree", WORDS.treeLabel);
     c1.appendChild(big);
     var tip = el(doc, "p", "row-meta one-line pg-tip", WORDS.tip);
@@ -462,7 +526,9 @@
     });
     planRow.appendChild(undo);
     c1.appendChild(planRow);
-    c1.appendChild(el(doc, "p", "row-meta muted pg-legend", WORDS.fullLegend));
+    var legend = el(doc, "p", "row-meta muted pg-legend", WORDS.fullLegend);
+    legend.id = "pg-legend";
+    c1.appendChild(legend);
     var c2 = el(doc, "div", "pg-col pg-col-side");
     c2.id = "pg-side";
     c2.appendChild(h3(doc, WORDS.next));
@@ -506,9 +572,9 @@
       if (!view || !box) { return; }
       var r = node.getBoundingClientRect();
       var i = T.hit(view, box, r.width, r.height, e.clientX - r.left, e.clientY - r.top);
-      setText(tip, i >= 0 ? T.label(view, i) : WORDS.tip);
+      setText(tip, i >= 0 ? nodeLabel(T, view, i) : WORDS.tip);
       if (i < 0) { tip.removeAttribute("title"); }
-      if (i >= 0) { tip.setAttribute("title", T.label(view, i)); }
+      if (i >= 0) { tip.setAttribute("title", nodeLabel(T, view, i)); }
     });
     node.addEventListener("pointerleave", function () {
       setText(tip, WORDS.tip);
@@ -633,7 +699,7 @@
       if (!view || !box) { return; }
       var r = rect();
       var i = T.hit(view, box, r.width, r.height, e.clientX - r.left, e.clientY - r.top);
-      var text = i >= 0 ? T.label(view, i, S.over) : WORDS.tip;
+      var text = i >= 0 ? nodeLabel(T, view, i, S.over) : WORDS.tip;
       setText(tip, text);
       if (i >= 0) { tip.setAttribute("title", text); } else { tip.removeAttribute("title"); }
     }
@@ -654,7 +720,7 @@
       S.over = next;
       S.overN += 1;
       drawBig(doc);
-      var said = T.label(view, i, S.over);
+      var said = nodeLabel(T, view, i, S.over);
       setText(tip, said);
       // a far click plans a whole route: say how many more, and the points
       var c = T.planCounts(view, S.over), k = c.added - before.added - c.removed + before.removed - 1;
@@ -743,7 +809,7 @@
       move(b);
       /* the tip names the passive Enter would plan */
       var i = centre();
-      if (i >= 0) { setText(tip, T.label(currentView(), i, S.over)); }
+      if (i >= 0) { setText(tip, nodeLabel(T, currentView(), i, S.over)); }
     });
   }
 
@@ -793,13 +859,27 @@
 
   function over(node) { return node.scrollHeight > node.clientHeight + 1; }
 
+  /* The card's steps: all of them, or the first S.steps and a count. */
+  function fillNext(doc, sum) {
+    var all = (sum && sum.next) || [], rows = all.slice(0, S.steps);
+    if (all.length > rows.length) {
+      rows = rows.concat({ kind: "more", text: WORDS.more.replace("{n}", String(all.length - rows.length)) });
+    }
+    fillSteps(doc, doc.getElementById("pg-next"), rows, (sum && sum.empty) || "", STEPS + 1,
+      "row-body pg-wrap pg-step");
+  }
+
   /* Fill the skill and point rows, then give rows back (skills first,
-     down to one, then points) while the side column would overflow. */
+     down to one, then points, then steps) while the side column would
+     overflow. */
   function fitSide(doc) {
+    var sum = summaryOf(S.ctx && S.ctx.getSnap ? S.ctx.getSnap() : null);
     var m = S.model;
     var side = doc.getElementById("pg-side");
     if (!m || !side || S.filled === m.key) { return; }
     S.filled = m.key;
+    S.steps = STEPS;
+    fillNext(doc, sum);
     var skills = m.skills || [], points = m.points || [];
     var ns = skills.length, np = points.length;
     var sl = doc.getElementById("pg-skills"), pl = doc.getElementById("pg-points");
@@ -808,6 +888,10 @@
     while (over(side) && (ns > 1 || np > 1)) {
       if (ns > 1) { ns -= 1; fillSkills(doc, sl, skills, ns); } else { np -= 1; fillLines(doc, pl, points, np); }
     }
+    var most = Math.min(STEPS, ((sum && sum.next) || []).length);
+    while (over(side) && most > 1) { most -= 1; S.steps = most; fillNext(doc, sum); }
+    /* one skill with six long support names can fill the column by itself */
+    if (over(side) && ns) { fillSkills(doc, sl, skills, 0); }
   }
 
   function paintCard(doc, snap) {
@@ -820,8 +904,10 @@
     var note = doc.getElementById("pg-note");
     setText(note, (sum && sum.note) || (m && m.note) || "");
     show(note, !!note.textContent);
-    fillSteps(doc, doc.getElementById("pg-next"), (sum && sum.next) || [],
-      (sum && sum.empty) || "", STEPS, "row-body one-line pg-step");
+    fillNext(doc, sum);
+    line(doc, "pg-tree-label", sum && sum.tree_label);
+    line(doc, "pg-notables", sum && sum.notables);
+    setText(doc.getElementById("pg-legend"), flat(sum) ? WORDS.fullLegendAll : WORDS.fullLegend);
     if (!m) { return; }
     fitSide(doc);
     var big = doc.getElementById("pg-tree");
@@ -844,6 +930,12 @@
   function setOpen(doc, on, focus) {
     var panel = doc.getElementById("panel-build");
     var btn = doc.getElementById("pg-open");
+    /* a picked Kindler tab hides this card: step back to Pasted build
+       first, by its own button, so the two never fight over the panel */
+    if (on && panel && panel.getAttribute("data-sub")) {
+      var pasted = doc.getElementById("kindler-pasted");
+      if (pasted && pasted.click) { pasted.click(); }
+    }
     var card = on ? buildCard(doc) : doc.getElementById("pgbox");
     S.open = on;
     if (panel) {
@@ -909,7 +1001,7 @@
   function state() { return S; }
 
   return {
-    NAME: NAME, WORDS: WORDS, HOLD_S: HOLD_S, MAX_FAILS: MAX_FAILS, decide: decide,
+    NAME: NAME, WORDS: WORDS, flat: flat, tight: tight, playSteps: playSteps, HOLD_S: HOLD_S, MAX_FAILS: MAX_FAILS, decide: decide,
     hasContent: hasContent, levelWord: levelWord, gemLevel: gemLevel, paint: paint, wire: wire, step: step,
     reset: reset, state: state, setOpen: setOpen, give: give,
     spec: { name: NAME, region: REGION, paint: paint, wire: wire }
