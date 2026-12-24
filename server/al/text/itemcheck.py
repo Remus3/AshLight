@@ -662,6 +662,16 @@ def eval_card_text(card, alert=None):
     return out
 
 
+def dashboard_card_text(card, alert=None):
+    """eval_card_text for the snapshot: the dashboard shows no head, so an
+    uncut gem's item name stays (the overlay and Play leave it out)."""
+    out = eval_card_text(card, alert)
+    if _uncut(normal(card)):
+        item = _dict(card.get("item"))
+        out["item"] = _text(item.get("name") or item.get("base"), "Uncut gem")
+    return out
+
+
 def _whole(score):
     """The score delta rounded half away from zero to a whole signed number,
     or None when that says nothing new (under 1, or already whole)."""

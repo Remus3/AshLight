@@ -131,7 +131,8 @@ a new or changed itemcheck template is edited here, not in design 0001.
   `yours <n>`, or `plan <n>` for a planned item (DPS, defences, quality)
 - uncut gem (wave 83 ruling 7; word `Not checked`; notes: gemadvice sheet):
   head `Level <n> <kind> gem` (level unknown: `Uncut <kind> gem`), no
-  item name (the head has it);
+  item name on the overlay and Play (the head has it); the dashboard's
+  Last item card shows no head, so it keeps the name;
   - `Can make: <gem>[, <gem>] [+<n>]` (no count beside a long name); `Your build plans a gem this can make.` /
     `Your build plans <n> gems this can make.`
   - `Check: <gem>, <gem>` (tier unknown or inferred); `Your build plans a

@@ -11,7 +11,7 @@ lock and the event dispatcher stays in state.py. Stdlib only.
 
 from .text.buildlive import build_alert_text, upgrade_notice_text, upgrades_text
 from .text.common import _dicts
-from .text.itemcheck import eval_card_text
+from .text.itemcheck import dashboard_card_text
 from .text.overlaycard import EVAL_CARD_S, PRICE_CARD_S, price_until
 from .text.price import PRICE_LISTINGS, press_outcome, price_card_text
 from .theorycraft import buildlive as buildlive_mod
@@ -40,7 +40,7 @@ class CardsMixin:
         the overlay card slot too."""
         alert = self._build_alert()
         return {
-            "eval": (dict(self.eval, text=eval_card_text(self.eval, alert),
+            "eval": (dict(self.eval, text=dashboard_card_text(self.eval, alert),
                           expires_at=self.eval["at"] + self._card_time(EVAL_CARD_S))
                      if self.eval else None),
             "price": (dict(self.price, text=price_card_text(self.price),
