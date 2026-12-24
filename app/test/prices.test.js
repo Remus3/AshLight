@@ -461,6 +461,20 @@ test("release build: no contact field, a saved contact keeps Clear only (UX-46-P
     none);
 });
 
+test("no price source: the contact field is never offered, web data on or off", () => {
+  for (const on of [true, false]) {
+    const doc = { web_data: on, blocked: on ? "release build" : "web data off", price_source: false };
+    const none = p.contactView({ ...doc, contact_set: false });
+    assert.deepEqual([none.show, none.input, none.clear], [false, false, false]);
+    const saved = p.contactView({ ...doc, contact_set: true });
+    assert.deepEqual([saved.show, saved.input, saved.clear], [true, false, true]);
+    assert.equal(saved.note, "A contact is saved on this computer. This version does not send it " +
+      "anywhere. Click Clear to remove it.");
+  }
+  const src = p.contactView({ web_data: false, contact_set: false, blocked: "web data off", price_source: true });
+  assert.deepEqual([src.show, src.input], [true, true]);
+});
+
 test("contact field view: write-only, shown with or without a contact", () => {
   const c = p.contactView({ contact_set: false });
   assert.equal(c.show, true);

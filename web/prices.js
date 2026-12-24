@@ -85,17 +85,18 @@
   var CONTACT_NOTE_SET = "Your contact is saved on this computer and is not shown here. " +
                          "Type a new one and click Save to change it, or click Clear to remove it.";
 
-  /* UX-46-P3 (review P3-2): a release build asks poe.ninja nothing, so the
-     field, its label and Save go; a saved contact keeps Clear (and its
-     note) only, so the player can still remove it. `input` false hides
-     the label, the field and Save (web/panels/webdata.js). */
+  /* UX-46-P3 (review P3-2): a release build (price_source false, web data
+     on or off) asks poe.ninja nothing, so the field, its label and Save go;
+     a saved contact keeps Clear (and its note) only, so the player can
+     still remove it. `input` false hides the label, the field and Save
+     (web/panels/webdata.js). */
   var CONTACT_NOTE_RELEASE = "A contact is saved on this computer. This version does not " +
                              "send it anywhere. Click Clear to remove it.";
 
   function contactView(doc) {
     var known = !!doc && typeof doc.contact_set === "boolean";
     var set = known ? doc.contact_set === true : null;
-    var release = known && doc.blocked === RELEASE;
+    var release = known && (doc.blocked === RELEASE || doc.price_source === false);
     return {
       show: known ? (release ? set : true) : null,
       input: known ? !release : null,

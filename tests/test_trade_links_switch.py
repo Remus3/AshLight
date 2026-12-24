@@ -421,4 +421,7 @@ def test_the_web_data_answer_says_a_release_build_has_no_prices(srv, core, monke
     doc = json.loads(_req(srv, "GET", "/api/web-data")[1])
     assert doc["blocked"] == (ninja.REASON_RELEASE if release else None)
     core._write_config({"web_data": False})
-    assert json.loads(_req(srv, "GET", "/api/web-data")[1])["blocked"] == "web data off"
+    off = json.loads(_req(srv, "GET", "/api/web-data")[1])
+    assert off["blocked"] == "web data off"
+    # the off reason comes first, so the copy kind has its own key
+    assert doc["price_source"] is off["price_source"] is not release
