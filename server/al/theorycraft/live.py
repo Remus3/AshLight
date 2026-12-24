@@ -83,7 +83,8 @@ def compact(result):
                       "stats": [{"key": s.get("key"), "new": s.get("new"),
                                  "old": s.get("old"), "delta": s.get("delta"),
                                  "score_delta": s.get("score_delta"),
-                                 "weighted": bool(s.get("weighted"))}
+                                 "weighted": bool(s.get("weighted")),
+                                 "idle": bool(s.get("idle"))}
                                 for s in stats[:MAX_STATS]]})
     flags = item.get("flags") or {}
     calc = r.get("calc") if isinstance(r.get("calc"), dict) else {}
@@ -177,6 +178,7 @@ class LastEval:
         # the (character, level) of the last re-score (level_changed)
         self._seen = None
         self.scored_build = None  # the build last_result was scored with
+        self._told_for = None  # the item whose card says older_worn's "tell"
 
     def _who(self):
         """(character, level) from the state: the player's own log facts."""
@@ -239,6 +241,21 @@ class LastEval:
             return None
         build = self.builds.build if build is None else build
         return worngear.Baseline(store, self._who()[0], build)
+
+    def older_worn(self, text, result, as_filed=()):
+        """What the card of `text` says about a worn item that was filed
+        before the store kept all of it (worngear.RECORDED), or None.
+        "tell": True on the first such card ever (the worn store remembers):
+        check the worn gear again. "as_filed": both items were compared at
+        the quality they print."""
+        store, slot = self._store(), result.get("slot")
+        if store is None or not result.get("ok") or slot is None \
+                or store.entry(self._who()[0], slot) is None \
+                or self.baseline().complete(slot):
+            return None
+        if self._told_for != text and store.tell_older():
+            self._told_for = text
+        return {"tell": self._told_for == text, "as_filed": slot in as_filed}
 
     def wear_last(self, slot=None, text=None):
         """TC-WORN-BASELINE: file the last checked item (or `text`) as the
@@ -544,12 +561,13 @@ class LastEval:
             setter(view)
         return view
 
-    def _part_ctx(self, text, parsed, result, stage=None):
+    def _part_ctx(self, text, parsed, result, stage=None, older=None):
         """TC-CARD-PARTS: the ctx every card part's compute() gets: text,
         parsed, result, build, character, level, area_id and config (a
         callable), plus any other key the core put in ctx_extra.
         TC-PRESS-STAGED-LIVE: `stage` {"name", "pending"}: the evaluate
-        stage this card shows and whether later stages are still coming."""
+        stage this card shows and whether later stages are still coming.
+        `older`: older_worn() of this press."""
         extra = self.ctx_extra if isinstance(self.ctx_extra, dict) else {}
         ctx = dict(extra)
         area = extra.get("area_id")
@@ -561,7 +579,7 @@ class LastEval:
         ctx["config"] = config if callable(config) else dict
         character, level = self._who()
         ctx.update(text=text, parsed=parsed, result=result, build=self.builds.build,
-                   character=character, level=level,
+                   character=character, level=level, older_worn=older,
                    stage=dict(stage) if isinstance(stage, dict) else None)
         return ctx
 
@@ -625,15 +643,14 @@ class _Press:
                     value=last._value(self.parsed, result))
         card["waystone"] = self.waystone
         card["weighted_for"] = self.basis
-        # True: both items at the quality they print, not the reachable one
-        card["as_filed"] = result.get("slot") in self.as_filed
         # whether "I wear this" can file the item (the worn_gear switch)
         card["can_file"] = last._store() is not None
         # TC-CARD-PARTS: every card part computes its value on this press,
         # on each later stage and on every re-score; the words come later
         # (state.eval_card_text)
         card["parts"] = cardparts.compute(last._part_ctx(
-            self.text, self.parsed, result, {"name": name, "pending": bool(pending)}))
+            self.text, self.parsed, result, {"name": name, "pending": bool(pending)},
+            last.older_worn(self.text, result, self.as_filed)))
         return card
 
     def publish(self, name, result, pending, keep_time, at, force=False):

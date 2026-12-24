@@ -503,6 +503,8 @@ class WornGear:
         self._lock = threading.Lock()
         doc = jsonfile.read_json(self.path, max_bytes=MAX_BYTES, kind=dict, backup=True)
         self._by = _clean_doc(doc)
+        # the player was told, once, to check older worn items again
+        self._told = isinstance(doc, dict) and doc.get("told") is True
         self._compared = {}  # memory only: character -> (slot, mods key)
 
     # -- reads
@@ -533,6 +535,18 @@ class WornGear:
         return as_item(self.entry(character, slot))
 
     # -- writes
+
+    def tell_older(self):
+        """True the first time ever; the file remembers it was asked."""
+        with self._lock:
+            if self._told:
+                return False
+            self._told = True
+            try:
+                self._save()
+            except OSError:
+                pass  # told again after a restart at worst
+        return True
 
     def note_compared(self, character, slot, item):
         """Remember (memory only) the slot the last item check of this
@@ -655,6 +669,8 @@ class WornGear:
         doc = {"schema": SCHEMA,
                "characters": {k: {"n": v["n"], "slots": v["slots"]}
                               for k, v in self._by.items()}}
+        if self._told:
+            doc["told"] = True
         jsonfile.write_json(self.path, doc, backup=True)
 
 

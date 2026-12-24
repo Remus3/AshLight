@@ -61,5 +61,6 @@ def worn(tmp_path, the_build=None, complete=True, **gear):
     for slot, text in gear.items():
         assert store.wear(CHARACTER, text, slot=slot.replace("_", " "))
     base = wg.Baseline(store, CHARACTER, the_build)
-    base.complete = lambda slot: complete
+    if not complete:
+        base.complete = lambda slot: False
     return base

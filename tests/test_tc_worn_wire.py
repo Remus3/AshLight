@@ -14,12 +14,15 @@ from pathlib import Path
 import pytest
 
 from server.al import http as al_http
+from server.al import jsonfile
 from server.al.core import WORN_NOTHING, WORN_OFF, Core
 from server.al.http import serve
-from server.al.theorycraft import cardparts, codec
+from server.al.text import itemcheck, wornplan
+from server.al.theorycraft import cardparts, codec, live
 from server.al.theorycraft import evaluate as tc_evaluate
 from server.al.theorycraft import item as item_parser
 from server.al.theorycraft import worngear
+from judge_fixtures import gloves, weapon
 from tc_eval_fixtures import ADVANCED_RING, EVAL_BUILD_XML, RARE_GLOVES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -330,3 +333,105 @@ def test_blank_press_goes_through_clear(staged, monkeypatch):
     assert doc["error"] == "empty clipboard" and len(seen) == 1
     assert seen[0]["card"]["error"] == "empty clipboard"
     assert staged.state.snapshot()["eval"]["error"] == "empty clipboard"
+
+
+# -- a firm answer from the stored item (decision 0052, 2026-12-24)
+
+WORN_BOW, BETTER_BOW = (weapon("Bows", "Crude Bow", lo, hi, 1.2) for lo, hi in ((20, 30), (22, 32)))
+
+
+def _forget(tmp_path):
+    """The worn file as an older version wrote it."""
+    path = _worn_file(tmp_path)
+    doc = json.loads(path.read_text(encoding="ascii"))
+    for char in doc["characters"].values():
+        for entry in char["slots"].values():
+            for name in worngear.RECORDED:
+                del entry[name]
+    jsonfile.write_json(path, doc)
+
+
+def _press(core, text):
+    core.eval_press(text)
+    card = core.state.snapshot()["eval"]
+    return card["verdict"], card["reason"], itemcheck.eval_card_text(card)["notes"]
+
+
+@pytest.mark.parametrize("old,new", [
+    (WORN_BOW, BETTER_BOW), (gloves(40), gloves(40, printed="Armour: 90"))])
+def test_press_wear_and_press_again_gives_a_firm_answer(tmp_path, old, new):
+    core = _core(tmp_path)
+    try:
+        core.eval_press(old)
+        assert core.wear()["ok"] is True
+        assert _press(core, new)[:2] == ("upgrade", None)
+    finally:
+        core.close()
+    _forget(tmp_path)
+    core = _core(tmp_path)
+    try:
+        verdict, reason, notes = _press(core, new)
+        assert verdict == "unsure" and reason and wornplan.OLDER_NOTE in notes
+        core.last_eval.rerun()  # the same card, scored again
+        assert wornplan.OLDER_NOTE in itemcheck.eval_card_text(
+            core.state.snapshot()["eval"])["notes"]
+        assert wornplan.OLDER_NOTE not in _press(core, new.replace("Test Piece", "Next Piece"))[2]
+    finally:
+        core.close()
+    core = _core(tmp_path)  # told once, not once per start
+    try:
+        assert wornplan.OLDER_NOTE not in _press(core, new)[2]
+        core.eval_press(old)
+        assert core.wear()["ok"] is True
+        verdict, reason, notes = _press(core, new)
+        assert (verdict, reason) == ("upgrade", None) and wornplan.OLDER_NOTE not in notes
+    finally:
+        core.close()
+
+
+def test_the_calc_raises_no_quality_against_an_older_worn_item(tmp_path):
+    core = _core(tmp_path)
+    core.builds.load_code(codec.encode(EVAL_BUILD_XML))
+    try:
+        core.eval_press(RARE_GLOVES)
+        assert core.wear()["ok"] is True
+    finally:
+        core.close()
+    _forget(tmp_path)
+    core = _core(tmp_path)
+    core.builds.load_code(codec.encode(EVAL_BUILD_XML))
+    calls = []
+
+    def calc(kind):
+        def run(build, swaps):
+            calls.append((kind, tuple(swaps)))
+            return FakeCalc()(build, swaps)
+        return run
+
+    core.tc_calc = calc("raised")
+    core.tc_calc.as_is = calc("as is")
+    new = RARE_GLOVES.replace("maximum Life", "maximum Mana")
+    try:
+        core.eval_press(new)
+        assert core.last_eval.wait(WAIT_S)
+        card = core.state.snapshot()["eval"]
+        text = itemcheck.eval_card_text(card)["calc"]
+        assert {k for k, slots in calls if slots} == {"as is"}
+        assert card["calc"]["source"] == "pob"
+        assert wornplan.AS_FILED_NOTE in text and itemcheck.QUALITY_NOTE not in text
+        assert core.wear()["ok"] is True  # filed again: its state is known now
+        del calls[:]
+        core.eval_press(RARE_GLOVES)
+        assert core.last_eval.wait(WAIT_S)
+        assert {k for k, slots in calls if slots} == {"raised"}
+        assert itemcheck.QUALITY_NOTE in itemcheck.eval_card_text(
+            core.state.snapshot()["eval"])["calc"]
+    finally:
+        core.close()
+
+
+def test_the_card_carries_the_idle_mark():
+    card = live.compact({"comparisons": [{"stats": [
+        {"key": "+# to Level of all Minion Skills", "delta": 1, "idle": True},
+        {"key": "+# to maximum Life", "delta": 1, "weighted": True}]}]})
+    assert [s["idle"] for s in card["comparisons"][0]["stats"]] == [True, False]

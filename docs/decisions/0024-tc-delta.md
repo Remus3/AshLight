@@ -464,3 +464,57 @@ calc-off checks end "unsure" in play (then score the
 commonest blocking lines, which the card names), printed DPS verdicts
 contradict Path of Building often, players with a close plan are gated by
 the 5 levels, or the log level lags level-ups.
+
+## Amendment 2026-12-24 (BUILD-NUMBERS-TRUTH)
+
+Decision:
+
+1. Both sides of a comparison are raised to the quality they can still
+   reach. The bridge raised only the checked item, so a bow against itself
+   read "+14.2% DPS". A new bridge command, raise_gear_quality, raises every
+   equipped item of the loaded build before the base is read and before each
+   swap. The build view, support fit, rotation, support ranking and the
+   breakdown read the build as it is.
+2. The rule is Path of Building's Item:NormaliseQuality: corrupted and
+   mirrored items, charms, bases without quality and items at or over the
+   base's quality stay as they are.
+3. One step beyond it: the import id is set aside for the call. Path of
+   Building skips an item that came from its account import, because it
+   carries a "Unique ID"; the game's copied text has none. With the skip
+   kept, an imported worn item stays at its quality while the same item,
+   copied, is raised, and an item differs from itself again. The id is put
+   back after the call.
+4. A worn item filed before its corrupted / mirrored state was kept
+   (decision 0052, amendment of the same day) may not be able to take
+   quality. No quality is raised on either item then, and the card says so.
+   What such an entry never recorded is taken from the checked item, so an
+   unknown is no difference; the same item again is taken for itself.
+   Known limits: the plan note under such a compare still sets the checked
+   item, not raised, against the raised plan; the "Biggest gap" rows
+   (decision 0106) raise such an item.
+5. One process, one user at a time: a calc holds the bridge from its load to
+   its last read, and loads again after any other change of the process. A
+   replay that fails half way stops the process.
+6. The 2026-11-19 amendment's alternative (c), stopping inside a stage, is
+   now done between calls: another item, another build or tree, or the calc
+   switched off ends the old press before its next call. The same item
+   pressed again lets the probes finish, since it reuses them.
+7. Off means off. A calc call made after the switch starts no process and
+   the card is scored again with the stat weights and the "off" words. The
+   stop runs on its own thread: a call in flight has 5 s to end, then the
+   process is killed. The core's tick and the request threads never wait.
+
+Alternatives: raise neither side (a found item with no quality reads as
+worse than it will be, the reason decision 0093 gives); compare as printed
+always (the same); raise the checked item to the worn item's quality (wrong
+for a corrupted item).
+
+Why: an item compared with itself must read as no change, or no other
+number on the card can be trusted.
+
+Cost: each swap raises the gear as well. The measured press times against
+the R7 budgets are in the package's merge record.
+
+Reverses if: Path of Building changes NormaliseQuality, players compare
+items as they are and find raised numbers misleading, or the raise breaches
+R7.
