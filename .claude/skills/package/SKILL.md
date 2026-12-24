@@ -42,7 +42,9 @@ tail -3 "<S>-ungated.log" "<S>-gated.log"
 ```
 
 Run the `npm:` line too when it is not `none`. Read the passed and failed
-counts, not only the exit code. The whole suite is the merge's job.
+counts, not only the exit code. A gate exit of 3 with no test output means the
+tests never ran (an hour in the queue, or another agent's uncommitted edits in
+this tree): its last line says which. The whole suite is the merge's job.
 
 **Commit** named files only, with the message in
 `<scratchpad>/commitmsg-<OWNER>-<task>.txt`, written with the Write tool first:
