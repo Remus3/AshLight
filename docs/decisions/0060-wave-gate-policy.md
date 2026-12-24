@@ -395,3 +395,20 @@ kit changes item 16c to forbid ungated file-named runs.
   B14 5.20 ms red were load, not regression; SPLIT_TIMING and SPLIT_CALC
   stay True, no budget or bound moves.
 - Read back: the sidecar Logs soak-20261205 run1..3 logs and summary.
+
+## Amendment 2026-12-24 (BATCH-GATE-COVERS, session 83 ruling)
+
+- Decision: when a package's gated selection has not started and its merge
+  batch gets a full gate, the batch gate covers that selection, and the
+  package withdraws its queued run. If the batch gate reds, the integrator
+  finds the package at fault, takes it out and gates the rest again. One
+  full gate per batch.
+- Why: the whole suite holds the same tests. Checked 2026-12-24 by
+  collection: the phases of tools/suite_run.py collected 8051 + 5 + 6 + 15
+  = 8077 test ids, the same set as one plain collection, none missing. A
+  test that skips by itself (an opt-in switch, no calc component) skips in
+  a package's selection too.
+- Alternative: run every selection and then the batch gate (rejected: the
+  queue was about 16 runs deep, near the gate's wait limit).
+- Reverses if: a selection holds a test the whole suite deselects, or
+  batch reds often cannot be traced to one package.

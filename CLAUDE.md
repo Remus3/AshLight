@@ -971,15 +971,22 @@ full text and win on any difference (decision 0110).
   never a price (decision 0093, amended). Reverses if: PoB changes augment
   types, quality normalising stops, the socket rule misleads, R7 breaches, or
   0091 reverses.
-- TC-UNCUT-GEM: an uncut gem press names, in dashboard notes only, the build's
-  gems a cut can make, untiered ones as unchecked (decision 0094). Reverses
-  if: a live copy shape differs from the fixtures, repoe-fork renames the
-  fields, GGG changes cutting, or players need it on the overlay.
-- TC-GEM-UNLOCK: on a level-up, newly usable pasted-build gems get one overlay
-  card and a Recent twin, plus at most 2 Progression steps, never claiming
-  ownership (decision 0095). Reverses if: the cap hides steps, level
-  requirements change, the level-up line changes, or players want it for
-  Kindler plans.
+- TC-UNCUT-GEM: an uncut gem press names, in dashboard notes only, the gems of
+  the pasted build or the Kindler plan in use that a cut can make; tier = the
+  export's crafting_level; the skill or spirit cut of 16 gems is inferred and
+  hedged; uncuttable gems are left out; a build above the player's level is a
+  plan, its gem levels not socketed (decision 0094, amended). Reverses if: a
+  live copy shape differs from the fixtures, repoe-fork renames the fields,
+  crafting_level leaves PoB's Tier, GGG changes cutting, or players need it on
+  the overlay.
+- TC-GEM-UNLOCK: a level-up, or a new stage of a Kindler plan in use, gives the
+  gems it opens one overlay card and a Recent twin, and a level-up at most 2
+  steps; only the current character's plan counts, a level-up waits until it is
+  loaded; levels only from the pinned PoB curve with the calc on, a second
+  curve or bad hash gives none; never claims ownership or attributes (decision
+  0095, amended). Reverses if: the cap hides steps, the level-up line changes,
+  stage cards prove noisy, PoB relicenses or reshapes, a game menu contradicts
+  a level, or repoe-fork publishes requirements.
 - ACTIVE-BUILD-PICK: one active build source per character, pasted build or a
   Kindler plan, set only by the player's click via token-gated
   /api/build-source; a new paste wins (decision 0096). Reverses if: players
