@@ -13,7 +13,9 @@ Installed from tests/conftest.py with install(globals()). Every run:
   factor. SUITE_S starts at 260 s; later rows ratchet it to 215 s, then
   200 s. When SUITE_T0_ENV holds an epoch time (a runner that starts its
   phases as separate pytest processes sets it once), the suite clock starts
-  there, so the phases count as one run. A subset run never applies it.
+  there, so the phases count as one run. The session takes the value out of
+  its environment at start, so an inner pytest started by a test runs on its
+  own clock (TEST-SUITE-CLOCK-NEST). A subset run never applies the ceiling.
 - The WORST_N (five) worst call times are printed at the end.
 - Under AL_CI=1 (decision 0080: shared runners make timing unstable) the
   ceilings are reported, never applied.
@@ -277,7 +279,9 @@ def install(ns, budget=None, suite_s=None):
     def pytest_sessionstart(session):
         t0 = time.time()
         try:
-            t0 = float(os.environ.get(SUITE_T0_ENV) or t0)
+            # taken, not read: a pytest this run's tests start is not a phase
+            # of the suite and must not inherit its clock
+            t0 = float(os.environ.pop(SUITE_T0_ENV, None) or t0)
         except ValueError:
             pass
         state["t0"] = t0

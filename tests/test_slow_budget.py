@@ -3,6 +3,7 @@ the faulthandler hang guard, each proven in a throwaway pytest project
 under tmp_path that installs tests/slow_budget.py the way tests/conftest.py
 does. The planted tests sleep for real, so this file is marked slow."""
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -137,6 +138,52 @@ def test_suite_clock_starts_at_the_runner_mark(tmp_path):
                                     "AL_SUITE_T0": str(time.time() - 200)})
     assert rc == 1, out
     assert "suite ceiling" in out, out
+
+
+@pytest.mark.parametrize("age, fires", [(200, False), (300, True)])
+def test_the_real_ceiling_applies_from_the_runner_mark(tmp_path, age, fires):
+    """No override: SUITE_S itself (260 s) fails a phase of a 300 s old run."""
+    project = _project(tmp_path, {"test_fast.py": FAST})
+    rc, out, _ = _run(project, env={"AL_SUITE_T0": str(time.time() - age)})
+    assert rc == (1 if fires else 0), out
+    assert ("over the 260.0 s suite ceiling" in out) is fires, out
+
+
+NESTED = """
+import os, subprocess, sys
+import pytest
+
+@pytest.mark.slow
+def test_inner_full_run():
+    p = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd={inner!r},
+                       capture_output=True, text=True, timeout=60,
+                       env={{k: v for k, v in os.environ.items()
+                            if not k.startswith("PYTEST_")}})
+    assert p.returncode == 0, p.stdout + p.stderr
+"""
+
+
+@pytest.mark.parametrize("workers", [0, 2])
+def test_an_inner_run_has_its_own_clock_and_the_outer_ceiling_still_fires(
+        tmp_path, workers):
+    """TEST-SUITE-CLOCK-NEST: a test of an over-time suite runs a full inner
+    pytest. The runner mark belongs to the outer run only: the inner run is
+    green on its own time, and the outer run still fails its ceiling."""
+    if workers and not all(importlib.util.find_spec(m) for m in ("xdist", "execnet")):
+        pytest.skip("pytest-xdist not installed (optional dev-only plugin)")
+    for name in ("inner", "outer"):
+        (tmp_path / name).mkdir()
+    inner = _project(tmp_path / "inner", {"test_fast.py": FAST})
+    outer = _project(tmp_path / "outer",
+                     {"test_nested.py": NESTED.format(inner=str(inner))})
+    args = ()
+    if workers:
+        (outer / "pytest.ini").write_text(INI.replace(" -p no:xdist", ""),
+                                          encoding="utf-8", newline="\n")
+        args = ("-n", str(workers))
+    rc, out, _ = _run(outer, *args, env={"AL_SUITE_T0": str(time.time() - 300)})
+    assert "PASSED tests/test_nested.py::test_inner_full_run" in out, out
+    assert rc == 1 and "over the 260.0 s suite ceiling" in out, out
 
 
 def test_five_worst_call_times_are_printed_in_order(tmp_path):
