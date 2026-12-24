@@ -9,8 +9,9 @@ generation line read back), the zone's level from the build-time
 world_areas snapshot (decision 0020) is used; with neither, nothing shows.
 No XP-penalty formula is shown or computed.
 
-Skipped: an unknown player level, towns and hideouts (no monsters there),
-and a gap under the threshold (setting "underlevel_gap", default 3).
+Skipped: an unknown player level, towns and hideouts (no monsters there;
+is_quiet, which the zone guide's level advice shares), and a gap under the
+threshold (setting "underlevel_gap", default 3).
 """
 
 DEFAULT_GAP = 3
@@ -32,14 +33,18 @@ def _is_level(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= 1
 
 
-def _is_quiet(area_id, zone, in_hideout, table_town):
+def is_quiet(area_id, zone, in_hideout, table_town):
+    """True in a town or hideout (no monsters, so no level warning). The
+    area id decides when there is one: a town id holds "_town", a hideout
+    id "hideout", except a "Map..." id (a hideout still held by monsters).
+    The zone name is read only when no id is known."""
     if in_hideout or table_town:
         return True
-    for text in (area_id, zone):
-        low = text.lower() if isinstance(text, str) else ""
-        if "hideout" in low or "town" in low:
-            return True
-    return False
+    if isinstance(area_id, str) and area_id:
+        low = area_id.lower()
+        return "_town" in low or ("hideout" in low and not low.startswith("map"))
+    low = zone.lower() if isinstance(zone, str) else ""
+    return "hideout" in low or "town" in low
 
 
 def _table_row(table, area_id, zone):
@@ -72,7 +77,7 @@ def view(level, area_level, area_id, zone, in_hideout, table=None,
         zone_level, source = row["level"], "zone table"
     if zone_level is None:
         return None
-    if _is_quiet(area_id, zone, in_hideout, bool(row and row.get("town"))):
+    if is_quiet(area_id, zone, in_hideout, bool(row and row.get("town"))):
         return None
     gap = zone_level - level
     if gap < gap_setting(threshold):
