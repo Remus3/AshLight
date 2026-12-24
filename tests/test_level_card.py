@@ -189,6 +189,18 @@ def test_a_cut_is_doubtful_when_another_passive_reads_the_same():
     assert words.doubtful("Attribute", names) is False
 
 
+def test_a_cut_is_doubtful_when_it_is_another_passives_whole_name():
+    long, short = "Armour and Evasion while Surrounded", "Armour and Evasion"
+    assert words.clip_words(long) == short + "..."
+    assert words.doubtful(long, [long, short]) is True
+    assert words.doubtful(long, [long, "Armour", "Armour and Evasion Rating"]) is False
+    assert words.doubtful(short, [long, short]) is False           # said whole
+    assert words.card_lines(21, passive=long, gems=["Spark"], doubtful=True) == (
+        "Level 21", "Passive: see Next up", "Gem: Spark")
+    assert words.card_lines(21, passive=long, toward="Heavy Blows", doubtful=True) == (
+        "Level 21", "Armour and Evasion while", "Surrounded")
+
+
 def test_the_longest_real_names_fit_every_line():
     names = ["Gain Maximum Endurance Charges on Gaining Endurance Charge",
              "Energy Shield and Armour applies to Elemental Resistance",

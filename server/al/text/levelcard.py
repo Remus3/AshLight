@@ -39,12 +39,14 @@ def _kept(template, name):
 
 def doubtful(name, names):
     """True when `name`, cut to one card line, reads like another of the
-    tree's passive `names`."""
+    tree's passive `names`: one that is cut to the same line, or a shorter
+    one whose whole name is the cut text without its "..."."""
     name = gemunlock._ascii(name)
     if len(name) <= CARD_LINE:
         return False
     cut = clip_words(name)
-    return any(len(n) > CARD_LINE and n != name and clip_words(n) == cut
+    alike = (cut, cut.removesuffix("..."))
+    return any(n != name and clip_words(n) in alike
                for n in map(gemunlock._ascii, names))
 
 
