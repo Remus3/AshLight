@@ -489,14 +489,18 @@ def test_pinned_mod_runes_shape_and_hash():
 
 # TC-SHIELD-TYPES-1-0: the count alone stayed green when v0.26.0 split the
 # "shield" slot key into four, so the key set is pinned too; a pin move records
-# its own set and checks augment.CLASS_KEYS against it
+# its own set and checks augment.CLASS_KEYS against it. POB-V0-27-0: v0.27.0's
+# ModRunes.lua was read from its raw text (every two-tab block header, not the
+# parser): the same 27 slot keys, only statOrder numbers differ from v0.26.0
+_SLOT_KEYS_V0_26_0 = frozenset((
+    "armour", "body armour", "boots", "bow", "buckler", "caster",
+    "crest shield", "crossbow", "dagger", "focus", "gloves", "helmet",
+    "one hand mace", "one hand sword", "quarterstaff", "sceptre", "spear",
+    "staff", "sword", "talisman", "targe", "tower shield", "trap",
+    "two hand mace", "two hand sword", "wand", "weapon"))
 AUGMENT_SLOT_KEYS_BY_COMMIT = {
-    "3d6df1a6600976d50131baa5698e606f31e51db5": frozenset((
-        "armour", "body armour", "boots", "bow", "buckler", "caster",
-        "crest shield", "crossbow", "dagger", "focus", "gloves", "helmet",
-        "one hand mace", "one hand sword", "quarterstaff", "sceptre", "spear",
-        "staff", "sword", "talisman", "targe", "tower shield", "trap",
-        "two hand mace", "two hand sword", "wand", "weapon")),
+    "3d6df1a6600976d50131baa5698e606f31e51db5": _SLOT_KEYS_V0_26_0,
+    "fe64d19f40608af7595d4a737441c7651aa33e2f": _SLOT_KEYS_V0_26_0,
 }
 
 
@@ -527,12 +531,13 @@ def test_new_shield_and_trap_keys_are_pinned_and_mapped():
         assert augment.CLASS_KEYS[name][1] in keys, name
 
 
-# augments in ModRunes.lua per pinned PoB commit (v0.23.1, v0.25.0, v0.26.0);
-# a pin move adds its own count after reading the file
+# augments in ModRunes.lua per pinned PoB commit (v0.23.1, v0.25.0, v0.26.0,
+# v0.27.0); a pin move adds its own count after reading the file
 AUGMENTS_BY_COMMIT = {
     "7d6f530cbdab20389ff8bc6ba97a37ac27f74e41": 287,
     "9a094f80853e72e5ca4a71530363dd5ea478dcb0": 305,
     "3d6df1a6600976d50131baa5698e606f31e51db5": 318,
+    "fe64d19f40608af7595d4a737441c7651aa33e2f": 318,
 }
 
 

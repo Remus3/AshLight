@@ -144,6 +144,25 @@ One dated line per drift check that changed nothing or moved the pin;
   -0.75%), traced to PoB 1.0 gem data (Rapid Attacks II 25 -> 20 attack
   speed, Ice Shot projectiles, Cold Attunement, Ice Bite II); a v0.26.0
   GUI reference is owed (POB-GUI-REF-V0-26-0).
+- 2026-12-23 HOLD v0.26.0, v0.27.0 prepared (commit fe64d19f, released
+  2026-12-20; POB-V0-27-0). The live trial has not run. The static red was
+  two missing per-commit records, now added from the raw file: ModRunes.lua
+  has 318 augments / 686 slots under the same 27 slot keys, and differs from
+  v0.26.0 only in statOrder numbers. HeadlessWrapper.lua, Launch.lua,
+  runtime/ and the disableReason texts are unchanged. Source changes that
+  can move the reference build, read but not yet measured:
+  - Quest rewards left the Config tab (QuestRewards.lua and ConfigOptions
+    addQuestModsRewardsConfigOptions are gone) and exist only as nodes of the
+    1_0 tree. The reference is a 0_5 tree with no such nodes, and PoB has no
+    migration, so it loses +100 Spirit, +20 and 5% Life, 5% Mana, +10% to
+    each elemental resistance, 30% increased defences, +5 to each attribute,
+    25% stun threshold and one charm slot. Any build saved by PoB v0.26.0 or
+    older loses them the same way.
+  - SkillStatMap.lua now maps channel_end_duration_as_%_of_use_time, so
+    Snipe's hit time is 1.33 times its attack time (FullDPS).
+  - "Enemies you Mark have reduced Accuracy" is now a condition on the enemy
+    (ModParser.lua), and a mark no longer sets Cursed (CalcPerform.lua):
+    TotalEHP.
 
 ## Reverses if
 
