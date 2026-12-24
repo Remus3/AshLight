@@ -477,9 +477,6 @@ def test_the_load_wait_the_watchdog_and_the_missing_file_rule(tmp_path):
         assert out["poll"] == 50
         assert out["files"] == ["/web/app.js: net::ERR_X", "/web/app.css: net::ERR_X",
                                 None, None, None, None]
-    # a count of polls, which stretches on a busy machine; a wall-clock end
-    # failed renders the old helper passed
-    assert "i < loadWaitMs() / LOAD_POLL_MS" in HELPER.read_text(encoding="ascii")
 
 
 @needs_node
@@ -679,6 +676,14 @@ def test_writes_png_of_a_tab_and_of_the_overlay_page(demo_core, tmp_path):
             assert doc["frames"] >= 1, doc
 
 
+@pytest.fixture
+def faulty_core(tmp_path, request):
+    """A demo core with the param's faults (capture_util.FAULTY). A fixture,
+    so its start does not count towards the test's own time ceiling."""
+    with run_demo_core(tmp_path, request.param) as core:
+        yield core
+
+
 def _shoot(browser, tmp_path, core, *extra, helper=HELPER):
     port, token = core
     out = tmp_path / "shot.png"
@@ -688,23 +693,53 @@ def _shoot(browser, tmp_path, core, *extra, helper=HELPER):
     return r, doc, out
 
 
-@pytest.mark.server
+_READY = """
+import { pageReady } from "%s";
+// a page complete at look `done`, its first frame at look `frame`, a file
+// lost at look `lose` (0 = never); each look takes no time here
+async function run(done, frame, lose, needFrame, ci) {
+  let looks = 0;
+  const complete = await pageReady({ needFrame, ci,
+    nap: async () => { looks += 1; },
+    lost: () => lose > 0 && looks >= lose,
+    evaluate: async (what) => (what === "document.readyState"
+      ? (looks >= done ? "complete" : "loading")
+      : (frame && looks >= frame ? 1 : 0)) });
+  return [complete, looks];
+}
+process.stdout.write(JSON.stringify([
+  await run(3, 60, 0, true, false), await run(3, 0, 0, true, false),
+  await run(3, 0, 0, true, true), await run(3, 0, 0, false, false),
+  await run(999, 0, 0, true, false), await run(9, 0, 5, true, false)]) + "\\n");
+"""
+
+
 @needs_node
-def test_a_first_frame_later_than_the_settle_wait_is_waited_for(tmp_path):
-    browser = find_browser()
-    if not browser:
-        pytest.skip("headless Chrome / Edge not found")
-    slow = {"delay": {"/api/state": 2, "/events": 2}}
-    with run_demo_core(tmp_path, slow) as core:
-        r, doc, out = _shoot(browser, tmp_path, core)
-    assert r.returncode == 0 and doc["frames"] >= 1, doc
-    assert out.is_file()
+def test_a_late_first_frame_is_waited_for_by_counted_polls(tmp_path):
+    """No clock, core or browser, so a busy machine cannot fail it. The old
+    helper looked once, 0.8 s after the page was complete. A wall-clock end
+    would cut the wait short when each look is slow."""
+    script = tmp_path / "ready.mjs"
+    script.write_text(_READY % HELPER.resolve().as_uri(), encoding="ascii", newline="\n")
+    r = subprocess.run([NODE, str(script)], cwd=str(ROOT), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=ci_scale(60),
+                       creationflags=NO_WINDOW)
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    assert json.loads(r.stdout.strip().splitlines()[-1]) == [
+        [True, 60],    # the frame 57 looks after the page: waited for
+        [True, 300],   # no frame: all the polls, then the named failure
+        [True, 900],   # ... 3x under AL_CI
+        [True, 3],     # the overlay page needs no frame
+        [False, 300],  # never complete
+        [False, 5]]    # a lost file ends the wait at once
 
 
 @pytest.mark.server
 @needs_node
-@pytest.mark.parametrize("name, drops", [("app.js", 99), ("app.css", 99), ("app.js", 1)])
-def test_a_page_file_that_did_not_load_is_named_at_once(tmp_path, name, drops):
+@pytest.mark.parametrize("name, faulty_core", [
+    ("app.js", {"drop": {"app.js": 99}}), ("app.css", {"drop": {"app.css": 99}}),
+    ("app.js", {"drop": {"app.js": 1}})], indirect=["faulty_core"])
+def test_a_page_file_that_did_not_load_is_named_at_once(tmp_path, name, faulty_core):
     """ci run 51546181322: a page that lost one script never gets a frame,
     and the helper waited its whole limit without saying why. A page that
     lost its stylesheet was saved unstyled as a good shot. One drop: a
@@ -712,8 +747,7 @@ def test_a_page_file_that_did_not_load_is_named_at_once(tmp_path, name, drops):
     browser = find_browser()
     if not browser:
         pytest.skip("headless Chrome / Edge not found")
-    with run_demo_core(tmp_path, {"drop": {name: drops}}) as core:
-        r, doc, out = _shoot(browser, tmp_path, core)
+    r, doc, out = _shoot(browser, tmp_path, faulty_core)
     assert r.returncode == 3, doc
     assert doc["error"].startswith(f"the page did not load /web/{name}: "), doc
     assert not out.exists()
@@ -721,8 +755,9 @@ def test_a_page_file_that_did_not_load_is_named_at_once(tmp_path, name, drops):
 
 @pytest.mark.server
 @needs_node
-@pytest.mark.parametrize("drops", [1, 2])
-def test_the_page_is_loaded_once_more_only_for_the_socket_error(tmp_path, drops):
+@pytest.mark.parametrize("drops, faulty_core", [
+    (1, {"drop": {"app.js": 1}}), (2, {"drop": {"app.js": 2}})], indirect=["faulty_core"])
+def test_the_page_is_loaded_once_more_only_for_the_socket_error(tmp_path, drops, faulty_core):
     """Windows cannot be made to run out of sockets here, so a copy of the
     helper takes a 503 for that error."""
     browser = find_browser()
@@ -738,8 +773,7 @@ def test_the_page_is_loaded_once_more_only_for_the_socket_error(tmp_path, drops)
     al = tmp_path / "root" / "server" / "al"
     al.mkdir(parents=True)
     (al / "ports.py").write_bytes((ROOT / "server" / "al" / "ports.py").read_bytes())
-    with run_demo_core(tmp_path, {"drop": {"app.js": drops}}) as core:
-        r, doc, out = _shoot(browser, tmp_path, core, helper=copy)
+    r, doc, out = _shoot(browser, tmp_path, faulty_core, helper=copy)
     if drops == 1:
         assert r.returncode == 0 and doc["frames"] >= 1 and out.is_file(), doc
     else:
