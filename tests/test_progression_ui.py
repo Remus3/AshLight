@@ -85,7 +85,7 @@ process.stdin.on("end", () => {
     hit: T.hit(v, full, 500, 400, at[0] + 1, at[1]), due: due,
     miss: T.hit(v, full, 500, 400, -50, -50),
     label: T.label(v, due), empty: T.paths(null, null, 1, 1).nodes.h,
-    small: T.radius("s", 0.001), big: T.radius("k", 10), miniSmall: T.radius("s", 0.001, true),
+    small: T.radius("s", 0.001), big: T.radius("k", 10), miniSmall: T.radius("s", 0.05, true),
     through: T.crosses([-50, 10], [600, 20], 500, 400, 8)
   }));
 });
@@ -339,6 +339,202 @@ def test_region_i_offers_the_view_before_any_level_up():
                    "mode2": "on", "head2": "Next up", "offer2": False, "back2": True,
                    "focus2": "pg-mini-item", "mode3": "on", "mode4": "off", "offer4": True,
                    "focus4": "pg-offer", "offer5": False}
+
+
+LEVELUP_JS = OFFER_JS.split("let snap = null;")[0].replace(
+    "focus() {", "replaceChildren() { this.children = []; }, focus() {", 1) + r"""
+let data = "";
+process.stdin.on("data", (c) => { data += c; });
+process.stdin.on("end", () => {
+  const cases = JSON.parse(data), out = [];
+  const panel = body.appendChild(mk("section")); panel.id = "panel-build";
+  cases.forEach(([prev, m]) => {
+    let snap = null;
+    P.reset(); P.wire(doc, { api: () => new Promise(() => {}), getSnap: () => snap });
+    const push = (s) => { snap = s; P.paint(doc, s); };
+    push({ now: 1, progression: prev });
+    push({ now: 2, progression: m });      // the level-up
+    P.setOpen(doc, true, false);
+    const t = (id) => { const n = doc.getElementById(id); return n && !n.hidden ? n.textContent : ""; };
+    out.push({ mode: region.getAttribute("data-pg"),
+      steps: doc.getElementById("pg-mini-next").children.map((c) => c.textContent),
+      cut: doc.getElementById("pg-mini-next").children.some((c) => /one-line/.test(c.className)),
+      about: t("pg-mini-about"), label: t("pg-mini-label"), legend: t("pg-mini-legend"),
+      cardAbout: t("pg-notables"), cardLabel: t("pg-tree-label"), cardLegend: t("pg-legend") });
+  });
+  process.stdout.write(JSON.stringify(out));
+});
+"""
+
+
+def _one_tree_model(t, level):
+    b = pf.model.parse(pf.build_xml(t, pf.path_from_start(t, 30)))
+    return progression.build_model(build=b, tree=t, level=level)
+
+
+def test_a_level_up_shows_what_the_point_is_for():
+    """LEVELUP-POINT (decisions 0092, 0097 amended): on a level-up Play
+    names the plan's passive, wrapped and never cut; a one-tree build shows
+    its notables apart from the steps, with a legend that names no dashed
+    or thin node; the picture has a label in both."""
+    t = pf.tree()
+
+    def kin(level):
+        return progression.build_model(tree=t, level=level, kindler={
+            "plan": pf.plan(t), "stage": 1, "label": "Demo"})
+    cases = [[progression.summary(f(lv)) for lv in (20, 21)]
+             for f in (kin, lambda lv: _one_tree_model(t, lv))]
+    plan, one = run(LEVELUP_JS, cases)
+    assert plan["mode"] == one["mode"] == "on" and not plan["cut"] and not one["cut"]
+    assert plan["steps"][0].startswith("Take next: ") and plan["steps"][0].endswith(".")
+    assert plan["about"] == plan["cardAbout"] == ""
+    assert plan["label"] == plan["cardLabel"] == "Passive tree: 20 of 60 planned by level 21."
+    assert plan["legend"] == "Filled: planned. Dashed: next. Thin: later."
+    assert one["steps"] == ["Your build has one tree, with no order by level."]
+    assert one["about"].startswith("Your build's notables, in no order: ")
+    assert one["cardAbout"] == one["about"]
+    assert one["label"] == one["cardLabel"] == (
+        "Passive tree: 30 planned. Points by level 21: 20, plus books.")
+    assert one["legend"] == "Filled: planned."
+    assert one["cardLegend"] == "Filled: planned. Dot: not in the plan. Grey lines: context."
+
+
+OWNER_JS = LEVELUP_JS.split("let data =")[0] + r"""
+let data = "";
+process.stdin.on("data", (c) => { data += c; });
+process.stdin.on("end", () => {
+  const sums = JSON.parse(data), panel = body.appendChild(mk("section")); panel.id = "panel-build";
+  let snap = null;
+  P.reset(); P.wire(doc, { api: () => new Promise(() => {}), getSnap: () => snap });
+  const t = (id) => { const n = doc.getElementById(id); return n && !n.hidden ? n.textContent : ""; };
+  const at = (who, sum) => {
+    snap = { now: 1, character: who, progression: sum };
+    P.paint(doc, snap);
+    const mini = doc.getElementById("pg-mini"), offer = doc.getElementById("pg-offer");
+    return { mode: region.getAttribute("data-pg"), mini: !!(mini && !mini.hidden),
+             offer: !!(offer && !offer.hidden) };
+  };
+  const out = {};
+  at("A", sums.a20); out.mine = at("A", sums.a21);
+  out.relog = at("B", sums.a21);          // the view still names A
+  P.reset(); P.wire(doc, { api: () => new Promise(() => {}), getSnap: () => snap });
+  at("A", sums.a20); at("A", sums.a21);
+  P.paint(doc, snap = { now: 2, character: "A", character_doubt: true, progression: sums.a21 });
+  const dm = doc.getElementById("pg-mini"), df = doc.getElementById("pg-offer");
+  out.doubt = [region.getAttribute("data-pg"), !dm.hidden, !!(df && !df.hidden)];
+  out.unused = at("B", sums.unused);      // a generated plan B does not use
+  P.setOpen(doc, true, false); P.paint(doc, snap = Object.assign({}, snap));
+  out.source = t("pg-source");
+  out.heads = [t("pg-next-h"), t("pg-skills-h")];
+  out.how = doc.getElementById("pg-next").children.map((c) => [c.textContent, /muted/.test(c.className)]);
+  const body2 = doc.getElementById("pg-body");
+  out.body = [!body2.hidden]; at("C", sums.unused); out.body.push(!body2.hidden);
+  at("B", sums.unused); out.body.push(!body2.hidden);
+  out.back = at("A", sums.a21);
+  process.stdout.write(JSON.stringify(out));
+});
+"""
+
+
+def test_play_never_shows_a_plan_of_another_character():
+    """A view made for another character, or a generated plan this character
+    has not put in use, gives Play no "Next up" and no button to it; the
+    Progression page names the plan and says it is not in use."""
+    t = pf.tree()
+
+    def kin(level, who, **extra):
+        m = progression.build_model(tree=t, level=level, kindler=dict(
+            {"plan": pf.plan(t), "stage": 1, "label": "Demo"}, **extra))
+        return dict(progression.summary(m), character=who)
+    got = run(OWNER_JS, {"a20": kin(20, "A"), "a21": kin(21, "A"),
+                         "unused": kin(14, "B", in_use=False)})
+    assert got["mine"] == {"mode": "on", "mini": True, "offer": False}
+    away = {"mode": "off", "mini": False, "offer": False}
+    assert got["relog"] == away and got["unused"] == away
+    # after a login that may be another character (state character_doubt)
+    assert got["doubt"] == ["off", False, False]
+    assert got["source"] == "Kindler tab Demo, not in use for this character"
+    assert got["heads"] == ["Not in use", "First stage skills"]
+    assert got["how"] == [[progression.words.NOT_IN_USE, False]]
+    assert got["body"] == [True, False, True]  # away while it names another character
+    assert got["back"]["mini"] or got["back"]["offer"]
+
+
+def test_the_small_picture_keeps_context_quiet():
+    """On Play the unplanned passives are drawn at most half as big as a
+    planned one, and the notables line is small text, so a crowded pasted
+    tree stays readable (review of 10ee000f)."""
+    out = run(r"""
+const T = require("./web/panels/tree.js");
+const v = { box: [0, 0, 1000, 1000], e: [],
+  n: [[1, 200, 200, "s", "h"], [2, 400, 200, "s", "o"], [3, 600, 200, "n", "h"], [4, 800, 200, "n", "o"]] };
+const width = (d) => Number(/a([0-9.]+) /.exec(d)[1]);
+const one = (st, i, mini) => width(T.paths(Object.assign({}, v, { n: [v.n[i]] }), v.box, 100, 100, [], mini).nodes[st]);
+process.stdout.write(JSON.stringify({ s: [one("h", 0, true), one("o", 1, true)],
+  n: [one("h", 2, true), one("o", 3, true)], full: [one("h", 0, false), one("o", 1, false)] }));
+""", {})
+    for planned, context in (out["s"], out["n"]):
+        assert context <= planned / 2
+    assert out["full"][0] == out["full"][1]  # the card's picture is unchanged
+    # far out (a whole pasted tree): the card's smaller marks, and of the
+    # unplanned passives only notables and the like, no plain dots
+    far = run(r"""
+const T = require("./web/panels/tree.js");
+const v = { box: [0, 0, 10000, 5000], e: [],
+  n: [[1, 200, 200, "s", "h"], [2, 4000, 200, "s", "o"], [3, 6000, 200, "t", "o"], [4, 8000, 200, "n", "o"]] };
+const p = T.paths(v, v.box, 382, 114, [], true), n = (d) => (d.match(/M/g) || []).length;
+process.stdout.write(JSON.stringify([n(p.nodes.o), n(p.nodes.h),
+  p.nodes.h === T.paths(v, v.box, 382, 114, [], false).nodes.h]));
+""", {})
+    assert far == [1, 1, True]
+    js = VIEW.read_text(encoding="ascii")
+    assert 'el(doc, "p", "row-meta pg-wrap pg-mini-about")' in js
+
+
+OPEN_JS = LEVELUP_JS.split("let data =")[0] + r"""
+const panel = body.appendChild(mk("section")); panel.id = "panel-build";
+const pasted = body.appendChild(mk("button")); pasted.id = "kindler-pasted";
+let clicks = 0;
+pasted.click = () => { clicks += 1; panel.removeAttribute("data-sub"); };
+P.reset(); P.wire(doc, { api: () => new Promise(() => {}), getSnap: () => null });
+P.setOpen(doc, true, false);
+const first = clicks;                     // Pasted build is picked: no click
+P.setOpen(doc, false, false);
+panel.setAttribute("data-sub", "kindler");
+P.setOpen(doc, true, false);
+const m = (rows, c) => ({ n: rows, counts: c });
+process.stdout.write(JSON.stringify({ first: first, clicks: clicks,
+  sub: panel.getAttribute("data-sub"), view: panel.getAttribute("data-view"),
+  flat: [P.flat(m([], { due: 0, later: 0, asc_due: 0 })), P.flat(m([], { due: 0, later: 0, asc_due: 2 })),
+         P.flat(m([], { due: 1, later: 0 })), P.flat(null)],
+  tight: P.tight({ n: [[1, 0, 0, "s", "h"], [2, 1000, 400, "s", "h"], [3, 9000, 0, "s", "o"]] }),
+  none: P.tight({ n: [] }) === undefined,
+  steps: [P.playSteps({ next: [{ text: "a".repeat(100) }, { text: "b".repeat(52) }] }).length,
+          P.playSteps({ next: [{ text: "a".repeat(45) }, { text: "b".repeat(45) }, { text: "c" }] }).length,
+          P.playSteps({ notables: "n".repeat(130), next: [{ text: "a".repeat(52) }] }).length] }));
+"""
+
+
+def test_progression_opens_over_a_picked_kindler_tab():
+    """The card is hidden while a Kindler tab is picked, so its button
+    steps back to Pasted build first; a plan with only an ascendancy due
+    still gets the full legend; Play frames an undated plan on itself."""
+    got = run(OPEN_JS, {})
+    assert got["first"] == 0 and got["clicks"] == 1
+    assert got["sub"] is None and got["view"] == "progress"
+    assert got["flat"] == [True, False, False, False]
+    assert got["tight"] == [-250, -250, 1500, 900] and got["none"] is True
+    assert got["steps"] == [1, 3, 1]
+
+
+def test_the_overlay_page_words_no_passive_and_no_one_tree_list():
+    """LEVELUP-OVERLAY-LINE: the core words the level-up card
+    (server/al/text/levelcard.py), the overlay page shows it as it is, and a
+    one-tree build's notables never reach the overlay."""
+    for p in [*(ROOT / "app" / "overlay").rglob("*.js"), ROOT / "server/al/overlayview.py",
+              ROOT / "server/al/text/overlaycard.py"]:
+        src = p.read_text(encoding="utf-8")
+        assert "notables" not in src and "Passive:" not in src, p.name
 
 
 GEM_LEVEL_JS = r"""

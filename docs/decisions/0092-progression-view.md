@@ -183,3 +183,76 @@ export); pan and zoom are direct pointer manipulation only, with no
 easing, inertia or animated transition; allocate and deallocate are
 instant. Point 9 no-motion otherwise stands; own shapes only; the overlay
 is untouched; decision 0002 budgets must hold. See decision 0114.
+
+## Amendment 2026-12-24 (LEVELUP-POINT, wave 83 ruling 6)
+
+Point 1 (f), 2, 4 and 8. On a level-up the view says what the point is
+for.
+
+Decision:
+
+1. Kindler states start one passive earlier. Level N has
+   point_budget(N) points, and the last of them is the one the level-up to
+   N brings. That passive and the 2 after it are "take next"; the ones
+   before it are planned; the rest are later. Before, the level's own
+   passive was drawn as done and "take next" named the points of the 3
+   levels after it (warrior plan, level 21: it said `Two Handed Damage`
+   where the plan's point is `Attribute`). The point line still counts the
+   level's passive (`Passives: 20 planned by level 21`).
+2. The step reads `Take next: <name>, toward <notable>.`: one passive,
+   because a level brings one point (a count such as `Attribute (3)` read
+   as three points at once). The aim is the nearest notable or keystone
+   ahead in the plan that this passive leads to: the passive starts a
+   shortest way to it through the plan's own passives. With none the step
+   is `Take next: <name>.`. The picture still rings the 2 after it.
+3. "Attribute" stays "Attribute". AshLight never infers which one.
+4. The zone's bonus is no longer a step: Right now on Play already says it.
+   The Points list still names the act's zones with a book.
+5. The picture carries a label (`Passive tree: 20 of 69 planned by level
+   21.`). Steps wrap instead of losing their end to the page's edge; Play shows the first step and as
+   many more as keep the strip within 140 characters, the card shows all 3.
+6. The class start is not counted as a planned passive.
+7. A Kindler plan's gem rows show a gem's character level the way a pasted
+   build's do (decision 0095 amendment 2026-12-23): only from the calc
+   component's level index, `from Lv 14` and never `ready`, with Path of
+   Building named in the note; a support, an inferred cut or a missing calc
+   keeps `unchecked`. The strip then also names the stage's next gem by
+   level (`Gem at level 31: X`), which the "Level N opens X" step never
+   repeats: that one is for a level reached, this one for a level ahead.
+8. A generated Kindler plan belongs to nobody until a character puts it in
+   use (decision 0096, "Use this plan for Play"). Point 1 took the first
+   generated plan for any character with no build, so after a relog Next up
+   gave one character another's steps. Such a plan now shows on the
+   Progression page only, as `Kindler tab X, not in use for this
+   character`: the whole plan, its first stage's skills, no level, no
+   steps. Play shows nothing of it. The page also hides the view in the
+   moment after a relog in which it still names the last character, and
+   "new since the last change" starts over for another character. After
+   a login (a game start or a relog) the log names nobody until the first
+   level-up or death (decision 0038). While another character is known, or
+   when that login began in the first zone (a new character), the state
+   says `character_doubt` and Play shows neither the view nor its button;
+   the name line brings them back. A solo player with one known character
+   and a pinned character are never in doubt.
+9. The overlay's part is the level-up card of decision 0014 (amendment
+   2026-12-24, LEVELUP-OVERLAY-LINE): only for a Kindler plan in use, never
+   for a pasted build. The model and its summary carry the passive step's
+   names apart for it (`take`: name, toward).
+
+On Play the notables line is small text, and unplanned passives are drawn
+at 45 percent of a planned one's radius. Below 0.04 px per export unit (a
+whole pasted tree of 40 or more passives in the small picture) every mark
+takes the Progression page's smaller size and plain unplanned passives are
+left out; their links stay.
+
+Alternatives: keep the drawn states and change the words only (rejected:
+the line and the dashed ring would name different passives); count book
+points into the order (rejected: AshLight cannot see which books were
+read).
+
+Why: a player glancing over after a level-up needs the passive this point
+is for, and the aim stays useful when book points put them ahead.
+
+Reverses if: Kindler plans start to count book points, a template orders
+its passives so that the aim is not where the named passive leads, or
+players ahead of the plan through books find the names misleading.

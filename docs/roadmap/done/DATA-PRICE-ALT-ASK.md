@@ -1,0 +1,1 @@
+ -- done 2026-12-24 (closed, decision 0117: the message stays an unsent draft; reopens if the operator sends it)

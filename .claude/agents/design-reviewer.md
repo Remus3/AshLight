@@ -43,7 +43,7 @@ If no scope is given, review `git diff HEAD` plus untracked UI files.
 4. For each colour pair you cannot find in the contrast block, compute the
    WCAG 2.2 ratio yourself (relative luminance; composite any alpha over
    #ffffff as the worst-case game scene for the overlay) and quote it.
-5. Walk the section 11 checklist item by item. Mark each PASS, FAIL or N/A.
+5. Walk the section 11 checklist item by item: PASS, FAIL or N/A.
 
 ## Severity
 
@@ -71,6 +71,11 @@ Return plain ASCII text, no tables, in this order:
    `  Fix: <one concrete change: the new string, token value or rule>`
    `  Trivial: yes|no` (yes only for a copy or token-value change with no
    behaviour change).
-5. `Checklist:` one line per section 11 item: `<id>: PASS|FAIL|N/A`.
+5. `Checklist:` `PASS <n>, N/A <n>`, then one line per FAIL:
+   `<id>: FAIL <finding ID>`.
+6. `Log:` the ready line for `docs/design/reviews.log`, in the format of its
+   last lines: `<YYYY-MM-DD> | scope=<files> | verdict=<verdict and counts> |
+   <what is open> | audit=<ROADMAP.md ID or ->`. The caller appends it after
+   noting what it fixed.
 
 No preamble, no recap, no praise.

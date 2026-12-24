@@ -1,14 +1,13 @@
 # Decisions
 
 One file per decision: `NNNN-<topic>.md` (decision, alternatives, why,
-reverses if). Numbers 0047 to 0076 are reserved for the packages of
-docs/plan/packages.json (docs/plan/07, Reserved decision numbers); a
-package uses the number in its new_files entry. 0077 to 0116
-are taken; the next free number is 0117. Numbers are reserved in the
-plan before a wave starts.
-Numbers are reserved per package in docs/plan/packages.json before a
-wave starts; the wave integrator adds the index line. 0035 stays unused.
+reverses if).
+The next free number is 0118.
+0047 to 0076 went to the packages of docs/plan/packages.json; 0035 stays
+unused.
 
+- 0117: Use the whole machine, second look at time-limit reds, wider
+  self-fill, no chores for the operator; how every parked ask was closed.
 - 0116: Gem and socket parity: own socket shapes coloured by gem type,
   no icons, popover gaps only from permitted caches (GEM-SOCKET-SHAPES,
   GEM-POPOVER-GAPS).

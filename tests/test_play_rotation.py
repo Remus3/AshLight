@@ -449,7 +449,8 @@ def test_failures_catch_each_cut():
 
 def test_the_sizes_match_the_play_fit_harness():
     import ast
-    src = (ROOT / "tests" / "test_play_fit.py").read_text(encoding="utf-8")
+    src = "\n".join((ROOT / "tests" / n).read_text(encoding="utf-8")
+                    for n in ("play_fit_util.py", "test_play_fit.py"))
     found = {}
     for n in ast.parse(src).body:
         if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):

@@ -22,6 +22,9 @@ CONFTEST = f"""
 import os, sys
 sys.path.insert(0, {str(TESTS)!r})
 import slow_budget
+# small ceilings so a 2 s planted sleep crosses one; the real values are
+# checked by test_ceiling_values
+slow_budget.UNMARKED_S, slow_budget.SLOW_S = 1.5, 15.0
 _load = float(os.environ.get("SB_LOAD") or 1)
 _suite = os.environ.get("SB_SUITE")
 slow_budget.install(globals(), budget=lambda s: s * _load,
@@ -213,10 +216,10 @@ def test_hung_test_ends_near_the_faulthandler_timeout_with_a_traceback(tmp_path)
 
 
 def test_ceiling_values():
-    assert slow_budget.ceiling(False, False) == 1.5
-    assert slow_budget.ceiling(True, False) == 15.0
-    assert slow_budget.ceiling(False, True) == 3.0
-    assert slow_budget.ceiling(True, True) == 30.0
+    assert slow_budget.ceiling(False, False) == 6.0
+    assert slow_budget.ceiling(True, False) == 30.0
+    assert slow_budget.ceiling(False, True) == 12.0
+    assert slow_budget.ceiling(True, True) == 60.0
     assert slow_budget.SUITE_S == 260.0
     assert slow_budget.WORST_N == 5
 

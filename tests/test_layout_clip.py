@@ -30,7 +30,7 @@ for _p in (ROOT / "tools", ROOT / "tests", ROOT):
         sys.path.insert(0, str(_p))
 
 import play_states as ps  # noqa: E402
-import test_play_fit as pf  # noqa: E402
+import play_fit_util as pf  # noqa: E402
 from server.al import verdicts, zoneguide  # noqa: E402
 
 GUIDE = ROOT / "server" / "al" / "data" / "zone_guide.json"

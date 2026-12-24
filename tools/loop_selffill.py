@@ -21,7 +21,7 @@ records under ops/loop/control/loop_items/ and the kit usage log):
   (spawn_block);
 - only when nothing is dispatchable and nothing is in flight;
 - at most per_day_cap passes a local day (config/local.json
-  loop.selffill_max_per_day, default 3; separate from the dive's
+  loop.selffill_max_per_day, default 6; separate from the dive's
   max_new_plans_per_day), at most one per category a day (the item id);
 - self-fill runs (usage lines whose note names an SF- item) at most
   SHARE_OF_120 of every 120 runs in the 24 h window, and none once the
@@ -46,10 +46,10 @@ CATEGORIES = ("audit", "hardening", "ux-review", "test-gap", "code-health", "eng
 RESEARCH = "research"  # the idle deep-dive covers it; never a self-fill pass
 SELF_CATEGORIES = tuple(c for c in CATEGORIES if c != RESEARCH)
 KIND = "self-fill"
-DEFAULT_PER_DAY = 3
+DEFAULT_PER_DAY = 6
 CAP_KEY = "selffill_max_per_day"
-SHARE_OF_120 = 30
-CUTOFF_OF_120 = 80
+SHARE_OF_120 = 60
+CUTOFF_OF_120 = 100
 ZERO_STREAK = 3
 BACKOFF_DAYS = 3
 USAGE_REL = CONTROL_REL / "headless_usage.jsonl"
@@ -99,7 +99,7 @@ def parse_id(iid):
 
 
 def per_day_cap(root):
-    """config/local.json loop.selffill_max_per_day (an int >= 0), else 3."""
+    """config/local.json loop.selffill_max_per_day (an int >= 0), else DEFAULT_PER_DAY."""
     doc = read_json(Path(root) / "config" / "local.json", {})
     loop = doc.get("loop") if isinstance(doc, dict) else None
     v = loop.get(CAP_KEY) if isinstance(loop, dict) else None
