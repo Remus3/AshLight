@@ -16,10 +16,12 @@ import pytest
 
 from ci_timing import skip_if_ci_timing
 from server.al import http as al_http
-from server.al import logfile, metrics, overlayview, parser, plug
+from server.al import logfile, metrics, overlayview, parser, plug, webfetch
 from server.al.core import Core
 from server.al.plug import debug
+from server.al.theorycraft import codec
 from srcpaths import ROOT
+from tc_fixtures import MINIMAL_XML
 
 TOKEN = "t" * 48
 HOST = "127.0.0.1:8961"
@@ -421,3 +423,27 @@ def test_press_outcome_and_ms_are_counted(core, monkeypatch):
     doc, raw = get_debug(core)
     assert doc["counters"]["press|empty"] == 1 and doc["timings"]["press_ms"]["n"] == 5
     assert b"zzq" not in raw.lower()
+
+
+def test_loaded_and_failed_share_links_are_two_outcomes(core, monkeypatch):
+    """PRESS-BUILD-LOAD-FAILED: only a link that loaded counts as `build`;
+    every refusal (web data off, site, fetch, content) is `build_failed`."""
+    got = []
+    metrics.subscribe(got.append)
+    link = "https://pobb.in/Zzq1"
+    core.eval_press(link)  # web data is off: refused, no request
+    for exc in (webfetch.UrlNotAllowed("zzq"), webfetch.FetchError("zzq"),
+                codec.CodeError("zzq")):
+        def refuse(text, exc=exc):
+            raise exc
+        monkeypatch.setattr(core, "load_share_url", refuse)
+        assert core.eval_press(link)["status"] == "refused"
+    assert metrics.counter("press|build_failed") == 4
+    assert metrics.counter("press|build") == 0
+    monkeypatch.setattr(core, "load_share_url", lambda text: core.builds.load_code(
+        codec.encode(MINIMAL_XML)))
+    assert core.eval_press(link)["status"] == "loaded"
+    assert metrics.counter("press|build") == 1
+    presses = [r for r in got if r["kind"] == "press"]
+    assert [r["outcome"] for r in presses] == ["build_failed"] * 4 + ["build"]
+    assert "zzq" not in json.dumps(presses).lower()  # never the link

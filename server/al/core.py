@@ -697,8 +697,9 @@ class Core:
         Path of Building stages follow on the LastEval worker as card
         updates that keep this press's time.
         RUN-METRICS-SITES (decision 0067): each press is counted as
-        `press|<outcome>` (item, not_item, unscored, build, empty or error)
-        with its milliseconds in the `press_ms` ring; never the item text."""
+        `press|<outcome>` (item, not_item, unscored, build, build_failed,
+        empty or error) with its milliseconds in the `press_ms` ring;
+        never the item text."""
         t0 = time.monotonic()
         outcome = "error"
         with self._press_lock:
@@ -714,7 +715,8 @@ class Core:
                 return self._empty_press(slot, at)
             doc = tc_press.load(self, text, at=at)
             if doc is not None:
-                outcome = "build"
+                # PRESS-BUILD-LOAD-FAILED: a refused share link loaded nothing
+                outcome = "build" if doc.get("status") == "loaded" else "build_failed"
                 return doc
             self._press_hooks(text, at)
             result = self.last_eval.run(text, slot, at=at)
