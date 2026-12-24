@@ -31,6 +31,7 @@ from server.al.http import serve
 from server.al.overlayview import CARD_HOLDERS, SAMPLE_S, OverlayView
 from server.al.state import SessionState, overlay_card
 from server.al.text.common import CARD_LINE
+from server.al.theorycraft import live
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "o" * 48
@@ -258,11 +259,12 @@ def test_snapshot_card_unchanged_for_every_fixture():
 def test_on_press_only_for_a_real_press(monkeypatch):
     st, _ = _state()
     seen = []
-    monkeypatch.setattr(st.overlay, "on_press", lambda now: seen.append(now))
+    monkeypatch.setattr(st.overlay, "on_press",
+                        lambda now, outcome: seen.append((now, outcome)))
     st.set_eval(EVALS[0], at=T0)
     st.set_eval(EVALS[1], keep_time=True)  # a re-score
-    st.set_eval(EVALS[2])
-    assert seen == [T0, T0]
+    st.set_eval(EVALS[4])
+    assert seen == [(T0, "item"), (T0, "not_item")]
 
 
 def test_on_event_once_per_event(monkeypatch):
@@ -429,6 +431,10 @@ def _hint_state(key=KEY):
     return st, clock
 
 
+def _marker(pressed, sessions):
+    return {"pressed": pressed, "sessions": sessions, "rule": 2}
+
+
 def _game_start(st, at):
     st.apply({"type": "log_opened", "recv_ts": at})
 
@@ -457,7 +463,7 @@ def test_hint_needs_a_known_key():
 
 
 def test_any_card_hides_the_hint():
-    # a press card (and the press retires it for good)
+    # a press card (and a press that held an item retires it for good)
     st, clock = _hint_state()
     st.set_eval(EVALS[0], at=T0)
     assert st.snapshot()["card"]["kind"] == "eval"
@@ -495,14 +501,88 @@ def test_parts_hint_off_hides_it():
 def test_hint_retires_after_the_first_press():
     st, clock = _hint_state()
     assert st.overlay.hint_due()
-    st.set_eval(EVALS[3], at=T0)  # any real press counts, a refusal too
+    st.set_eval(EVALS[3], at=T0)  # it held an item: a refusal counts too
     assert not st.overlay.hint_due() and st.overlay.dirty
-    assert st.overlay.to_doc()["key_hint"] == {"pressed": True, "sessions": 0}
+    assert st.overlay.to_doc()["key_hint"] == _marker(True, 0)
     for dt in (30.0, 3600.0, 86400.0):
         clock.t = T0 + dt
         assert st.snapshot()["card"] is None, dt
     _game_start(st, T0 + 90000)
     assert st.snapshot()["card"] is None
+
+
+def _error(error):
+    return live.compact({"ok": False, "error": error})
+
+
+@pytest.mark.parametrize("error", ["empty clipboard", "not an item"])
+def test_a_press_that_held_no_item_keeps_the_hint(error):
+    """OVL-HINT-FAILED-PRESS: such a press shows its card and drops the zone
+    and gem cards as any press does; the hint comes back after its card."""
+    st, clock = _hint_state()
+    st.overlay.moment = {"at": T0, "gen": st._zone_gen, "head": "Zone short",
+                         "line2": "", "line3": ""}
+    st.overlay.gem = {"at": T0, "head": "Gem", "line2": "", "line3": ""}
+    st.set_eval(_error(error), at=T0)
+    assert st.overlay.moment is None and st.overlay.gem is None
+    assert st.overlay.hint_due() and not st.overlay.dirty
+    assert st.overlay.to_doc() == {"schema": overlayview.SCHEMA}
+    assert st.snapshot()["card"]["kind"] == "eval"
+    clock.t = T0 + 60
+    assert st.snapshot()["card"]["kind"] == "hint"
+    # the next press holds an item: gone for good
+    st.set_eval(EVALS[0], at=T0 + 61)
+    clock.t = T0 + 200
+    assert not st.overlay.hint_due() and st.snapshot()["card"] is None
+
+
+@pytest.mark.parametrize("error", ["no build loaded", "no gear slot for this item class",
+                                   "build loaded", "share link not loaded", "anything else"])
+def test_a_press_that_held_an_item_or_a_build_retires_the_hint(error):
+    st, clock = _hint_state()
+    st.set_eval(_error(error), at=T0)
+    clock.t = T0 + 60
+    assert not st.overlay.hint_due() and st.snapshot()["card"] is None
+
+
+def test_failed_presses_do_not_stop_the_session_limit():
+    st, _ = _hint_state()
+    for n in range(1, 4):
+        st.set_eval(_error("not an item"), at=T0 + n)
+        _game_start(st, T0 + n)
+        assert st.overlay.to_doc()["key_hint"] == _marker(False, n)
+    assert not st.overlay.hint_due()
+
+
+def test_the_real_presses_of_the_core_decide_the_hint(tmp_path):
+    """Through core.eval_press: a blank clipboard and plain text keep the
+    hint; an item with no build loaded retires it."""
+    core = _core(tmp_path)
+    try:
+        for text in ("", "  \n", "just some chat text"):
+            core.eval_press(text)
+            assert core.state.overlay.hint_due(), text
+        core.eval_press("Item Class: Gloves\nRarity: Rare\nGrim Grip\n"
+                        "Ringmail Gauntlets\n--------\nItem Level: 70\n")
+        assert core.state.eval["error"] == "no build loaded"
+        assert not core.state.overlay.hint_due()
+    finally:
+        core.close()
+
+
+@pytest.mark.parametrize("sessions, due", [(1, True), (3, False)])
+@pytest.mark.parametrize("pressed", [True, False])
+def test_an_old_marker_loads_as_not_pressed_with_its_sessions(pressed, sessions, due):
+    """A marker without rule 2 may record a press that held no item."""
+    v = OverlayView()
+    v.load_doc({"schema": overlayview.SCHEMA,
+                "key_hint": {"pressed": pressed, "sessions": sessions}})
+    assert v.hint_due() is due and not v.dirty
+    assert v.to_doc()["key_hint"] == _marker(False, sessions)
+    for rule in (1, "2", None):
+        v.load_doc({"schema": overlayview.SCHEMA,
+                    "key_hint": {"pressed": True, "sessions": 1, "rule": rule}})
+        assert v.to_doc()["key_hint"] == _marker(False, 1), rule
 
 
 def test_a_rescore_is_not_a_press():
@@ -518,12 +598,12 @@ def test_hint_retires_after_3_game_sessions():
     st, _ = _hint_state()
     for n in (1, 2):
         _game_start(st, T0 + n)
-        assert st.overlay.to_doc()["key_hint"] == {"pressed": False, "sessions": n}
+        assert st.overlay.to_doc()["key_hint"] == _marker(False, n)
         assert st.snapshot()["card"]["kind"] == "hint", n
     v0 = st.version
     _game_start(st, T0 + 10)
     assert st.version > v0  # pushed: the overlay drops the line at once
-    assert st.overlay.to_doc()["key_hint"] == {"pressed": False, "sessions": 3}
+    assert st.overlay.to_doc()["key_hint"] == _marker(False, 3)
     assert st.snapshot()["card"] is None
     # more sessions change nothing more
     st.overlay.dirty = False
@@ -600,13 +680,13 @@ def test_sessions_below_3_survive_a_restart(tmp_path):
 
 
 def test_hint_marker_is_validated_on_load():
-    good = {"schema": overlayview.SCHEMA, "key_hint": {"pressed": True, "sessions": 1}}
+    good = {"schema": overlayview.SCHEMA, "key_hint": _marker(True, 1)}
     v = OverlayView()
     assert v.load_doc(good) and not v.hint_due()
     assert v.to_doc() == good
     big = OverlayView()
     big.load_doc({"schema": overlayview.SCHEMA, "key_hint": {"pressed": False, "sessions": 99}})
-    assert big.to_doc()["key_hint"] == {"pressed": False, "sessions": 3}
+    assert big.to_doc()["key_hint"] == _marker(False, 3)
     assert not big.hint_due()
     for bad in (None, [], "x", {"pressed": "yes", "sessions": 0},
                 {"pressed": False, "sessions": -1}, {"pressed": False, "sessions": True},

@@ -13,7 +13,7 @@ from .text.buildlive import build_alert_text, upgrade_notice_text, upgrades_text
 from .text.common import _dicts
 from .text.itemcheck import eval_card_text
 from .text.overlaycard import EVAL_CARD_S, PRICE_CARD_S, price_until
-from .text.price import PRICE_LISTINGS, price_card_text
+from .text.price import PRICE_LISTINGS, press_outcome, price_card_text
 from .theorycraft import buildlive as buildlive_mod
 
 
@@ -65,7 +65,7 @@ class CardsMixin:
             self._eval_ids += 1
             self.eval = dict(card, id=self._eval_ids, at=at)
             if not keep_time:  # OVL-CARD-SLOT: a real press, not a re-score
-                self.overlay.on_press(at)
+                self.overlay.on_press(at, press_outcome(card))
             self.version += 1
 
     def set_price(self, card, at=None, keep_time=False):

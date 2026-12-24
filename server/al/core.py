@@ -53,6 +53,7 @@ from . import overlayview  # OVL-CARD-SLOT (F-118)
 from . import playernotes  # PLAY-F-186A (decision 0074)
 from . import plug  # RUN-SEAMS (decision 0056)
 from . import savedsearches  # UTIL-SAVED-SEARCHES (decision 0036 amendment)
+from .text.price import press_outcome
 from .text import webdata as webdata_text  # UX-WEBDATA-SENTENCE-TRUE
 from . import diag_data, leagues  # DATA-DIAG-SEAM, DATA-LEAGUE-PICKER-API
 from . import pricerefresh  # DATA-PRICE-REFRESH-CORE (F-036)
@@ -717,9 +718,7 @@ class Core:
                 return doc
             self._press_hooks(text, at)
             result = self.last_eval.run(text, slot, at=at)
-            res = result if isinstance(result, dict) else {}
-            outcome = ("item" if res.get("ok") else
-                       "not_item" if res.get("error") == "not an item" else "unscored")
+            outcome = press_outcome(result)
             self._ledger_press(text)  # RUN-LEDGER-WIRE: a waystone's masked block
             doc = self.price.request(text, at=at)
             self._watch_press(text, doc, at)
