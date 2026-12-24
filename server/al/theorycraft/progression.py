@@ -64,6 +64,7 @@ import threading
 
 from .. import acts
 from ..text import progression as words
+from ..text.gemunlock import LEVELS_FROM
 from . import archetypes
 
 SCHEMA = 1
@@ -520,18 +521,17 @@ def _stage_bonus(stage):
 
 def _kindler_states(plan, stage_i, level):
     """(main states, asc states, due ids in plan order, asc trial or None,
-    due asc ids, passives planned up to `level`).
+    due asc ids).
 
     LEVELUP-POINT: level N has point_budget(N) points, so the last of them
     is the one the level-up to N brings; its passive is due, not done."""
     stages = plan.get("stages") or []
     order = _kindler_order(plan)
     main = {nid: "l" for nid in order}
-    due_ids, planned = [], 0
+    due_ids = []
     if level is not None and stages:
         st = stages[stage_i] if stage_i is not None else stages[0]
         budget = archetypes.point_budget(level, _stage_bonus(st))
-        planned = min(budget, len(order))
         first = max(0, budget - 1)
         for nid in order[:first]:
             main[nid] = "h"
@@ -555,7 +555,7 @@ def _kindler_states(plan, stage_i, level):
                 asc_due.append(nid)
         if state == "d":
             trial = _int(a.get("trial"))
-    return main, asc, due_ids, trial, asc_due, planned
+    return main, asc, due_ids, trial, asc_due
 
 
 def _is_aim(node):
@@ -661,7 +661,26 @@ def _gem_level(gem):
     return n if n is not None and n >= 1 else None
 
 
-def kindler_skills(plan, stage_i, level):
+def _plan_gem_row(gem, gems, player, used):
+    """One Kindler gem row. A level the plan itself states stands; else the
+    level index's (GEM-LEVEL-POB: only there with the calc component, no
+    support and no inferred gem in it), which says nothing about attributes,
+    so such a row reads "level 14" and never "ready", as a pasted build's;
+    its name joins `used`, so the view can name the source."""
+    need, checked = _int(gem.get("level")), bool(gem.get("checked"))
+    known = need is None or not checked
+    if known:
+        got, ok = _need(gems, gem.get("name"))
+        need, checked, known = (got, True, True) if ok else (need, checked, False)
+    row = _gem_row(gem.get("name") or "", _gem_level(gem), need, checked, player)
+    if known:
+        row["ready"] = False
+        used.append(row["name"])
+    return row
+
+
+def kindler_skills(plan, stage_i, level, gems=None, used=None):
+    used = [] if used is None else used
     stages = plan.get("stages") or []
     if not stages:
         return []
@@ -670,10 +689,8 @@ def kindler_skills(plan, stage_i, level):
     # KINDLER-GEM-LEVELS: a row's gem level is the template's authored one
     # (kindlerplan "gem_level"), else none; never the character level
     for sk in (st.get("skills") or [])[:MAX_SKILLS]:
-        row = _gem_row(sk.get("name") or "", _gem_level(sk), _int(sk.get("level")),
-                       sk.get("checked"), level)
-        row["supports"] = [dict(_gem_row(s.get("name") or "", _gem_level(s),
-                                         _int(s.get("level")), s.get("checked"), level),
+        row = _plan_gem_row(sk, gems, level, used)
+        row["supports"] = [dict(_plan_gem_row(s, gems, level, used),
                                 applies=s.get("applies") if isinstance(s.get("applies"), bool)
                                 else None)
                            for s in (sk.get("supports") or [])[:MAX_SUPPORTS]]
@@ -839,6 +856,7 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
     in "new" (the page marks it with a steady edge; nothing moves)."""
     level = _int(level)
     tree_ok = tree is not None
+    leveled = []  # Kindler gems whose level came from the level index
     note = ""
     source, line, spec, plan, stage_i = "none", words.SOURCE_NONE, None, None, None
     main, asc, due_ids, trial, asc_due, asc_name, start = {}, {}, [], None, [], None, None
@@ -873,13 +891,20 @@ def build_model(build=None, tree=None, level=None, area_id=None, zone=None, guid
         if stage_i is not None and not 0 <= stage_i < len(plan.get("stages") or []):
             stage_i = None
         line = words.SOURCE_KINDLER.format(label=_clip(kindler.get("label") or "Kindler", 32))
-        main, asc, due_ids, trial, asc_due, planned = _kindler_states(plan, stage_i, level)
+        main, asc, due_ids, trial, asc_due = _kindler_states(plan, stage_i, level)
+        # planned up to this level: the first due passive is this level's own
+        planned = sum(1 for s in main.values() if s == "h") + (1 if due_ids else 0)
         asc_name = plan.get("ascendancy")
-        skills = kindler_skills(plan, stage_i, level)
-        gem_step = _gem_step_kindler(plan, stage_i, level)
+        skills = kindler_skills(plan, stage_i, level, gems, leveled)
+        # the plan's own gem step first; else the stage's next gem by level.
+        # Both stay clear of the gem unlock step: it drops the gem the first
+        # names, and the second only names gems above the player's level
+        gem_step = _gem_step_kindler(plan, stage_i, level) or _gem_step_pob(skills, level)
         start = _class_start(tree, plan.get("class"))
     if not tree_ok and source != "none":
         note = words.NO_TREE
+    if leveled:
+        note = (note + " " + LEVELS_FROM).strip()
     if source == "pob":
         # the class start sits in PoB's node list but costs no point
         planned = sum(1 for n, s in main.items() if s == "h" and n != start)

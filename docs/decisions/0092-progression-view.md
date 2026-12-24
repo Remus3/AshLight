@@ -211,7 +211,14 @@ Decision:
    21.`). Steps wrap instead of losing their end to the page's edge; Play shows the first step and as
    many more as keep the strip within 140 characters, the card shows all 3.
 6. The class start is not counted as a planned passive.
-7. The overlay is unchanged. Its passive line is designed, not built
+7. A Kindler plan's gem rows show a gem's character level the way a pasted
+   build's do (decision 0095 amendment 2026-12-23): only from the calc
+   component's level index, `level 14` and never `ready`, with Path of
+   Building named in the note; a support, an inferred cut or a missing calc
+   keeps `unchecked`. The strip then also names the stage's next gem by
+   level (`Gem at level 31: X`), which the "Level N opens X" step never
+   repeats: that one is for a level reached, this one for a level ahead.
+8. The overlay is unchanged. Its passive line is designed, not built
    (below).
 
 Overlay line, for a later package: only for a Kindler plan in use, only on

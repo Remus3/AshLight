@@ -85,7 +85,11 @@ Shown in place of the ascendancy drawing when there is nothing to draw
 
 ## Gem rows (server)
 
-- Timing: `ready`, `level {level}`, `unchecked`; with the PoB gem level
+- Timing: `ready`, `level {level}`, `unchecked` (no known level). A level
+  from the calc component's files reads `level {level}` even when it is
+  met, because attributes are not checked; a Kindler plan's rows read the
+  same way, with the note `Gem levels: Path of Building. Attributes are not
+  checked.` (docs/design/copy/gemunlock.md). With the PoB gem level
   first, `gem level {level}`.
 - Supports: `with {names}`, each `<name> (<timing>)` or `<name> (doesn't fit)`
   (`doesn't fit`: Path of Building's own KINDLER-SUPPORT-FIT answer);

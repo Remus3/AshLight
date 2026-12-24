@@ -749,3 +749,63 @@ def test_the_strip_never_repeats_the_zone_bonus(tree):
             assert not [s for s in m["next"] if "book" in s["text"].lower()]
             # the zones that hold one stay on the Points list
             assert any("Demo Woods, Demo Farm" in p for p in m["points"])
+
+
+# --- a Kindler plan's gem levels (GEM-LEVEL-POB, decision 0095) -------------------
+
+def _gem_plan(*names, picks=()):
+    """A one-stage plan as the real templates resolve: every gem named, no
+    level stated ("checked" with level None)."""
+    return {"class": "Warrior", "ascendancy": None, "stages": [
+        {"level": 15, "budget": 14, "passives": [], "ascendancy": None,
+         "skills": [{"name": n, "level": None, "checked": True, "sockets": 1, "supports": [
+             {"name": "Demo Support 0", "level": None, "checked": True, "applies": None}]}
+                    for n in names],
+         "gems": [{"name": n, "action": "pick", "for": None, "level": lv, "checked": True}
+                  for n, lv in picks]}]}
+
+
+GEM_LEVELS = {"demo arc": {"name": "Demo Arc", "level": 14},
+              "demo rain": {"name": "Demo Rain", "level": 31}}
+
+
+def _gem_model(level, plan, gems):
+    return progression.build_model(level=level, gems=gems,
+                                   kindler={"plan": plan, "stage": 0, "label": "Demo"})
+
+
+def test_kindler_gem_rows_show_a_known_level_and_else_unchecked():
+    from server.al.text.gemunlock import LEVELS_FROM
+    plan = _gem_plan("Demo Arc", "Demo Rain", "Demo Spark")
+    m = _gem_model(21, plan, GEM_LEVELS)
+    # the level only, met or not: attributes are not checked, so never "ready"
+    assert [r["meta"] for r in m["skills"]] == ["level 14", "level 31", "unchecked"]
+    assert not any(r["ready"] for r in m["skills"])
+    assert all(r["with"] == "with Demo Support 0 (unchecked)" for r in m["skills"])
+    # the source is named, as for a pasted build
+    assert m["note"].endswith(LEVELS_FROM)
+    assert {"kind": "gem", "text": "Gem at level 31: Demo Rain"} in m["next"]
+    # without the calc there is no index: as before, and nothing credited
+    off = _gem_model(21, plan, None)
+    assert {r["meta"] for r in off["skills"]} == {"unchecked"}
+    assert LEVELS_FROM not in off["note"] and off["next"] == []
+
+
+def test_the_level_up_steps_never_name_one_gem_twice():
+    from server.al import gemunlock
+    index = {k: {"name": v["name"], "kind": "skill", "need": v["level"], "inferred": False}
+             for k, v in GEM_LEVELS.items()}
+    progression.add_next_source("demo-unlock", lambda ctx: gemunlock.next_steps(ctx, index),
+                                order=gemunlock.ORDER_STEP)
+    try:
+        for picks in ((), (("Demo Arc", 14),), (("Demo Arc", 15),), (("Demo Rain", 14),)):
+            plan = _gem_plan("Demo Arc", "Demo Rain", picks=picks)
+            for level in range(10, 33):
+                text = [s["text"] for s in _gem_model(level, plan, GEM_LEVELS)["next"]]
+                for name in ("Demo Arc", "Demo Rain"):
+                    assert sum(name in t for t in text) <= 1, (picks, level, text)
+        plan = _gem_plan("Demo Arc", "Demo Rain")
+        assert [s["text"] for s in _gem_model(14, plan, GEM_LEVELS)["next"]] == [
+            "Level 14 opens Demo Arc, if attributes allow", "Gem at level 31: Demo Rain"]
+    finally:
+        progression.remove_next_source("demo-unlock")
